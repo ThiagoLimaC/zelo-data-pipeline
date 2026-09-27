@@ -18,3 +18,9 @@ Organização da pasta `docs/` e onde cada tipo de documento vive.
 ## Fluxo de branches
 
 Toda mudança nasce de uma branch de issue, vai por Pull Request para `dev`, e de `dev` para `main` quando estável. As regras completas de proteção de branch e o gitflow detalhado ficam para um guideline de engenharia próprio, ainda não escrito.
+
+**Estratégia de merge:**
+
+- Issue → `dev`: **squash merge** — um commit por PR; o título da PR (em padrão semântico) é a mensagem de commit definitiva.
+- `dev` → `main`: **merge commit** (`--no-ff`) — preserva um ponto de integração identificável para cada release.
+- Cada merge para `main` recebe uma **tag de versão** (`vX.Y`), no lugar de uma branch `release/` dedicada.
