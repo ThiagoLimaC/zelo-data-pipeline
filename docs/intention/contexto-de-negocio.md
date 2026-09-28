@@ -192,22 +192,7 @@ Os multiplicadores de volume por estágio ainda não foram definidos (seção 15
 
 ## 11. User Stories
 
-| ID  | Persona | Quero → para | Aceite | Escopo |
-| --- | --- | --- | --- | --- |
-| US1 | CFO | ver a rentabilidade líquida do mês → decidir sem esperar dias | fechada em ≤ 1 dia útil (K1) | v1  |
-| US2 | Controladoria | conciliar gerencial e contábil, com divergências explicadas por origem → fechar sem retrabalho | divergência < 0,5% (K2) | v1  |
-| US3 | Controladoria | reconstruir um mês fechado exatamente como foi → responder auditoria e a 4.966 | reexecutar o mesmo período dá o mesmo resultado; mudanças posteriores ficam rastreáveis | v1  |
-| US4 | Risco | ver a rentabilidade por safra e produto → ajustar limite e política | ≥ 98% da carteira com rentabilidade atribuída (K6), até D-1 | v1  |
-| US5 | Parcerias | ver a rentabilidade por parceiro, incluindo aquisição e consultas → realocar volume | por parceiro e por mês (K3) | v1  |
-| US6 | Risco | acompanhar o custo de bureau por contrato aprovado → cortar consulta redundante | semanal, até D-1 (K4) | v1  |
-| US7 | Time de dados | saber quando um fechamento está incompleto → não publicar número parcial | ≥ 95% dos fechamentos com todas as fontes no prazo (K7); fonte faltante sinalizada | v1  |
-| US8 | Compliance e DPO | ter dado pessoal identificado, mascarado e com retenção definida → cumprir a LGPD | colunas de PII catalogadas e mascaradas para quem não precisa | v1  |
-| US9 | Cobrança | ver o custo de cobrança por real recuperado → cobrar melhor | semanal, até D-1 (K5) | v1 (prioridade menor) |
-| US10 | Time de dados | ser alertado quando uma fonte falhar ou atrasar → agir antes do fechamento, não descobrir só no dia D | alerta em até 1 dia útil da falha (K8) | v1  |
-| US11 | CFO, Risco | receber um resumo em texto das causas da variação de rentabilidade do mês → decidir sem interpretar dashboard manualmente | resumo entregue junto do fechamento (K1), cobrindo as maiores variações por safra e parceiro (K3) | v1  |
-| B1  | Risco | realimentar a política de crédito com o desempenho da carteira (dor c) | exige a fonte 2 (originação própria) | backlog |
-| B2  | Cobrança | ter visão única do cliente entre canais (dor d) | exige a fonte 6 (CRM) | backlog |
-| B3  | Marketing | ver o custo de aquisição por canal na rentabilidade | exige a fonte 9 | backlog |
+Fonte única de verdade das onze user stories do v1 e das três do backlog (persona, critério de aceite, indicador, frescor): [`user-stories.md`](./user-stories.md).
 
 As onze histórias do v1 cobrem todas as decisões da seção 8 e todos os indicadores da seção 5, incluindo a visibilidade operacional (US10/K8) e a síntese em linguagem natural (US11) que fundamentam, sem nomeá-las, ferramentas de observabilidade e de geração de insight citadas no ponto de partida do projeto. O backlog reúne as demandas que aparecem quando o v1 escala.
 
