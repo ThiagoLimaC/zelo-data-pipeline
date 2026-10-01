@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="340" viewBox="0 0 640 340" role="img" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" xmlns:c2pa="http://c2pa.org/manifest">
+  <title>Camadas de teste e gate de dados</title>
+  <desc>Pirâmide em degraus com quatro camadas de teste de código, de cima para baixo: ponta a ponta, integração, unitário e estática. Abaixo, uma faixa separada para o gate de dados, que roda na execução e cobre contrato, qualidade, publicação incremental e fechamento mensal.</desc>
+  <g stroke-width="1.5">
+    <rect x="210" y="20" width="220" height="52" rx="6" fill="#EEEDFE" stroke="#534AB7"/>
+    <rect x="140" y="80" width="360" height="52" rx="6" fill="#EEEDFE" stroke="#534AB7"/>
+    <rect x="70" y="140" width="500" height="52" rx="6" fill="#EEEDFE" stroke="#534AB7"/>
+    <rect x="70" y="200" width="500" height="52" rx="6" fill="#EEEDFE" stroke="#534AB7"/>
+    <rect x="40" y="272" width="560" height="52" rx="6" fill="#E1F5EE" stroke="#0F6E56"/>
+  </g>
+  <g text-anchor="middle">
+    <text x="320" y="44" font-size="15" font-weight="500" fill="#3C3489">Ponta a ponta</text>
+    <text x="320" y="62" font-size="12" fill="#534AB7">pipeline inteiro</text>
+    <text x="320" y="104" font-size="15" font-weight="500" fill="#3C3489">Integração</text>
+    <text x="320" y="122" font-size="12" fill="#534AB7">motor local, dado sintético</text>
+    <text x="320" y="164" font-size="15" font-weight="500" fill="#3C3489">Unitário</text>
+    <text x="320" y="182" font-size="12" fill="#534AB7">nada externo</text>
+    <text x="320" y="224" font-size="15" font-weight="500" fill="#3C3489">Estática</text>
+    <text x="320" y="242" font-size="12" fill="#534AB7">código sem executar</text>
+    <text x="320" y="296" font-size="15" font-weight="500" fill="#085041">Gate de dados, na execução</text>
+    <text x="320" y="314" font-size="12" fill="#0F6E56">contrato, qualidade, publicação incremental, fechamento mensal</text>
+  </g>
+</svg>
