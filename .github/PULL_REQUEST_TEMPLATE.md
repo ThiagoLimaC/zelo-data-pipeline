@@ -1,4 +1,4 @@
-Refs #
+Closes #
 
 Checklist de Critérios de Aceitação
 ---

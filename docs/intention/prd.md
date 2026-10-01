@@ -1,56 +1,56 @@
-# PRD — Pipeline v1 (Zelo Crédito)
+# PRD do pipeline v1 (Zelo Crédito)
 
 > **Status:** v1.0 · fechado como fonte de verdade da intenção do projeto
-> **Escopo:** requisitos em alto nível do produto — funcionais, não-funcionais e restrições — para um público de negócio (CFO patrocinador, Risco, Controladoria, Parcerias, Compliance/DPO, Cobrança).
+> **Escopo:** este PRD (Product Requirements Document) reúne os requisitos em alto nível do produto, que são os funcionais, os não-funcionais e as restrições, para um público de negócio (CFO patrocinador, Risco, Controladoria, Parcerias, Compliance/DPO, Cobrança).
 
 ## 1. Propósito e escopo do produto
 
-O produto é a **rentabilidade líquida consolidada da carteira** — por cliente, produto e safra — hoje inexistente porque juros, custo de fundos, provisão, cobrança, tarifas e aquisição vivem em sistemas diferentes. O v1 consolida seis fontes numa visão única, com qualidade, reprodutibilidade de mês fechado e trilha de auditoria. Ele **não** calcula o modelo de provisão de perda esperada (PD/LGD/EAD) da Res. CMN 4.966 — entrega a carteira consolidada que esse modelo, quando existir, vai consumir.
+O produto é a **rentabilidade líquida consolidada da carteira**, por cliente, produto e safra, hoje inexistente porque juros, custo de fundos, provisão, cobrança, tarifas e aquisição vivem em sistemas diferentes. O v1 consolida seis fontes numa visão única, com qualidade, reprodutibilidade de mês fechado e trilha de auditoria. Ele **não** calcula o modelo de provisão de perda esperada (PD, LGD e EAD: probabilidade de inadimplência, perda em caso de inadimplência e exposição no momento da inadimplência) da Resolução 4.966 do Conselho Monetário Nacional (Res. CMN 4.966), mas entrega a carteira consolidada que esse modelo, quando existir, vai consumir.
 
-Detalhe completo da dor e do porquê ela é real: [`contexto-de-negocio.md` seção 1 e 4](./contexto-de-negocio.md).
+Detalhe completo da dor e do porquê ela é real: [`contexto-de-negocio.md` seções 1 e 4](./contexto-de-negocio.md).
 
 ## 2. Stakeholders e consumidores
 
-CFO (patrocinador), Diretoria de Crédito e Risco e Controladoria (consumidores principais), Parcerias, Compliance/DPO e Cobrança (consumidores secundários), Time de dados (cliente imediato — hoje monta as planilhas à mão). Papel e necessidade de cada um: [`contexto-de-negocio.md` seção 6](./contexto-de-negocio.md).
+CFO (Chief Financial Officer, patrocinador), Diretoria de Crédito e Risco e Controladoria (consumidores principais), Parcerias, Compliance/DPO (encarregado de proteção de dados) e Cobrança (consumidores secundários), Time de dados (cliente imediato, que hoje monta as planilhas à mão). Papel e necessidade de cada um: [`contexto-de-negocio.md` seção 6](./contexto-de-negocio.md).
 
 ## 3. Requisitos funcionais
 
-Capacidades de negócio, em nível de produto — não é o mesmo nível de detalhe da user story (que é a fatia de entrega tática, com critério de aceite verificável e frescor: fonte única de verdade dessa granularidade é [`user-stories.md`](./user-stories.md)). Cada capacidade agrupa as user stories que a compõem:
+Capacidades de negócio, em nível de produto. Elas não têm o mesmo nível de detalhe da user story (US), que é a fatia de entrega tática, com critério de aceite verificável e frescor. A fonte única de verdade dessa granularidade é [`user-stories.md`](./user-stories.md). Cada capacidade agrupa as user stories que a compõem:
 
 | # | Capacidade | O que cobre | User stories | Indicadores |
 | --- | --- | --- | --- | --- |
-| CAP1 | Fechamento e conciliação da rentabilidade | Consolidar, fechar e conciliar a rentabilidade líquida do mês entre gerencial e contábil, com reprodutibilidade histórica para auditoria | US1, US2, US3 | K1, K2 |
+| CAP1 | Fechamento e conciliação da rentabilidade | Consolidar, fechar e conciliar a rentabilidade líquida do mês entre gerencial e contábil, com reprodutibilidade de mês fechado para auditoria | US1, US2, US3 | K1, K2 |
 | CAP2 | Rentabilidade segmentada | Expor a rentabilidade por safra/produto e por parceiro de originação, para ajuste de política e realocação de volume | US4, US5 | K3, K6 |
 | CAP3 | Custos operacionais da cadeia de crédito | Expor o custo de bureau por contrato aprovado e o custo de cobrança por real recuperado | US6, US9 | K4, K5 |
 | CAP4 | Confiabilidade do fechamento | Sinalizar fechamento incompleto e alertar o time de dados sobre falha ou atraso de fonte antes do fechamento | US7, US10 | K7, K8 |
-| CAP5 | Conformidade de dados pessoais | Catalogar e mascarar dado pessoal de bureau conforme a LGPD | US8 | — |
+| CAP5 | Conformidade de dados pessoais | Catalogar e mascarar dado pessoal de bureau conforme a LGPD (Lei Geral de Proteção de Dados) | US8 | — |
 | CAP6 | Síntese e comunicação executiva | Gerar resumo em linguagem natural das causas de variação de rentabilidade do mês | US11 | K1, K3 |
 
 ## 4. Requisitos não-funcionais
 
-Qualidades que o produto tem que ter, independente de qual dado específico está sendo entregue — três delas vêm das restrições inegociáveis do contexto de negócio (são qualidade, não escopo funcional), as outras duas são adicionais:
+Qualidades que o produto deve ter, independentemente de qual dado específico está sendo entregue: três delas vêm das restrições inegociáveis do contexto de negócio (são qualidade, não escopo funcional) e as outras duas são adicionais:
 
 | Requisito não-funcional | Detalhe |
 | --- | --- |
 | Reprodutibilidade de mês fechado | reexecutar o mesmo período dá o mesmo resultado; mudanças posteriores ficam rastreáveis (restrição de negócio #1) |
-| Minimização e mascaramento de PII | dado pessoal de bureau é minimizado e mascarado desde a ingestão (restrição de negócio #2, LGPD) |
+| Minimização e mascaramento de dado pessoal | dado pessoal de bureau é minimizado e mascarado desde a ingestão (restrição de negócio #2, LGPD) |
 | Extração não degrada o core operacional | a extração da fonte 1 (core de empréstimos) não pode competir com o atendimento em horário comercial (restrição de negócio #3) |
 | Auditabilidade | trilha auditável suficiente para responder à Res. CMN 4.966, sem implementar o modelo de provisão em si |
-| Frescor por decisão | cada decisão de negócio tem um frescor tolerável diferente (nenhuma exige menos que 1 dia); tabela completa: [`contexto-de-negocio.md` seção 8](./contexto-de-negocio.md) |
+| Frescor por decisão | cada decisão de negócio tem um frescor tolerável diferente (nenhuma exige menos que um dia); tabela completa: [`contexto-de-negocio.md` seção 8](./contexto-de-negocio.md) |
 
 ## 5. Restrições
 
-Limites externos ao escopo funcional — as outras duas restrições inegociáveis do contexto de negócio, que são de recurso/orçamento, não de qualidade do sistema:
+Limites externos ao escopo funcional, que correspondem às outras duas restrições inegociáveis do contexto de negócio, de recurso e orçamento, não de qualidade do sistema:
 
 | Restrição | Detalhe |
 | --- | --- |
 | Custo mensal previsível dentro do teto | cenário base ~R$ 23 mil/mês, cenário de estresse conservador ~R$ 2 mil/mês (restrição de negócio #4; derivação completa: [`contexto-de-negocio.md` seção 9](./contexto-de-negocio.md)) |
-| Operabilidade por 1 engenheiro de dados | o sistema é operável pelo engenheiro de dados contratado mais o time atual (2-4 pessoas, sem engenheiro de dados dedicado) (restrição de negócio #5) |
+| Operabilidade por um engenheiro de dados | o sistema é operável pelo engenheiro de dados contratado mais o time atual (2 a 4 pessoas, sem engenheiro de dados dedicado) (restrição de negócio #5) |
 
 ## 6. Encaminhamento para arquitetura
 
-Este documento não decide arquitetura nem ferramentas — ele define o que o produto precisa fazer e com que qualidade, para que o próximo documento da cadeia (**High-Level Design**, seguido pelos **ADRs** de decisões técnicas específicas) tenha requisitos estáveis para desenhar contra. A cadeia de dependência é sempre a mesma direção:
+Este documento não decide arquitetura nem ferramentas. Ele define o que o produto precisa fazer e com que qualidade, para que o próximo documento da cadeia (**High-Level Design**, ou HLD, seguido pelos **ADRs** (Architecture Decision Records) de decisões técnicas específicas) tenha requisitos estáveis para desenhar contra. A cadeia de dependência tem sempre a mesma direção:
 
-**Contexto de negócio (fechado) → PRD (este documento) → HLD/ADRs (arquitetura) → TRD/especificação técnica (implementação, se fizer sentido)**
+**Contexto de negócio (fechado) → PRD (este documento) → HLD/ADRs (arquitetura) → TRD (Technical Requirements Document) ou especificação técnica (implementação, se fizer sentido)**
 
 Cada documento depende do anterior, nunca o contrário: um PRD não justifica arquitetura, e um ADR não redefine escopo de produto.
