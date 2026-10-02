@@ -18,9 +18,10 @@ Organização da pasta `docs/` e onde cada tipo de documento vive.
 - [`intention/prd.md`](./intention/prd.md): PRD (Product Requirements Document) do pipeline v1 (v1.0), com requisitos em alto nível do produto, que incluem os funcionais (capacidades de negócio), os não-funcionais e as restrições, para público de negócio. Encaminha para a arquitetura sem decidi-la.
 - [`intention/user-stories.md`](./intention/user-stories.md): user stories do pipeline v1 (v1.0), com as 11 user stories do v1 e as 3 do backlog, no formato Connextra, com critério de aceite e frescor tolerável por user story e indicador (K) quando aplicável. Fonte única de verdade dessa granularidade.
 - [`design/engineering-guidelines.md`](./design/engineering-guidelines.md): engineering guidelines (v1.0), que definem como a inteligência artificial (IA) agêntica e o desenvolvedor trabalham nos cinco pilares (coding standards, code review, testing, CI/CD (integração e entrega contínuas) e gitflow), adaptados a engenharia de dados e sem exigir ferramenta específica. O [`CLAUDE.md`](../CLAUDE.md) da raiz resume as regras inegociáveis e aponta para as seções do documento.
+- [`design/security-design.md`](./design/security-design.md): security design doc (v0.1), com a política de dado pessoal do pipeline v1: classificação por fonte, mascaramento, retenção, exclusão, acesso por papel, segredos e logs. Não escolhe ferramenta.
 - [`decisions/0001-adotar-fluxo-trunk-based-com-squash.md`](./decisions/0001-adotar-fluxo-trunk-based-com-squash.md): primeira ADR, com a adoção do fluxo trunk-based e do squash em `main`.
 - [`decisions/0002-definir-camadas-de-teste-sem-proporcao-prescrita.md`](./decisions/0002-definir-camadas-de-teste-sem-proporcao-prescrita.md): segunda ADR, com as camadas de teste definidas por restrição, o gate de dados à parte e nenhuma proporção prescrita entre as camadas.
-- [`glossario.md`](./glossario.md): forma adotada para cada termo dos documentos, com as siglas de mercado, de engenharia e de documentação e as notações do projeto (K, US, P, CAP, B, A), a definição curta e as formas que ficam de fora.
+- [`glossario.md`](./glossario.md): forma adotada para cada termo dos documentos, com as siglas de mercado, de engenharia e de documentação e as notações do projeto (K, US, P, CAP, B, A, N), a definição curta e as formas que ficam de fora.
 
 ## Fluxo de branches
 
