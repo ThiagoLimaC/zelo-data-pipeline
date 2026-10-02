@@ -46,12 +46,12 @@ Princípios para pipelines de extração, transformação e carga (ETL).
 9. **Formato e codificação verificados nas fronteiras**, para arquivo, texto, número e data. A lista de formatos aceitos é decisão de design.
 10. **Dependências isoladas e com versão fixada.** O mesmo código com as mesmas versões dá o mesmo resultado, o que sustenta a regra 1.
 11. **Medir antes de otimizar.** Uma otimização entra com a medição antes e depois, escolhida pelo impacto no conjunto e equilibrada com a legibilidade.
-12. **Erro de registro: contrato aborta, qualidade vai para quarentena.** 🧭 Violação de contrato (esquema, chave, tipo) aborta o lote, e o aborto lista todas as violações do lote, não só a primeira [16]. Violação de qualidade (valor fora de faixa, regra de negócio) envia o registro para a quarentena e o lote segue. A faixa de valor fica na verificação de qualidade e não em restrição do armazenamento, porque a restrição rejeitaria o lote inteiro e anularia a quarentena [16]. A quarentena guarda o registro, a regra violada e a versão dessa regra, e entra no que se reproduz no mês fechado (seção 4.5). Dado pessoal na quarentena segue a regra 6. O quanto de rejeição se tolera está na seção 2.3.
+12. **Erro de registro: contrato aborta, qualidade vai para quarentena.** 🧭 Violação de contrato (esquema, chave, tipo) aborta o lote, e o aborto lista todas as violações do lote, não só a primeira [16]. Violação de qualidade (valor fora de faixa, regra de negócio) envia o registro para a quarentena e o lote segue. A faixa de valor fica na verificação de qualidade e não em restrição do armazenamento, porque a restrição rejeitaria o lote inteiro e anularia a quarentena [16]. A quarentena guarda o registro já mascarado, a regra violada e a versão dessa regra, e entra no que se reproduz no mês fechado (seção 4.5). O mascaramento acontece antes da validação de qualidade, então a quarentena não tem dado pessoal em claro (regra 6 e [security design doc, seção 4.4](./security-design.md#44-quarentena)). O quanto de rejeição se tolera está na seção 2.3.
 13. **Retry só com idempotência comprovada.** Repetir uma operação só é permitido se ela for idempotente [10]. A repetição usa espera exponencial, jitter (variação aleatória do intervalo), teto de tentativas e uma única camada de retry, porque repetições em camadas multiplicam a carga [10]. Erro permanente não é repetido.
 14. **Recurso aberto é liberado sempre**: conexão, arquivo e cursor, inclusive quando há erro.
 15. **Limite e cache respeitam a fonte.** Chamadas a uma fonte externa respeitam o limite dela. Cache só vale para resultado que não muda entre chamadas na mesma execução.
 16. **Logging estruturado com campos mínimos**: instante, nome da etapa, id da execução e contagem de registros processados, com níveis (depuração, informação, aviso, erro) e a mesma convenção em todos os pipelines. A etapa escreve na saída padrão, e o destino do log é do ambiente [8][9].
-17. **Sem dado sensível em log.** Registra-se identificador técnico, contagem ou hash, nunca o valor de um campo pessoal. A regra vale também para mensagem de exceção e amostra de linha com erro. O teste de log da seção 5.2 verifica isso [8][11].
+17. **Sem dado pessoal em log.** Registra-se identificador técnico, contagem ou hash com chave, nunca o valor de um campo pessoal. A regra vale também para mensagem de exceção e amostra de linha com erro. O teste de log da seção 5.2 verifica isso [8][11].
 
 ### 2.3 Limite de rejeitados e fechamento mensal
 
@@ -244,7 +244,6 @@ O rebase com `--onto` foi conferido em um repositório local descartável: a bra
 - **Gate de dependências:** sem fonte lida, mantido como aviso.
 - **Guia da Autoridade Nacional de Proteção de Dados (ANPD) para agentes de pequeno porte:** não lido, não citado como base normativa de logs.
 - **Valores dos limites de rejeitados**, por regra, e o limite de retorno para corrigir a quarentena em mês fechado: definidos no design (seção 2.3).
-- **Dado pessoal na quarentena e em versão antiga de mês fechado:** a quarentena guarda o registro bruto (regra 6) e versões antigas de um mês fechado podem reter dado pessoal. O encaixe com a eliminação de dado pessoal prevista na LGPD [11] fica para o design.
 - **Revisão do modelo de testes:** revisar quando a primeira milestone de implementação fechar, com o registro de qual camada pegou cada defeito (seção 4.1).
 - **Cobertura de faixas de valor do dado nos testes** (dataset coverage, proposta de Konieczny [20]): não adotada; reavaliar com o primeiro conjunto de dados sintéticos.
 
