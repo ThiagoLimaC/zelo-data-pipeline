@@ -31,6 +31,14 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | Carga incremental | carga recorrente dentro do mês, cujo dado publicado é provisório até o fechamento mensal | carga delta |
 | Fixture | dado sintético fixo, gerado com semente fixa, que alimenta um teste | massa de teste |
 | Subagente | agente de IA com contexto novo, usado para revisar sem ter visto a produção do trabalho | revisor automático |
+| Identificador substituto | valor aleatório que representa o titular no conjunto reproduzido, sem relação matemática com o dado original | token, pseudônimo, hash do CPF |
+| Tabela de mapeamento | tabela de acesso restrito que liga o identificador substituto aos identificadores diretos do titular; apagar a linha impede o caminho de volta | cofre, vault |
+| Bloqueio | suspensão do uso do dado retido por obrigação legal, com guarda (LGPD, art. 5, XIII) | congelamento |
+| Eliminação | exclusão do dado, qualquer que seja o procedimento (LGPD, art. 5, XIV) | apagamento, deleção |
+| Anonimização | perda da possibilidade de associar o dado a um titular com meios técnicos razoáveis (LGPD, art. 5, XI) | mascaramento (é técnica, não resultado) |
+| Pseudonimização | perda da associação direta ao titular, que pode voltar com informação adicional; o dado continua pessoal | anonimização reversível |
+| Nível de acesso (N0 a N3) | classe de acesso a dado pessoal, convenção interna do projeto | perfil, grau de permissão |
+| Acesso excepcional | acesso em claro com justificativa, segundo aprovador, janela curta e trilha | break-glass |
 
 ## Siglas de mercado e regulação
 
@@ -53,6 +61,9 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | CRM | gestão de relacionamento com o cliente | fonte 6, no backlog |
 | ANPD | Autoridade Nacional de Proteção de Dados | guia de agentes de pequeno porte, não lido |
 | S4 e S5 | Segmentos 4 e 5 da regulação prudencial | enquadramento da SCD no contexto de negócio |
+| ENISA | Agência da União Europeia para a Cibersegurança | fonte sobre pseudonimização |
+| ICO | Information Commissioner's Office, regulador de proteção de dados do Reino Unido | fonte sobre eliminação em backup |
+| NIST | Instituto Nacional de Padrões e Tecnologia dos Estados Unidos | fonte sobre desidentificação e controle de acesso |
 
 ## Siglas de engenharia
 
@@ -68,6 +79,10 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | POC | prova de conceito | decide-se por escrito descartar ou promover |
 | E/S | entrada e saída | leitura e escrita ficam nas bordas da etapa |
 | DORA | DevOps Research and Assessment, programa de pesquisa sobre entrega de software | fonte sobre lotes pequenos |
+| HMAC | hash com chave | técnica descartada para o identificador substituto |
+| RBAC | controle de acesso por papel | modelo de acesso adotado no security design doc |
+| ABAC | controle de acesso por atributos | modelo descartado no security design doc |
+| OWASP | Open Worldwide Application Security Project | fonte sobre segredos e logs |
 
 ## Siglas de documentação
 
@@ -91,6 +106,7 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | Fonte 1 a 9 | universo de fontes de dados, seis delas no v1 | contexto de negócio, seção 7.1 |
 | v1 | primeira versão do pipeline, estágio 0 da trajetória | contexto de negócio, seção 10 |
 | Estágios 0, 1 e 2 | trajetória de crescimento do negócio | contexto de negócio, seção 10 |
+| N0 a N3 | níveis de acesso a dado pessoal | `docs/design/security-design.md`, seção 7.1 |
 
 ## Marcas de origem
 
