@@ -9,26 +9,28 @@ Cada US segue o formato Connextra, **"Como [função], eu posso [capacidade], pa
 
 **Indicador `—`:** US8 não cita indicador porque nenhum dos K1-K8 mede conformidade de dados pessoais, pois são todos indicadores de rentabilidade, custo ou confiabilidade do fechamento (`contexto-de-negocio.md` seção 5). O critério de aceite de US8 permanece verificável (colunas de dado pessoal catalogadas e mascaradas), só não é medido por um K.
 
+**Prévia gerencial, mês fechado e D+n:** os três termos são definidos em [`contexto-de-negocio.md` seção 8.1](./contexto-de-negocio.md). A prévia gerencial sai em D+1, e o mês fechado (versão definitiva, depois da conciliação) sai em até D+5.
+
 O frescor carrega uma marca de origem:
 
-- 🔗 vem direto de uma linha da tabela de frescor por decisão ([`contexto-de-negocio.md` seção 8](./contexto-de-negocio.md)).
-- 🧭 a US não tem uma linha correspondente na seção 8; o frescor foi derivado da cadência mais próxima, portanto não é fato confirmado.
+- 🔗 vem direto de uma linha da tabela de frescor por decisão ([`contexto-de-negocio.md` seção 8.2](./contexto-de-negocio.md)).
+- 🧭 a US não tem uma linha correspondente na seção 8.2; o frescor foi derivado da cadência mais próxima, portanto não é fato confirmado.
 
 ## 2. User stories (v1)
 
 | ID | User story | Critério de aceite | Indicador | Frescor tolerável |
 | --- | --- | --- | --- | --- |
-| US1 | Como CFO (diretor financeiro), eu posso ver a rentabilidade líquida do mês, para que eu decida sem esperar dias. | fechada em ≤ 1 dia útil | K1 | dados fechados no 1º dia útil 🔗 |
-| US2 | Como Controladoria, eu posso conciliar o gerencial com o contábil, com divergências explicadas por origem, para que eu feche sem retrabalho. | divergência < 0,5% | K2 | dados fechados no 1º dia útil 🔗 |
-| US3 | Como Controladoria, eu posso reconstruir um mês fechado exatamente como foi, para que eu responda à auditoria e à Resolução 4.966 do Conselho Monetário Nacional (Res. CMN 4.966). | reexecutar o mesmo período dá o mesmo resultado; mudanças posteriores ficam rastreáveis | K1, K2 | reprodutibilidade de mês fechado: reconstruir o número fechado de meses passados 🔗 |
+| US1 | Como CFO (diretor financeiro), eu posso ver a rentabilidade líquida do mês, para que eu decida sem esperar dias. | prévia gerencial em ≤ 1 dia útil (D+1) (`contexto-de-negocio.md` seção 8.1) | K1 | prévia gerencial em D+1 🔗 |
+| US2 | Como Controladoria, eu posso conciliar o gerencial com o contábil, com divergências explicadas por origem, para que eu feche sem retrabalho. | divergência < 0,5% no mês fechado (`contexto-de-negocio.md` seção 8.1) | K2 | mês fechado, em até D+5 🔗 |
+| US3 | Como Controladoria, eu posso reconstruir um mês fechado exatamente como foi, para que eu responda à auditoria e à Resolução 4.966 do Conselho Monetário Nacional (Res. CMN 4.966). | reexecutar o mesmo período dá o mesmo resultado; mudanças posteriores ficam rastreáveis | K1, K2 | reprodutibilidade de mês fechado: reconstruir o número fechado de meses passados (mês fechado, `contexto-de-negocio.md` seção 8.1) 🔗 |
 | US4 | Como Risco, eu posso ver a rentabilidade por safra e produto, para que eu ajuste limite e política. | ≥ 98% da carteira com rentabilidade atribuída, até o dia anterior | K6 | até o dia anterior 🔗 |
-| US5 | Como Parcerias, eu posso ver a rentabilidade por parceiro, incluindo aquisição e consultas, para que eu realoque volume. | por parceiro e por mês | K3 | mês fechado 🔗 |
-| US6 | Como Risco, eu posso acompanhar o custo de bureau por contrato aprovado, para que eu corte consulta redundante. | semanal, até o dia anterior | K4 | até o dia anterior 🔗 |
-| US7 | Como Time de dados, eu posso saber quando um fechamento está incompleto, para que eu não publique número parcial. | ≥ 95% dos fechamentos com todas as fontes no prazo; fonte faltante sinalizada | K7 | no momento do fechamento mensal (mesma cadência de US1/US2) 🧭 |
+| US5 | Como Parcerias, eu posso ver a rentabilidade por parceiro, incluindo aquisição e consultas, para que eu realoque volume. | por parceiro e por mês | K3 | mês fechado (`contexto-de-negocio.md` seção 8.1) 🔗 |
+| US6 | Como Risco, eu posso acompanhar o custo de bureau por contrato aprovado, para que eu corte consulta redundante. | refresh semanal; defasagem máxima de 1 dia (P25) | K4 | até o dia anterior 🔗 |
+| US7 | Como Time de dados, eu posso saber quando um fechamento está incompleto, para que eu não feche o mês com número parcial. | ≥ 95% no prazo do calendário de entrega (`contexto-de-negocio.md` seção 8.3), em cada régua; a prévia gerencial sai marcada onde faltar dado, e o mês fechado só fecha com as fontes reais | K7 | no momento do fechamento mensal (mesma cadência de US1/US2) 🧭 |
 | US8 | Como Compliance e DPO (encarregado de proteção de dados), eu posso ter dado pessoal identificado, mascarado e com retenção definida, para que eu cumpra a LGPD (Lei Geral de Proteção de Dados). | colunas de dado pessoal catalogadas e mascaradas para quem não precisa | — | contínuo: não é uma decisão periódica, e o mascaramento vale a cada carga, não só no fechamento 🧭 |
-| US9 | Como Cobrança, eu posso ver o custo de cobrança por real recuperado, para que eu cobre melhor. | semanal, até o dia anterior | K5 | até o dia anterior 🔗 |
-| US10 | Como Time de dados, eu posso ser alertado quando uma fonte falhar ou atrasar, para que eu aja antes do fechamento, em vez de descobrir a falha só no dia do fechamento. | alerta em até 1 dia útil da falha | K8 | até 1 dia útil da falha (alvo do próprio K8, não vem da tabela da seção 8) 🧭 |
-| US11 | Como CFO e Risco, eu posso receber um resumo em texto das causas da variação de rentabilidade do mês, para que eu decida sem interpretar dashboard manualmente. | resumo entregue junto do fechamento, cobrindo as maiores variações por safra e parceiro | K1, K3 | junto do fechamento mensal (mesma cadência de US1) 🧭 |
+| US9 | Como Cobrança, eu posso ver o custo de cobrança por real recuperado, para que eu cobre melhor. | refresh semanal; defasagem máxima de 10 dias corridos da data de referência do arquivo (P24) | K5 | último arquivo recebido, com data de referência 🔗 |
+| US10 | Como Time de dados, eu posso ser alertado quando uma fonte falhar ou atrasar, para que eu aja antes do fechamento, em vez de descobrir a falha só no dia do fechamento. | alerta até o fim do dia útil da falha ou do atraso da data esperada (seção 8.3), antes do prazo da régua que a fonte alimenta | K8 | até o fim do dia útil da falha (alvo do próprio K8, ancorado no calendário da seção 8.3) 🧭 |
+| US11 | Como CFO e Risco, eu posso receber um resumo em texto das causas da variação de rentabilidade do mês, para que eu decida sem interpretar dashboard manualmente. | duas entregas: com a prévia gerencial, resumo das maiores variações por safra; com o mês fechado, resumo atualizado das maiores variações por safra e parceiro (definições em `contexto-de-negocio.md` seção 8.1) | K1, K3 | junto da prévia gerencial (D+1) e do mês fechado (mesma cadência de US1 e US2) 🧭 |
 
 ## 3. Backlog
 

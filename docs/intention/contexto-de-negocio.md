@@ -54,10 +54,16 @@ O pipeline v1 consolida seis fontes numa visão única, com qualidade, reproduti
 | P16 | Fração das horas capturável | 70% | premissa de partida |
 | P17 | Vazamento de margem por decisões com número errado | 0,10% / 0,25% / 0,50% da carteira por ano (conservador / base / otimista) | premissa; a mais incerta de todas, sem taxa de mercado publicada |
 | P18 | Fração do vazamento capturável | 20% / 30% / 40% | estimativa, sem base empírica |
-| P19 | Baseline de K1 (dias úteis para fechar a rentabilidade do mês) | 6 dias úteis | premissa de partida |
+| P19 | Baseline de K1 (dias úteis para fechar a rentabilidade do mês) | 6 dias úteis | premissa de partida: é o fechamento completo de hoje, com conciliação e sem prévia |
 | P20 | Baseline de K2 (% de divergência gerencial × contábil) | ~3% | premissa de partida |
 | P21 | Baseline de K6 (% da carteira com rentabilidade atribuída) | ~70% | premissa de partida |
-| P22 | Baseline de K7 (% de fechamentos com todas as fontes no prazo) | ~50% | premissa de partida |
+| P22 | Baseline de K7 (% de fechamentos com todas as fontes no prazo) | ~50% | premissa de partida; hoje o prazo não tem definição, e passa a ser o calendário de entrega esperado da seção 8.3 |
+| P23 | Teto de dias úteis até o mês fechado | 5 dias úteis (D+5) | premissa de projeto, abaixo do baseline de 6 dias úteis (P19); sem o teto, o mês fechado ficaria aberto pelo tempo que fosse necessário e o K7 não teria régua |
+| P24 | Defasagem máxima do acompanhamento de cobrança | 10 dias corridos | 7 dias da cadência semanal do arquivo + 3 dias de atraso tolerado |
+| P25 | Defasagem máxima do controle de consultas de bureau | 1 dia | consulta diária (fonte 4), com tolerância de um dia |
+| P26 | Datas esperadas de entrega das fontes para o fechamento | fonte 5 até D+1; fonte 7 até D+3; fonte 8 até D+4 | premissa de projeto, para o mês fechado caber em D+5 (P23) com um dia útil para a conciliação |
+
+Premissa de cenário: as áreas fornecedoras (Cobrança, Tesouraria e Controladoria) cumprem o calendário de entrega da seção 8.3, e o descumprimento aparece no K7.
 
 O alvo de cada baseline (para onde o indicador deve ir) está na tabela da seção 5, junto com a alavanca de cada um; aqui fica só o ponto de partida.
 
@@ -81,22 +87,28 @@ O alvo de cada baseline (para onde o indicador deve ir) está na tabela da seç�
 
 **Por que é dor real de negócio:** sem esse número o CFO (Chief Financial Officer) decide tarde, Risco não sabe quais safras e parceiros destroem valor, e Parcerias não consegue realocar volume. Isso liga diretamente a reduzir custo e ampliar faturamento.
 
-**Fora do v1 (backlog, ver seção 11):** política de crédito que não realimenta o desempenho da carteira e cobrança sem visão única do cliente entre canais.
+**Fora do v1 (backlog, ver seção 11):** três itens.
+
+1. **Política de crédito que não realimenta o desempenho da carteira (B1).** A fronteira com o v1: o v1 informa a Risco a rentabilidade por safra e produto, e Risco decide limite e política. A realimentação automática da política com o desempenho da carteira é backlog.
+2. **Cobrança sem visão única do cliente entre canais (B2).**
+3. **Custo de aquisição por canal de marketing fora da rentabilidade (B3).**
 
 ## 5. Indicadores
 
 | #   | Indicador | Alavanca | Baseline → alvo |
 | --- | --- | --- | --- |
-| K1  | Dias úteis para fechar a rentabilidade do mês | reduz custo (horas) | 6 → 1 |
-| K2  | % de divergência entre gerencial e contábil | reduz custo e risco de auditoria | ~3% → < 0,5% |
+| K1  | Dias úteis para fechar a rentabilidade do mês (D+n; prévia gerencial e mês fechado, seção 8.1) | reduz custo (horas) | 6 → 1 na prévia gerencial; 6 → ≤ 5 no mês fechado |
+| K2  | % de divergência entre gerencial e contábil, medida no mês fechado (seção 8.1) | reduz custo e risco de auditoria | ~3% → < 0,5% |
 | K3  | Rentabilidade líquida por safra e por parceiro de originação | amplia receita (realocar volume, reprecificar) | a derivar (dados internos, não de mercado) |
 | K4  | Custo de consulta de bureau por contrato aprovado | reduz custo | sem baseline pública (seção 3) |
 | K5  | Custo de cobrança por real recuperado | reduz custo | sem baseline em R$; referência de eficiência em % (seção 3) |
 | K6  | % da carteira com rentabilidade atribuída *(produto de dados)* | habilita todos | ~70% → ≥ 98% |
-| K7  | % de fechamentos com todas as fontes no prazo *(produto de dados)* | confiança no dado | ~50% → ≥ 95% |
-| K8  | Tempo até o time de dados ser alertado sobre falha ou atraso de uma fonte | reduz custo (retrabalho) e risco de fechamento incompleto | sem alerta automatizado hoje (detecção só no fechamento) → alertar em até 1 dia útil da falha (🧮) |
+| K7  | % de fechamentos com todas as fontes no prazo, medido contra o calendário de entrega esperado da seção 8.3, em duas réguas (prévia gerencial e mês fechado, seção 8.1): prévia gerencial (fontes 1, 3, 4 e 5 até D+1) e mês fechado (fonte 7 até D+3 e fonte 8 até D+4) *(produto de dados)* | confiança no dado | ~50% → ≥ 95% em cada régua |
+| K8  | Tempo até o time de dados ser alertado sobre falha ou atraso de uma fonte | reduz custo (retrabalho) e risco de fechamento incompleto | sem alerta automatizado hoje (detecção só no fechamento) → alertar até o fim do dia útil em que a fonte falha ou passa da data esperada (seção 8.3), sempre antes do prazo da régua que a fonte alimenta: D+1 para a prévia gerencial e D+5 para o mês fechado (🧮) |
 
-Os baselines de K1, K2, K6 e K7 são premissas (🧮), com a derivação em P19 a P22 (seção 3). K3, K4 e K5 não têm baseline numérica: K3 depende de dados internos, e K4/K5 não têm preço de mercado público (seção 3). K8 também é premissa (🧮), mas leve: não entra na tabela formal de premissas da seção 3, só marca que hoje não existe alerta automatizado.
+Os baselines de K1, K2, K6 e K7 são premissas (🧮), com a derivação em P19 a P22 (seção 3). Os alvos de prazo (5 dias úteis, defasagens e datas esperadas) são premissas de projeto: P23 a P26 (seção 3). K3, K4 e K5 não têm baseline numérica: K3 depende de dados internos, e K4/K5 não têm preço de mercado público (seção 3). K8 também é premissa (🧮), mas leve: o alvo vem do calendário da seção 8.3, e a baseline só marca que hoje não existe alerta automatizado.
+
+K1 e K7 usam as definições de prévia gerencial e mês fechado da seção 8.1. A prévia gerencial sai em D+1 e é o que o CFO usa para decidir sem esperar; o mês fechado é o número definitivo, publicado depois da conciliação aprovada, em até D+5.
 
 K1 e K2 respondem à dor central, K3 gera receita, K6 e K7 dizem se o pipeline entrega, e K8 dá visibilidade operacional ao time de dados antes do fechamento.
 
@@ -138,8 +150,8 @@ O v1 cobre os componentes da rentabilidade (juros e parcelas, custo de aquisiç�
 | --- | --- | --- | --- |
 | 1   | ~150 mil contratos ativos, ~0,9 mi de parcelas em aberto, ~150 mil pagamentos por mês (P1, P10, P11) | renegociação que reescreve o contrato mantendo o ID, estornos, baixa duplicada, status alterado retroativamente | sistema crítico: a extração não pode competir com o atendimento em horário comercial |
 | 3   | ~42 mil propostas por mês, por API (P7) | schema alterado sem aviso, reenvio da mesma proposta, campos opcionais que somem | API de terceiros com limite de chamadas e indisponibilidades |
-| 4   | 40 a 60 mil consultas por mês (P8) | consulta repetida, score de versões diferentes, indisponibilidade | custo por chamada; LGPD (Lei Geral de Proteção de Dados): guardar só o necessário |
-| 5   | arquivo semanal da assessoria | retorno com dias de atraso, formato do contrato inconsistente, acordo que substitui o contrato original | arquivo entregue por terceiro, sem controle de horário |
+| 4   | 40 a 60 mil consultas por mês (P8), com defasagem máxima de 1 dia (P25) | consulta repetida, score de versões diferentes, indisponibilidade | custo por chamada; LGPD (Lei Geral de Proteção de Dados): guardar só o necessário |
+| 5   | arquivo semanal da assessoria; vale o último arquivo recebido, com data de referência, e a defasagem máxima é de 10 dias corridos (P24) | retorno com dias de atraso, formato do contrato inconsistente, acordo que substitui o contrato original | arquivo entregue por terceiro, sem controle de horário |
 | 7   | planilha mensal do administrador do fundo | formato que muda entre meses, atraso, contrato cedido que continua sendo cobrado | entrega manual e irregular |
 | 8   | fechamento mensal | lançamentos ajustados depois do fechamento, plano de contas alterado | dado só é estável depois da conciliação |
 
@@ -147,14 +159,39 @@ O v1 cobre os componentes da rentabilidade (juros e parcelas, custo de aquisiç�
 
 Frescor é a defasagem tolerável entre o fato acontecer e a decisão poder usá-lo. É um fato de negócio; como atendê-lo é decisão de arquitetura.
 
+### 8.1 Prévia gerencial e mês fechado
+
+O mês tem duas versões da rentabilidade, e os termos abaixo valem em todos os documentos. **D+n** é o n-ésimo dia útil depois do fim do mês de referência (D+1 é o 1º dia útil).
+
+- **Prévia gerencial:** versão da rentabilidade publicada em D+1, com as fontes 1, 3, 4 e 5 e com as fontes 7 e 8 estimadas pelo último dado conhecido, marcado como estimado. A prévia sai sempre, mesmo com fonte faltante, e indica qual fonte falta e o que foi estimado.
+- **Mês fechado:** versão definitiva, publicada depois que a Controladoria aprova a conciliação, em até D+5 (P23). Só fecha com as fontes reais, sem estimativa.
+
+Esse é o único lugar em que "mês fechado" é definido. K1, K2, K7, US1, US2, US3, US5 e US11 apontam para esta seção. O K7 mede o prazo do calendário abaixo, em duas réguas: a prévia gerencial e o mês fechado.
+
+### 8.2 Frescor por decisão
+
 | Decisão | Persona | Frequência | Frescor tolerável |
 | --- | --- | --- | --- |
-| Fechamento gerencial e conciliação com a contabilidade | CFO, Controladoria | mensal | dados fechados no 1º dia útil |
+| Fechamento gerencial | CFO | mensal | prévia gerencial em D+1 |
+| Conciliação com a contabilidade | Controladoria | mensal | mês fechado, em até D+5 |
 | Trilha auditável para a provisão da Res. CMN 4.966 | Controladoria | mensal | reprodutibilidade de mês fechado: reconstruir o número fechado de meses passados |
-| Ajuste de limite e política por safra | Risco | semanal | até o dia anterior |
+| Ajuste de limite e política por safra | Risco | semanal | até o dia anterior; decisão humana de Risco com base na rentabilidade informada (a realimentação automática é backlog, seção 4) |
 | Realocação de volume e reprecificação por parceiro | Parcerias, Risco | mensal, revisão trimestral | mês fechado |
-| Controle de consultas de bureau | Risco | semanal | até o dia anterior |
-| Acompanhamento de cobrança | Cobrança | semanal | até o dia anterior |
+| Controle de consultas de bureau | Risco | semanal, com refresh semanal | até o dia anterior, com defasagem máxima de 1 dia (P25) |
+| Acompanhamento de cobrança | Cobrança | semanal, com refresh semanal | último arquivo recebido, com data de referência; defasagem máxima de 10 dias corridos (P24) |
+
+A cadência de atualização (de quanto em quanto tempo o dado é atualizado) é diferente da defasagem máxima (quanto o dado mais antigo pode ter, medido pela data de referência). Para a cobrança, o arquivo chega semanalmente e a defasagem máxima é de 10 dias corridos.
+
+### 8.3 Calendário de entrega esperado das fontes
+
+| Fonte | Entrega esperada | Alimenta |
+| --- | --- | --- |
+| 1, 3 e 4 | diária | prévia gerencial |
+| 5 (cobrança) | semanal, até D+1 | prévia gerencial |
+| 7 (funding e cessão) | até D+3 | mês fechado (na prévia, entra estimada) |
+| 8 (financeiro e contábil) | até D+4 | mês fechado (na prévia, entra estimada); D+4 deixa um dia útil para a conciliação |
+
+A fonte 5 tem duas regras que não se contradizem: no fechamento ela é esperada até D+1, e no acompanhamento de cobrança vale a defasagem máxima de 10 dias corridos (P24). O alerta do K8 dispara até o fim do dia útil em que a fonte falha ou passa da data esperada, sempre antes do prazo da régua que a fonte alimenta (D+1 para a prévia gerencial, D+5 para o mês fechado). Para a fonte 5, a prévia usa o último arquivo recebido até D+1.
 
 **Leitura:** nenhuma decisão do v1 exige frescor menor que um dia. O requisito mais exigente é a **reprodutibilidade de mês fechado**, vinda da Res. CMN 4.966 e da auditoria. Frescor de minutos só aparece no estágio 2, com fraude em conta e cartão (🧭), e é o argumento de negócio para um v2 de tempo real.
 
@@ -175,7 +212,7 @@ Frescor é a defasagem tolerável entre o fato acontecer e a decisão poder usá
 | **Base** | 0,25% (R$ 1,125 mi) | 30% | R$ 489 mil | ~R$ 273 mil/ano (~R$ 23 mil/mês) |
 | Otimista | 0,50% (R$ 2,25 mi) | 40% | R$ 1,05 mi | ~R$ 835 mil/ano (~R$ 70 mil/mês) |
 
-**Uso:** o **cenário base é o orçamento do projeto** e o **conservador é o teste de estresse**: o design precisa conseguir rodar reduzido sem quebrar o fechamento. No conservador a plataforma mal se paga, o que mostra por que o orçamento é restrição de design.
+**Uso:** os valores da coluna "Teto da plataforma" são **tetos mensais de gasto da plataforma**, não custo estimado. O design é **um só**, dimensionado pelo teto do cenário base (~R$ 23 mil/mês). O cenário conservador (~R$ 2 mil/mês) é um **teste de sensibilidade desse mesmo design**: mostra se ele continua viável ao reduzir parâmetros ajustáveis, como frequência de carga, retenção e ambientes não produtivos, sem exigir outra stack. No conservador a plataforma mal se paga, o que mostra por que o orçamento é restrição de design. O cenário otimista (~R$ 70 mil/mês) não gera requisito de design.
 
 **Ressalvas:** as horas liberadas só viram dinheiro se forem realocadas para trabalho de valor, e a captura do vazamento (P17, P18) é estimativa sem base empírica, pois não há taxa de mercado publicada para "vazamento por decisão com número errado" (seção 3). Nenhum custo por ferramenta foi calculado; isso fica para a fase de arquitetura.
 
@@ -202,29 +239,14 @@ As onze user stories do v1 cobrem todas as decisões da seção 8 e todos os ind
 1. Um mês fechado é sempre reproduzível.
 2. Dado pessoal de bureau é minimizado e mascarado.
 3. A extração nunca degrada o core operacional.
-4. O custo mensal é previsível e cabe no teto (base ~R$ 23 mil; conservador ~R$ 2 mil).
+4. O custo mensal é previsível e cabe no teto da plataforma: ~R$ 23 mil/mês no cenário base, que dimensiona o design, e ~R$ 2 mil/mês no conservador, que testa a sensibilidade do mesmo design (seção 9).
 5. O sistema é operável por um engenheiro de dados mais o time atual.
 
 **Tensão LGPD × guarda regulatória:** o titular pode pedir exclusão, mas a lei já prevê a saída para isso: o art. 16, I da LGPD permite conservar o dado quando há obrigação legal ou regulatória, mesmo após o pedido de eliminação (🔗, seção 14). Não existe um prazo único de guarda "de crédito"; o que existe é a combinação de duas obrigações concretas: documentos contábeis e fiscais (sem número fixo: a guarda vai até a prescrição dos créditos tributários, e cada prazo do Código Tributário Nacional, CTN, é de 5 anos; art. 195, parágrafo único) e registros de KYC/PLD-FT (conheça seu cliente e prevenção à lavagem de dinheiro e ao financiamento do terrorismo; 10 anos, Circular BCB nº 3.978/2020, norma específica de PLD-FT para instituições autorizadas a funcionar pelo BC e mais rígida que o prazo genérico de 5 anos da Lei nº 9.613/1998). O prazo de 10 anos do art. 67 da Circular cobre as informações de conhecimento do cliente e também os registros de operação, pagamento e recebimento (arts. 28 a 37), e não é prazo de guarda do contrato em si; a tabela por classe de dado está no [security design doc](../design/security-design.md#52-prazos-por-classe-de-dado). A premissa de design é manter o mínimo de dado pessoal necessário durante a vida do contrato e, encerrada essa vida, reter apenas o que essas duas obrigações exigirem (10 anos para KYC, 5 para contábil/fiscal), anonimizando ou excluindo o restante. Não verificado (🧭): se o Banco Central fixa, em norma própria, um prazo de guarda para o contrato de crédito em si, distinto da obrigação de KYC/PLD-FT e da contábil.
 
 ## 13. Forças de negócio → padrões de arquitetura
 
-Os padrões abaixo vêm de um mapa de padrões obtido com pesquisa e observação de mercado; servem como referência de desenho, não como retrato neutro do mercado. A regra desta etapa: um padrão só entra no projeto se um fato deste contexto o exigir.
-
-| Padrão de referência | Fato do contexto que o exige |
-| --- | --- |
-| SCD Type 2 e JOINs temporais | renegociação reescreve o contrato mantendo o ID; status muda retroativamente; safra e parceiro mudam de regra |
-| Reprodutibilidade de mês fechado | exigência da Controladoria e da Res. CMN 4.966 (K2, seção 5; frescor por decisão, seção 8) |
-| Dedup e dead-letter | proposta reenviada por parceiro, consulta de bureau repetida, baixa duplicada no core |
-| Dado atrasado | arquivo da cobrança e planilha do fundo chegam fora de hora |
-| Data contracts | schema de parceiro muda sem aviso; planilha do fundo muda de formato |
-| Apagar cliente (LGPD) | dado pessoal de bureau e direito de exclusão (seção 12) |
-| Build × Buy × Open Source | time sem engenheiro de dados e teto de plataforma (base ~R$ 23 mil/mês; conservador ~R$ 2 mil/mês) |
-| Domínios e mesh | só a partir do estágio 2, com conta e cartão |
-| Observabilidade operacional (logging, métricas, alertas) | falha ou atraso de fonte só era percebido no fechamento mensal, não durante a execução (US10, K8) |
-| Sumarização / geração de linguagem natural | CFO e Risco precisam da causa da variação de rentabilidade sem interpretar dashboard manualmente (US11) |
-
-Essa tabela é a ponte para a fase de arquitetura: a escolha de ferramentas será avaliada contra as forças e restrições deste documento, não o contrário.
+O mapa de forças de negócio e padrões de arquitetura saiu deste documento, que não decide arquitetura, e está na [ADR 0003](../decisions/0003-admitir-padrao-de-arquitetura-so-com-fato-do-contexto.md). A regra vale daqui em diante: um padrão só entra no projeto se um fato deste contexto o exigir.
 
 ## 14. Fontes
 
@@ -269,6 +291,7 @@ Os demais pontos que estavam em aberto (metodologia de provisão aplicável, ret
 | Arquétipos | 1 como eixo do v1; 2 e 3 como estágios de crescimento |
 | Dor central | rentabilidade líquida por cliente, produto e safra |
 | Escopo regulatório | Res. CMN 4.966 e LGPD como requisitos reais; sem modelo de provisão |
-| Orçamento | pacote incremental; teto pelo payback de 12 meses; cenário base como orçamento e conservador como estresse |
+| Orçamento | pacote incremental; teto pelo payback de 12 meses; um design só, dimensionado pelo teto base, com o conservador como teste de sensibilidade do mesmo design |
+| Fechamento | prévia gerencial em D+1 e mês fechado em até D+5 (seção 8.1) |
 | Fontes do v1 | 1, 3, 4, 5, 7 e 8 |
 | Escopo de user stories | 11 no v1 (US1-US9 de negócio/regulatório, US10 de visibilidade operacional, US11 de síntese em linguagem natural); 3 no backlog |
