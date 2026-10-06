@@ -14,6 +14,9 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | Dado pessoal | dado de pessoa natural sujeito à LGPD | PII |
 | User story (US) | fatia de entrega tática, com critério de aceite verificável, indicador e frescor | história, User Stories (com S maiúsculo, fora de nome próprio) |
 | Até o dia anterior | frescor em que o dado cobre até o dia anterior à decisão | D-1, dia D |
+| Prévia gerencial | versão da rentabilidade publicada em D+1, com as fontes 1, 3, 4 e 5 e com as fontes 7 e 8 estimadas pelo último dado conhecido, marcado como estimado; sai sempre, indicando o que falta | gerencial provisório, fechamento preliminar |
+| Mês fechado | versão definitiva da rentabilidade, publicada depois que a Controladoria aprova a conciliação, em até D+5, só com fontes reais | fechamento definitivo, mês encerrado |
+| D+n | n-ésimo dia útil depois do fim do mês de referência; D+1 é o 1º dia útil | D+1 calendário, dia útil +n |
 | Res. CMN 4.966 | Resolução 4.966 do Conselho Monetário Nacional, na forma curta depois da primeira ocorrência por extenso em cada documento | 4.966 solto, Res. 4.966 |
 | PLD-FT | grafia adotada de prevenção à lavagem de dinheiro e ao financiamento do terrorismo | PLD/FT |
 | Unidade de consistência | conjunto de tabelas ou partições que precisa fechar junto e é testado em conjunto; há dois tipos: por entidade (por exemplo, um contrato e suas parcelas) e por partição (por exemplo, o mês fechado) | agregado |
@@ -101,7 +104,7 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | US1 a US11 | user stories do v1 | `docs/intention/user-stories.md`, seção 2 |
 | B1 a B3 | user stories do backlog | `docs/intention/user-stories.md`, seção 3 |
 | CAP1 a CAP6 | capacidades de negócio do PRD, que agrupam user stories | PRD, seção 3 |
-| P1 a P22 | premissas numeradas (🧮) | contexto de negócio, seção 3 |
+| P1 a P26 | premissas numeradas (🧮) | contexto de negócio, seção 3 |
 | A1, A2 | pontos em aberto | contexto de negócio, seção 15 |
 | Fonte 1 a 9 | universo de fontes de dados, seis delas no v1 | contexto de negócio, seção 7.1 |
 | v1 | primeira versão do pipeline, estágio 0 da trajetória | contexto de negócio, seção 10 |
