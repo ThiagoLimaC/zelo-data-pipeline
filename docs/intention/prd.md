@@ -1,7 +1,7 @@
 # PRD do pipeline v1 (Zelo Crédito)
 
 > **Status:** v1.0 · fechado como fonte de verdade da intenção do projeto
-> **Escopo:** este PRD (Product Requirements Document) reúne os requisitos em alto nível do produto, que são os funcionais, os não-funcionais e as restrições, para um público de negócio (CFO patrocinador, Risco, Controladoria, Parcerias, Compliance/DPO, Cobrança).
+> **Escopo:** este PRD (Product Requirements Document) reúne os requisitos em alto nível do produto, que são os funcionais, os não-funcionais e as restrições, para um público de negócio (CFO patrocinador, Risco, Controladoria, Parcerias, Compliance/DPO, Cobrança) e para o Time de dados, num total de sete atores.
 
 ## 1. Propósito e escopo do produto
 
@@ -36,7 +36,7 @@ Qualidades que o produto deve ter, independentemente de qual dado específico es
 | Minimização e mascaramento de dado pessoal | dado pessoal de bureau é minimizado e mascarado desde a ingestão (restrição de negócio #2, LGPD) |
 | Extração não degrada o core operacional | a extração da fonte 1 (core de empréstimos) não pode competir com o atendimento em horário comercial (restrição de negócio #3) |
 | Auditabilidade | trilha auditável suficiente para responder à Res. CMN 4.966, sem implementar o modelo de provisão em si |
-| Frescor por decisão | cada decisão de negócio tem um frescor tolerável diferente (nenhuma exige menos que um dia); tabela completa: [`contexto-de-negocio.md` seção 8](./contexto-de-negocio.md) |
+| Frescor por decisão | cada decisão de negócio tem um frescor tolerável diferente (nenhuma exige menos que um dia); tabela completa: [`contexto-de-negocio.md` seção 8.2](./contexto-de-negocio.md) |
 
 ## 5. Restrições
 
@@ -44,7 +44,7 @@ Limites externos ao escopo funcional, que correspondem às outras duas restriç�
 
 | Restrição | Detalhe |
 | --- | --- |
-| Custo mensal previsível dentro do teto | cenário base ~R$ 23 mil/mês, cenário de estresse conservador ~R$ 2 mil/mês (restrição de negócio #4; derivação completa: [`contexto-de-negocio.md` seção 9](./contexto-de-negocio.md)) |
+| Custo mensal previsível dentro do teto | tetos mensais da plataforma, não custo estimado: ~R$ 23 mil no cenário base, que dimensiona o design, e ~R$ 2 mil no conservador, que testa se o mesmo design continua viável com menos orçamento (restrição de negócio #4; derivação completa: [`contexto-de-negocio.md` seção 9](./contexto-de-negocio.md)) |
 | Operabilidade por um engenheiro de dados | o sistema é operável pelo engenheiro de dados contratado mais o time atual (2 a 4 pessoas, sem engenheiro de dados dedicado) (restrição de negócio #5) |
 
 ## 6. Encaminhamento para arquitetura
