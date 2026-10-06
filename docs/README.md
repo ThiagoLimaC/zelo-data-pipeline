@@ -21,6 +21,7 @@ Organização da pasta `docs/` e onde cada tipo de documento vive.
 - [`design/security-design.md`](./design/security-design.md): security design doc (v0.1), com a política de dado pessoal do pipeline v1: classificação por fonte, mascaramento, retenção, exclusão, acesso por papel, segredos e logs. Não escolhe ferramenta.
 - [`decisions/0001-adotar-fluxo-trunk-based-com-squash.md`](./decisions/0001-adotar-fluxo-trunk-based-com-squash.md): primeira ADR, com a adoção do fluxo trunk-based e do squash em `main`.
 - [`decisions/0002-definir-camadas-de-teste-sem-proporcao-prescrita.md`](./decisions/0002-definir-camadas-de-teste-sem-proporcao-prescrita.md): segunda ADR, com as camadas de teste definidas por restrição, o gate de dados à parte e nenhuma proporção prescrita entre as camadas.
+- [`decisions/0003-admitir-padrao-de-arquitetura-so-com-fato-do-contexto.md`](./decisions/0003-admitir-padrao-de-arquitetura-so-com-fato-do-contexto.md): terceira ADR, com a regra de que um padrão de arquitetura só entra se um fato do contexto de negócio o exige, e o mapa de forças e padrões que saiu do contexto.
 - [`glossario.md`](./glossario.md): forma adotada para cada termo dos documentos, com as siglas de mercado, de engenharia e de documentação e as notações do projeto (K, US, P, CAP, B, A, N), a definição curta e as formas que ficam de fora.
 
 ## Fluxo de branches
