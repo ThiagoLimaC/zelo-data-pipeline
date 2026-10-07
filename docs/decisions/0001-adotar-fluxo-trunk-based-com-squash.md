@@ -33,11 +33,11 @@ Opção escolhida: "Opção 3, trunk-based", porque elimina o segundo histórico
 As regras operacionais estão em [`engineering-guidelines.md`, seção 6](../design/engineering-guidelines.md#6-gitflow). Em resumo:
 
 1. Não existe branch de integração de longa duração. Ambiente é configuração de deploy.
-2. `main` é a branch estável e protegida. Toda mudança nasce de uma branch curta criada de `main`.
+2. `main` é a branch estável e protegida. Toda mudança nasce de uma branch curta criada de `main`, exceto numa pilha, em que nasce da branch da issue bloqueadora.
 3. Cada branch corresponde a uma issue pequena e focada. Issue grande é quebrada antes de abrir a branch.
 4. O PR vai direto para `main` com squash merge: um commit por issue, com a mensagem igual ao título do PR em padrão semântico. O repositório usa o título do PR como mensagem padrão do squash, já que o padrão do GitHub para um PR de um só commit seria a mensagem desse commit.
-5. `main` tem proteção de branch: PR obrigatório, checks de CI obrigatórios, sem push direto e sem force push.
-6. Reverter uma issue é um `git revert` do commit de squash correspondente.
+5. `main` tem proteção de branch: PR obrigatório, checks de CI obrigatórios com a branch atualizada com `main` antes do merge, sem push direto, sem force push e sem bypass para o administrador. É isso que mantém `main` estável: o merge só acontece com a CI verde sobre o código que de fato vai para `main`.
+6. Reverter uma issue é um `git revert` do commit de squash correspondente, entregue por PR com o tipo `revert` (`revert: <título original>`), com CI e squash e sem push direto. O revert tem issue própria. Com `main` quebrada, o PR pode abrir antes da issue, que é aberta logo depois e referenciada (engineering guidelines, seção 6.1).
 7. Uma tag de versão (`vX.Y`) marca em `main` o fim de um bloco de issues relacionadas, no lugar de uma branch de release.
 8. Hotfix segue o mesmo mecanismo: branch curta a partir de `main`, PR e squash.
 
@@ -56,8 +56,8 @@ As regras operacionais estão em [`engineering-guidelines.md`, seção 6](../des
 - Deixa de existir a branch intermediária que servia de rede de segurança. Um defeito que passe pelos gates chega a `main`, e a correção é reverter o commit.
 - O commit por issue só é fácil de reverter se a issue for pequena, o que passa a ser pré-condição.
 - Os commits intermediários da branch ficam no PR, não em `main`. O histórico fino depende de o PR permanecer acessível.
-- Um PR empilhado sobre outro precisa de `git rebase --onto` depois do squash da base (exemplo na seção 6 das engineering guidelines).
+- Um PR empilhado sobre outro precisa de `git rebase --onto` depois do squash da base (exemplo na seção 6 das engineering guidelines). Nele, `Closes #N` só vale depois do retarget da base para `main`.
 
 ## Mais informações
 
-Migração do estado atual: a branch `dev` existente é apagada depois que o PR da issue #4 for mergeado em `main`. Os commits de squash que já estão em `main`, vindos do fluxo anterior, permanecem como estão, sem tag de arquivamento.
+A branch `dev` do fluxo anterior foi apagada, e no repositório só existe `main`, além das branches de issue. Os commits de squash que já estão em `main`, vindos do fluxo anterior, permanecem como estão, sem tag de arquivamento.
