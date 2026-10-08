@@ -28,17 +28,17 @@ Nenhuma fonte lida traz uma proporção recomendada para pipelines de dados. O G
 
 ## Decisão
 
-Opção escolhida: "combinar as opções 1 e 3, sem proporção prescrita", porque mantém a separação entre CI e execução, executa cada regra onde a lógica real roda e não cria meta de proporção.
+Opção escolhida: "combinar as opções 1 e 3, sem proporção prescrita", porque mantém a separação entre CI e execução, executa cada regra onde a lógica real roda e não cria meta de proporção. Da opção 1 vem a separação entre CI e execução. Da opção 3 vem executar cada regra onde a lógica roda, com o SQL verificado na integração. A forma de troféu não é herdada.
 
 As regras operacionais estão em [`engineering-guidelines.md`, seção 4.1](../design/engineering-guidelines.md#41-camadas-definidas-por-restrição). Em resumo:
 
 1. As camadas de código são definidas pelo que o teste pode tocar: estática, unitário, integração e ponta a ponta.
 2. Cada regra de negócio é testada na camada mais barata que ainda executa a lógica real. Quando a lógica só roda no motor de dados, como SQL, a verificação sobe para a integração.
 3. A idempotência é teste de integração: executa-se duas vezes sobre o mesmo estado e compara-se o resultado.
-4. Os testes de dados (contrato, qualidade, publicação incremental e fechamento mensal) ficam fora das camadas e da conta de proporção. Rodam na execução, a cada lote.
-5. Cada regra de contrato e de qualidade tem fixtures de falha e de sucesso, que rodam na CI como teste de código.
+4. Os testes de dados (contrato, qualidade, publicação incremental e fechamento mensal) ficam fora das camadas. Rodam na execução, a cada lote. "Gate" tem um só sentido, o das engineering guidelines (seção 5.2): mecanismo que bloqueia ou avisa. O gate de merge roda na CI, e o gate de dados roda na execução.
+5. Cada regra de contrato e de qualidade tem fixtures de falha e de sucesso, que rodam na CI como teste de código. A lógica de decisão da publicação incremental e do fechamento mensal (o limite de rejeitados: publicar ou abortar) é lógica pura e tem as mesmas fixtures. O efeito dela sobre o motor de dados é verificado na integração.
 6. O reprocesso de mês fechado, com entrada congelada, é teste ponta a ponta.
-7. Não há proporção prescrita, nem como meta nem como gate. A pergunta de revisão é se a verificação está na camada mais baixa que a captura.
+7. Não há proporção prescrita, nem como meta nem como gate de merge. A pergunta de revisão é se a verificação está na camada mais baixa que a captura.
 8. O modelo é revisado ao fim da primeira milestone de implementação, com o registro de qual camada pegou cada defeito.
 
 ## Consequências
@@ -54,7 +54,7 @@ As regras operacionais estão em [`engineering-guidelines.md`, seção 4.1](../d
 
 - Sem número, "qual camada é a maior" não tem resposta objetiva, e a revisão depende de julgamento.
 - A integração é mais lenta que a unitária, e o dialeto do motor local pode divergir do destino. Esse risco é inferência do projeto, sem fonte direta.
-- Há mais teste a escrever: as fixtures de falha e de sucesso de cada regra de dados.
+- Há mais teste a escrever: as fixtures de falha e de sucesso de cada regra de dados e da lógica de decisão da publicação incremental e do fechamento mensal.
 - A cobertura de faixas de valor do dado, proposta por Konieczny, não foi adotada. O dado inesperado continua dependendo dos testes na execução.
 
 ## Mais informações
