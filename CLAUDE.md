@@ -24,5 +24,5 @@ Resumo para a inteligência artificial (IA) que trabalha neste repositório. Cad
 
 ## Git
 
-- Uma issue pequena, uma branch `<tipo>/<n>-<slug>` criada de `main`, um PR com squash. Commits e título do PR seguem o padrão semântico. [Seções 6.1 e 6.3](docs/design/engineering-guidelines.md#6-gitflow)
+- Uma issue pequena, uma branch `<tipo>/<n>-<slug>` criada de `main` (numa pilha, da branch da issue bloqueadora), um PR com squash. `Closes #N` só vale depois do retarget da base para `main`. Commits e título do PR seguem o padrão semântico. [Seções 6.1 e 6.3](docs/design/engineering-guidelines.md#6-gitflow)
 - Não existe `dev`. PR empilhado usa `git rebase --onto` depois do squash da base. [Seção 6.5](docs/design/engineering-guidelines.md#6-gitflow)
