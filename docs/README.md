@@ -26,6 +26,6 @@ Organização da pasta `docs/` e onde cada tipo de documento vive.
 
 ## Fluxo de branches
 
-Toda mudança nasce de uma branch curta de issue criada a partir de `main`, vai por Pull Request (PR) direto para `main` e entra por **squash merge**: um commit por PR, e o título do PR (em padrão semântico) é a mensagem de commit. Não existe branch `dev`. Uma **tag de versão** (`vX.Y`) marca em `main` o fim de um bloco de issues relacionadas, no lugar de uma branch `release/` dedicada.
+Toda mudança nasce de uma branch curta de issue criada a partir de `main` (numa pilha, da branch da issue bloqueadora), vai por Pull Request (PR) direto para `main` e entra por **squash merge**: um commit por PR, e o título do PR (em padrão semântico) é a mensagem de commit. Não existe branch `dev`. Uma **tag de versão** (`vX.Y`) marca em `main` o fim de um bloco de issues relacionadas, no lugar de uma branch `release/` dedicada.
 
 As regras completas (proteção de `main`, nome de branch, revert, PR empilhado) estão na [seção 6 das engineering guidelines](./design/engineering-guidelines.md#6-gitflow), e a decisão está na [ADR 0001](./decisions/0001-adotar-fluxo-trunk-based-com-squash.md).
