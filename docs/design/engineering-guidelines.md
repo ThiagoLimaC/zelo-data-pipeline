@@ -35,7 +35,7 @@ Nenhuma seção exige uma ferramenta de dados. Onde é preciso dizer o que uma e
 3. **Esquema e tipos explícitos nas fronteiras.** Toda entrada e saída de uma etapa declara colunas, tipos e chaves. Nada é inferido do dado.
 4. **Nome vem do glossário.** Um termo por conceito. Tabelas e campos em `snake_case`. Termo novo entra no glossário no mesmo PR em que aparece.
 5. **Campo publicado tem dono e definição.** Nenhuma coluna chega a uma camada publicada sem definição e origem registradas.
-6. **Dado pessoal é mascarado na borda de entrada** e não é propagado além do necessário. É a aplicação da Lei Geral de Proteção de Dados (LGPD) [11] e uma restrição inegociável do contexto de negócio.
+6. **Dado pessoal é mascarado na borda de entrada** e não é propagado além do necessário. É a aplicação da Lei Geral de Proteção de Dados (LGPD) [11] e uma restrição inegociável do contexto de negócio. A ordem é contrato, mascaramento e qualidade. O payload bruto existe só em memória até o mascaramento, e o identificador substituto é aleatório, com tabela de mapeamento ([security design doc, seção 4.1](./security-design.md#41-identificador-substituto-e-tabela-de-mapeamento)). O HMAC só existe na quarentena, como evidência de campo omitido ([seção 4.4](./security-design.md#44-quarentena)).
 7. **Legibilidade.** Cada etapa tem uma responsabilidade e cabe em uma leitura. Uma etapa lista as colunas que usa e não repassa colunas por omissão.
 
 ### 2.2 Princípios de ETL
@@ -46,12 +46,12 @@ Princípios para pipelines de extração, transformação e carga (ETL).
 9. **Formato e codificação verificados nas fronteiras**, para arquivo, texto, número e data. A lista de formatos aceitos é decisão de design.
 10. **Dependências isoladas e com versão fixada.** O mesmo código com as mesmas versões dá o mesmo resultado, o que sustenta a regra 1.
 11. **Medir antes de otimizar.** Uma otimização entra com a medição antes e depois, escolhida pelo impacto no conjunto e equilibrada com a legibilidade.
-12. **Erro de registro: contrato aborta, qualidade vai para quarentena.** 🧭 Violação de contrato (esquema, chave, tipo) aborta o lote, e o aborto lista todas as violações do lote, não só a primeira [16]. Violação de qualidade (valor fora de faixa, regra de negócio) envia o registro para a quarentena e o lote segue. A faixa de valor fica na verificação de qualidade e não em restrição do armazenamento, porque a restrição rejeitaria o lote inteiro e anularia a quarentena [16]. A quarentena guarda o registro já mascarado, a regra violada e a versão dessa regra, e entra no que se reproduz no mês fechado (seção 4.5). O mascaramento acontece antes da validação de qualidade, então a quarentena não tem dado pessoal em claro (regra 6 e [security design doc, seção 4.4](./security-design.md#44-quarentena)). O quanto de rejeição se tolera está na seção 2.3.
+12. **Erro de registro: contrato aborta, qualidade vai para quarentena.** 🧭 Violação de contrato de dados (esquema, tipo, chave ausente ou nula) aborta o lote, e o aborto lista todas as violações do lote, não só a primeira [16]. Violação de qualidade (valor fora de faixa, regra de negócio) envia o registro para a quarentena e o lote segue. A chave duplicada tem tratamento próprio: a duplicata exata é deduplicada e registrada em log, e a duplicata conflitante vai para a quarentena, sob o limite da seção 2.3. O critério de "igual" é decisão de design (seção 7). A faixa de valor fica na verificação de qualidade e não em restrição do armazenamento, porque a restrição rejeitaria o lote inteiro e anularia a quarentena [16]. A quarentena guarda o registro já mascarado, a regra violada e a versão dessa regra, e entra no que se reproduz no mês fechado (seção 4.5). A ordem é contrato, mascaramento e qualidade: o mascaramento acontece antes da validação de qualidade, então a quarentena não tem dado pessoal em claro (regra 6 e [security design doc, seção 4.4](./security-design.md#44-quarentena)). Um CPF malformado é detectado no mascaramento e conta como violação de qualidade, não de contrato: o registro vai para a quarentena com o campo omitido e sem substituto. O quanto de rejeição se tolera está na seção 2.3.
 13. **Retry só com idempotência comprovada.** Repetir uma operação só é permitido se ela for idempotente [10]. A repetição usa espera exponencial, jitter (variação aleatória do intervalo), teto de tentativas e uma única camada de retry, porque repetições em camadas multiplicam a carga [10]. Erro permanente não é repetido.
 14. **Recurso aberto é liberado sempre**: conexão, arquivo e cursor, inclusive quando há erro.
 15. **Limite e cache respeitam a fonte.** Chamadas a uma fonte externa respeitam o limite dela. Cache só vale para resultado que não muda entre chamadas na mesma execução.
 16. **Logging estruturado com campos mínimos**: instante, nome da etapa, id da execução e contagem de registros processados, com níveis (depuração, informação, aviso, erro) e a mesma convenção em todos os pipelines. A etapa escreve na saída padrão, e o destino do log é do ambiente [8][9].
-17. **Sem dado pessoal em log.** Registra-se identificador técnico, contagem ou hash com chave, nunca o valor de um campo pessoal. A regra vale também para mensagem de exceção e amostra de linha com erro. O teste de log da seção 5.2 verifica isso [8][11].
+17. **Sem dado pessoal em log.** Registra-se identificador substituto, contagem ou código de erro, nunca o valor de um campo pessoal. A regra vale também para mensagem de exceção, para amostra de linha com erro e para o HMAC da quarentena. O teste de log da seção 5.2 verifica isso [8][11].
 
 ### 2.3 Limite de rejeitados e fechamento mensal
 
@@ -63,7 +63,7 @@ Esta seção fixa a forma da decisão sobre quanto de rejeição o pipeline tole
 4. **Carga incremental e fechamento mensal têm efeitos diferentes.** Na carga incremental, exceder o limite no nível de erro não aborta: os registros bons são publicados, os rejeitados vão para a quarentena e o time é alertado. Violação de contrato continua abortando o lote (regra 12). No fechamento mensal, exceder o limite no nível de erro aborta e o mês não fecha. O padrão Audit-Write-Audit-Publish (auditoria antes e depois da gravação, e só então a publicação) admite publicar com anotação dos problemas em vez de falhar [16].
 5. **Dado provisório.** O dado publicado por carga incremental é provisório até o fechamento do mês, e a tabela diz isso, para o consumidor medir a confiança. O livro pede que a publicação sem bloqueio anote os problemas, pelo mesmo motivo [16].
 6. **Exceção no fechamento.** Um aborto pode ser alarme falso [16]. 🧭 O desenvolvedor pode registrar uma exceção justificada e fechar o mês. A IA não concede a exceção.
-7. **Correção de quarentena em mês fechado.** Liberar um registro da quarentena depois do fechamento é replay, e o livro avisa que ele causa reprocessamento em cascata [16]. 🧭 O projeto trata a correção como revisão nova do mês, com rastro, e não como sobrescrita. O limite de quantos meses para trás se aceita é decisão de design.
+7. **Correção de quarentena em mês fechado.** Liberar um registro da quarentena depois do fechamento é replay, e o livro avisa que ele causa reprocessamento em cascata [16]. 🧭 O projeto trata a correção como revisão nova do mês, com rastro, e não como sobrescrita. O registro com defeito de qualidade se reprocessa a partir do próprio registro mascarado na quarentena. O registro com campo omitido não tem mais o valor original, e a correção refaz a extração da fonte ([security design doc, seção 4.4](./security-design.md#44-quarentena)). O limite de quantos meses para trás se aceita é decisão de design.
 8. **Registro em log.** O número de rejeitados e o limite aplicado entram no log da execução (regra 16).
 
 ## 3. Code review
@@ -101,7 +101,7 @@ As camadas de teste de código são definidas pelo que o teste pode tocar, porqu
 
 Cada regra de negócio é testada na camada mais barata que ainda executa a lógica real, e a verificação não se repete em outra camada [6]. 🧭 Se a lógica é escrita numa linguagem que só roda no motor de dados, como SQL (linguagem de consulta estruturada), a camada unitária não a executa, e a verificação sobe para a integração. A idempotência é propriedade de duas execuções sobre o mesmo estado, então é teste de integração: executa-se duas vezes e compara-se o resultado.
 
-Os **testes de dados** ficam fora dessas camadas e da discussão de proporção. Eles rodam na execução, a cada lote, sobre o dado real (seção 4.4): contrato na entrada, qualidade com quarentena, publicação incremental e fechamento mensal (seção 2.3). Konieczny [20] defende que, em sistemas de dados, esses testes têm papel central, porque o dado muda e o teste de código só conhece o dado que o autor imaginou. 🧭 O projeto adota a ideia, e não o formato de cone do artigo, porque o cone reúne num só desenho dois momentos distintos, a CI e a execução. Uma regra de dados errada só apareceria em produção, então cada regra de contrato e de qualidade tem fixtures de falha e de sucesso, que rodam na CI como teste de código.
+Os **testes de dados** ficam fora dessas camadas e da discussão de proporção. Eles rodam na execução, a cada lote, sobre o dado real (seção 4.4): contrato na entrada, qualidade com quarentena, publicação incremental e fechamento mensal (seção 2.3). Konieczny [20] defende que, em sistemas de dados, esses testes têm papel central, porque o dado muda e o teste de código só conhece o dado que o autor imaginou. 🧭 O projeto adota a ideia, e não o formato de cone do artigo, porque o cone reúne num só desenho dois momentos distintos, a CI e a execução. Uma regra de dados errada só apareceria em produção, então cada regra de contrato e de qualidade tem fixtures de falha e de sucesso, que rodam na CI como teste de código. A lógica de decisão da publicação incremental e do fechamento mensal (o limite de rejeitados: publicar ou abortar) é lógica pura e tem as mesmas fixtures. Seu efeito sobre o motor de dados é verificado na integração, e o fechamento do mês reproduzido, na ponta a ponta (seção 4.5).
 
 **Sem proporção prescrita.** A proporção entre as camadas é consequência do desenho, não meta. O Google cita 70/20/10 como ponto de partida e ressalva que a mistura varia por equipe, mas mantém a forma de pirâmide [15]. Os modelos divergem sobre qual camada é a maior: a pirâmide põe a unitária, e modelos mais recentes, como o favo de mel e o troféu, põem a de integração [21][22][23]. Um percentual vira incentivo errado, o de escrever teste barato para fechar a conta. A pergunta de revisão é outra: a verificação está na camada mais baixa que a captura? A decisão e as alternativas estão na [ADR 0002](../decisions/0002-definir-camadas-de-teste-sem-proporcao-prescrita.md).
 
@@ -139,7 +139,7 @@ O essencial é que o código seja auto-testável, e o TDD é um dos caminhos par
 | Falha significa | promessa quebrada | dado ruim | bug |
 | Efeito | bloqueia | nível erro bloqueia o fechamento mensal, nível aviso alerta (seção 2.3) | bloqueia o merge |
 
-🧭 Um contrato de estrutura não garante unicidade em todo motor, então a unicidade é verificada por teste de dados. O formato do contrato (padrão e ferramenta) é decisão de ADR.
+🧭 Um contrato de estrutura não garante unicidade em todo motor, então a unicidade é verificada por teste de dados, e a duplicata segue a regra 12. O formato do contrato (padrão e ferramenta) é decisão de ADR.
 
 ### 4.5 Fixtures e reprodutibilidade de mês fechado
 
@@ -169,7 +169,7 @@ Um gate bloqueia ou avisa.
 | --- | --- |
 | varredura de segredo [8] | estilo e formatação |
 | testes de código | dependências (vulnerabilidade e versão) 🧭 |
-| testes das regras de contrato e de qualidade, sobre fixtures | |
+| testes das regras de contrato e de qualidade e da lógica de decisão da publicação incremental e do fechamento mensal, sobre fixtures | |
 | teste de log sem dado pessoal (regra 17) | |
 | formato dos commits e do título do PR (seção 6.3) | |
 
@@ -196,10 +196,10 @@ A implementação é objeto da segunda milestone. A proteção de `main` (seçã
 O projeto usa um tronco único (trunk-based, como no GitHub Flow). A decisão e as alternativas estão na [ADR 0001](../decisions/0001-adotar-fluxo-trunk-based-com-squash.md).
 
 1. Não existe branch de integração de longa duração. Ambiente (desenvolvimento, homologação, produção) é configuração de deploy.
-2. `main` é a branch estável e protegida. Toda mudança nasce de uma branch curta criada de `main`.
+2. `main` é a branch estável e protegida. Toda mudança nasce de uma branch curta criada de `main`, exceto numa pilha, em que nasce da branch da issue bloqueadora (seção 6.5).
 3. Cada branch corresponde a uma issue pequena e focada.
-4. O PR vai direto para `main` com squash merge, e `Closes #N` fecha a issue no merge.
-5. Reverter uma issue é um `git revert` do commit de squash correspondente.
+4. O PR vai direto para `main` com squash merge, e `Closes #N` fecha a issue no merge, porque o alvo é a branch padrão. Num PR empilhado, `Closes #N` só vale depois do retarget da base para `main` (seção 6.5).
+5. Reverter uma issue é um `git revert` do commit de squash correspondente, entregue por PR como qualquer outra mudança. O tipo é `revert`, e o título é `revert: <título original>`. O PR, a CI e o squash continuam obrigatórios, sem push direto em `main`. O revert tem issue própria. Com `main` quebrada, a urgência permite abrir o PR de revert antes da issue: a issue é aberta logo depois e referenciada no PR.
 6. Uma tag de versão marca em `main` o fim de um bloco de issues relacionadas.
 7. Hotfix segue o mesmo caminho: branch curta de `main`, PR e squash, sem caso especial.
 
@@ -210,18 +210,19 @@ A issue pequena é pré-condição do modelo: sem ela, o commit único por issue
 ### 6.3 Nome de branch e commits
 
 - Nome de branch: `<tipo>/<n>-<slug>`, com `tipo` igual ao do padrão semântico, `n` o número da issue e `slug` em minúsculas, sem acento, com hífen e poucas palavras. Acentos e caracteres especiais já causaram falso alarme em hooks de git. A branch vive por dias e é apagada depois do merge.
-- Commits e título do PR seguem o padrão semântico (Conventional Commits [3]), com os tipos `docs`, `feat`, `fix`, `refactor`, `test`, `chore` e `ci`. A CI confere o formato de todos os commits do PR.
+- Commits e título do PR seguem o padrão semântico (Conventional Commits [3]), com os tipos `docs`, `feat`, `fix`, `refactor`, `test`, `chore`, `ci` e `revert`. A CI confere o formato de todos os commits do PR. O `git revert` e o botão Revert do GitHub geram o título `Revert "..."`, que não segue o padrão semântico e não passa nesse gate. O título do PR e a mensagem do commit são reescritos para `revert: <título original>`.
 - O padrão de nome de branch é convenção do projeto 🧭.
 
 ### 6.4 Merge e proteção de `main`
 
-- Como o único alvo de PR é `main`, o método de merge é um só: squash. O repositório é configurado para habilitar só esse método e para usar o título do PR como mensagem padrão do squash, porque com um único commit o GitHub usaria a mensagem desse commit [4].
-- Proteção de `main`: PR obrigatório, checks de CI obrigatórios bloqueando o merge, sem push direto, sem force push e sem exceção para o administrador. Recomenda-se exigir conversas resolvidas.
+- Como o único alvo de PR no momento do merge é `main` (o PR empilhado muda a base para `main` antes, seção 6.5), o método de merge é um só: squash. O repositório é configurado para habilitar só esse método e para usar o título do PR como mensagem padrão do squash, porque com um único commit o GitHub usaria a mensagem desse commit [4].
+- Proteção de `main`: PR obrigatório, checks de CI obrigatórios bloqueando o merge, branch atualizada com `main` antes do merge (a opção "strict" dos checks obrigatórios do GitHub), sem push direto, sem force push e sem bypass para o administrador (a opção que aplica as regras também a administradores fica ligada). Recomenda-se exigir conversas resolvidas.
+- É isso que mantém `main` estável: o merge só acontece com a CI verde sobre o código que de fato vai para `main`.
 - O título do PR é a mensagem do commit de squash.
 
 ### 6.5 PR empilhado
 
-Uma issue B bloqueada por uma issue A ainda não mergeada gera um PR empilhado. Depois do squash de A, o PR de B mostra também os commits de A, porque o squash cria em `main` um commit sem parentesco com eles [4]. O desenvolvedor corrige isso com `git rebase --onto` [13]. Exemplo com as issues #1 (`docs/1-a`) e #2 (`docs/2-b`), executado pelo desenvolvedor:
+Uma issue B bloqueada por uma issue A ainda não mergeada gera um PR empilhado. A branch de B nasce da branch de A, e não de `main` (seção 6.1). Enquanto a base do PR de B for a branch de A, o `Closes #N` de B não fecha a issue, porque o alvo não é a branch padrão. Depois do squash de A, o PR de B mostra também os commits de A, porque o squash cria em `main` um commit sem parentesco com eles [4]. O desenvolvedor corrige isso com `git rebase --onto` [13]. Exemplo com as issues #1 (`docs/1-a`) e #2 (`docs/2-b`), executado pelo desenvolvedor:
 
 1. Cria `docs/1-a` a partir de `main`, commita, dá push e abre o PR de A contra `main`.
 2. Cria `docs/2-b` a partir de `docs/1-a` (`git switch -c docs/2-b docs/1-a`), commita, dá push e abre o PR de B com base em `docs/1-a`. O PR mostra só os commits de B.
@@ -229,7 +230,7 @@ Uma issue B bloqueada por uma issue A ainda não mergeada gera um PR empilhado. 
 4. Antes de apagar a branch de A, muda a base do PR de B para `main` no GitHub. O PR de B agora mostra também os commits de A.
 5. Transplanta os commits de B: `git fetch origin`, depois `git switch docs/2-b` e `git rebase --onto origin/main docs/1-a docs/2-b`. O comando reaplica sobre `origin/main` só os commits que estão em `docs/2-b` e não em `docs/1-a`.
 6. Atualiza a branch: `git push --force-with-lease origin docs/2-b`. O PR de B volta a mostrar só os commits de B.
-7. A CI roda, o PR de B é revisado e mergeado por squash. Só então as branches de A e de B são apagadas.
+7. A CI roda, o PR de B é revisado e mergeado por squash, e o `Closes #N` fecha a issue de B, porque a base agora é `main`. Só então as branches de A e de B são apagadas.
 
 Regras do exemplo: usa-se `--force-with-lease`, nunca `--force`, e só em branch de issue (`main` não aceita force push). Uma pilha de três ou mais repete os passos 3 a 6 de baixo para cima. O passo 4 é explícito porque a documentação do GitHub é ambígua sobre o retarget automático (seção 7).
 
@@ -239,7 +240,9 @@ O rebase com `--onto` foi conferido em um repositório local descartável: a bra
 
 - **Ferramentas** (orquestração, processamento, formato do contrato, teste de qualidade): decididas por ADR, a partir da issue #6.
 - **Imposição determinística** das regras da seção 5.4: segunda milestone.
-- **Retarget automático do PR empilhado:** o changelog do GitHub diz que o PR dependente muda de base ao apagar a branch da base. A documentação de exclusão de branch diz que não se apaga uma branch com PR aberto apontando para ela. As duas afirmações não se reconciliam, e o teste fica para a primeira pilha real.
+- **Retarget automático do PR empilhado:** o changelog do GitHub diz que o PR dependente muda de base ao apagar a branch da base. A documentação de exclusão de branch diz que não se apaga uma branch com PR aberto apontando para ela. As duas afirmações não se reconciliam, e o teste fica para a primeira pilha real. O mesmo teste verifica se a proteção de `main` e a CI incidem também sobre um PR cuja base é outra branch 🧭.
+- **Critério de "igual" na duplicata exata** (regra 12): depende da lista de colunas do contrato de dados, que ainda não existe. Fica para o primeiro contrato.
+- **Botão Revert do GitHub:** o nome da branch e o título do PR que ele gera não foram testados, nem o nome da branch de um revert aberto antes da issue, quando ainda não há número. O título `Revert "..."` é reescrito para `revert: <título original>` (seção 6.3).
 - **`gh stack`** (PRs empilhados nativos do GitHub, em preview público desde 30/07/2026): não adotado, com comportamento sob squash não documentado; validar antes de considerar.
 - **Gate de dependências:** sem fonte lida, mantido como aviso.
 - **Guia da Autoridade Nacional de Proteção de Dados (ANPD) para agentes de pequeno porte:** não lido, não citado como base normativa de logs.
