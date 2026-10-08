@@ -39,12 +39,11 @@ A base legal é a Lei Geral de Proteção de Dados (LGPD, Lei nº 13.709/2018) [
 ## 2. Princípios
 
 1. **Minimização.** Durante a vida do contrato, guarda-se o mínimo de dado pessoal necessário. Encerrada essa vida, retém-se só o que uma obrigação legal ou regulatória exige. A premissa vem da seção 12 do contexto de negócio e do princípio da necessidade (LGPD, art. 6, III) [1].
-2. **Mascarar na borda de entrada**, antes da validação de qualidade, inclusive para o que vai à quarentena (regra 6 das [engineering guidelines](./engineering-guidelines.md)).
+2. **Mascarar na borda de entrada**, depois da validação de contrato e antes da validação de qualidade, inclusive para o que vai à quarentena (regra 6 das [engineering guidelines](./engineering-guidelines.md)). O payload bruto existe só em memória até o mascaramento, em todas as fontes (seção 4.3, para o bureau).
 3. **Segregar o identificador direto.** O conjunto que se reproduz no mês fechado guarda só o identificador substituto. Os identificadores diretos ficam numa tabela de mapeamento de acesso restrito.
 4. **Reprodutibilidade de mês fechado sem dado pessoal em claro.** O mês fechado reproduz com valores e identificador substituto, não com nome ou CPF.
 5. **Acesso mínimo por papel.** Dado pessoal em claro só por acesso excepcional, com trilha.
-6. Conselho Monetário Nacional, [Resolução CMN nº 4.966/2021](https://www.bcb.gov.br/estabilidadefinanceira/exibenormativo?tipo=Resolu%C3%A7%C3%A3o%20CMN&numero=4966): texto vigente oficial do portal do BCB, lido literalmente em 02/10/2026 (versão 5, de 29/8/2025). Cobre o alcance (art. 1) e a guarda de critérios e de dados históricos de risco (art. 68).
-7. **Retenção por classe de dado**, cada uma com a norma que a sustenta. Nenhum prazo é adotado sem fonte ou sem marca 🧭.
+6. **Retenção por classe de dado**, cada uma com a norma que a sustenta. Nenhum prazo é adotado sem fonte ou sem marca 🧭.
 
 ## 3. Classificação de dados
 
@@ -97,14 +96,14 @@ No bureau, a Lei nº 12.414/2011 proíbe anotar informação excessiva e informa
 
 ### 4.1 Identificador substituto e tabela de mapeamento
 
-O identificador substituto é um valor aleatório que representa o titular no conjunto reproduzido. Ele não tem relação matemática com o dado original. A tabela de mapeamento liga cada identificador substituto aos identificadores diretos do titular (nome, CPF, contato) e fica em armazenamento de acesso restrito, fora do conjunto reproduzido.
+O identificador substituto é um valor aleatório que representa o titular no conjunto reproduzido. Ele não tem relação matemática com o dado original. A tabela de mapeamento liga cada identificador substituto aos identificadores diretos do titular, que são o nome e o CPF, e fica em armazenamento de acesso restrito, fora do conjunto reproduzido. O contato (e-mail, telefone e endereço) não entra na tabela nem no pipeline: é descartado na borda de entrada e continua só nos sistemas de origem 🧭.
 
 O substituto é gerado na borda de entrada e é o mesmo para o mesmo titular em todas as fontes. A tabela resolve o CPF para o substituto, e é assim que as fontes se juntam sem carregar o CPF.
 
 Eliminar um titular significa eliminar a linha da tabela de mapeamento. Sem ela, o substituto não tem caminho de volta. Esse é o motivo de a política adotar o identificador aleatório com tabela e não um hash:
 
 - **Hash simples do CPF** não protege. O CPF tem cerca de 10⁹ valores válidos (9 dígitos livres e 2 verificadores, cálculo do projeto 🧭). A Agência da União Europeia para a Cibersegurança (ENISA) mostra que o hash de um espaço de entrada pequeno cede a força bruta [14] 🔗.
-- **Hash com chave (HMAC)** resiste à força bruta, mas quem tem a chave e um CPF recalcula o substituto. Como as fontes de origem continuam com o CPF durante a retenção, o substituto continuaria sendo dado pessoal mesmo depois da exclusão 🧭.
+- **Hash com chave (HMAC)** resiste à força bruta, mas quem tem a chave e um CPF recalcula o substituto. Como as fontes de origem continuam com o CPF durante a retenção, o substituto continuaria sendo dado pessoal mesmo depois da exclusão 🧭. O HMAC só aparece na quarentena, como evidência de campo omitido, e nunca como identificador (seção 4.4).
 
 Duas ressalvas valem para o desenho:
 
@@ -118,7 +117,7 @@ A ANPD, em proposta de guia ainda em consulta, trata a criptografia como pseudon
 | Família de campo | Técnica no conjunto reproduzido | Observação |
 | --- | --- | --- |
 | Identificação | substituída pelo identificador substituto. Data de nascimento em faixa etária | o identificador direto só existe na tabela de mapeamento |
-| Contato e endereço | fora do conjunto reproduzido. Região em vez de endereço, quando a análise precisar | o contato do devedor continua nos sistemas de cobrança, fora do pipeline |
+| Contato e endereço | descartado na borda de entrada, fora do conjunto reproduzido. A região é derivada do endereço ou do CEP antes do descarte, quando a análise precisar | o contato do devedor continua nos sistemas de origem, como o de cobrança, fora do pipeline e da tabela de mapeamento |
 | Renda e vínculo | renda em faixa. Ocupação e empregador fora, salvo necessidade registrada | generaliza o quase-identificador |
 | Contrato, parcela e pagamento | valores e datas ficam, ligados só ao identificador substituto | sozinhos não identificam o titular, mas contam como quase-identificador em carteira pequena |
 | Consulta e score de bureau | só os campos necessários à decisão e ao custo por contrato aprovado (K4) | ver seção 4.3 |
@@ -133,16 +132,22 @@ O mascaramento parcial (por exemplo, exibir só os últimos dígitos do CPF) val
 O bureau é a fonte em que a minimização pesa mais (contexto de negócio, seção 7.2, e restrição 2). A política tem três regras:
 
 1. Guardam-se só os campos necessários à decisão de crédito e ao indicador K4 (custo de bureau por contrato aprovado). A lista exata é definida no contrato de dados da fonte 4 🧭.
-2. O payload bruto da consulta não é persistido além do necessário para validar o contrato e, se houver violação de qualidade, para a quarentena (seção 4.4).
+2. O payload bruto da consulta existe só em memória, o tempo de validar o contrato e mascarar. Nada dele é gravado antes do mascaramento, e a quarentena recebe o registro já mascarado (seção 4.4).
 3. O prazo de guarda do banco de dados do bureau (Código de Defesa do Consumidor, CDC, art. 43, §1; Lei nº 12.414/2011, art. 14) é obrigação do gestor desse banco, e não prazo de guarda interno da Zelo [3][8] 🔗.
 
 ### 4.4 Quarentena
 
-A quarentena guarda o registro já mascarado. O mascaramento acontece antes da validação de qualidade, então a quarentena nunca tem dado pessoal em claro. Isso torna coerentes a regra 6 e a regra 12 das guidelines 🧭.
+A quarentena guarda o registro já mascarado, a regra violada e a versão da regra. A ordem das etapas é contrato, mascaramento e qualidade. A violação de contrato aborta o lote. A violação de qualidade manda o registro para a quarentena, e o lote segue. Como o mascaramento vem antes da validação de qualidade, a quarentena nunca tem dado pessoal em claro. Isso torna coerentes a regra 6 e a regra 12 das guidelines 🧭.
 
-Quando o campo de identificação é o próprio defeito (por exemplo, um CPF malformado), não dá para gerar um substituto confiável. Nesse caso o campo fica redigido: guarda-se o hash com chave do valor e o motivo da rejeição, e o resto do registro vai mascarado. O hash serve só como evidência do defeito. Ele nunca é usado como identificador substituto nem para junção, e tem retenção curta, até o reprocessamento ou o descarte. Como o valor é malformado, a tabela de mapeamento não tem linha para ele, e o alcance da exclusão por titular sobre esse caso é ponto em aberto (seção 9).
+**Campo omitido.** Quando o defeito está no próprio campo de identificação, o valor é retirado do registro, e no lugar fica só o motivo da rejeição. O exemplo é o CPF malformado. O formato do CPF é validado no mascaramento, que é a única etapa a lê-lo em claro, e um valor malformado não gera um substituto confiável. O registro vai então para a quarentena com o CPF omitido e sem substituto, e o resto do registro segue mascarado como nos demais casos 🧭.
 
-A quarentena continua entrando no que se reproduz no mês fechado (seção 4.5 das guidelines). A eliminação por titular a alcança pela mesma tabela de mapeamento. A ordem das etapas, com o mascaramento antes da validação, é requisito para o design de alto nível (HLD).
+**Evidência do defeito.** No lugar do valor omitido guarda-se também o HMAC dele, só como evidência de que o campo existia com defeito. O HMAC permite reconhecer que dois registros trouxeram o mesmo valor ruim sem guardar o valor. Ele nunca é identificador substituto, nunca serve de junção e nunca vai para log. É eliminado no fechamento do mês ou no reprocessamento, o que vier primeiro, e fica fora da soma de verificação do mês fechado (seção 4.5 das guidelines). O mês fechado guarda só o campo omitido e o motivo. O teto em dias do HMAC é parâmetro de implementação (seção 9, ponto 17) 🧭.
+
+**Reprocessamento.** Depende do tipo de defeito. O registro com defeito de qualidade reprocessa a partir do próprio registro mascarado na quarentena. O registro com campo omitido não se reconstrói, porque o valor original não existe mais no pipeline: refaz-se a extração da fonte. No bureau, a consulta é paga de novo (K4) 🧭.
+
+**Exclusão por titular.** Como o valor é malformado, a tabela de mapeamento não tem linha para ele, e o alcance da exclusão por titular sobre esse caso é ponto em aberto (seção 9, ponto 19).
+
+A quarentena continua entrando no que se reproduz no mês fechado (seção 4.5 das guidelines). A eliminação por titular a alcança pela mesma tabela de mapeamento. A ordem das etapas é requisito para o design de alto nível (HLD).
 
 ### 4.5 Anonimização como resultado
 
@@ -164,10 +169,10 @@ O contexto de negócio chega à mesma conclusão sobre a ausência de prazo úni
 | Classe de dado | Prazo mínimo | Norma | O que cobre | Situação |
 | --- | --- | --- | --- | --- |
 | Conhecimento do cliente (KYC) | 10 anos, do primeiro dia do ano seguinte ao término do relacionamento | Circular BCB nº 3.978/2020, art. 67, I [4] | informações coletadas para conhecer o cliente (arts. 13, 16 e 18) | 🔗 texto consolidado lido |
-| Registros de operação, pagamento e recebimento | 10 anos, do primeiro dia do ano seguinte ao da operação | Circular BCB nº 3.978/2020, art. 67, III, e art. 28 [4] | o registro mínimo de cada operação: tipo, valor, data, nome e CPF ou CNPJ de titular e beneficiário, e canal. Cobre o registro, não o contrato inteiro | 🔗 texto consolidado lido. O valor de corte dos registros de pagamento e transferência não foi conferido |
+| Registros de operação, pagamento e recebimento | 10 anos, do primeiro dia do ano seguinte ao da operação | Circular BCB nº 3.978/2020, art. 67, III, e arts. 28, 30 e 33 [4] | o registro mínimo de cada operação (art. 28, parágrafo 1): tipo, valor, data, nome e CPF ou CNPJ de titular e beneficiário, e canal. Nos pagamentos, recebimentos e transferências (art. 30, parágrafo 3): nome e CPF ou CNPJ do remetente e do recebedor, códigos das instituições no sistema de liquidação e números das dependências e das contas. Em espécie acima de R$ 2.000 (art. 33): nome e CPF do portador dos recursos. Cobre o registro, não o contrato inteiro | 🔗 texto consolidado lido. Não há valor de corte para registrar (ponto 4 da seção 9): o valor de R$ 2.000 do art. 33 só acrescenta o portador dos recursos. Campos classificados na nota abaixo da tabela |
 | Documentos contábeis e fiscais | sem número fixo: até a prescrição dos créditos tributários. Cada prazo do CTN é de 5 anos | CTN, arts. 173, 174 e 195, parágrafo único [22] | os livros obrigatórios de escrituração comercial e fiscal e os comprovantes dos lançamentos | 🔗 texto oficial lido. Os 5 anos de cada prazo são referência, e não teto: o prazo de guarda pode passar de 5 anos, porque a decadência e a prescrição se encadeiam e a prescrição pode ser interrompida (art. 174, na redação vigente) 🧭. O prazo a adotar pela Zelo fica a validar com Compliance e a Contabilidade (seção 9) |
 | Trilha, critérios e histórico de risco de crédito e provisão | mínimo de 5 anos no inciso I, ou mais por determinação legal ou regulamentar. O inciso III exige os dados históricos dos últimos 5 anos, no mínimo. O inciso II não traz número de anos | Res. CMN 4.966, art. 68, I a III [6] | critérios de modelo de negócio, classificação e registro contábil, e dados históricos de risco, provisão e recuperação. Sustenta a reprodutibilidade de mês fechado ([US3](../intention/user-stories.md)) | 🔗 texto oficial do BCB lido. A SCD não é citada pelo nome e não está entre as excluídas (art. 1, §1, I). A aplicação a ela é leitura do texto 🧭 |
-| Autorização de consulta ao Sistema de Informações de Crédito (SCR) | 5 anos, da última consulta | Res. CMN 5.037/2022, art. 12, §3 e §4 [9] | a autorização do cliente para a consulta e o documento de manifestação de interesse. Outras guardas de 5 anos do mesmo normativo (procuração, art. 11, §5; comunicação prévia, art. 13, §3, que conta da emissão) não foram avaliadas quanto ao encaixe no pipeline | 🔗 texto oficial do BCB lido. A SCD está no alcance, de forma expressa (art. 4, XX). Corrige o art. 9, citado antes por engano |
+| Autorização de consulta ao Sistema de Informações de Crédito (SCR) | 5 anos, da última consulta | Res. CMN 5.037/2022, art. 12, §3 e §4 [9] | a autorização do cliente para a consulta e o documento de manifestação de interesse. Outras guardas de 5 anos do mesmo normativo (procuração, art. 11, §5; comunicação prévia, art. 13, §3, que conta da emissão) não foram avaliadas quanto ao encaixe no pipeline | 🔗 texto oficial do BCB lido. A SCD está no alcance, de forma expressa (art. 4, XX) |
 | Contrato de crédito e seus atributos | prazo provisório de 10 anos 🧭 | Código Civil, arts. 205 e 206, §5, I [7]. Base: LGPD, art. 7, VI [1] | dados do contrato necessários à defesa em prazo prescricional | ponto em aberto (seção 9). Nenhuma norma do Banco Central do Brasil (BCB) ou do CMN que fixe a guarda do contrato em si foi encontrada |
 | Registro de incidente e trilha de acesso | mínimo de 5 anos | Res. CD/ANPD nº 15/2024, art. 10 [10], para o registro de incidente. Para a trilha de acesso, posição do projeto 🧭, alinhada a esse piso e ao art. 23, VIII, da Res. CMN 4.893 [21] | o registro do incidente de segurança, inclusive do não comunicado, e a trilha de quem acessou dado pessoal. O art. 10 ressalva as obrigações adicionais que exijam prazo maior | art. 10 conferido em dois espelhos secundários que coincidem. O texto do DOU não abriu para leitura (seção 9) |
 | Log operacional | não fixado | | | ponto em aberto (seção 8.3) |
@@ -175,6 +180,7 @@ O contexto de negócio chega à mesma conclusão sobre a ausência de prazo úni
 Notas sobre a tabela:
 
 - O prazo de 10 anos do art. 67 vale para os registros e as informações listados. Ele não faz do contrato inteiro um documento de 10 anos.
+- Os campos do registro de operação (arts. 28, 30, parágrafo 3, e 33) são identificador direto, nas categorias da seção 3.1: pessoal para nome, CPF e CNPJ, e financeiro para instituição, dependência e conta, que ligam o titular a uma conta. Ficam só na origem. O pipeline v1 não os ingere nem replica o registro de 10 anos, e a guarda cabe a quem o mantém na origem 🧭.
 - Os incisos II (informações sobre funcionários, parceiros e prestadores terceirizados) e IV (dossiê de análise de operação suspeita) do art. 67 não alcançam dado de cliente tratado pelo pipeline v1 🧭 e ficam fora desta tabela [4].
 - O contrato tem dois prazos de prescrição civil possíveis. A cobrança de dívida líquida constante de instrumento prescreve em 5 anos (art. 206, §5, I), e o prazo geral é de 10 anos (art. 205) [7]. O prazo provisório de 10 anos é a posição conservadora do projeto 🧭: reter a menos para a defesa é irreversível, e reter a mais é corrigível quando a norma for confirmada.
 - O art. 43, §1, do Código de Defesa do Consumidor (5 anos para informação negativa) e o art. 14 da Lei nº 12.414/2011 (15 anos para informação de adimplemento) obrigam o gestor do banco de dados de crédito. Não são prazo de guarda interno da Zelo [3][8] 🔗.
@@ -189,8 +195,8 @@ O relacionamento termina quando o cliente não tem mais contrato ativo nem pend�
 ### 5.4 Ciclo de vida do dado
 
 1. **Vida do contrato.** Uso analítico pleno, com o mínimo necessário e o identificador substituto no conjunto reproduzido.
-2. **Contrato encerrado.** O uso analítico segue só com o identificador substituto. Os identificadores diretos ficam na tabela de mapeamento apenas se alguma obrigação da tabela 5.2 os exige, e entram em bloqueio: guarda sem uso.
-3. **Fim da última obrigação aplicável.** Os identificadores diretos e a linha da tabela de mapeamento são eliminados. Os valores dos meses fechados não são eliminados: ficam desvinculados do titular. Se o conjunto passar no teste de reidentificação (seção 4.5), ele é considerado anonimizado. Se não passar, o que reidentifica é generalizado, ou fica em bloqueio até o fim do prazo da Res. CMN 4.966 (seção 5.2).
+2. **Contrato encerrado.** O uso analítico segue só com o identificador substituto. Os identificadores diretos ficam na tabela de mapeamento apenas se alguma linha da tabela 5.2 os retém, por obrigação ou para a defesa de direitos, e entram em bloqueio: guarda sem uso.
+3. **Fim do último prazo aplicável.** Os identificadores diretos e a linha da tabela de mapeamento são eliminados. Os valores dos meses fechados não são eliminados: ficam desvinculados do titular. Se o conjunto passar no teste de reidentificação (seção 4.5), ele é considerado anonimizado. Se não passar, o que reidentifica é generalizado, ou fica em bloqueio até o fim do prazo da Res. CMN 4.966 (seção 5.2).
 
 ## 6. Direito de exclusão
 
@@ -207,11 +213,12 @@ O art. 16 autoriza conservar o dado após o fim do tratamento nas hipóteses dos
 
 1. **Receber o pedido** pelo canal do DPO e registrar a data. A confirmação e o acesso em formato simplificado são imediatos, e a declaração completa sai em até 15 dias (art. 19) [1] 🔗. O prazo de eliminação será fixado em regulamento da ANPD, ainda não publicado (seção 9).
 2. **Localizar o titular.** A tabela de mapeamento resolve o titular para o identificador substituto. Com ele, procura-se o dado nas fontes, no conjunto reproduzido, na quarentena e nas tabelas de apoio.
-3. **Classificar cada dado do titular** pela tabela de retenção (seção 5.2): retido por obrigação ou eliminável. O fluxo cobre o pipeline. A propagação para os sistemas de origem (core, cobrança e contabilidade) cabe aos responsáveis por esses sistemas e fica em aberto (seção 9).
+3. **Classificar cada dado do titular** pela tabela de retenção (seção 5.2): retido por obrigação, retido para a defesa de direitos ou eliminável. O fluxo cobre o pipeline. A propagação para os sistemas de origem (core, cobrança e contabilidade) cabe aos responsáveis por esses sistemas e fica em aberto (seção 9).
 4. **Caso retido por obrigação legal (art. 16, I).** Aplica-se o bloqueio ao que está retido: os identificadores diretos retidos ficam só na tabela de mapeamento, em bloqueio. A linha da tabela permanece até o fim da última obrigação aplicável. O identificador substituto do titular sai das análises novas (rentabilidade por cliente, safra e parceiro). Ele permanece só onde a obrigação exige: nos meses já fechados e na trilha da Res. CMN 4.966 🧭. O DPO responde ao titular indicando o que foi retido, a obrigação (a norma) e até quando. Quando o prazo termina, o ciclo da seção 5.4 elimina o dado.
-5. **Caso eliminável.** Eliminam-se os campos da tabela de mapeamento que nenhuma obrigação retém, por exemplo o contato. Se o titular não tem nenhum dado retido, elimina-se a linha inteira, e o identificador substituto fica sem caminho de volta. Se há dado retido, o substituto continua ligado à linha, em bloqueio, até o fim do prazo (passo 4). Os valores dos meses fechados não são eliminados, só desvinculados do titular.
-6. **Compartilhamento.** Informam-se de imediato os agentes com quem houve uso compartilhado (art. 18, §6) [1] 🔗: parceiros, assessoria de cobrança e fundo cessionário.
-7. **Registro.** Registra-se a execução na trilha de acesso, só com o identificador substituto, e comunica-se o titular.
+5. **Caso retido para a defesa de direitos (art. 7, VI).** O contrato de crédito e os atributos necessários à defesa em prazo prescricional ficam retidos pelo prazo provisório de 10 anos (seção 5.2) 🧭. Aplica-se o bloqueio: a guarda continua sem uso, e a linha da tabela de mapeamento permanece até o fim do prazo. O identificador substituto sai das análises novas, como no passo 4. A base não é o art. 16, I, e sim o art. 7, VI, com os arts. 6 e 15 (seção 6.1). O DPO informa o titular do fundamento, do que foi retido e até quando. O prazo e a aplicação a cada pedido ficam a validar com Compliance (seção 9).
+6. **Caso eliminável.** Eliminam-se da tabela de mapeamento os identificadores diretos (nome e CPF) que nenhuma obrigação nem a defesa retêm. Se o titular não tem nenhum dado retido, elimina-se a linha inteira, e o identificador substituto fica sem caminho de volta. Se há dado retido (passo 4 ou 5), o substituto continua ligado à linha, em bloqueio, até o fim do prazo. Os valores dos meses fechados não são eliminados, só desvinculados do titular.
+7. **Compartilhamento.** Informam-se de imediato os agentes com quem houve uso compartilhado (art. 18, §6) [1] 🔗: parceiros, assessoria de cobrança e fundo cessionário.
+8. **Registro.** Registra-se a execução na trilha de acesso, só com o identificador substituto, e comunica-se o titular.
 
 ### 6.3 Mês fechado
 
@@ -233,12 +240,12 @@ Os níveis são convenção interna do projeto 🧭.
 | --- | --- | --- |
 | N0 | agregado, sem dado pessoal | rentabilidade por safra, produto ou parceiro, em agregado |
 | N1 | pseudonimizado | dado por contrato, ligado ao identificador substituto, com quase-identificadores generalizados |
-| N2 | identificador direto em claro, restrito por finalidade | a tabela de mapeamento, só no fluxo de exclusão (seção 6.2) |
+| N2 | caso do N3 com finalidade fixa: exclusão | a tabela de mapeamento (nome e CPF), só para executar o fluxo de exclusão (seção 6.2). Herda os controles do N3 (seção 7.3) |
 | N3 | acesso excepcional | dado em claro, com justificativa, segundo aprovador, janela curta e trilha |
 
 ### 7.2 Matriz de papéis
 
-A matriz cobre os sete papéis da seção 6 do contexto de negócio. Nenhum papel tem N2 permanente.
+A matriz cobre os sete papéis da seção 6 do contexto de negócio e a identidade de serviço da ingestão, que não é papel humano. Nenhum papel humano tem N2 permanente.
 
 | Papel | Nível permanente | Acesso excepcional (N3) | Justificativa |
 | --- | --- | --- | --- |
@@ -247,20 +254,23 @@ A matriz cobre os sete papéis da seção 6 do contexto de negócio. Nenhum pape
 | Controladoria | N1 | não prevista para si. Aprova o N3 dos demais papéis | a conciliação e a reconstrução de mês fechado usam valores e identificador substituto (US2, US3) |
 | Parcerias | N0 | não | rentabilidade por parceiro e por mês (US5) |
 | Compliance e DPO | N0, mais catálogo, política e trilha de acesso | não | audita a trilha e não acessa o dado em claro, para preservar a independência do encarregado 🧭 |
-| Cobrança | N1 | não | custo de cobrança por real recuperado (US9). O contato do devedor fica nos sistemas de cobrança |
-| Time de dados | N1 | sim, para incidente e depuração, com aprovação da Controladoria | opera o pipeline e, em incidente, pode precisar do dado em claro |
+| Cobrança | N1 | não | custo de cobrança por real recuperado (US9). O contato do devedor não entra no pipeline e fica nos sistemas de cobrança |
+| Time de dados | N1 | sim, para incidente e depuração, com aprovação da Controladoria por pedido. O N2, para a exclusão, segue a mesma aprovação | opera o pipeline e, em incidente, pode precisar do dado em claro |
+| Identidade de serviço da ingestão | fora de N0 a N3 | não | só resolve o CPF para o identificador substituto e cria linha na tabela de mapeamento, na borda de entrada. Não lê em lote nem exporta. Cada uso entra na trilha (seção 7.4) 🧭 |
 
-O N2 existe só no fluxo de exclusão, executado pelo engenheiro de dados, com escopo apenas na tabela de mapeamento 🧭. A Controladoria aprova o N3, por ser independente da operação do pipeline 🧭. O DPO audita a trilha e não executa nem aprova acesso, para preservar a independência do encarregado 🧭. A validação final dessa divisão é de Compliance (seção 9).
+O N2 é o N3 com finalidade fixa, a exclusão. O engenheiro de dados o executa, com escopo apenas na tabela de mapeamento, e a Controladoria o aprova por pedido, como em qualquer N3 🧭. A Controladoria aprova por ser independente da operação do pipeline 🧭. O DPO audita a trilha e não executa nem aprova acesso, para preservar a independência do encarregado 🧭. A identidade de serviço da ingestão tem escopo próprio, só de resolver e criar, e a trilha registra cada uso 🧭. A validação final dessa divisão é de Compliance (seção 9).
 
 ### 7.3 Acesso excepcional
 
 O N3 exige:
 
 1. justificativa registrada antes do acesso;
-2. a aprovação da Controladoria, distinta de quem solicita;
-3. janela curta, de duração definida na implementação 🧭;
+2. a aprovação da Controladoria por pedido, distinta de quem solicita;
+3. janela curta, aberta por execução, de duração definida na implementação 🧭;
 4. trilha de quem acessou, quando, qual identificador substituto e para qual finalidade, sem o valor do dado;
 5. revisão periódica da trilha, porque o acesso excepcional vira regra se ninguém o revisa.
+
+O N2 cumpre os mesmos cinco itens. A finalidade (exclusão) e o escopo (tabela de mapeamento) já vêm fixados, e o registro do pedido do titular (seção 6.2, passo 1) serve de justificativa 🧭.
 
 ### 7.4 Trilha
 
@@ -284,7 +294,7 @@ A LGPD exige medidas de segurança aptas a proteger de acesso não autorizado (a
 ### 8.2 Logs
 
 1. O log registra só metadados: instante, nome da etapa, id da execução, contagem e código de erro (regra 16 das guidelines).
-2. O log nunca registra o valor de um campo pessoal, inclusive em mensagem de exceção e em amostra de linha com erro (regra 17). Usa-se o identificador substituto, a contagem ou o hash com chave [19] 🔗.
+2. O log nunca registra o valor de um campo pessoal, inclusive em mensagem de exceção e em amostra de linha com erro (regra 17) [19] 🔗. Usa-se o identificador substituto, a contagem ou o código de erro. O HMAC da quarentena (seção 4.4) também não vai para o log.
 3. Um filtro de saneamento na camada de log, que mascara padrões como o de CPF, é rede de segurança. Ele falha diante de um formato novo e não substitui a regra 1 🧭.
 4. O teste de log sem dado pessoal bloqueia o merge (seção 5.2 das guidelines).
 
@@ -298,23 +308,34 @@ A LGPD exige medidas de segurança aptas a proteger de acesso não autorizado (a
 
 ### 8.4 Incidente de segurança
 
-Um incidente de segurança com risco ou dano relevante ao titular deve ser comunicado à ANPD e ao titular. O prazo é de 3 dias úteis do conhecimento, e dado financeiro está entre os critérios de risco relevante (Res. CD/ANPD nº 15/2024, arts. 5, 6 e 9) [10]. O art. 6 ressalva a existência de prazo de comunicação previsto em legislação específica. A comunicação ao titular segue no mesmo prazo de 3 dias úteis (art. 9). O texto foi conferido em dois espelhos secundários que coincidem, e o texto do DOU não abriu para leitura [10]. Norma do BCB com prazo próprio para incidente de uma SCD não foi pesquisada (seção 9). Identificador substituto e dado ininteligível atenuam a gravidade (LGPD, art. 48, §3) [1] 🔗.
+Um incidente de segurança com risco ou dano relevante ao titular deve ser comunicado à ANPD e ao titular. O prazo é de 3 dias úteis do conhecimento, e dado financeiro está entre os critérios de risco relevante (Res. CD/ANPD nº 15/2024, arts. 5, 6 e 9) [10]. O art. 6 ressalva a existência de prazo de comunicação previsto em legislação específica. A comunicação ao titular segue no mesmo prazo de 3 dias úteis (art. 9). O texto foi conferido em dois espelhos secundários que coincidem, e o texto do DOU não abriu para leitura [10]. A Res. CMN 4.893 exige comunicação tempestiva ao BCB do incidente relevante que configure situação de crise (art. 20, III) e não fixa prazo numérico. A 5.274, que a altera, também não fixa. Sem prazo numérico nessas duas normas, o prazo de 3 dias úteis da ANPD é o único encontrado 🧭. A leitura do art. 20 foi feita em cópia não oficial do texto original, e a conferência no portal do BCB fica a confirmar (seção 9) [21]. Identificador substituto e dado ininteligível atenuam a gravidade (LGPD, art. 48, §3) [1] 🔗.
 
 ## 9. Pontos em aberto e sujeitos a revisão
 
-Cada ponto traz a sua situação. Em 02/10/2026 foram conferidos no texto oficial os pontos que dependiam só de fonte. Os que dependem de Compliance, de contrato, de outra issue ou de regulamento ainda inexistente seguem abertos. Nenhum foi resolvido por suposição.
+Os pontos estão em duas tabelas: os decididos pelo projeto, alguns ainda a validar, e os abertos. A numeração é única nas duas, para que as remissões de outras seções continuem valendo. Em 02/10/2026 foram conferidos no texto oficial os pontos que dependiam só de fonte. Os que dependem de Compliance, de contrato, de outra issue ou de regulamento ainda inexistente seguem abertos. Nenhum foi resolvido por suposição.
+
+### 9.1 Decididos e confirmados
+
+| # | Ponto | Decisão |
+| --- | --- | --- |
+| 1 | Prazo de guarda do contrato de crédito em si | prazo provisório de 10 anos (seção 5.2), posição conservadora 🧭 confirmada pelo desenvolvedor. Nenhuma norma do BCB ou do CMN que fixe a guarda do contrato foi encontrada. A validar com Compliance |
+| 3 | Divergência com o contexto de negócio | a seção 12 do contexto trata os 10 anos como prazo de KYC e de PLD-FT, e a seção 14 acrescenta o conhecimento de funcionários e parceiros. O art. 67 da Circular BCB nº 3.978/2020 cobre também os registros de operação (inciso III). O contexto marca o prazo de 5 anos do CTN como pesquisado (🔗). O texto oficial do CTN, lido em 02/10/2026, não fixa 5 anos para a guarda (art. 195, parágrafo único), e a frase do contexto estava imprecisa. A frase foi ajustada no contexto (seção 12 e nota de fontes), que também ganhou o alcance exato dos 10 anos, com remissão a este documento. A marca 🔗 do CTN no contexto foi mantida, porque agora há fonte oficial lida |
+| 4 | Valor de corte dos registros de pagamento e transferência | **confirmado em 02/10/2026.** Não há valor de corte: o art. 28 exige registrar todas as operações, e os arts. 29 e 30 não trazem valor mínimo. O valor de R$ 2.000 do art. 33 se refere a recursos em espécie e só acrescenta ao registro o nome e o CPF do portador dos recursos [4] 🔗 |
+| 9 | Execução da exclusão e aprovação do acesso excepcional | decidido 🧭 (seção 7.2): o engenheiro de dados executa o N2, que é o N3 com finalidade fixa, e a Controladoria aprova cada pedido de N2 e de N3. A validar com Compliance |
+| 20 | Uso analítico do dado pseudonimizado de titular com pedido parcialmente retido | decidido 🧭 (seção 6.2, passo 4): o substituto sai das análises novas e permanece só onde a obrigação exige. A validar com Compliance |
+| 21 | Contato do devedor | decidido 🧭 (seções 4.1 e 4.2): descartado na borda de entrada e mantido só nos sistemas de origem. A tabela de mapeamento guarda só nome e CPF |
+| 22 | Uso do HMAC | decidido 🧭 (seção 4.4): só como evidência de campo omitido na quarentena, eliminado no fechamento do mês ou no reprocessamento. Nunca é identificador, junção nem log. Segue descartado como identificador substituto (seção 4.1) |
+| 23 | Guarda do registro de operação de 10 anos | decidido 🧭 (seção 5.2): a guarda cabe à origem, e o pipeline v1 não replica o registro dos arts. 28, 30 e 33 da Circular. A validar com Compliance |
+
+### 9.2 Abertos
 
 | # | Ponto | Situação |
 | --- | --- | --- |
-| 1 | Prazo de guarda do contrato de crédito em si | nenhuma norma do BCB ou do CMN foi encontrada. O prazo provisório de 10 anos (seção 5.2) é posição conservadora 🧭, confirmada pelo desenvolvedor e a validar com Compliance |
 | 2 | Prazo efetivo de guarda dos documentos contábeis e fiscais | o texto oficial do CTN foi lido (seção 5.2): não fixa número de anos, e a guarda vai até a prescrição dos créditos tributários. O prazo a adotar depende de Compliance e da Contabilidade, e a tabela da seção 5.2 muda se a conclusão for outra |
-| 3 | Divergência com o contexto de negócio | a seção 12 do contexto trata os 10 anos como prazo de KYC e de PLD-FT, e a seção 14 acrescenta o conhecimento de funcionários e parceiros. O art. 67 da Circular BCB nº 3.978/2020 cobre também os registros de operação (inciso III). O contexto marca o prazo de 5 anos do CTN como pesquisado (🔗). O texto oficial do CTN, lido em 02/10/2026, não fixa 5 anos para a guarda (art. 195, parágrafo único), e a frase do contexto estava imprecisa. Ela foi ajustada neste PR no contexto (seção 12 e nota de fontes). A seção 12 do contexto também ganhou o alcance exato dos 10 anos, com remissão a este documento. A marca 🔗 do CTN no contexto foi mantida, porque agora há fonte oficial lida |
-| 4 | Valor de corte dos registros de pagamento e transferência | **confirmado em 02/10/2026.** Não há valor de corte: o art. 28 exige registrar todas as operações, e os arts. 29 e 30 não trazem valor mínimo. O valor de R$ 2.000 do art. 33 se refere a recursos em espécie e só acrescenta ao registro o nome e o CPF do portador dos recursos [4] 🔗 |
 | 5 | Aplicação da Circular BCB nº 3.978/2020 à SCD | o art. 1 foi relido no texto oficial: o alcance é "instituições autorizadas a funcionar pelo Banco Central do Brasil", e a SCD não aparece pelo nome em nenhum ponto da Circular. A leitura de que a SCD entra pela autorização é do projeto 🧭. Confirmar com Compliance |
-| 6 | Aplicação de normas do CMN e da ANPD à SCD | as Res. CMN 5.037, 4.966 e 4.893 (esta com a alteração da 5.274) foram conferidas no texto oficial do BCB em 02/10/2026 🔗: a 5.037 cita a SCD (art. 4, XX), e a 4.966 e a 4.893 valem para as instituições autorizadas pelo BCB sem excluir a SCD. A 4.893 segue em vigor. Falta Compliance confirmar a aplicação à SCD. A Res. CD/ANPD nº 15/2024 só foi lida em espelhos secundários, porque o DOU não abriu. Norma do BCB com prazo próprio para comunicação de incidente, que o art. 6 da Res. 15/2024 ressalva, não foi pesquisada |
+| 6 | Aplicação de normas do CMN e da ANPD à SCD | as Res. CMN 5.037, 4.966 e 4.893 (esta com a alteração da 5.274) foram conferidas no texto oficial do BCB em 02/10/2026 🔗: a 5.037 cita a SCD (art. 4, XX), e a 4.966 e a 4.893 valem para as instituições autorizadas pelo BCB sem excluir a SCD. A 4.893 segue em vigor. Falta Compliance confirmar a aplicação à SCD. A Res. CD/ANPD nº 15/2024 só foi lida em espelhos secundários, porque o DOU não abriu. A 4.893 e a 5.274 não fixam prazo numérico para comunicação de incidente ao BCB (seção 8.4), e a conferência do art. 20 da 4.893 no portal do BCB fica a confirmar |
 | 7 | Papéis de controlador e operador | parceiros de originação, bureau, assessoria de cobrança e fundo cessionário. Dependem de contrato, e não do rótulo |
 | 8 | Base legal por fonte | a seção 3.2 é proposta 🧭. A avaliação do legítimo interesse (art. 7, IX) deve ser documentada, e a validação cabe a Compliance. Lidos em 02/10/2026 🔗: o art. 18, §2, permite a oposição ao tratamento com dispensa de consentimento só em caso de descumprimento da LGPD, e o art. 20 está resumido na seção 3.3 |
-| 9 | Execução da exclusão e aprovação do acesso excepcional | decidido 🧭 (seção 7.2): o engenheiro de dados executa o N2 e a Controladoria aprova o N3. A validar com Compliance |
 | 10 | Backup e eliminação | não há orientação da ANPD. A referência é a do ICO [13] |
 | 11 | Regulamentos da ANPD em andamento | pela agenda regulatória da ANPD, atualizada em 25/09/2026 [12] 🔗: o regulamento de direitos dos titulares e eliminação está em elaboração interna, sem consulta feita. O guia de anonimização e pseudonimização está em andamento, sem versão final. Os padrões técnicos mínimos de segurança (art. 46, §1) estão em elaboração. O art. 18, §5, remete os prazos de atendimento a regulamento que ainda não existe. A Lei nº 15.352/2026, em vigor desde 25/02/2026, transformou a ANPD em agência reguladora, alterou na LGPD o art. 5, VIII e XIX, e acrescentou o art. 55-A [23]. Os arts. 7, 11, 15, 16, 18, 19, 20 e 46 a 49 não têm marca de alteração no texto do Planalto. O texto da Lei foi lido só em resumo. O documento mantém a sigla ANPD. Segue aberto até a publicação dos regulamentos |
 | 12 | Enquadramento como agente comum | premissa 🧭 da seção 1.4. Os arts. 3 e 4 da Res. CD/ANPD nº 2/2022 a apoiam 🔗, mas o art. 2, que define o agente de pequeno porte, não foi lido. Confirmar com Compliance |
@@ -322,10 +343,9 @@ Cada ponto traz a sua situação. Em 02/10/2026 foram conferidos no texto oficia
 | 14 | Lista de campos necessários do bureau e catálogo por coluna | entrega dos contratos de dados |
 | 15 | Método do teste de reidentificação e limite de tamanho de grupo | a definir no design de testes |
 | 16 | Definição de "término do relacionamento" com o cliente | interpretação do projeto (seção 5.3) 🧭, a confirmar com Compliance, porque decide quando o prazo do KYC começa |
-| 17 | Parâmetros de implementação | prazo de expiração do backup da tabela de mapeamento (seção 6.4) e duração da janela do acesso excepcional (seção 7.3) |
+| 17 | Parâmetros de implementação | prazo de expiração do backup da tabela de mapeamento (seção 6.4), duração da janela do acesso excepcional (seção 7.3) e teto em dias do HMAC da quarentena (seção 4.4). Dependem da ferramenta de backup, do fluxo de aprovação com a Controladoria e do calendário do fechamento, que ainda não existem |
 | 18 | Propagação da exclusão para os sistemas de origem | core, cobrança e contabilidade guardam o CPF e outros dados. Quem elimina ou bloqueia nesses sistemas fica a definir |
-| 19 | Campo de identificação defeituoso na quarentena | o hash com chave é evidência do defeito, com retenção curta. O alcance da exclusão por titular sobre esse registro fica a definir (seção 4.4) |
-| 20 | Uso analítico do dado pseudonimizado de titular com pedido parcialmente retido | decidido 🧭 (seção 6.2, passo 4): o substituto sai das análises novas e permanece só onde a obrigação exige. A validar com Compliance |
+| 19 | Exclusão por titular sobre registro com campo omitido | o campo foi omitido, e a tabela de mapeamento não tem linha para ele (seção 4.4). O alcance da exclusão por titular sobre esse registro fica a definir |
 
 **Gatilho de revisão.** Este documento é revisto em dois casos. O primeiro é a publicação, pela ANPD, do regulamento de eliminação e direitos do titular ou da versão final do guia de anonimização. O segundo é a validação, por Compliance, das bases legais e das premissas da seção 1.4.
 
@@ -338,7 +358,7 @@ Cada linha diz o que a fonte cobre e por que é confiável. As normas do BCB e d
 3. Brasil, [Lei nº 12.414/2011 (Cadastro Positivo)](https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2011/lei/l12414.htm): texto oficial. Cobre a proibição de informação excessiva e sensível (art. 3, §3), o score (art. 7-A) e o prazo de 15 anos (art. 14).
 4. Banco Central do Brasil, [Circular nº 3.978/2020, texto consolidado](https://normativos.bcb.gov.br/Lists/Normativos/Attachments/50905/Circ_3978_v6_P.pdf): norma do regulador, lida literalmente na versão com notas de alteração até a Resolução BCB nº 344/2023, e relida em 02/10/2026 (arts. 1, 28 a 37 e 67). Cobre o alcance (art. 1), o registro de operações (art. 28), o dossiê (art. 43, §2) e a guarda de 10 anos (art. 67).
 5. Brasil, [Lei nº 9.613/1998](https://www.planalto.gov.br/ccivil_03/leis/l9613.htm): texto oficial. Cobre o piso de 5 anos para cadastros e registros (art. 10, §2).
-6. Conselho Monetário Nacional, [Resolução CMN nº 4.966/2021](https://static.poder360.com.br/2021/11/Resoluc%CC%A7a%CC%83oCMNn4.966de25_11_2021.pdf): cópia não oficial do texto. Cobre a guarda de documentos e de dados históricos de risco (art. 68). Reconferir em normativos.bcb.gov.br.
+6. Conselho Monetário Nacional, [Resolução CMN nº 4.966/2021](https://www.bcb.gov.br/estabilidadefinanceira/exibenormativo?tipo=Resolu%C3%A7%C3%A3o%20CMN&numero=4966): texto vigente oficial do portal do BCB, lido literalmente em 02/10/2026 (versão 5, de 29/8/2025). Cobre o alcance (art. 1) e a guarda de critérios e de dados históricos de risco (art. 68).
 7. Brasil, [Código Civil (Lei nº 10.406/2002)](https://www.planalto.gov.br/ccivil_03/leis/2002/l10406compilada.htm): texto oficial. Cobre a prescrição geral de 10 anos (art. 205) e a de 5 anos para cobrança de dívida líquida (art. 206, §5, I).
 8. Brasil, [Código de Defesa do Consumidor (Lei nº 8.078/1990)](https://www.planalto.gov.br/ccivil_03/leis/l8078compilado.htm): texto oficial. Cobre o prazo de 5 anos da informação negativa (art. 43, §1).
 9. Conselho Monetário Nacional, [Resolução CMN nº 5.037/2022](https://www.bcb.gov.br/estabilidadefinanceira/exibenormativo?tipo=Resolu%C3%A7%C3%A3o%20CMN&numero=5037): texto vigente oficial do portal do BCB, lido literalmente em 02/10/2026. Cobre a SCD no alcance (art. 4, XX) e a guarda da autorização de consulta ao SCR (art. 12, §3 e §4).
