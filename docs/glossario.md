@@ -42,6 +42,9 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | Pseudonimização | perda da associação direta ao titular, que pode voltar com informação adicional; o dado continua pessoal | anonimização reversível |
 | Nível de acesso (N0 a N3) | classe de acesso a dado pessoal, convenção interna do projeto | perfil, grau de permissão |
 | Acesso excepcional | acesso em claro com justificativa, segundo aprovador, janela curta e trilha | break-glass |
+| Payload | conteúdo bruto que uma fonte devolve em uma consulta, antes da validação de contrato e do mascaramento; no pipeline existe só em memória | carga útil, resposta bruta |
+| Bypass | permissão para uma conta, como a de administrador, concluir uma ação sem cumprir as regras de proteção da branch (PR, checks e branch atualizada); fica desligada em `main` | exceção para o administrador |
+| Campo omitido | campo cujo valor foi retirado do registro enviado à quarentena, que guarda no lugar o motivo da rejeição e, até o fechamento do mês ou o reprocessamento, o HMAC do valor como evidência | campo redigido, campo tarjado |
 
 ## Siglas de mercado e regulação
 
@@ -82,7 +85,7 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | POC | prova de conceito | decide-se por escrito descartar ou promover |
 | E/S | entrada e saída | leitura e escrita ficam nas bordas da etapa |
 | DORA | DevOps Research and Assessment, programa de pesquisa sobre entrega de software | fonte sobre lotes pequenos |
-| HMAC | hash com chave | técnica descartada para o identificador substituto |
+| HMAC | hash com chave | descartado como identificador substituto. Usado só como evidência de campo omitido na quarentena |
 | RBAC | controle de acesso por papel | modelo de acesso adotado no security design doc |
 | ABAC | controle de acesso por atributos | modelo descartado no security design doc |
 | OWASP | Open Worldwide Application Security Project | fonte sobre segredos e logs |
