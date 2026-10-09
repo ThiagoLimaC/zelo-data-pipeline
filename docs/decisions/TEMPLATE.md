@@ -2,7 +2,11 @@
 
 ## Status
 
-Em vigor | Substituída por [NNNN](./NNNN-titulo.md) | Depreciada
+Em vigor | Substituída por `NNNN-titulo.md` | Depreciada
+
+## Data
+
+AAAA-MM-DD, dia em que a decisão foi tomada.
 
 ## Contexto e Problema
 
