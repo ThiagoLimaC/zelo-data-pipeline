@@ -1,8 +1,12 @@
+---
+Status: Em vigor
+Versão: 1.0
+Atualizado em: 2026-10-09
+---
+
 # Engineering guidelines
 
 > **Escopo:** define como a inteligência artificial (IA) agêntica e o desenvolvedor trabalham neste projeto, nos cinco pilares: coding standards, code review, testing, CI/CD (integração contínua, CI, e entrega contínua, CD) e gitflow. Adaptado a engenharia de dados. Não escolhe ferramenta: a escolha fica para as ADRs (Architecture Decision Records) em [`docs/decisions/`](../decisions/) e o detalhe para os documentos de design. A terminologia segue o [glossário](../glossario.md).
->
-> **Versão:** 1.0
 >
 > **Convenção:** 🧭 marca posição de projeto, uma escolha sem fonte externa direta e sujeita a revisão (mesmo sentido do glossário). `[n]` remete à referência correspondente na seção 8.
 
@@ -10,11 +14,11 @@
 
 ### 1.1 Objetivo
 
-Este documento existe para que a IA trabalhe de forma previsível e verificável, e para que o desenvolvedor tenha um critério explícito de revisão. Ele trata de pipeline de dados, não de aplicação: as regras dão peso à reprodutibilidade de mês fechado, ao dado pessoal e à transformação sobre dado, que são as restrições do [contexto de negócio](../intention/contexto-de-negocio.md) e do [PRD (Product Requirements Document)](../intention/prd.md).
+Este documento existe para que a IA trabalhe de forma previsível e verificável, e para que o desenvolvedor tenha um critério explícito de revisão. Ele trata de pipeline de dados, não de aplicação: as regras dão peso à reprodutibilidade de mês fechado, ao dado pessoal e à transformação sobre dado, que são as restrições do [contexto de negócio](../intention/business-context.md) e do [PRD (Product Requirements Document)](../intention/prd.md).
 
 ### 1.2 O que a IA faz e o que exige o desenvolvedor
 
-A IA lê o repositório, escreve arquivos na branch de trabalho, revisa diffs e roda o gate local (seção 5). Não faz commit, push, nem abre ou mergeia pull request (PR). O desenvolvedor cria a branch, commita, dá push, abre o PR e faz o merge. A IA também não age sobre dado real: não executa em fonte ou destino real e não apaga dado ou partição. 🧭
+A IA lê o repositório, escreve arquivos na branch de trabalho, revisa diffs e roda o gate local (seção 5). Não faz commit, push, nem abre ou mergeia pull request (PR). O desenvolvedor cria a branch, commita, dá push, abre o PR e faz o merge. A IA também não age sobre dado real: não executa em source ou destino real e não apaga dado ou partição. 🧭
 
 Essa fronteira é revisável. Quando existir imposição por mecanismo determinístico (seção 5.4), o desenvolvedor pode reavaliá-la.
 
@@ -24,14 +28,14 @@ Nenhuma seção exige uma ferramenta de dados. Onde é preciso dizer o que uma e
 
 > **Portas e adaptadores.** A ideia vem da arquitetura hexagonal, descrita por Alistair Cockburn em 2005 [1]. Nela, a aplicação se comunica com o exterior por portas, cada uma com um protocolo próprio, e um adaptador converte esse protocolo para uma tecnologia concreta. Assim a lógica de negócio pode ser testada e mudar de tecnologia sem alteração. Cockburn descreve o padrão para aplicações com interface de usuário e banco de dados. A aplicação a pipelines de dados é uma posição deste projeto 🧭 e não foi comparada com literatura de engenharia de dados.
 >
-> Aqui o vocabulário serve para uma coisa: dizer o que uma etapa garante sem dizer com qual ferramenta. **Porta** é o contrato que uma etapa exige ou oferece (ler um lote de uma fonte, gravar uma partição, medir a qualidade, registrar um log). **Adaptador** é a implementação dessa porta com uma ferramenta concreta. A regra 2 da seção 2 é a consequência prática: a regra de negócio depende de portas, nunca de um adaptador.
+> Aqui o vocabulário serve para uma coisa: dizer o que uma etapa garante sem dizer com qual ferramenta. **Porta** é a abstração do que uma etapa exige ou oferece (ler um lote de uma source, gravar uma partição, medir a qualidade, registrar um log). **Adaptador** é a implementação dessa porta com uma ferramenta concreta. A regra 2 da seção 2 é a consequência prática: a regra de negócio depende de portas, nunca de um adaptador.
 
 ## 2. Coding standards
 
 ### 2.1 Regras gerais
 
 1. **Determinismo e idempotência.** A data de processamento é parâmetro, nunca o relógio da máquina. Reexecutar uma etapa com a mesma entrada dá a mesma saída e não duplica dado. É a base da reprodutibilidade de mês fechado.
-2. **Transformação separada de entrada e saída (E/S).** A regra de negócio é lógica pura: recebe dado e devolve dado. Leitura e escrita ficam nas bordas da etapa. Isso permite testar a regra sem fonte nem destino (seção 4).
+2. **Transformação separada de entrada e saída (E/S).** A regra de negócio é lógica pura: recebe dado e devolve dado. Leitura e escrita ficam nas bordas da etapa. Isso permite testar a regra sem source nem destino (seção 4).
 3. **Esquema e tipos explícitos nas fronteiras.** Toda entrada e saída de uma etapa declara colunas, tipos e chaves. Nada é inferido do dado.
 4. **Nome vem do glossário.** Um termo por conceito. Tabelas e campos em `snake_case`. Termo novo entra no glossário no mesmo PR em que aparece.
 5. **Campo publicado tem dono e definição.** Nenhuma coluna chega a uma camada publicada sem definição e origem registradas.
@@ -49,7 +53,7 @@ Princípios para pipelines de extração, transformação e carga (ETL).
 12. **Erro de registro: contrato aborta, qualidade vai para quarentena.** 🧭 Violação de contrato de dados (esquema, tipo, chave ausente ou nula) aborta o lote, e o aborto lista todas as violações do lote, não só a primeira [16]. Violação de qualidade (valor fora de faixa, regra de negócio) envia o registro para a quarentena e o lote segue. A chave duplicada tem tratamento próprio: a duplicata exata é deduplicada e registrada em log, e a duplicata conflitante vai para a quarentena, sob o limite da seção 2.3. O critério de "igual" é decisão de design (seção 7). A faixa de valor fica na verificação de qualidade e não em restrição do armazenamento, porque a restrição rejeitaria o lote inteiro e anularia a quarentena [16]. A quarentena guarda o registro já mascarado, a regra violada e a versão dessa regra, e entra no que se reproduz no mês fechado (seção 4.5). A ordem é contrato, mascaramento e qualidade: o mascaramento acontece antes da validação de qualidade, então a quarentena não tem dado pessoal em claro (regra 6 e [security design doc, seção 4.4](./security-design.md#44-quarentena)). Um CPF malformado é detectado no mascaramento e conta como violação de qualidade, não de contrato: o registro vai para a quarentena com o campo omitido e sem substituto. O quanto de rejeição se tolera está na seção 2.3.
 13. **Retry só com idempotência comprovada.** Repetir uma operação só é permitido se ela for idempotente [10]. A repetição usa espera exponencial, jitter (variação aleatória do intervalo), teto de tentativas e uma única camada de retry, porque repetições em camadas multiplicam a carga [10]. Erro permanente não é repetido.
 14. **Recurso aberto é liberado sempre**: conexão, arquivo e cursor, inclusive quando há erro.
-15. **Limite e cache respeitam a fonte.** Chamadas a uma fonte externa respeitam o limite dela. Cache só vale para resultado que não muda entre chamadas na mesma execução.
+15. **Limite e cache respeitam a source.** Chamadas a uma source externa respeitam o limite dela. Cache só vale para resultado que não muda entre chamadas na mesma execução.
 16. **Logging estruturado com campos mínimos**: instante, nome da etapa, id da execução e contagem de registros processados, com níveis (depuração, informação, aviso, erro) e a mesma convenção em todos os pipelines. A etapa escreve na saída padrão, e o destino do log é do ambiente [8][9].
 17. **Sem dado pessoal em log.** Registra-se identificador substituto, contagem ou código de erro, nunca o valor de um campo pessoal. A regra vale também para mensagem de exceção, para amostra de linha com erro e para o HMAC da quarentena. O teste de log da seção 5.2 verifica isso [8][11].
 
@@ -63,7 +67,7 @@ Esta seção fixa a forma da decisão sobre quanto de rejeição o pipeline tole
 4. **Carga incremental e fechamento mensal têm efeitos diferentes.** Na carga incremental, exceder o limite no nível de erro não aborta: os registros bons são publicados, os rejeitados vão para a quarentena e o time é alertado. Violação de contrato continua abortando o lote (regra 12). No fechamento mensal, exceder o limite no nível de erro aborta e o mês não fecha. O padrão Audit-Write-Audit-Publish (auditoria antes e depois da gravação, e só então a publicação) admite publicar com anotação dos problemas em vez de falhar [16].
 5. **Dado provisório.** O dado publicado por carga incremental é provisório até o fechamento do mês, e a tabela diz isso, para o consumidor medir a confiança. O livro pede que a publicação sem bloqueio anote os problemas, pelo mesmo motivo [16].
 6. **Exceção no fechamento.** Um aborto pode ser alarme falso [16]. 🧭 O desenvolvedor pode registrar uma exceção justificada e fechar o mês. A IA não concede a exceção.
-7. **Correção de quarentena em mês fechado.** Liberar um registro da quarentena depois do fechamento é replay, e o livro avisa que ele causa reprocessamento em cascata [16]. 🧭 O projeto trata a correção como revisão nova do mês, com rastro, e não como sobrescrita. O registro com defeito de qualidade se reprocessa a partir do próprio registro mascarado na quarentena. O registro com campo omitido não tem mais o valor original, e a correção refaz a extração da fonte ([security design doc, seção 4.4](./security-design.md#44-quarentena)). O limite de quantos meses para trás se aceita é decisão de design.
+7. **Correção de quarentena em mês fechado.** Liberar um registro da quarentena depois do fechamento é replay, e o livro avisa que ele causa reprocessamento em cascata [16]. 🧭 O projeto trata a correção como revisão nova do mês, com rastro, e não como sobrescrita. O registro com defeito de qualidade se reprocessa a partir do próprio registro mascarado na quarentena. O registro com campo omitido não tem mais o valor original, e a correção refaz a extração da source ([security design doc, seção 4.4](./security-design.md#44-quarentena)). O limite de quantos meses para trás se aceita é decisão de design.
 8. **Registro em log.** O número de rejeitados e o limite aplicado entram no log da execução (regra 16).
 
 ## 3. Code review
@@ -80,7 +84,7 @@ Aprova-se uma mudança quando ela melhora a saúde do código, mesmo que não se
 
 ### 3.3 Tamanho
 
-A referência do Google trata cerca de 100 linhas como razoável e cerca de 1000 como grande demais [2]. Refatoração fica separada de mudança de regra. Uma mudança que não cabe nessa medida indica issue grande demais, e a issue é quebrada antes (seção 6.2).
+A referência do Google (Small CLs) trata cerca de 100 linhas como razoável e cerca de 1000 como grande demais [2]. Refatoração fica separada de mudança de regra. Uma mudança que não cabe nessa medida indica issue grande demais, e a issue é quebrada antes (seção 6.2).
 
 ## 4. Testing
 
@@ -107,7 +111,7 @@ Os **testes de dados** ficam fora dessas camadas e da discussão de proporção.
 
 ### 4.2 Unidade de consistência
 
-Unidade de consistência é o conjunto de tabelas ou partições que precisa fechar junto. Há dois tipos: **por entidade** (por exemplo, um contrato e suas parcelas) e **por partição** (por exemplo, o mês fechado). 🧭 A ideia vem do conceito de aggregate do domain-driven design, uma unidade tratada como um todo, com uma raiz [6]. A tradução para dados é posição do projeto.
+Unidade de consistência é o conjunto de tabelas ou partições que precisa fechar junto. Há dois tipos: **por entidade** (por exemplo, um contrato de crédito e suas parcelas) e **por partição** (por exemplo, o mês fechado). 🧭 A ideia vem do conceito de aggregate do domain-driven design, uma unidade tratada como um todo, com uma raiz [6]. A tradução para dados é posição do projeto.
 
 Invariantes entre tabelas da mesma unidade são testadas em conjunto (por exemplo, a soma das parcelas fecha com o valor do contrato). Invariantes entre unidades diferentes são consistência eventual e não entram em teste de conjunto.
 
@@ -123,7 +127,7 @@ O TDD (test-driven development) exige saber o que se espera antes de escrever o 
 
 **Quando não aplicar.**
 
-- **Exploração** de dado ou fonte nova: não há comportamento esperado para listar. Explora-se primeiro e os achados viram teste depois.
+- **Exploração** de dado ou source nova: não há comportamento esperado para listar. Explora-se primeiro e os achados viram teste depois.
 - **Prova de conceito (POC) descartável:** decide-se por escrito descartar ou promover. Ao promover, escrevem-se os testes.
 - **Requisito volátil:** o teste vira custo de manutenção. Testa-se depois que a regra estabilizar.
 - **Código de cola e orquestração**, que tem pouca lógica própria: cobrem-se com teste de integração e smoke.
@@ -135,7 +139,7 @@ O essencial é que o código seja auto-testável, e o TDD é um dos caminhos par
 | | Contrato de dados | Teste de dados | Teste de código |
 | --- | --- | --- | --- |
 | O que é | acordo entre produtor e consumidor sobre estrutura, semântica e responsável | asserção sobre o dado produzido | verificação da lógica com entrada controlada |
-| Quando roda | na entrada (fonte) e na saída (camada publicada) | a cada carga, sobre dado real | na CI, sobre dado sintético |
+| Quando roda | na entrada (source) e na saída (camada publicada) | a cada carga, sobre dado real | na CI, sobre dado sintético |
 | Falha significa | promessa quebrada | dado ruim | bug |
 | Efeito | bloqueia | nível erro bloqueia o fechamento mensal, nível aviso alerta (seção 2.3) | bloqueia o merge |
 
@@ -172,8 +176,9 @@ Um gate bloqueia ou avisa.
 | testes das regras de contrato e de qualidade e da lógica de decisão da publicação incremental e do fechamento mensal, sobre fixtures | |
 | teste de log sem dado pessoal (regra 17) | |
 | formato dos commits e do título do PR (seção 6.3) | |
+| links e âncoras internos dos documentos 🧭 | |
 
-Os gates de dados que rodam na execução (contrato na entrada, qualidade e fechamento mensal) não são gates de merge: o efeito de cada um está na seção 2.3. Dependências ficam como aviso por posição de projeto, sem fonte lida. Na fase de documentação não há código, então os gates de dados descrevem o princípio e entram em vigor com o primeiro código.
+Os gates de dados que rodam na execução (contrato na entrada, qualidade e fechamento mensal) não são gates de merge: o efeito de cada um está na seção 2.3. Dependências ficam como aviso por posição de projeto, sem fonte lida. Na fase de documentação não há código, então os gates de dados descrevem o princípio e entram em vigor com o primeiro código. O gate de links e âncoras vale desde já, porque a documentação é o artefato desta fase: ele confere só os links internos de `docs/` e dos `.md` da raiz, sem acesso à rede, e não valida URL externa.
 
 ### 5.3 Onde os gates rodam
 
@@ -210,7 +215,7 @@ A issue pequena é pré-condição do modelo: sem ela, o commit único por issue
 ### 6.3 Nome de branch e commits
 
 - Nome de branch: `<tipo>/<n>-<slug>`, com `tipo` igual ao do padrão semântico, `n` o número da issue e `slug` em minúsculas, sem acento, com hífen e poucas palavras. Acentos e caracteres especiais já causaram falso alarme em hooks de git. A branch vive por dias e é apagada depois do merge.
-- Commits e título do PR seguem o padrão semântico (Conventional Commits [3]), com os tipos `docs`, `feat`, `fix`, `refactor`, `test`, `chore`, `ci` e `revert`. A CI confere o formato de todos os commits do PR. O `git revert` e o botão Revert do GitHub geram o título `Revert "..."`, que não segue o padrão semântico e não passa nesse gate. O título do PR e a mensagem do commit são reescritos para `revert: <título original>`.
+- Commits e título do PR seguem o padrão semântico (Conventional Commits [3]), com os tipos `docs`, `feat`, `fix`, `refactor`, `test`, `chore`, `ci` e `revert`. 🧭 A especificação só define `feat` e `fix`, e a lista de tipos é convenção do projeto. A CI confere o formato de todos os commits do PR. O `git revert` e o botão Revert do GitHub geram o título `Revert "..."`, que não segue o padrão semântico e não passa nesse gate. O título do PR e a mensagem do commit são reescritos para `revert: <título original>`.
 - O padrão de nome de branch é convenção do projeto 🧭.
 
 ### 6.4 Merge e proteção de `main`
@@ -255,11 +260,11 @@ O rebase com `--onto` foi conferido em um repositório local descartável: a bra
 Cada linha diz o que a fonte cobre e por que é confiável.
 
 1. Alistair Cockburn, [Hexagonal architecture](https://alistair.cockburn.us/hexagonal-architecture/) (2005): artigo original do padrão, escrito pelo autor.
-2. [Google Engineering Practices](https://google.github.io/eng-practices/review/reviewer/standard.html), padrão de code review e mudanças pequenas: documento público da prática interna do Google.
+2. [Google Engineering Practices, o padrão do code review](https://google.github.io/eng-practices/review/reviewer/standard.html) e [Small CLs](https://google.github.io/eng-practices/review/developer/small-cls.html): documentos públicos da prática interna do Google. O primeiro cobre o critério de aprovação, e o segundo traz a medida de cerca de 100 e 1000 linhas.
 3. [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/): especificação aberta e versionada do padrão semântico.
 4. [GitHub Docs, métodos de merge](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/about-merge-methods-on-github): documentação oficial; cobre squash, merge commit e o efeito sobre branches dependentes.
 5. [DORA, integração contínua](https://dora.dev/capabilities/continuous-integration/) e [lotes pequenos](https://dora.dev/capabilities/working-in-small-batches/): programa de pesquisa sobre desempenho de entrega de software.
-6. Martin Fowler, [Continuous Integration](https://martinfowler.com/articles/continuousIntegration.html), [The Practical Test Pyramid](https://martinfowler.com/articles/practical-test-pyramid.html), [DDD Aggregate](https://martinfowler.com/bliki/DDD_Aggregate.html) e [SelfTestingCode](https://martinfowler.com/bliki/SelfTestingCode.html): textos de referência do autor que popularizou os conceitos.
+6. Martin Fowler, [Continuous Integration](https://martinfowler.com/articles/continuousIntegration.html), [DDD Aggregate](https://martinfowler.com/bliki/DDD_Aggregate.html) e [SelfTestingCode](https://martinfowler.com/bliki/SelfTestingCode.html), e Ham Vocke, [The Practical Test Pyramid](https://martinfowler.com/articles/practical-test-pyramid.html) (2018, hospedado no site de Fowler): textos de referência dos autores que popularizaram os conceitos.
 7. Kent Beck, [Canon TDD](https://tidyfirst.substack.com/p/canon-tdd): definição do fluxo pelo criador do TDD.
 8. OWASP, [Logging Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html) e [Secrets Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html): referência de segurança de aplicações mantida pela OWASP Foundation.
 9. [The Twelve-Factor App, logs](https://12factor.net/logs): metodologia amplamente adotada; cobre logs como fluxo de eventos na saída padrão.

@@ -6,7 +6,7 @@ Em vigor
 
 ## Contexto e problema
 
-O [contexto de negócio](../intention/contexto-de-negocio.md) trazia, na seção 13, um mapa de forças de negócio e padrões de arquitetura de referência. Esse mapa vem de pesquisa e observação de mercado, serve como referência de desenho e não é um retrato neutro do mercado. Ele estava no documento de intenção, que por escopo não decide arquitetura nem ferramentas, e o PRD (Product Requirements Document) estabelece que a arquitetura vem depois, na cadeia contexto → PRD → HLD (High-Level Design) e ADRs. Duas perguntas ficaram abertas: onde o mapa vive, e com que regra um padrão entra no projeto?
+O [contexto de negócio](../intention/business-context.md) trazia, em uma seção própria (a antiga seção 13), um mapa de forças de negócio e padrões de arquitetura de referência. Esse mapa vem de pesquisa e observação de mercado, serve como referência de desenho e não é um retrato neutro do mercado. Ele estava no documento de intenção, que por escopo não decide arquitetura nem ferramentas, e o PRD (Product Requirements Document) estabelece que a arquitetura vem depois, na cadeia contexto → PRD → HLD (High-Level Design) e ADRs. Duas perguntas ficaram abertas: onde o mapa vive, e com que regra um padrão entra no projeto?
 
 O projeto tem um time sem engenheiro de dados dedicado e um teto mensal de plataforma. Um catálogo de padrões adotado de uma vez soma complexidade operacional que o time não sustenta.
 
@@ -39,7 +39,7 @@ A regra: um padrão só entra no projeto se um fato do contexto de negócio o ex
 | Apagar cliente (LGPD) | dado pessoal de bureau e direito de exclusão (seção 12 do contexto) |
 | Build × Buy × Open Source | time sem engenheiro de dados e teto de plataforma (teto mensal base ~R$ 23 mil, que dimensiona o design; conservador ~R$ 2 mil, como teste de sensibilidade do mesmo design) |
 | Domínios e mesh | só a partir do estágio 2, com conta e cartão |
-| Observabilidade operacional (logging, métricas, alertas) | falha ou atraso de fonte só era percebido no fechamento mensal, não durante a execução (US10, K8) |
+| Observabilidade operacional (logging, métricas, alertas) | falha ou atraso de source só era percebido no fechamento mensal, não durante a execução (US10, K8) |
 | Sumarização / geração de linguagem natural | CFO e Risco precisam da causa da variação de rentabilidade sem interpretar dashboard manualmente (US11) |
 
 ## Consequências
@@ -58,4 +58,4 @@ A regra: um padrão só entra no projeto se um fato do contexto de negócio o ex
 
 ## Mais informações
 
-A seção 13 do contexto de negócio passa a apontar para esta ADR. Onde vive a seção 13 depois da renumeração dos títulos e das referências é tratado na issue #19.
+O contexto de negócio deixou de ter a antiga seção 13, e este mapa vive só aqui. Os títulos seguintes foram renumerados (a antiga 14 virou 13, a 15 virou 14 e a 16 virou 15), e as referências a eles foram corrigidas na issue #19.

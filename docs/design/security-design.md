@@ -1,8 +1,12 @@
+---
+Status: Em vigor
+Versão: 1.0
+Atualizado em: 2026-10-09
+---
+
 # Security design doc: dado pessoal e LGPD
 
 > **Escopo:** define como o pipeline v1 classifica, mascara, retém, exclui e controla o acesso a dado pessoal, e como trata segredos e logs. Não escolhe ferramenta (isso fica para as ADRs (Architecture Decision Records), a partir da issue #6), não implementa o modelo de provisão e não é parecer jurídico. A terminologia segue o [glossário](../glossario.md).
->
-> **Versão:** 1.0
 >
 > **Convenção:** 🔗 marca afirmação com fonte lida (seção 10). 🧭 marca posição do projeto ou inferência sem fonte direta, sujeita a revisão. "A confirmar" marca fonte que não foi conferida no texto oficial. `[n]` remete à referência correspondente na seção 10.
 
@@ -10,13 +14,13 @@
 
 ### 1.1 Objetivo
 
-Compliance e o encarregado de proteção de dados (DPO) exigem dado pessoal identificado, mascarado e com retenção definida ([US8](../intention/user-stories.md)). O [contexto de negócio](../intention/contexto-de-negocio.md) impõe ainda a minimização do dado de bureau (restrição 2 da seção 12). Este documento fixa a política antes de qualquer desenho de armazenamento, porque a tensão entre o pedido de exclusão do titular e a guarda regulatória não se resolve depois.
+Compliance e o encarregado de proteção de dados (DPO) exigem dado pessoal identificado, mascarado e com retenção definida ([US8](../intention/user-stories.md)). O [contexto de negócio](../intention/business-context.md) impõe ainda a minimização do dado de bureau (restrição 2 da seção 12). Este documento fixa a política antes de qualquer desenho de armazenamento, porque a tensão entre o pedido de exclusão do titular e a guarda regulatória não se resolve depois.
 
 A base legal é a Lei Geral de Proteção de Dados (LGPD, Lei nº 13.709/2018) [1]. A autoridade que a regulamenta é a Autoridade Nacional de Proteção de Dados (ANPD).
 
 ### 1.2 O que o documento decide
 
-- a classificação dos campos pessoais das fontes 1, 3, 4, 5, 7 e 8 do v1, por família de campo;
+- a classificação dos campos pessoais das sources 1, 3, 4, 5, 7 e 8 do v1, por família de campo;
 - a técnica de mascaramento e o identificador substituto;
 - a política de retenção, por classe de dado;
 - o fluxo de exclusão, com a guarda regulatória;
@@ -39,7 +43,7 @@ A base legal é a Lei Geral de Proteção de Dados (LGPD, Lei nº 13.709/2018) [
 ## 2. Princípios
 
 1. **Minimização.** Durante a vida do contrato, guarda-se o mínimo de dado pessoal necessário. Encerrada essa vida, retém-se só o que uma obrigação legal ou regulatória exige. A premissa vem da seção 12 do contexto de negócio e do princípio da necessidade (LGPD, art. 6, III) [1].
-2. **Mascarar na borda de entrada**, depois da validação de contrato e antes da validação de qualidade, inclusive para o que vai à quarentena (regra 6 das [engineering guidelines](./engineering-guidelines.md)). O payload bruto existe só em memória até o mascaramento, em todas as fontes (seção 4.3, para o bureau).
+2. **Mascarar na borda de entrada**, depois da validação de contrato e antes da validação de qualidade, inclusive para o que vai à quarentena (regra 6 das [engineering guidelines](./engineering-guidelines.md)). O payload bruto existe só em memória até o mascaramento, em todas as sources (seção 4.3, para o bureau).
 3. **Segregar o identificador direto.** O conjunto que se reproduz no mês fechado guarda só o identificador substituto. Os identificadores diretos ficam numa tabela de mapeamento de acesso restrito.
 4. **Reprodutibilidade de mês fechado sem dado pessoal em claro.** O mês fechado reproduz com valores e identificador substituto, não com nome ou CPF.
 5. **Acesso mínimo por papel.** Dado pessoal em claro só por acesso excepcional, com trilha.
@@ -60,9 +64,9 @@ A issue pede classificação em três categorias: pessoal, financeiro e sensíve
 
 Esta taxonomia é convenção interna do projeto e não enquadra juridicamente nenhum dado. A LGPD só distingue dado pessoal, dado pessoal sensível e dado anonimizado. O dado anonimizado deixa de ser dado pessoal, salvo se o processo de anonimização for revertido (art. 12) [1].
 
-### 3.2 Campos pessoais por fonte
+### 3.2 Campos pessoais por source
 
-O repositório ainda não tem esquema nem contrato de dados, e o contexto de negócio descreve cada fonte só pelo comportamento. Por isso a classificação é feita por **família de campo**, e não por coluna. As famílias e a lista que cada fonte provavelmente traz são projeção 🧭. O catálogo por coluna é entrega dos contratos de dados.
+O repositório ainda não tem esquema nem contrato de dados, e o contexto de negócio descreve cada source só pelo comportamento. Por isso a classificação é feita por **família de campo**, e não por coluna. As famílias e a lista que cada source provavelmente traz são projeção 🧭. O catálogo por coluna é entrega dos contratos de dados.
 
 | Família de campo | Campos típicos | Categoria |
 | --- | --- | --- |
@@ -75,7 +79,7 @@ O repositório ainda não tem esquema nem contrato de dados, e o contexto de neg
 | Cessão e funding | contrato cedido, cessionário, condição da cessão | financeiro |
 | Lançamento contábil | valor, conta contábil, contrato ou cliente de origem | financeiro |
 
-| Fonte | Famílias de campo prováveis | Categorias | Base legal proposta (LGPD, art. 7) 🧭 |
+| Source | Famílias de campo prováveis | Categorias | Base legal proposta (LGPD, art. 7) 🧭 |
 | --- | --- | --- | --- |
 | 1. Core de empréstimos | identificação; contato e endereço; renda e vínculo; contrato, parcela e pagamento | pessoal e financeiro | execução do contrato (V) para contrato, parcelas e pagamentos. Obrigação legal ou regulatória (II) para os registros de conhecimento do cliente e de operação da Circular BCB nº 3.978/2020 |
 | 3. Parceiros de originação | identificação; contato e endereço; renda e vínculo; contrato (proposta) | pessoal e financeiro | procedimentos preliminares ao contrato e execução do contrato (V). O papel do parceiro está em aberto (seção 9) |
@@ -84,11 +88,11 @@ O repositório ainda não tem esquema nem contrato de dados, e o contexto de neg
 | 7. Funding e cessão | contrato; cessão e funding; identificação só se o relatório do fundo a traz | financeiro (pessoal quando há identificação) | a validar com Compliance. Candidatas: V e IX |
 | 8. Financeiro e contábil | lançamento contábil, com contrato ou cliente de origem | financeiro (pessoal quando identifica o cliente) | obrigação legal ou regulatória (II), pela escrituração e pela Res. CMN 4.966 |
 
-O cálculo da rentabilidade por cliente, produto e safra é um tratamento do próprio pipeline e tem finalidade distinta da de cada fonte. A base mais provável é o legítimo interesse (IX), que exige avaliação documentada. Usar o identificador substituto (seção 4) reduz o impacto sobre o titular. A avaliação fica como ponto em aberto (seção 9).
+O cálculo da rentabilidade por cliente, produto e safra é um tratamento do próprio pipeline e tem finalidade distinta da de cada source. A base mais provável é o legítimo interesse (IX), que exige avaliação documentada. Usar o identificador substituto (seção 4) reduz o impacto sobre o titular. A avaliação fica como ponto em aberto (seção 9).
 
 ### 3.3 Dado sensível e dado excessivo
 
-O pipeline v1 não precisa de dado sensível. Se o onboarding capturar biometria ou selfie, o campo é sensível pelo art. 5, II [1] e não entra no pipeline 🧭. Se uma fonte enviar um campo sensível, o envio viola o contrato de dados, e a regra 12 das guidelines manda abortar o lote. O campo não é gravado em nenhum destino.
+O pipeline v1 não precisa de dado sensível. Se o onboarding capturar biometria ou selfie, o campo é sensível pelo art. 5, II [1] e não entra no pipeline 🧭. Se uma source enviar um campo sensível, o envio viola o contrato de dados, e a regra 12 das guidelines manda abortar o lote. O campo não é gravado em nenhum destino.
 
 No bureau, a Lei nº 12.414/2011 proíbe anotar informação excessiva e informação sensível (art. 3, §3) [3]. O score não pode usar dado sem vínculo com a análise de risco (art. 7-A) [3]. O score é decisão automatizada, e o art. 20 da LGPD trata da revisão dessas decisões. O art. 20 dá ao titular o direito de pedir a revisão de decisão tomada unicamente por tratamento automatizado, incluída a que define o perfil de crédito, e obriga o controlador a informar os critérios e os procedimentos, ressalvados os segredos comercial e industrial (§1) [1] 🔗. O texto vigente não exige que a revisão seja feita por pessoa natural 🔗. A ANPD tem a regulamentação do art. 20 na agenda regulatória, em andamento [12] 🔗.
 
@@ -98,19 +102,19 @@ No bureau, a Lei nº 12.414/2011 proíbe anotar informação excessiva e informa
 
 O identificador substituto é um valor aleatório que representa o titular no conjunto reproduzido. Ele não tem relação matemática com o dado original. A tabela de mapeamento liga cada identificador substituto aos identificadores diretos do titular, que são o nome e o CPF, e fica em armazenamento de acesso restrito, fora do conjunto reproduzido. O contato (e-mail, telefone e endereço) não entra na tabela nem no pipeline: é descartado na borda de entrada e continua só nos sistemas de origem 🧭.
 
-O substituto é gerado na borda de entrada e é o mesmo para o mesmo titular em todas as fontes. A tabela resolve o CPF para o substituto, e é assim que as fontes se juntam sem carregar o CPF.
+O substituto é gerado na borda de entrada e é o mesmo para o mesmo titular em todas as sources. A tabela resolve o CPF para o substituto, e é assim que as sources se juntam sem carregar o CPF.
 
 Eliminar um titular significa eliminar a linha da tabela de mapeamento. Sem ela, o substituto não tem caminho de volta. Esse é o motivo de a política adotar o identificador aleatório com tabela e não um hash:
 
 - **Hash simples do CPF** não protege. O CPF tem cerca de 10⁹ valores válidos (9 dígitos livres e 2 verificadores, cálculo do projeto 🧭). A Agência da União Europeia para a Cibersegurança (ENISA) mostra que o hash de um espaço de entrada pequeno cede a força bruta [14] 🔗.
-- **Hash com chave (HMAC)** resiste à força bruta, mas quem tem a chave e um CPF recalcula o substituto. Como as fontes de origem continuam com o CPF durante a retenção, o substituto continuaria sendo dado pessoal mesmo depois da exclusão 🧭. O HMAC só aparece na quarentena, como evidência de campo omitido, e nunca como identificador (seção 4.4).
+- **Hash com chave (HMAC)** resiste à força bruta, mas quem tem a chave e um CPF recalcula o substituto. Como as sources de origem continuam com o CPF durante a retenção, o substituto continuaria sendo dado pessoal mesmo depois da exclusão 🧭. O HMAC só aparece na quarentena, como evidência de campo omitido, e nunca como identificador (seção 4.4).
 
 Duas ressalvas valem para o desenho:
 
 - O identificador só é irreversível depois da exclusão se nenhuma cópia da tabela de mapeamento ficar acessível, inclusive em backup (seção 6.4).
 - A eliminação do identificador não basta para anonimizar o conjunto. Um quase-identificador ainda pode reidentificar o titular, e a anonimização exige teste (seção 4.5).
 
-A ANPD, em proposta de guia ainda em consulta, trata a criptografia como pseudonimização e não como anonimização [12]. A escolha deste documento é coerente com essa leitura. O contrato de gerar e resolver o identificador substituto é descrito aqui, e a ferramenta que o cumpre é decisão de ADR.
+A ANPD, no Estudo Preliminar de Anonimização e Pseudonimização (versão 1.0, dez/2023, submetido à consulta pública), trata a criptografia como técnica de pseudonimização e não como anonimização (seção 3.3, nota, p. 22) [12]. A confirmar no PDF: números de página e seção vêm de leitura por resumo. A mesma nota ressalva que algoritmos de processamento unidirecional podem atender aos requisitos de anonimização, desde que os dados cifrados sejam úteis. A escolha deste documento é coerente com a leitura geral, porque o identificador substituto é aleatório e vem de uma tabela de mapeamento, e não de cifra. A porta de gerar e resolver o identificador substituto é descrito aqui, e a ferramenta que o cumpre é decisão de ADR.
 
 ### 4.2 Técnica por família de campo
 
@@ -129,9 +133,9 @@ O mascaramento parcial (por exemplo, exibir só os últimos dígitos do CPF) val
 
 ### 4.3 Bureau
 
-O bureau é a fonte em que a minimização pesa mais (contexto de negócio, seção 7.2, e restrição 2). A política tem três regras:
+O bureau é a source em que a minimização pesa mais (contexto de negócio, seção 7.2, e restrição 2). A política tem três regras:
 
-1. Guardam-se só os campos necessários à decisão de crédito e ao indicador K4 (custo de bureau por contrato aprovado). A lista exata é definida no contrato de dados da fonte 4 🧭.
+1. Guardam-se só os campos necessários à decisão de crédito e ao indicador K4 (custo de bureau por contrato aprovado). A lista exata é definida no contrato de dados da source 4 🧭.
 2. O payload bruto da consulta existe só em memória, o tempo de validar o contrato e mascarar. Nada dele é gravado antes do mascaramento, e a quarentena recebe o registro já mascarado (seção 4.4).
 3. O prazo de guarda do banco de dados do bureau (Código de Defesa do Consumidor, CDC, art. 43, §1; Lei nº 12.414/2011, art. 14) é obrigação do gestor desse banco, e não prazo de guarda interno da Zelo [3][8] 🔗.
 
@@ -143,7 +147,7 @@ A quarentena guarda o registro já mascarado, a regra violada e a versão da reg
 
 **Evidência do defeito.** No lugar do valor omitido guarda-se também o HMAC dele, só como evidência de que o campo existia com defeito. O HMAC permite reconhecer que dois registros trouxeram o mesmo valor ruim sem guardar o valor. Ele nunca é identificador substituto, nunca serve de junção e nunca vai para log. É eliminado no fechamento do mês ou no reprocessamento, o que vier primeiro, e fica fora da soma de verificação do mês fechado (seção 4.5 das guidelines). O mês fechado guarda só o campo omitido e o motivo. O teto em dias do HMAC é parâmetro de implementação (seção 9, ponto 17) 🧭.
 
-**Reprocessamento.** Depende do tipo de defeito. O registro com defeito de qualidade reprocessa a partir do próprio registro mascarado na quarentena. O registro com campo omitido não se reconstrói, porque o valor original não existe mais no pipeline: refaz-se a extração da fonte. No bureau, a consulta é paga de novo (K4) 🧭.
+**Reprocessamento.** Depende do tipo de defeito. O registro com defeito de qualidade reprocessa a partir do próprio registro mascarado na quarentena. O registro com campo omitido não se reconstrói, porque o valor original não existe mais no pipeline: refaz-se a extração da source. No bureau, a consulta é paga de novo (K4) 🧭.
 
 **Exclusão por titular.** Como o valor é malformado, a tabela de mapeamento não tem linha para ele, e o alcance da exclusão por titular sobre esse caso é ponto em aberto (seção 9, ponto 19).
 
@@ -151,7 +155,7 @@ A quarentena continua entrando no que se reproduz no mês fechado (seção 4.5 d
 
 ### 4.5 Anonimização como resultado
 
-Mascarar não é anonimizar. A anonimização é o resultado de um processo que exige teste de reidentificação, porque safras ou parceiros pequenos ainda reidentificam por combinação de quase-identificadores. O Instituto Nacional de Padrões e Tecnologia dos Estados Unidos (NIST) descreve técnicas e a governança de desidentificação [15], e a proposta de guia da ANPD reconhece que nenhuma técnica de anonimização tem eficácia plena [12]. O método do teste e o limite de tamanho de grupo ficam para o design de testes (seção 9).
+Mascarar não é anonimizar. A anonimização é o resultado de um processo que exige teste de reidentificação, porque safras ou parceiros pequenos ainda reidentificam por combinação de quase-identificadores. O Instituto Nacional de Padrões e Tecnologia dos Estados Unidos (NIST) descreve técnicas e a governança de desidentificação [15], e o Estudo Preliminar da ANPD afirma que não há técnica de anonimização com eficácia plena (seção 3.2.2, item 61, p. 18) [12]. A confirmar no PDF. O método do teste e o limite de tamanho de grupo ficam para o design de testes (seção 9).
 
 ## 5. Política de retenção
 
@@ -212,7 +216,7 @@ O art. 16 autoriza conservar o dado após o fim do tratamento nas hipóteses dos
 ### 6.2 Fluxo
 
 1. **Receber o pedido** pelo canal do DPO e registrar a data. A confirmação e o acesso em formato simplificado são imediatos, e a declaração completa sai em até 15 dias (art. 19) [1] 🔗. O prazo de eliminação será fixado em regulamento da ANPD, ainda não publicado (seção 9).
-2. **Localizar o titular.** A tabela de mapeamento resolve o titular para o identificador substituto. Com ele, procura-se o dado nas fontes, no conjunto reproduzido, na quarentena e nas tabelas de apoio.
+2. **Localizar o titular.** A tabela de mapeamento resolve o titular para o identificador substituto. Com ele, procura-se o dado nas sources, no conjunto reproduzido, na quarentena e nas tabelas de apoio.
 3. **Classificar cada dado do titular** pela tabela de retenção (seção 5.2): retido por obrigação, retido para a defesa de direitos ou eliminável. O fluxo cobre o pipeline. A propagação para os sistemas de origem (core, cobrança e contabilidade) cabe aos responsáveis por esses sistemas e fica em aberto (seção 9).
 4. **Caso retido por obrigação legal (art. 16, I).** Aplica-se o bloqueio ao que está retido: os identificadores diretos retidos ficam só na tabela de mapeamento, em bloqueio. A linha da tabela permanece até o fim da última obrigação aplicável. O identificador substituto do titular sai das análises novas (rentabilidade por cliente, safra e parceiro). Ele permanece só onde a obrigação exige: nos meses já fechados e na trilha da Res. CMN 4.966 🧭. O DPO responde ao titular indicando o que foi retido, a obrigação (a norma) e até quando. Quando o prazo termina, o ciclo da seção 5.4 elimina o dado.
 5. **Caso retido para a defesa de direitos (art. 7, VI).** O contrato de crédito e os atributos necessários à defesa em prazo prescricional ficam retidos pelo prazo provisório de 10 anos (seção 5.2) 🧭. Aplica-se o bloqueio: a guarda continua sem uso, e a linha da tabela de mapeamento permanece até o fim do prazo. O identificador substituto sai das análises novas, como no passo 4. A base não é o art. 16, I, e sim o art. 7, VI, com os arts. 6 e 15 (seção 6.1). O DPO informa o titular do fundamento, do que foi retido e até quando. O prazo e a aplicação a cada pedido ficam a validar com Compliance (seção 9).
@@ -319,7 +323,7 @@ Os pontos estão em duas tabelas: os decididos pelo projeto, alguns ainda a vali
 | # | Ponto | Decisão |
 | --- | --- | --- |
 | 1 | Prazo de guarda do contrato de crédito em si | prazo provisório de 10 anos (seção 5.2), posição conservadora 🧭 confirmada pelo desenvolvedor. Nenhuma norma do BCB ou do CMN que fixe a guarda do contrato foi encontrada. A validar com Compliance |
-| 3 | Divergência com o contexto de negócio | a seção 12 do contexto trata os 10 anos como prazo de KYC e de PLD-FT, e a seção 14 acrescenta o conhecimento de funcionários e parceiros. O art. 67 da Circular BCB nº 3.978/2020 cobre também os registros de operação (inciso III). O contexto marca o prazo de 5 anos do CTN como pesquisado (🔗). O texto oficial do CTN, lido em 02/10/2026, não fixa 5 anos para a guarda (art. 195, parágrafo único), e a frase do contexto estava imprecisa. A frase foi ajustada no contexto (seção 12 e nota de fontes), que também ganhou o alcance exato dos 10 anos, com remissão a este documento. A marca 🔗 do CTN no contexto foi mantida, porque agora há fonte oficial lida |
+| 3 | Divergência com o contexto de negócio | a seção 12 do contexto trata os 10 anos como prazo de KYC e de PLD-FT, e a seção 13 acrescenta o conhecimento de funcionários e parceiros. O art. 67 da Circular BCB nº 3.978/2020 cobre também os registros de operação (inciso III). O contexto marca o prazo de 5 anos do CTN como pesquisado (🔗). O texto oficial do CTN, lido em 02/10/2026, não fixa 5 anos para a guarda (art. 195, parágrafo único), e a frase do contexto estava imprecisa. A frase foi ajustada no contexto (seção 12 e nota de fontes), que também ganhou o alcance exato dos 10 anos, com remissão a este documento. A marca 🔗 do CTN no contexto foi mantida, porque agora há fonte oficial lida |
 | 4 | Valor de corte dos registros de pagamento e transferência | **confirmado em 02/10/2026.** Não há valor de corte: o art. 28 exige registrar todas as operações, e os arts. 29 e 30 não trazem valor mínimo. O valor de R$ 2.000 do art. 33 se refere a recursos em espécie e só acrescenta ao registro o nome e o CPF do portador dos recursos [4] 🔗 |
 | 9 | Execução da exclusão e aprovação do acesso excepcional | decidido 🧭 (seção 7.2): o engenheiro de dados executa o N2, que é o N3 com finalidade fixa, e a Controladoria aprova cada pedido de N2 e de N3. A validar com Compliance |
 | 20 | Uso analítico do dado pseudonimizado de titular com pedido parcialmente retido | decidido 🧭 (seção 6.2, passo 4): o substituto sai das análises novas e permanece só onde a obrigação exige. A validar com Compliance |
@@ -335,7 +339,7 @@ Os pontos estão em duas tabelas: os decididos pelo projeto, alguns ainda a vali
 | 5 | Aplicação da Circular BCB nº 3.978/2020 à SCD | o art. 1 foi relido no texto oficial: o alcance é "instituições autorizadas a funcionar pelo Banco Central do Brasil", e a SCD não aparece pelo nome em nenhum ponto da Circular. A leitura de que a SCD entra pela autorização é do projeto 🧭. Confirmar com Compliance |
 | 6 | Aplicação de normas do CMN e da ANPD à SCD | as Res. CMN 5.037, 4.966 e 4.893 (esta com a alteração da 5.274) foram conferidas no texto oficial do BCB em 02/10/2026 🔗: a 5.037 cita a SCD (art. 4, XX), e a 4.966 e a 4.893 valem para as instituições autorizadas pelo BCB sem excluir a SCD. A 4.893 segue em vigor. Falta Compliance confirmar a aplicação à SCD. A Res. CD/ANPD nº 15/2024 só foi lida em espelhos secundários, porque o DOU não abriu. A 4.893 e a 5.274 não fixam prazo numérico para comunicação de incidente ao BCB (seção 8.4), e a conferência do art. 20 da 4.893 no portal do BCB fica a confirmar |
 | 7 | Papéis de controlador e operador | parceiros de originação, bureau, assessoria de cobrança e fundo cessionário. Dependem de contrato, e não do rótulo |
-| 8 | Base legal por fonte | a seção 3.2 é proposta 🧭. A avaliação do legítimo interesse (art. 7, IX) deve ser documentada, e a validação cabe a Compliance. Lidos em 02/10/2026 🔗: o art. 18, §2, permite a oposição ao tratamento com dispensa de consentimento só em caso de descumprimento da LGPD, e o art. 20 está resumido na seção 3.3 |
+| 8 | Base legal por source | a seção 3.2 é proposta 🧭. A avaliação do legítimo interesse (art. 7, IX) deve ser documentada, e a validação cabe a Compliance. Lidos em 02/10/2026 🔗: o art. 18, §2, permite a oposição ao tratamento com dispensa de consentimento só em caso de descumprimento da LGPD, e o art. 20 está resumido na seção 3.3 |
 | 10 | Backup e eliminação | não há orientação da ANPD. A referência é a do ICO [13] |
 | 11 | Regulamentos da ANPD em andamento | pela agenda regulatória da ANPD, atualizada em 25/09/2026 [12] 🔗: o regulamento de direitos dos titulares e eliminação está em elaboração interna, sem consulta feita. O guia de anonimização e pseudonimização está em andamento, sem versão final. Os padrões técnicos mínimos de segurança (art. 46, §1) estão em elaboração. O art. 18, §5, remete os prazos de atendimento a regulamento que ainda não existe. A Lei nº 15.352/2026, em vigor desde 25/02/2026, transformou a ANPD em agência reguladora, alterou na LGPD o art. 5, VIII e XIX, e acrescentou o art. 55-A [23]. Os arts. 7, 11, 15, 16, 18, 19, 20 e 46 a 49 não têm marca de alteração no texto do Planalto. O texto da Lei foi lido só em resumo. O documento mantém a sigla ANPD. Segue aberto até a publicação dos regulamentos |
 | 12 | Enquadramento como agente comum | premissa 🧭 da seção 1.4. Os arts. 3 e 4 da Res. CD/ANPD nº 2/2022 a apoiam 🔗, mas o art. 2, que define o agente de pequeno porte, não foi lido. Confirmar com Compliance |
@@ -364,7 +368,7 @@ Cada linha diz o que a fonte cobre e por que é confiável. As normas do BCB e d
 9. Conselho Monetário Nacional, [Resolução CMN nº 5.037/2022](https://www.bcb.gov.br/estabilidadefinanceira/exibenormativo?tipo=Resolu%C3%A7%C3%A3o%20CMN&numero=5037): texto vigente oficial do portal do BCB, lido literalmente em 02/10/2026. Cobre a SCD no alcance (art. 4, XX) e a guarda da autorização de consulta ao SCR (art. 12, §3 e §4).
 10. Autoridade Nacional de Proteção de Dados, [Resolução CD/ANPD nº 15/2024](https://okai.com.br/documento/2024-04-26/resolucao-cd-anpd-n%C2%BA-15-de-24-de-abril-de-2024): lida em dois espelhos secundários que coincidem (esse e o [Legisweb](https://www.legisweb.com.br/legislacao/?id=458235)), porque o texto do [DOU](https://www.in.gov.br/en/web/dou/-/resolucao-cd/anpd-n-15-de-24-de-abril-de-2024-556243024) não abriu para leitura. A [página oficial da ANPD](https://www.gov.br/anpd/pt-br/canais_atendimento/agente-de-tratamento/comunicado-de-incidente-de-seguranca-cis) confirma o regulamento em vigor. Cobre a comunicação de incidente (arts. 5, 6, 9 e 10).
 11. Autoridade Nacional de Proteção de Dados, [Resolução CD/ANPD nº 2/2022](https://www.gov.br/palmares/pt-br/midias/arquivos-menu-acesso-a-informacao/legislacao/resolucao-cd-anpd-n2-2022.pdf): arts. 3 e 4 lidos em cópia do PDF publicada em site gov.br de outro órgão. O art. 2, que define o agente de pequeno porte, não foi lido. Cobre as exclusões do regime diferenciado e os critérios de alto risco. A [página da ANPD](https://www.gov.br/anpd/pt-br/acesso-a-informacao/institucional/atos-normativos/regulamentacoes_anpd/resolucao-cd-anpd-no-2-de-27-de-janeiro-de-2022) lista o ato.
-12. Autoridade Nacional de Proteção de Dados, [Agenda regulatória 2025-2026](https://www.gov.br/anpd/pt-br/assuntos/regulacao/agenda-regulatoria-1) (tabela atualizada em 25/09/2026, lida na íntegra), a [Nota Técnica 6/2024 sobre anonimização e pseudonimização](https://www.gov.br/anpd/pt-br/acesso-a-informacao/participacao-social/outras-acoes/ts-01-2024-nota-tenica-6-de-abertura.pdf/@@display-file/file) (lida em resumo) e a [página de direitos dos titulares](https://www.gov.br/anpd/pt-br/assuntos/titular-de-dados-1/direito-dos-titulares): documentos oficiais. A agenda mostra que não há guia final de anonimização nem regulamento de direitos dos titulares. A nota abriu consulta e não é vinculante. A página confirma o prazo de 15 dias e a remissão a regulamento futuro.
+12. Autoridade Nacional de Proteção de Dados, [Agenda regulatória 2025-2026](https://www.gov.br/anpd/pt-br/assuntos/regulacao/agenda-regulatoria-1) (tabela atualizada em 25/09/2026, lida na íntegra), o [Estudo Preliminar de Anonimização e Pseudonimização](https://www.gov.br/participamaisbrasil/blob/baixar/37060) (versão 1.0, dez/2023, lido em 09/10/2026 por resumo automático, com os números de seção e página a conferir no PDF), a [Nota Técnica 6/2024](https://www.gov.br/anpd/pt-br/acesso-a-informacao/participacao-social/outras-acoes/ts-01-2024-nota-tenica-6-de-abertura.pdf/@@display-file/file) (páginas 1 a 5) e a [página de direitos dos titulares](https://www.gov.br/anpd/pt-br/assuntos/titular-de-dados-1/direito-dos-titulares): documentos oficiais. O estudo é a fonte das duas afirmações da ANPD usadas nas seções 4.1 e 4.5. Ele está na plataforma Participa + Brasil, já desativada, e o link pode estar fora do ar. A nota é o encaminhamento da minuta do guia, e não o texto do guia, e não traz essas afirmações. A agenda mostra que não há guia final de anonimização nem regulamento de direitos dos titulares. Estudo e nota não são vinculantes. A página confirma o prazo de 15 dias e a remissão a regulamento futuro.
 13. Information Commissioner's Office, [Right to erasure](https://ico.org.uk/for-organisations/guide-to-dp/guide-to-the-uk-gdpr/individual-rights/right-to-erasure): regulador britânico, orientação oficial. Cobre a eliminação em backup com o dado fora de uso. É referência de outro país, usada por falta de orientação da ANPD.
 14. ENISA, [Pseudonymisation techniques and best practices](https://www.enisa.europa.eu/publications/pseudonymisation-techniques-and-best-practices_it) (2019): relatório da agência europeia. Cobre o risco de hash em espaço de entrada pequeno e o uso de HMAC.
 15. NIST, [SP 800-188, De-identifying Government Datasets](https://csrc.nist.gov/pubs/sp/800/188/final) (2023): publicação oficial do instituto. Cobre técnicas e governança de desidentificação.

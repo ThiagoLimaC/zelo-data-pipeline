@@ -1,3 +1,9 @@
+---
+Status: Em vigor
+Versão: 1.0
+Atualizado em: 2026-10-09
+---
+
 # Glossário do projeto
 
 > **Escopo:** referência de terminologia para os documentos de `docs/`. Quando o texto usa uma forma diferente da adotada aqui, é divergência. Termo novo entra neste arquivo no mesmo PR em que aparece no texto.
@@ -14,20 +20,20 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | Dado pessoal | dado de pessoa natural sujeito à LGPD | PII |
 | User story (US) | fatia de entrega tática, com critério de aceite verificável, indicador e frescor | história, User Stories (com S maiúsculo, fora de nome próprio) |
 | Até o dia anterior | frescor em que o dado cobre até o dia anterior à decisão | D-1, dia D |
-| Prévia gerencial | versão da rentabilidade publicada em D+1, com as fontes 1, 3, 4 e 5 e com as fontes 7 e 8 estimadas pelo último dado conhecido, marcado como estimado; sai sempre, indicando o que falta | gerencial provisório, fechamento preliminar |
-| Mês fechado | versão definitiva da rentabilidade, publicada depois que a Controladoria aprova a conciliação, em até D+5, só com fontes reais | fechamento definitivo, mês encerrado |
+| Prévia gerencial | versão da rentabilidade publicada em D+1, com as sources 1, 3, 4 e 5 e com as sources 7 e 8 estimadas pelo último dado conhecido, marcado como estimado; sai sempre, indicando o que falta | gerencial provisório, fechamento preliminar |
+| Mês fechado | versão definitiva da rentabilidade, publicada depois que a Controladoria aprova a conciliação, em até D+5, só com sources reais | fechamento definitivo, mês encerrado |
 | D+n | n-ésimo dia útil depois do fim do mês de referência; D+1 é o 1º dia útil | D+1 calendário, dia útil +n |
 | Res. CMN 4.966 | Resolução 4.966 do Conselho Monetário Nacional, na forma curta depois da primeira ocorrência por extenso em cada documento | 4.966 solto, Res. 4.966 |
 | PLD-FT | grafia adotada de prevenção à lavagem de dinheiro e ao financiamento do terrorismo | PLD/FT |
-| Unidade de consistência | conjunto de tabelas ou partições que precisa fechar junto e é testado em conjunto; há dois tipos: por entidade (por exemplo, um contrato e suas parcelas) e por partição (por exemplo, o mês fechado) | agregado |
+| Unidade de consistência | conjunto de tabelas ou partições que precisa fechar junto e é testado em conjunto; há dois tipos: por entidade (por exemplo, um contrato de crédito e suas parcelas) e por partição (por exemplo, o mês fechado) | agregado |
 | Quarentena | destino rastreável dos registros rejeitados por violação de qualidade; entra no conjunto que se reproduz no mês fechado | fila de rejeitados, lixeira |
 | Gate | verificação automática que bloqueia ou avisa; os de código rodam local (pela IA) e na CI, e os de dados rodam na execução | portão, checagem |
 | PR empilhado | PR cuja branch base é a branch de outra issue ainda não mergeada | stacked PR |
-| Porta | contrato que uma etapa do pipeline exige ou oferece, independente de ferramenta | Port |
+| Porta | abstração do que uma etapa do pipeline exige ou oferece (por exemplo, ler um lote de uma source ou gravar uma partição), independente de ferramenta; descreve a etapa, e o contrato de dados descreve o dado que passa por ela | Port |
 | Adaptador | implementação de uma porta com uma ferramenta concreta, escolhida por ADR | Adapter |
 | Dado provisório | dado publicado por carga incremental de um mês que ainda não fechou; pode mudar até o fechamento | dado preliminar, dado parcial |
 | Fechamento mensal | etapa do pipeline que fecha o mês e aborta se o limite de rejeitados no nível de erro for excedido; não é o fechamento gerencial do negócio | encerramento do mês |
-| Contrato de dados | acordo entre produtor e consumidor sobre estrutura, semântica e responsável | interface de dados |
+| Contrato de dados | acordo entre produtor e consumidor sobre estrutura, semântica e responsável pelo dado; não é o contrato de crédito firmado com o cliente nem a Porta | interface de dados |
 | Teste de dados | asserção sobre o dado produzido, executada a cada carga sobre dado real | teste de qualidade |
 | Teste de código | verificação da lógica com entrada controlada, executada na CI | teste de software |
 | Nível de aviso, nível de erro | severidade de uma regra de qualidade: o aviso alerta o time, o erro bloqueia o fechamento mensal | warning, error |
@@ -36,13 +42,14 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | Subagente | agente de IA com contexto novo, usado para revisar sem ter visto a produção do trabalho | revisor automático |
 | Identificador substituto | valor aleatório que representa o titular no conjunto reproduzido, sem relação matemática com o dado original | token, pseudônimo, hash do CPF |
 | Tabela de mapeamento | tabela de acesso restrito que liga o identificador substituto aos identificadores diretos do titular; apagar a linha impede o caminho de volta | cofre, vault |
-| Bloqueio | suspensão do uso do dado retido por obrigação legal, com guarda (LGPD, art. 5, XIII) | congelamento |
+| Bloqueio | suspensão temporária de qualquer operação de tratamento, mediante guarda do dado pessoal ou do banco de dados (LGPD, art. 5, XIII); no projeto, vale para o dado retido por obrigação legal | congelamento |
 | Eliminação | exclusão do dado, qualquer que seja o procedimento (LGPD, art. 5, XIV) | apagamento, deleção |
-| Anonimização | perda da possibilidade de associar o dado a um titular com meios técnicos razoáveis (LGPD, art. 5, XI) | mascaramento (é técnica, não resultado) |
-| Pseudonimização | perda da associação direta ao titular, que pode voltar com informação adicional; o dado continua pessoal | anonimização reversível |
+| Anonimização | utilização de meios técnicos razoáveis e disponíveis no momento do tratamento, por meio dos quais um dado perde a possibilidade de associação, direta ou indireta, a um indivíduo (LGPD, art. 5, XI) | mascaramento (é técnica, não resultado) |
+| Pseudonimização | tratamento por meio do qual um dado perde a possibilidade de associação, direta ou indireta, a um indivíduo, senão pelo uso de informação adicional mantida separadamente pelo controlador, em ambiente controlado e seguro (LGPD, art. 13, §4º); o dado continua pessoal | anonimização reversível |
 | Nível de acesso (N0 a N3) | classe de acesso a dado pessoal, convenção interna do projeto | perfil, grau de permissão |
 | Acesso excepcional | acesso em claro com justificativa, segundo aprovador, janela curta e trilha | break-glass |
-| Payload | conteúdo bruto que uma fonte devolve em uma consulta, antes da validação de contrato e do mascaramento; no pipeline existe só em memória | carga útil, resposta bruta |
+| Source | sistema, API ou arquivo que entrega dado ao pipeline, numerado de 1 a 9 no contexto de negócio; "Fontes" fica só para a bibliografia | fonte de dados, fonte (quando for dado) |
+| Payload | conteúdo bruto que uma source devolve em uma consulta, antes da validação de contrato e do mascaramento; no pipeline existe só em memória | carga útil, resposta bruta |
 | Bypass | permissão para uma conta, como a de administrador, concluir uma ação sem cumprir as regras de proteção da branch (PR, checks e branch atualizada); fica desligada em `main` | exceção para o administrador |
 | Campo omitido | campo cujo valor foi retirado do registro enviado à quarentena, que guarda no lugar o motivo da rejeição e, até o fechamento do mês ou o reprocessamento, o HMAC do valor como evidência | campo redigido, campo tarjado |
 
@@ -59,12 +66,12 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | PD | probabilidade de inadimplência | componente do modelo de provisão, fora do escopo do v1 |
 | LGD | perda em caso de inadimplência | componente do modelo de provisão, fora do escopo do v1 |
 | EAD | exposição no momento da inadimplência | componente do modelo de provisão, fora do escopo do v1 |
-| KYC | conheça seu cliente | registros com retenção de 10 anos |
+| KYC | conheça seu cliente | informações de conhecimento do cliente, guardadas por 10 anos (Circular BCB nº 3.978/2020, art. 67; ver [normas](./normas.md)) |
 | PLD-FT | prevenção à lavagem de dinheiro e ao financiamento do terrorismo | Circular BCB nº 3.978/2020 |
-| CTN | Código Tributário Nacional | regra geral de 5 anos para documentos contábeis e fiscais |
+| CTN | Código Tributário Nacional | guarda de documentos contábeis e fiscais até a prescrição dos créditos tributários; cada prazo do CTN é de 5 anos (ver [normas](./normas.md)) |
 | SCR | Sistema de Informações de Crédito do Banco Central | consulta gratuita para a instituição financeira que o alimenta |
 | CLT | Consolidação das Leis do Trabalho | encargos no custo carregado de pessoal |
-| CRM | gestão de relacionamento com o cliente | fonte 6, no backlog |
+| CRM | gestão de relacionamento com o cliente | source 6, no backlog |
 | ANPD | Autoridade Nacional de Proteção de Dados | guia de agentes de pequeno porte, não lido |
 | S4 e S5 | Segmentos 4 e 5 da regulação prudencial | enquadramento da SCD no contexto de negócio |
 | ENISA | Agência da União Europeia para a Cibersegurança | fonte sobre pseudonimização |
@@ -107,9 +114,9 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | US1 a US11 | user stories do v1 | `docs/intention/user-stories.md`, seção 2 |
 | B1 a B3 | user stories do backlog | `docs/intention/user-stories.md`, seção 3 |
 | CAP1 a CAP6 | capacidades de negócio do PRD, que agrupam user stories | PRD, seção 3 |
-| P1 a P26 | premissas numeradas (🧮) | contexto de negócio, seção 3 |
-| A1, A2 | pontos em aberto | contexto de negócio, seção 15 |
-| Fonte 1 a 9 | universo de fontes de dados, seis delas no v1 | contexto de negócio, seção 7.1 |
+| P1 a P27 | premissas numeradas (🧮) | contexto de negócio, seção 3 |
+| A1, A2 | pontos em aberto | contexto de negócio, seção 14 |
+| Source 1 a 9 | universo de sources, seis delas no v1 | contexto de negócio, seção 7.1 |
 | v1 | primeira versão do pipeline, estágio 0 da trajetória | contexto de negócio, seção 10 |
 | Estágios 0, 1 e 2 | trajetória de crescimento do negócio | contexto de negócio, seção 10 |
 | N0 a N3 | níveis de acesso a dado pessoal | `docs/design/security-design.md`, seção 7.1 |

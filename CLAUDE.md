@@ -5,7 +5,7 @@ Resumo para a inteligência artificial (IA) que trabalha neste repositório. Cad
 ## Limites da IA
 
 - Você não faz commit nem push, e não abre nem mergeia pull request (PR). Você roda o gate local. [Seção 1.2](docs/design/engineering-guidelines.md#1-escopo-e-uso-pela-ia)
-- Você não age sobre dado real: não executa em fonte ou destino real e não apaga dado nem partição. [Seção 1.2](docs/design/engineering-guidelines.md#1-escopo-e-uso-pela-ia)
+- Você não age sobre dado real: não executa em source ou destino real e não apaga dado nem partição. [Seção 1.2](docs/design/engineering-guidelines.md#1-escopo-e-uso-pela-ia)
 - Nenhum segredo entra no repositório, e nenhum dado pessoal entra em log. [Regra 17](docs/design/engineering-guidelines.md#2-coding-standards) e [seção 5.2](docs/design/engineering-guidelines.md#5-cicd)
 
 ## Ao escrever código
