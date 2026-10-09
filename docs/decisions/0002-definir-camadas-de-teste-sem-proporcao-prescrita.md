@@ -6,7 +6,7 @@ Em vigor
 
 ## Contexto e problema
 
-Os modelos de divisão de testes divergem sobre qual camada deve ser a maior: a pirâmide (Cohn, 2009) põe a unitária, e o favo de mel (Spotify, 2018), o troféu (Dodds) e o diamante põem a de integração [21][22][23]. Para sistemas de dados, Konieczny propõe o cone de testes de dados, em que os testes sobre o dado têm papel central [20]. Qual modelo o projeto adota, e que proporção entre as camadas ele prescreve? Os números entre colchetes remetem às referências da seção 8 das engineering guidelines.
+Os modelos de divisão de testes divergem sobre qual camada deve ser a maior: a pirâmide (Cohn, 2009) [21] põe a unitária, e o favo de mel (Spotify, 2018) [21][22], o troféu (Dodds) [21][23] e o diamante [21] põem a de integração. Para sistemas de dados, Konieczny propõe o cone de testes de dados, em que os testes sobre o dado têm papel central [20]. Qual modelo o projeto adota, e que proporção entre as camadas ele prescreve? Os números entre colchetes remetem às referências da seção 8 das engineering guidelines.
 
 O projeto tem quatro particularidades que os modelos não resolvem sozinhos. A lógica de transformação pode ser escrita em SQL (linguagem de consulta estruturada), e uma camada unitária que não toca o motor de dados não a executa. O defeito mais provável em pipelines é o dado inesperado, que o teste de código não pega porque a fixture só contém o que o autor imaginou. A reprodutibilidade de mês fechado e a idempotência são requisitos que nenhum dos modelos cobre. E a inteligência artificial (IA) escreve parte dos testes, com o risco de teste tautológico e de dublê inventado.
 
