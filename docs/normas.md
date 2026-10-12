@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.0
-Atualizado em: 2026-10-09
+Versão: 1.1
+Atualizado em: 2026-10-11
 ---
 
 # Normas citadas pelo projeto
@@ -47,6 +47,26 @@ Trata da prevenção à lavagem de dinheiro e ao financiamento do terrorismo (PL
 | --- | --- | --- | --- |
 | Art. 67 | Prazo de 10 anos: para as informações de conhecimento do cliente (KYC), a partir do 1º dia do ano seguinte ao término do relacionamento (inciso I); para o conhecimento de funcionários, parceiros e terceirizados, a partir do encerramento da relação contratual (inciso II); para os registros de operação, de pagamento e de recebimento (arts. 28 a 37), a partir do 1º dia do ano seguinte ao da operação (inciso III); e para o dossiê do art. 43, §2 (inciso IV) 🔗 | Os 10 anos cobrem o KYC e também os registros de operação, e não são prazo de guarda do contrato de crédito em si | [contexto de negócio](./intention/business-context.md), seções 12 e 13; [security design](./design/security-design.md), seção 5.2; [glossário](./glossario.md) |
 
+## Resolução CMN 4.893 (Res. CMN 4.893)
+
+Dispõe sobre a política de segurança cibernética e sobre os requisitos para a contratação de serviços de processamento e armazenamento de dados e de computação em nuvem, e vale para as instituições autorizadas a funcionar pelo BCB. A SCD não está entre as excluídas ([security design, seção 1.4](./design/security-design.md#14-premissas)). A Res. CMN 5.274/2025 alterou a 4.893, que segue em vigor 🔗.
+
+| Dispositivo | O que o texto diz | Uso no projeto | Onde é citada |
+| --- | --- | --- | --- |
+| Art. 3º, §7º, I a III | Os mecanismos de rastreabilidade incluem trilhas de auditoria do processamento fim a fim, com geração de logs, definição do tempo de retenção conforme o tipo de processamento e retenção segura das trilhas. Não fixa número de anos para log 🔗 | Sustenta a retenção do log operacional | [security design](./design/security-design.md), seção 8.3 |
+| Arts. 15 a 17 | Tratam da contratação de serviço relevante de processamento, armazenamento e nuvem, inclusive prestado no exterior. Lidos em cópia não oficial, com a conferência no portal do BCB pendente 🧭 | Base da regra de que dado e processamento ficam no Brasil por padrão, e de que o exterior só entra por ADR com trilha regulatória | [ADR 0004](./decisions/0004-manter-dado-e-processamento-no-brasil-por-padrao.md) |
+| Arts. 1º, 20 e 23 | Lidos no texto oficial do BCB durante o security design 🔗 | Escopo da norma e dispositivos citados no security design | [security design](./design/security-design.md), seção 8.3 |
+
+Esta tabela não interpreta a norma para a empresa fictícia. A leitura dos arts. 15 a 17 não é parecer jurídico.
+
+## Resolução CD/ANPD nº 19/2024
+
+Regulamenta a transferência internacional de dados pessoais prevista no art. 33 da LGPD. Foi lida só em resumo, sem o texto oficial 🧭.
+
+| Dispositivo | O que o texto diz | Uso no projeto | Onde é citada |
+| --- | --- | --- | --- |
+| Norma inteira | Regulamenta o art. 33 da LGPD (transferência internacional de dado pessoal) 🧭 | Parte da trilha regulatória exigida para uma exceção de residência por ADR, se houver dado pessoal | [ADR 0004](./decisions/0004-manter-dado-e-processamento-no-brasil-por-padrao.md) |
+
 ## Código Tributário Nacional (CTN)
 
 | Dispositivo | O que o texto diz | Uso no projeto | Onde é citada |
@@ -62,6 +82,7 @@ Trata da prevenção à lavagem de dinheiro e ao financiamento do terrorismo (PL
 | Art. 5º, XIII | Bloqueio: suspensão temporária de qualquer operação de tratamento, mediante guarda do dado pessoal ou do banco de dados 🔗 | Define o termo [Bloqueio](./glossario.md) | [glossário](./glossario.md); o termo é usado no [security design](./design/security-design.md), seção 6.2 |
 | Art. 13, §4º | Pseudonimização: tratamento por meio do qual um dado perde a possibilidade de associação, direta ou indireta, a um indivíduo, senão pelo uso de informação adicional mantida separadamente pelo controlador, em ambiente controlado e seguro 🔗 | Define o termo [Pseudonimização](./glossario.md) | [glossário](./glossario.md); o termo é usado no [security design](./design/security-design.md), seção 4.1 |
 | Arts. 15 e 16, I | O dado é eliminado ao fim do tratamento, e o art. 16, I permite conservá-lo para cumprir obrigação legal ou regulatória 🔗 | Sustenta a retenção por obrigação legal e o bloqueio | [contexto de negócio](./intention/business-context.md), seções 12 e 13; [security design](./design/security-design.md), seção 6.1 |
+| Art. 33 | Trata da transferência internacional de dados pessoais. Citado aqui pelo número, sem leitura do texto oficial na avaliação das ADRs 0004 a 0012 🧭 | Trilha regulatória de uma exceção de residência por ADR | [ADR 0004](./decisions/0004-manter-dado-e-processamento-no-brasil-por-padrao.md) |
 
 ## Textos consultados
 
@@ -69,5 +90,7 @@ Trata da prevenção à lavagem de dinheiro e ao financiamento do terrorismo (PL
 | --- | --- | --- |
 | Res. CMN 4.966 | Portal do BCB, versão vigente atualizada em 29/8/2025 | 2026-10-02 e 2026-10-08 |
 | Res. CMN 5.050 | Portal do BCB, versão vigente atualizada em 6/11/2025 | 2026-10-09 |
+| Res. CMN 4.893 | Arts. 1º, 3º, 20 e 23 no texto oficial do BCB (security design, seção 8.3); arts. 15 a 17 em cópia não oficial | ver security design; arts. 15 a 17 a conferir |
+| Res. CD/ANPD 19/2024 | Resumo, sem o texto oficial | a conferir |
 | Circular BCB 3.978 | Texto consolidado do BCB, referência [4] do [security design](./design/security-design.md#10-referências) | ver security design |
 | CTN e LGPD | Textos do Planalto, referências do [security design](./design/security-design.md#10-referências) | ver security design |
