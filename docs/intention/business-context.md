@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.0
-Atualizado em: 2026-10-09
+Versão: 1.1
+Atualizado em: 2026-10-12
 ---
 
 # Contexto de negócio do pipeline v1
@@ -32,7 +32,7 @@ O pipeline v1 consolida seis sources numa visão única, com qualidade, reprodut
 | Produto | empréstimo pessoal digital não consignado |
 | Originação | mista: app próprio + 2 a 3 parceiros integrados por API |
 | Funding | capital próprio (ou repasses do BNDES) + cessão de carteira a instituições financeiras, fundos de investimento exclusivos para investidores qualificados ou securitizadoras, o que não é hipótese, e sim regra do regime da SCD (Res. CMN 5.050, arts. 7º e 8º; 🔗, seção 13) |
-| Porte | médio: ~150 mil contratos ativos, carteira ~R$ 450 mi (🧮, plausível frente ao mercado; ver seção 3) |
+| Porte | ~1,5 mi de contratos ativos, carteira ~R$ 4,5 bi (🧮, P1 e P3, seção 3). Sem verificação de mercado para este porte |
 | Time de dados | 2 a 4 pessoas, BI e análise, **sem engenheiro de dados dedicado** |
 | Foco do negócio | reduzir custos e ampliar faturamento |
 | Papel simulado pelo Thiago | o engenheiro de dados que o pacote de orçamento contrata |
@@ -41,20 +41,20 @@ O pipeline v1 consolida seis sources numa visão única, com qualidade, reprodut
 
 | ID  | Premissa | Valor | Derivação |
 | --- | --- | --- | --- |
-| P1  | Contratos ativos | 150.000 | premissa de partida |
+| P1  | Contratos ativos | 1.500.000 | premissa de partida |
 | P2  | Saldo médio por contrato | R$ 3.000 | premissa de partida; é o saldo devedor médio da carteira, e não o valor originado (P27) |
-| P3  | Carteira | R$ 450 mi | P1 × P2 = 150.000 × 3.000 |
+| P3  | Carteira | R$ 4,5 bi | P1 × P2 = 1.500.000 × 3.000 |
 | P4  | Prazo médio | 12 meses | premissa de partida |
-| P5  | Novos contratos por mês | ~12.500 | P1 ÷ P4 (regime estável: ativos = novos por mês × prazo) |
+| P5  | Novos contratos por mês | ~125 mil | P1 ÷ P4 (regime estável: ativos = novos por mês × prazo) |
 | P6  | Taxa de aprovação | 30% | premissa de partida |
-| P7  | Propostas por mês | ~42 mil | P5 ÷ P6 = 41,7 mil, arredondado para ~42 mil |
-| P8  | Consultas de bureau por mês | 40 a 60 mil | 1 a 1,5 consulta por proposta (P7) |
-| P9  | Parcelas dos contratos ativos | ~1,8 mi | P1 × P4 = 150.000 × 12 |
-| P10 | Parcelas em aberto | ~0,9 mi | P1 × 6 parcelas restantes em média |
-| P11 | Pagamentos por mês | ~150 mil | uma parcela por contrato ativo por mês |
-| P12 | Horas de fechamento manual e conciliação | 200 h/mês | premissa de partida |
+| P7  | Propostas por mês | ~420 mil | P5 ÷ P6 = 417 mil, arredondado para ~420 mil |
+| P8  | Consultas de bureau por mês | 400 a 600 mil | 1 a 1,5 consulta por proposta (P7) |
+| P9  | Parcelas dos contratos ativos | ~18 mi | P1 × P4 = 1.500.000 × 12 |
+| P10 | Parcelas em aberto | ~9 mi | P1 × 6 parcelas restantes em média |
+| P11 | Pagamentos por mês | ~1,5 mi | uma parcela por contrato ativo por mês |
+| P12 | Horas de fechamento manual e conciliação | 600 h/mês | premissa de projeto: o esforço manual cresce com as exceções (P20, ~3% de divergência) e não com as linhas, e as sources e as rotinas de fechamento são poucas. 600 h/mês equivalem a ~3,75 pessoas em tempo integral, compatível com o time de dados (2 a 4) mais a Controladoria. Não há dado público que ligue o esforço de fechamento ao volume (🧮; 🔗 só para a ordem de grandeza: a conciliação toma 30% a 40% do ciclo de fechamento, segundo estudos citados pela Velixo, seção 13) |
 | P13 | Custo carregado por hora | R$ 90 | premissa de partida, 🔗 consistente com mercado (ver abaixo) |
-| P14 | Custo das horas | R$ 216 mil/ano | P12 × P13 × 12 = 18.000 × 12 |
+| P14 | Custo das horas | R$ 648 mil/ano | P12 × P13 × 12 = 54.000 × 12 |
 | P15 | Custo carregado do engenheiro de dados | R$ 18 mil/mês (R$ 216 mil/ano) | premissa de partida, 🔗 consistente com mercado (ver abaixo) |
 | P16 | Fração das horas capturável | 70% | premissa de partida |
 | P17 | Vazamento de margem por decisões com número errado | 0,10% / 0,25% / 0,50% da carteira por ano (conservador / base / otimista) | premissa; a mais incerta de todas, sem taxa de mercado publicada |
@@ -68,6 +68,9 @@ O pipeline v1 consolida seis sources numa visão única, com qualidade, reprodut
 | P25 | Defasagem máxima do controle de consultas de bureau | 1 dia | consulta diária (source 4), com tolerância de um dia |
 | P26 | Datas esperadas de entrega das sources para o fechamento | source 5 até D+1; source 7 até D+3; source 8 até D+4 | premissa de projeto, para o mês fechado caber em D+5 (P23) com um dia útil para a conciliação |
 | P27 | Ticket originado médio por contrato | ~R$ 5 mil | derivado de P2 e P4: num contrato de 12 parcelas iguais, o saldo médio ao longo da vida fica entre 56% e 62% do valor originado (juros de 2% a 8,2% a.m.), então R$ 3.000 ÷ ~0,6 ≈ R$ 5 mil; cálculo próprio |
+| P28 | Volume bruto em 12 meses | 204,4 GB (v1) | derivado de P1, P7, P8, P10 e P11: linhas por ano e bytes por linha por entidade, na tabela da seção 10. Os snapshots diários de contratos e de parcelas são cerca de 97% do volume. Os estágios 1 e 2 não têm volume definido (A1) |
+| P29 | Usuários nominais do consumo analítico (BI e planilha) | 12 no v1 | premissa de projeto: 4 do Time de dados (teto da faixa de 2 a 4, seção 2) + 8 dos demais papéis da seção 6 (CFO 1, Risco 2, Controladoria 2, Parcerias 1, Compliance e DPO 1, Cobrança 1). |
+| P30 | Fração dos usuários ativos ao mesmo tempo no pico | 25% (3 usuários no v1) | premissa de projeto: o pico é a abertura do painel na prévia gerencial (D+1), e o uso é por consulta pontual, não contínuo. É premissa de negócio, escrita antes da escolha de motor e de ferramenta de consumo |
 
 Premissa de cenário: as áreas fornecedoras (Cobrança, Tesouraria e Controladoria) cumprem o calendário de entrega da seção 8.3, e o descumprimento aparece no K7.
 
@@ -154,9 +157,9 @@ O v1 cobre os componentes da rentabilidade (juros e parcelas, custo de aquisiç�
 
 | #   | Volume e cadência | Defeitos realistas a simular | Restrição de acesso |
 | --- | --- | --- | --- |
-| 1   | ~150 mil contratos ativos, ~0,9 mi de parcelas em aberto, ~150 mil pagamentos por mês (P1, P10, P11) | renegociação que reescreve o contrato mantendo o ID, estornos, baixa duplicada, status alterado retroativamente | sistema crítico: a extração não pode competir com o atendimento em horário comercial |
-| 3   | ~42 mil propostas por mês, por API (P7) | schema alterado sem aviso, reenvio da mesma proposta, campos opcionais que somem | API de terceiros com limite de chamadas e indisponibilidades |
-| 4   | 40 a 60 mil consultas por mês (P8), com defasagem máxima de 1 dia (P25) | consulta repetida, score de versões diferentes, indisponibilidade | custo por chamada; LGPD (Lei Geral de Proteção de Dados): guardar só o necessário |
+| 1   | ~1,5 mi de contratos ativos, ~9 mi de parcelas em aberto, ~1,5 mi de pagamentos por mês (P1, P10, P11) | renegociação que reescreve o contrato mantendo o ID, estornos, baixa duplicada, status alterado retroativamente | sistema crítico: a extração não pode competir com o atendimento em horário comercial |
+| 3   | ~420 mil propostas por mês, por API (P7) | schema alterado sem aviso, reenvio da mesma proposta, campos opcionais que somem | API de terceiros com limite de chamadas e indisponibilidades |
+| 4   | 400 a 600 mil consultas por mês (P8), com defasagem máxima de 1 dia (P25) | consulta repetida, score de versões diferentes, indisponibilidade | custo por chamada; LGPD (Lei Geral de Proteção de Dados): guardar só o necessário |
 | 5   | arquivo semanal da assessoria; vale o último arquivo recebido, com data de referência, e a defasagem máxima é de 10 dias corridos (P24) | retorno com dias de atraso, formato do contrato inconsistente, acordo que substitui o contrato original | arquivo entregue por terceiro, sem controle de horário |
 | 7   | planilha mensal do administrador do fundo | formato que muda entre meses, atraso, contrato cedido que continua sendo cobrado | entrega manual e irregular |
 | 8   | fechamento mensal | lançamentos ajustados depois do fechamento, plano de contas alterado | dado só é estável depois da conciliação |
@@ -199,6 +202,8 @@ A cadência de atualização (de quanto em quanto tempo o dado é atualizado) é
 
 A source 5 tem duas regras que não se contradizem: no fechamento ela é esperada até D+1, e no acompanhamento de cobrança vale a defasagem máxima de 10 dias corridos (P24). O alerta do K8 dispara até o fim do dia útil em que a source falha ou passa da data esperada, sempre antes do prazo da régua que a source alimenta (D+1 para a prévia gerencial, D+5 para o mês fechado). Para a source 5, a prévia usa o último arquivo recebido até D+1.
 
+Entre D+1 e D+5, o time de dados e a Controladoria precisam ver, num painel de acesso por papel, o estado de cada source e do fechamento contra as datas esperadas acima, sem acesso ao console da nuvem. O painel complementa o alerta do K8, que avisa quando uma source falha ou passa da data, e mostra o que ainda falta para o mês fechar.
+
 **Leitura:** nenhuma decisão do v1 exige frescor menor que um dia. O requisito mais exigente é a **reprodutibilidade de mês fechado**, vinda da Res. CMN 4.966 e da auditoria. Frescor de minutos só aparece no estágio 2, com fraude em conta e cartão (🧭), e é o argumento de negócio para um v2 de tempo real.
 
 ## 9. Orçamento
@@ -209,30 +214,45 @@ A source 5 tem duas regras que não se contradizem: no fechamento ela é esperad
 
 **Derivação (premissas da seção 3, custo de pessoal já checado contra o mercado):**
 
-- Benefício anual = 70% das horas (P16 × P14 = 0,7 × 216.000 = R$ 151,2 mil) + fração do vazamento (P17 × P18 × R$ 450 mi)
+- Benefício anual = 70% das horas (P16 × P14 = 0,7 × 648.000 = R$ 453,6 mil) + fração do vazamento (P17 × P18 × R$ 4,5 bi, a carteira da P3)
 - Teto da plataforma = benefício anual − custo do engenheiro (R$ 216 mil/ano)
 
 | Cenário | Vazamento | Captura | Benefício anual | Teto da plataforma |
 | --- | --- | --- | --- | --- |
-| Conservador | 0,10% (R$ 450 mil) | 20% | R$ 241 mil | ~R$ 25 mil/ano (~R$ 2 mil/mês) |
-| **Base** | 0,25% (R$ 1,125 mi) | 30% | R$ 489 mil | ~R$ 273 mil/ano (~R$ 23 mil/mês) |
-| Otimista | 0,50% (R$ 2,25 mi) | 40% | R$ 1,05 mi | ~R$ 835 mil/ano (~R$ 70 mil/mês) |
+| Conservador | 0,10% (R$ 4,5 mi) | 20% | R$ 1,35 mi | ~R$ 1,14 mi/ano (~R$ 95 mil/mês) |
+| **Base** | 0,25% (R$ 11,25 mi) | 30% | R$ 3,83 mi | ~R$ 3,61 mi/ano (~R$ 301 mil/mês) |
+| Otimista | 0,50% (R$ 22,5 mi) | 40% | R$ 9,45 mi | ~R$ 9,24 mi/ano (~R$ 770 mil/mês) |
 
-**Uso:** os valores da coluna "Teto da plataforma" são **tetos mensais de gasto da plataforma**, não custo estimado. O design é **um só**, dimensionado pelo teto do cenário base (~R$ 23 mil/mês). O cenário conservador (~R$ 2 mil/mês) é um **teste de sensibilidade desse mesmo design**: mostra se ele continua viável ao reduzir parâmetros ajustáveis, como frequência de carga, retenção e ambientes não produtivos, sem exigir outra stack. No conservador a plataforma mal se paga, o que mostra por que o orçamento é restrição de design. O cenário otimista (~R$ 70 mil/mês) não gera requisito de design.
+**Uso:** os valores da coluna "Teto da plataforma" são **tetos mensais de gasto da plataforma**, não custo estimado. O design é **um só**, dimensionado pelo teto do cenário base (~R$ 301 mil/mês). O cenário conservador (~R$ 95 mil/mês) é um **teste de sensibilidade desse mesmo design**: mostra se ele continua viável ao reduzir parâmetros ajustáveis, como frequência de carga, retenção e ambientes não produtivos, sem exigir outra stack. O benefício das horas (R$ 453,6 mil por ano, P12) cobre sozinho o custo do engenheiro (R$ 216 mil por ano), então o teto é positivo mesmo sem nenhuma captura de vazamento (~R$ 237,6 mil por ano, ~R$ 20 mil/mês); o vazamento (P17), a premissa mais incerta, define a diferença entre os cenários. O cenário otimista (~R$ 770 mil/mês) não gera requisito de design.
 
-**Ressalvas:** as horas liberadas só viram dinheiro se forem realocadas para trabalho de valor, e a captura do vazamento (P17, P18) é estimativa sem base empírica, pois não há taxa de mercado publicada para "vazamento por decisão com número errado" (seção 3). Nenhum custo por ferramenta foi calculado; isso fica para a fase de arquitetura.
+**Ressalvas:** as horas liberadas só viram dinheiro se forem realocadas para trabalho de valor, e a captura do vazamento (P17, P18) é estimativa sem base empírica, pois não há taxa de mercado publicada para "vazamento por decisão com número errado" (seção 3). O custo por ferramenta está calculado em cada ADR de ferramenta e consolidado no [documento de matriz e custo](../design/matriz-restricoes-e-custo.md), em R$ por mês, contra os dois tetos.
 
 ## 10. Trajetória de crescimento
 
 | Estágio | Arquétipo | Gatilho de negócio | O que muda em volume e demandas |
 | --- | --- | --- | --- |
-| **0 (v1)** | 1: sources fragmentadas | estado atual da empresa | seis sources, ~150 mil contratos, dor da rentabilidade |
-| **1** | 2: transacional sob carga analítica | contrato com varejista grande ou marketplace como canal de originação (crédito embutido na compra) | originação e consultas de bureau crescem de forma acentuada; o core, que aguenta a operação, passa a sofrer com a carga analítica |
+| **0 (v1)** | 1: sources fragmentadas | estado atual da empresa | seis sources, ~1,5 mi de contratos (P1), dor da rentabilidade |
+| **1** | 2: transacional sob carga analítica | contrato com varejista grande ou marketplace como canal de originação (crédito embutido na compra) | originação e consultas de bureau crescem de forma acentuada sobre o v1 (multiplicador não definido, A1); o core, que aguenta a operação, passa a sofrer com a carga analítica |
 | **2** | 3: domínios e governança | lançamento de conta digital e cartão | novos domínios (conta, cartão, crédito) com donos distintos, LGPD mais pesada, dado como produto e fraude com exigência de tempo real |
 
 **Estágio 2, cartão:** a Res. CMN 5.050 (art. 7º, §1º, V) inclui a emissão de instrumento de pagamento pós-pago, como o cartão, entre os serviços que a SCD pode prestar, sem depender de parceiro emissor (🔗, seção 13 e [normas](../normas.md)). As opções "licença própria" e "via parceiro emissor" são igualmente plausíveis, e a escolha entre elas segue em aberto por não mudar o v1 (seção 14).
 
-Os multiplicadores de volume por estágio ainda não foram definidos (seção 14).
+**Volume dimensionado do v1 (🧮, P28).** O v1 tem 1,5 mi de contratos ativos, ~9 mi de parcelas em aberto, ~1,5 mi de pagamentos por mês, ~420 mil propostas por mês e 400 a 600 mil consultas de bureau por mês (P1, P7, P8, P10 e P11). A tabela traz o tamanho em Parquet, em linhas e em GB, para o design ser dimensionado por um volume escrito.
+
+| Entidade (source) | Carga | Linhas por ano no v1 | Bytes por linha (🧮) | GB em 12 meses |
+| --- | --- | --- | --- | --- |
+| Contratos (1) | snapshot diário completo | 547,5 mi (1.500.000 × 365) | 120 | 65,7 |
+| Parcelas em aberto (1) | snapshot diário completo | 3.285 mi (9.000.000 × 365) | 40 | 131,4 |
+| Pagamentos (1) | incremental | 18 mi (P11 × 12) | 60 | 1,08 |
+| Propostas (3) | incremental | 5 mi (P7 × 12) | 150 | 0,76 |
+| Consultas de bureau (4) | incremental | 6 mi (500 mil por mês, ponto médio de P8, × 12) | 100 | 0,60 |
+| Cobrança (5) | arquivo semanal | 7,8 mi (~650 mil linhas por mês, premissa) | 100 | 0,78 |
+| Funding e cessão (7) | arquivo mensal | 5,4 mi (~450 mil linhas por mês, premissa) | 80 | 0,43 |
+| Financeiro e contábil (8) | arquivo mensal | 36 mi (~3 mi de lançamentos por mês, premissa) | 100 | 3,6 |
+| **Total bruto** | | | | **204,4** |
+| Mês fechado (cópia imutável) | uma por mês | 18 mi (1,5 mi de contratos × 12 meses) | 200 | 3,6 |
+
+Os snapshots de contratos e de parcelas somam cerca de 97% do volume bruto. A largura por linha é premissa de dimensionamento, a ser conferida com dado real na implementação. Os estágios 1 e 2 seguem sem multiplicador (seção 14).
 
 ## 11. User stories
 
@@ -245,7 +265,7 @@ As onze user stories do v1 cobrem todas as decisões da seção 8 e todos os ind
 1. Um mês fechado é sempre reproduzível.
 2. Dado pessoal de bureau é minimizado e mascarado.
 3. A extração nunca degrada o core operacional.
-4. O custo mensal é previsível e cabe no teto da plataforma: ~R$ 23 mil/mês no cenário base, que dimensiona o design, e ~R$ 2 mil/mês no conservador, que testa a sensibilidade do mesmo design (seção 9).
+4. O custo mensal é previsível e cabe no teto da plataforma: ~R$ 301 mil/mês no cenário base, que dimensiona o design, e ~R$ 95 mil/mês no conservador, que testa a sensibilidade do mesmo design (seção 9).
 5. O sistema é operável por um engenheiro de dados mais o time atual.
 
 **Tensão LGPD × guarda regulatória:** o titular pode pedir exclusão, mas a lei já prevê a saída para isso: o art. 16, I da LGPD permite conservar o dado quando há obrigação legal ou regulatória, mesmo após o pedido de eliminação (🔗, seção 13). Não existe um prazo único de guarda "de crédito"; o que existe é a combinação de duas obrigações concretas: documentos contábeis e fiscais (sem número fixo: a guarda vai até a prescrição dos créditos tributários, e cada prazo do Código Tributário Nacional, CTN, é de 5 anos; art. 195, parágrafo único) e registros de KYC/PLD-FT (conheça seu cliente e prevenção à lavagem de dinheiro e ao financiamento do terrorismo; 10 anos, Circular BCB nº 3.978/2020, norma específica de PLD-FT para instituições autorizadas a funcionar pelo BC e mais rígida que o prazo genérico de 5 anos da Lei nº 9.613/1998). O prazo de 10 anos do art. 67 da Circular cobre as informações de conhecimento do cliente e também os registros de operação, pagamento e recebimento (arts. 28 a 37), e não é prazo de guarda do contrato em si; a tabela por classe de dado está no [security design doc](../design/security-design.md#52-prazos-por-classe-de-dado). A premissa de design é manter o mínimo de dado pessoal necessário durante a vida do contrato e, encerrada essa vida, reter apenas o que essas duas obrigações exigirem (10 anos para o KYC e para os registros de operação; para o contábil e fiscal, até a prescrição, sem número fixo), anonimizando ou excluindo o restante. Não verificado (🧭): se o Banco Central fixa, em norma própria, um prazo de guarda para o contrato de crédito em si, distinto da obrigação de KYC/PLD-FT e da contábil.
@@ -261,26 +281,27 @@ As onze user stories do v1 cobrem todas as decisões da seção 8 e todos os ind
 - Fintechs de crédito operam como SCD, regime criado pela Res. 4.656/2018; antes disso só podiam atuar como correspondentes bancários. [Migalhas](https://www.migalhas.com.br/depeso/279448/conselho-monetario-nacional-regulamenta-as-fintechs-especializadas-em-operacoes-de-credito)
 - LGPD: a regra geral é eliminar o dado ao fim do tratamento (art. 15), mas o art. 16, I permite conservar para cumprir obrigação legal ou regulatória. Documentos contábeis e fiscais seguem o CTN (guarda até a prescrição dos créditos tributários, sem número fixo de anos; cada prazo do CTN é de 5 anos); registros de KYC, de conhecimento de funcionários e parceiros e de operação, pagamento e recebimento, para instituições autorizadas a funcionar pelo BC (caso da SCD fictícia), seguem a Circular BCB nº 3.978/2020 (art. 67), específica de PLD-FT, que fixa retenção de 10 anos, mais rígida que o prazo genérico de 5 anos da Lei nº 9.613/1998. [Mattos Filho — a nova regra do BC contra lavagem de dinheiro](https://www.mattosfilho.com.br/unico/bc-regra-lavagem-de-dinheiro/) · [Confidata — tabela de prazos de guarda e LGPD](https://confidata.com.br/blog/prazo-guarda-documentos-empresa-tabela-lgpd)
 
-**Mercado (salário, ticket de crédito, cobrança):**
+**Mercado (salário, ticket de crédito, cobrança, fechamento contábil):**
 
 - Salário de analista e engenheiro de dados no Brasil. [State of Data Brazil 2024/2025 — Data Hackers e Bain](https://www.datahackers.news/p/relatorio2024-2025) (publicado em 17/02/2025; acesso em 09/10/2026; os valores estão no relatório completo, que exige cadastro) · [JobRise — Salário de Engenheiro de Dados 2026](https://jobrise.io/pt/blog/salario-engenheiro-de-dados-brasil-2026/) (publicado em 20/05/2026; acesso em 09/10/2026)
 - Ticket de crédito pessoal no Brasil. [Serasa Experian — parcela média de empréstimo pessoal](https://www.serasaexperian.com.br/sala-de-imprensa/servicos-de-credito/media-da-parcela-mensal-de-emprestimos-pessoais-dos-brasileiros-e-de-r-41941-mostra-serasa-experian/) (dados de maio/2024, publicado em 27/11/2024) · [Serasa — Empréstimo Geru: como fazer e como funciona](https://www.serasa.com.br/credito/blog/emprestimo-geru-como-fazer-como-funciona/) (página sem data; acesso em 08/10/2026) · [InfoMoney — comparação de fintechs de crédito](https://www.infomoney.com.br/minhas-financas/nubank-inter-creditas-compare-as-fintechs-que-oferecem-credito-pessoal/)
 - Eficiência de cobrança no mercado brasileiro. [SPC Brasil e Meu Bolso Feliz — Pesquisa Recuperação de Crédito e Cobrança](https://www.spcbrasil.org.br/uploads/st_imprensa/cobranca_analise.pdf) (pesquisa de fevereiro de 2015; acesso em 09/10/2026) · [Belvo — Da originação à cobrança, 2026](https://www.letsmoney.com.br/noticias/belvo-cobranca-ia-whatsapp/)
+- Esforço de fechamento mensal. [Velixo — anatomia de um fechamento de médio porte](https://www.velixo.com/the-anatomy-of-a-mid-market-close-where-the-days-really-go/) (conciliação em 30% a 40% do ciclo; 10 a 20 h por mês por pessoa; mediana de 6,4 dias úteis; acesso em 12/10/2026) · [Ledge — benchmarks de fechamento 2025](https://ledge.co/content/month-end-close-benchmarks-for-2025) (pesquisa autodeclarada com 100 profissionais; 20 a 50 h por mês na conciliação de caixa; não relaciona esforço a volume; acesso em 12/10/2026)
 
 **Arquétipos de referência:** casos reais de mercado (separação de sistemas transacionais e analíticos em alta escala, consolidação de pipelines, dado como produto) que inspiraram os estágios 1 e 2 da trajetória de crescimento (seção 10), levantados em pesquisa e observação de mercado feita à parte deste documento.
 
 **Pesquisado sem sucesso** (informação comercial não publicada): preço por consulta de bureau para pessoa jurídica; comissão de assessorias de cobrança terceirizadas; taxa de aprovação de crédito específica de fintechs.
 
-**Projetado, sem fonte (🧭):** fraude com exigência de tempo real no estágio 2; prazo de guarda do BC específico para o contrato de crédito em si, distinto do CTN (contábil/fiscal) e da Circular BCB 3.978/2020 (KYC/PLD-FT); multiplicador de volume dos estágios 1 e 2.
+**Projetado, sem fonte (🧭):** fraude com exigência de tempo real no estágio 2; prazo de guarda do BC específico para o contrato de crédito em si, distinto do CTN (contábil/fiscal) e da Circular BCB 3.978/2020 (KYC/PLD-FT); volume dos estágios 1 e 2 (o do v1 é a premissa P28).
 
 ## 14. Pontos em aberto
 
 | #   | Ponto | Situação |
 | --- | --- | --- |
-| A1  | Multiplicadores de volume por estágio (1 e 2) | não definidos |
+| A1  | Volume dos estágios 1 e 2 | não definido; o do v1 está na seção 10 (P28) |
 | A2  | Escolha entre licença própria e parceiro emissor para o cartão (estágio 2) | em aberto, não muda o v1 (seção 10) |
 
- O único ponto de guarda ainda sem fonte é o prazo específico do BC para o contrato de crédito em si (distinto do CTN e da Circular 3.978/2020, seção 13); 
+O único ponto de guarda ainda sem fonte é o prazo específico do BC para o contrato de crédito em si (distinto do CTN e da Circular 3.978/2020, seção 13).
 
 ## 15. Registro das decisões-chave
 
