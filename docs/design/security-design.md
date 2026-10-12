@@ -1,12 +1,12 @@
 ---
 Status: Em vigor
 Versão: 1.0
-Atualizado em: 2026-10-09
+Atualizado em: 2026-10-11
 ---
 
 # Security design doc: dado pessoal e LGPD
 
-> **Escopo:** define como o pipeline v1 classifica, mascara, retém, exclui e controla o acesso a dado pessoal, e como trata segredos e logs. Não escolhe ferramenta (isso fica para as ADRs (Architecture Decision Records), a partir da issue #6), não implementa o modelo de provisão e não é parecer jurídico. A terminologia segue o [glossário](../glossario.md).
+> **Escopo:** define como o pipeline v1 classifica, mascara, retém, exclui e controla o acesso a dado pessoal, e como trata segredos e logs. Não escolhe ferramenta (isso está nas ADRs (Architecture Decision Records) [0004 a 0012](../decisions/)), não implementa o modelo de provisão e não é parecer jurídico. A terminologia segue o [glossário](../glossario.md).
 >
 > **Convenção:** 🔗 marca afirmação com fonte lida (seção 10). 🧭 marca posição do projeto ou inferência sem fonte direta, sujeita a revisão. "A confirmar" marca fonte que não foi conferida no texto oficial. `[n]` remete à referência correspondente na seção 10.
 
@@ -29,14 +29,14 @@ A base legal é a Lei Geral de Proteção de Dados (LGPD, Lei nº 13.709/2018) [
 
 ### 1.3 O que o documento não decide
 
-- **Ferramenta, formato e adaptador.** Cada etapa é descrita pelo contrato que cumpre. A ferramenta é decisão de ADR.
+- **Ferramenta, formato e adaptador.** Cada etapa é descrita pelo contrato que cumpre. A ferramenta é decisão de ADR (ingestão: [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md); segredos: [0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md); consumo por nível: [0010](../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md); contrato e observabilidade: [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md)).
 - **O modelo de provisão.** O v1 não calcula a probabilidade de inadimplência (PD), a perda em caso de inadimplência (LGD) nem a exposição no momento da inadimplência (EAD).
 - **Os papéis de controlador e operador dos terceiros** (parceiros, bureau, assessoria e fundo). Dependem de contrato e ficam como ponto em aberto (seção 9).
 - **A validação jurídica.** As bases legais e os prazos aqui são propostas a validar com Compliance e o DPO.
 
 ### 1.4 Premissas
 
-1. A Zelo Crédito é tratada como agente de tratamento comum 🧭. Ela tem cerca de 150 mil contratos ativos (P1 do contexto de negócio) e decide crédito com score. Por isso não se assume o benefício de agente de pequeno porte da Resolução CD/ANPD nº 2/2022 [11]. A Resolução afasta o benefício de quem faz tratamento de alto risco (art. 3, I), e o art. 4 inclui entre os critérios específicos a decisão tomada unicamente por tratamento automatizado que define perfil de crédito, quando combinada com larga escala ou efeito significativo sobre o titular [11] 🔗. A premissa fica a confirmar com Compliance.
+1. A Zelo Crédito é tratada como agente de tratamento comum 🧭. Ela tem cerca de 1,5 mi de contratos ativos (P1 do contexto de negócio) e decide crédito com score. Por isso não se assume o benefício de agente de pequeno porte da Resolução CD/ANPD nº 2/2022 [11]. A Resolução afasta o benefício de quem faz tratamento de alto risco (art. 3, I), e o art. 4 inclui entre os critérios específicos a decisão tomada unicamente por tratamento automatizado que define perfil de crédito, quando combinada com larga escala ou efeito significativo sobre o titular [11] 🔗. A premissa fica a confirmar com Compliance.
 2. As normas que sustentam a política são a LGPD [1], a Circular BCB nº 3.978/2020 [4] e a Resolução 4.966 do Conselho Monetário Nacional (Res. CMN 4.966) [6]. A sociedade de crédito direto (SCD) entra na Circular pelo critério genérico "instituições autorizadas a funcionar pelo Banco Central do Brasil" (art. 1) [4]. Conferido no texto consolidado, a SCD não é citada pelo nome em nenhum artigo da Circular, e a aplicação a ela é leitura do projeto 🧭. A Res. CMN 5.037 cita a SCD expressamente (art. 4, XX) [9] 🔗. As Res. CMN 4.966 e 4.893 valem para as "instituições autorizadas a funcionar pelo Banco Central do Brasil", e a SCD não está entre as excluídas por elas (4.966, art. 1, §1, I; 4.893, art. 1, parágrafo único) [6][21] 🔗.
 3. A empresa é fictícia (contexto de negócio, seção 2). As normas citadas são reais, e o texto trata a Zelo como se estivesse sujeita a elas.
 
@@ -247,6 +247,8 @@ Os níveis são convenção interna do projeto 🧭.
 | N2 | caso do N3 com finalidade fixa: exclusão | a tabela de mapeamento (nome e CPF), só para executar o fluxo de exclusão (seção 6.2). Herda os controles do N3 (seção 7.3) |
 | N3 | acesso excepcional | dado em claro, com justificativa, segundo aprovador, janela curta e trilha |
 
+Na camada de consumo, o N0 e o N1 viram dois marts, um esquema por nível, e o N0 é derivado do N1. A convenção, o teste de soma e o consumo em Power BI e Excel estão na [ADR 0010](../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md). O N2 e o N3 não têm mart: o acesso em claro é pela tabela de mapeamento, na forma da seção 7.3.
+
 ### 7.2 Matriz de papéis
 
 A matriz cobre os sete papéis da seção 6 do contexto de negócio e a identidade de serviço da ingestão, que não é papel humano. Nenhum papel humano tem N2 permanente.
@@ -292,7 +294,7 @@ A LGPD exige medidas de segurança aptas a proteger de acesso não autorizado (a
 
 1. Nenhum segredo entra no repositório. A varredura de segredo é gate de merge (seção 5.2 das guidelines).
 2. As credenciais têm acesso mínimo e, quando possível, vida curta com rotação automática. Cada acesso a um segredo é registrado (quem, quando e de onde) [18] 🔗.
-3. A credencial chega à execução por injeção do ambiente, a partir de um gerenciador de segredos. A ferramenta é decisão de ADR. A injeção por variável de ambiente só é aceitável se a origem for esse gerenciador [20].
+3. A credencial chega à execução por injeção do ambiente, a partir de um gerenciador de segredos. A ferramenta é o AWS Secrets Manager ([ADR 0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md)). A injeção por variável de ambiente só é aceitável se a origem for esse gerenciador [20].
 4. Em caso de vazamento, revoga-se a credencial e remove-se o segredo do histórico do repositório e dos logs [18] 🔗.
 
 ### 8.2 Logs
