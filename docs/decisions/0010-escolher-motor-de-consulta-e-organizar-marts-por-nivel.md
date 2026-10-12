@@ -39,12 +39,12 @@ Preços de São Paulo conferidos na tabela oficial da AWS, exceto onde marcado. 
 | **Snowflake**, X-Small, Standard em São Paulo (US$ 3,10 por crédito, 1 crédito por hora, porte assumido, não reconferido 🧮) | R$ 1.023 | R$ 4.092 | R$ 12.276 |
 
 - **Opção 1: Athena no v1, com gatilho escrito para um warehouse dedicado.** Sem custo parado e sem componente a operar. Os limites são a cota de consultas simultâneas e a latência de uma consulta sobre Iceberg.
-- **Opção 2: Redshift Serverless desde o v1.** Resolve concorrência e transação entre tabelas. A 60 horas por mês custa R$ 789, e o total do v1 sobe para ~R$ 3.632 por mês, ainda dentro dos dois tetos (abaixo).
+- **Opção 2: Redshift Serverless desde o v1.** Resolve concorrência e transação entre tabelas. A 60 horas por mês custa R$ 789, e o total do v1 sobe para ~R$ 3.833 por mês, ainda dentro dos dois tetos (abaixo).
 - **Opção 3: Snowflake em São Paulo desde o v1.** Mesmo argumento do Redshift, com custo maior no porte assumido, e mais uma plataforma para o time conhecer.
 
 ## Decisão
 
-Opção escolhida: "Opção 1", porque nenhum fato do contexto exige um warehouse dedicado hoje. O custo não decide, porque as três opções cabem nos dois tetos: com o Redshift de 60 horas no lugar do Athena, o total do v1 passa de ~R$ 3.338 para ~R$ 3.632 por mês (1,2% do teto base e 3,8% do conservador), e com o Snowflake, para ~R$ 3.866 (1,3% e 4,1%). O total consolidado está no [documento de matriz e custo](../design/matriz-restricoes-e-custo.md). A escolha vem da regra da ADR 0003 e da ausência de fato que peça um warehouse.
+Opção escolhida: "Opção 1", porque nenhum fato do contexto exige um warehouse dedicado hoje. O custo não decide, porque as três opções cabem nos dois tetos: com o Redshift de 60 horas no lugar do Athena, o total do v1 passa de ~R$ 3.539 para ~R$ 3.833 por mês (1,3% do teto base e 4,0% do conservador), e com o Snowflake, para ~R$ 4.067 (1,4% e 4,3%). O total consolidado está no [documento de matriz e custo](../design/matriz-restricoes-e-custo.md). A escolha vem da regra da ADR 0003 e da ausência de fato que peça um warehouse.
 
 **Motor atrás de porta.** O motor é o adaptador de uma porta "consultar a camada tratada e publicar o mart". Redshift Serverless e Snowflake em São Paulo são os candidatos nomeados se um gatilho disparar, e o Athena fica com limites por workgroup (limite de dado lido por consulta e por grupo) enquanto for o motor.
 
@@ -74,7 +74,7 @@ Esta decisão só registra a escolha e os gatilhos. A medição real (leitura, l
 
 ### Positivas
 
-- Custo próximo de zero parado: o Athena cobra por dado lido, e a plataforma do v1 usa ~3,5% do teto conservador.
+- Custo próximo de zero parado: o Athena cobra por dado lido, e a plataforma do v1 usa ~3,7% do teto conservador.
 - Dois marts por nível dão a separação do security design sem política por linha ou por atributo, que o security design descartou para o time pequeno.
 - A porta mantém aberta a troca de motor, e os gatilhos têm número escrito antes da medição.
 - O Power BI em importação tira a carga de consulta dos usuários e a põe num refresh previsível.
