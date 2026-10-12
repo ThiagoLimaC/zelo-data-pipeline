@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.0
+Versão: 1.1
 Atualizado em: 2026-10-12
 ---
 
@@ -21,13 +21,13 @@ Atualizado em: 2026-10-12
 | --- | --- | --- |
 | Câmbio | R$ 5,50 por US$ | premissa de projeto 🧮, fixa em todas as ADRs |
 | Região | São Paulo (`sa-east-1`) | [ADR 0004](../decisions/0004-manter-dado-e-processamento-no-brasil-por-padrao.md) |
-| Fator para preço não conferido | preço dos Estados Unidos × 1,8 | 🧮: é o maior fator observado em São Paulo (Athena ×1,8; Redshift Serverless ×1,59; alarme do CloudWatch ×1,35; Secrets Manager ×1,0) |
+| Fator para preço não conferido | preço dos Estados Unidos × 1,8 | 🧮: referência dos fatores observados em São Paulo (Athena ×1,8; Redshift Serverless ×1,59; alarme do CloudWatch ×1,35; Secrets Manager ×1,0; RDS para PostgreSQL ×2,13 na instância e ×1,90 no disco). Nenhuma linha do total usa mais o fator, depois da conferência do Postgres gerenciado |
 | Volume bruto em 12 meses | 204,4 GB (v1) | [contexto, seção 10](../intention/business-context.md) |
 | Leitura do Athena por mês | 10 TB (v1) | 🧮: 30 execuções diárias sobre a camada tratada, mais refresh do BI e consultas avulsas |
 | Usuários de consumo | 12 nominais e 3 simultâneos (v1) | P29 e P30, [contexto, seção 3](../intention/business-context.md) |
 | Licença de Power BI e de Excel | do cliente, fora do teto da plataforma | premissa de projeto |
 
-Preços de São Paulo conferidos: Athena US$ 9 por TB lido; Athena Spark US$ 0,35 por DPU-hora; Redshift Serverless US$ 0,5976 por RPU-hora; S3 Standard US$ 0,0405 por GB por mês; Fargate US$ 0,0696 por vCPU-hora e US$ 0,0076 por GB-hora (x86), US$ 0,0557 e US$ 0,00612 (ARM); Secrets Manager US$ 0,40 por segredo e US$ 0,000005 por chamada; CloudWatch US$ 0,135 por alarme padrão, US$ 0,90 por GB de log ingerido e US$ 0,0408 por GB armazenado. O Amazon Managed Grafana não existe em São Paulo. Os preços de Postgres gerenciado (banco de metadados e réplica), do Glue Data Catalog, do Snowflake e do MWAA em São Paulo não foram conferidos.
+Preços de São Paulo conferidos: Athena US$ 9 por TB lido; Athena Spark US$ 0,35 por DPU-hora; Redshift Serverless US$ 0,5976 por RPU-hora; S3 Standard US$ 0,0405 por GB por mês; Fargate US$ 0,0696 por vCPU-hora e US$ 0,0076 por GB-hora (x86), US$ 0,0557 e US$ 0,00612 (ARM); Secrets Manager US$ 0,40 por segredo e US$ 0,000005 por chamada; CloudWatch US$ 0,135 por alarme padrão, US$ 0,90 por GB de log ingerido e US$ 0,0408 por GB armazenado. RDS para PostgreSQL, sob demanda, instância única: db.t4g.large US$ 0,275 por hora, db.t4g.micro US$ 0,034 por hora e disco de uso geral US$ 0,219 por GB por mês. O Amazon Managed Grafana não existe em São Paulo. Os preços do Glue Data Catalog, do Snowflake e do MWAA em São Paulo não foram conferidos.
 
 ## 3. Matriz das cinco restrições
 
@@ -64,24 +64,24 @@ Em R$ por mês, câmbio de R$ 5,50, no volume do v1. Cada linha vem do bloco "Cu
 | ADR | Linha | v1 |
 | --- | --- | --- |
 | [0005](../decisions/0005-armazenar-em-s3-com-parquet-e-iceberg-so-na-camada-tratada.md) | S3 (camada bruta de 5 anos e camada tratada) | 341 |
-| [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md) | réplica de leitura de um banco 🧮 | 1.167 |
-| [0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md) | Airflow (plano de controle, banco de metadados 🧮, tarefas, segredos) | 1.039 |
+| [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md) | réplica de leitura de um banco | 1.345 |
+| [0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md) | Airflow (plano de controle, banco de metadados, tarefas, segredos) | 1.062 |
 | [0010](../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md) | Athena | 495 |
 | [0011](../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md) | mês fechado, 5 anos e até 2 versões por mês | 8 |
 | [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | CloudWatch e Grafana | 288 |
 | 0007 e 0009 | sem linha própria (computação e leitura contadas acima) | 0 |
-| | **Total** | **3.338** |
-| | % do teto base (~R$ 301 mil) | 1,1% |
-| | % do teto conservador (~R$ 95 mil) | 3,5% |
+| | **Total** | **3.539** |
+| | % do teto base (~R$ 301 mil) | 1,2% |
+| | % do teto conservador (~R$ 95 mil) | 3,7% |
 
 **Leitura.**
 
 - O v1 cabe nos dois tetos com folga. A restrição 4 deixou de ser a que decide a escolha de ferramenta: ela continua exigindo previsibilidade, garantida por serviço sem custo parado e por limite de dado lido por workgroup no Athena (ADR 0010).
-- As duas maiores linhas são a réplica de leitura (R$ 1.167, premissa 🧮) e o Airflow (R$ 1.039), juntas ~66% do total.
-- O custo não separa os motores de consulta: trocar o Athena pelo Redshift Serverless de 60 horas leva o total a ~R$ 3.632 (1,2% do teto base e 3,8% do conservador), e pelo Snowflake, a ~R$ 3.866 (1,3% e 4,1%).
+- As duas maiores linhas são a réplica de leitura (R$ 1.345) e o Airflow (R$ 1.062), juntas ~68% do total.
+- O custo não separa os motores de consulta: trocar o Athena pelo Redshift Serverless de 60 horas leva o total a ~R$ 3.833 (1,3% do teto base e 4,0% do conservador), e pelo Snowflake, a ~R$ 4.067 (1,4% e 4,3%).
 - O custo também não exclui o MWAA (cerca de R$ 1.970 nos preços dos Estados Unidos, não conferido em São Paulo). A [ADR 0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md) mantém o Airflow em contêiner e registra o ponto a reconfirmar.
 - O Athena (R$ 495) fica na linha do gatilho de custo de R$ 500 da ADR 0010, então o gatilho pode disparar já no v1.
-- O benefício das horas (R$ 453,6 mil por ano, P12 em 600 h) cobre o engenheiro (R$ 216 mil por ano) sozinho, então o teto é positivo mesmo sem captura de vazamento (~R$ 20 mil/mês, dos quais o total usa ~17%). O vazamento (P17), a premissa mais incerta, define os tetos acima desse piso ([contexto, seção 9](../intention/business-context.md)).
+- O benefício das horas (R$ 453,6 mil por ano, P12 em 600 h) cobre o engenheiro (R$ 216 mil por ano) sozinho, então o teto é positivo mesmo sem captura de vazamento (~R$ 20 mil/mês, dos quais o total usa ~18%). O vazamento (P17), a premissa mais incerta, define os tetos acima desse piso ([contexto, seção 9](../intention/business-context.md)).
 
 **Alavancas de custo, sem necessidade hoje.** O processador ARM no Fargate leva o plano de controle do Airflow de R$ 681 a R$ 546 e o Grafana de R$ 170 a R$ 136. O painel no Power BI em vez do Grafana (ADR 0012) corta mais R$ 136. A réplica de leitura restaurada por noite numa instância temporária também reduziria a maior linha, e não foi avaliada (ADR 0006).
 
@@ -91,8 +91,8 @@ O dimensionamento do design usa o volume do v1 (P28). O volume em linhas e GB po
 
 ## 6. Pontos em aberto
 
-- **Preços não conferidos em São Paulo:** Postgres gerenciado (banco de metadados e réplica), Glue Data Catalog, Snowflake e MWAA. Postgres gerenciado entra em 🧮 com o fator da seção 2, e o Glue Data Catalog foi tratado como custo desprezível, sem fator.
-- **Linhas de custo não calculadas:** acesso à API do Airflow e ao Grafana (balanceador ou equivalente), saída de rede dos contêineres (NAT ou endpoints) e chaves de criptografia (KMS) podem somar ao v1, que usa 3,5% do teto conservador.
+- **Preços não conferidos em São Paulo:** Glue Data Catalog, Snowflake e MWAA. O Glue Data Catalog foi tratado como custo desprezível, sem fator, e o MWAA está só nos preços dos Estados Unidos.
+- **Linhas de custo não calculadas:** acesso à API do Airflow e ao Grafana (balanceador ou equivalente), saída de rede dos contêineres (NAT ou endpoints) e chaves de criptografia (KMS) podem somar ao v1, que usa 3,7% do teto conservador.
 - **Teste de snapshot do dbt sobre Iceberg, prazo do Object Lock e pontos de verificação da ADR 0012:** pré-requisitos da restrição 1 e da qualidade, listados nas ADRs 0009, 0011 e 0012.
 - **Gatilho de custo do Athena:** o v1 (R$ 495) fica na linha do gatilho de R$ 500 da ADR 0010, então ele pode disparar.
 - **Número de bancos da source 1:** a réplica soma uma linha por banco.
