@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
 Versão: 1.0
-Atualizado em: 2026-10-09
+Atualizado em: 2026-10-12
 ---
 
 # PRD do pipeline v1 (Zelo Crédito)
@@ -27,7 +27,7 @@ Capacidades de negócio, em nível de produto. Elas não têm o mesmo nível de 
 | CAP1 | Fechamento e conciliação da rentabilidade | Consolidar, fechar e conciliar a rentabilidade líquida do mês entre gerencial e contábil, com reprodutibilidade de mês fechado para auditoria | US1, US2, US3 | K1, K2 |
 | CAP2 | Rentabilidade segmentada | Expor a rentabilidade por safra/produto e por parceiro de originação, para ajuste de política e realocação de volume | US4, US5 | K3, K6 |
 | CAP3 | Custos operacionais da cadeia de crédito | Expor o custo de bureau por contrato aprovado e o custo de cobrança por real recuperado | US6, US9 | K4, K5 |
-| CAP4 | Confiabilidade do fechamento | Sinalizar fechamento incompleto e alertar o time de dados sobre falha ou atraso de source antes do fechamento | US7, US10 | K7, K8 |
+| CAP4 | Confiabilidade do fechamento | Sinalizar fechamento incompleto, alertar o time de dados sobre falha ou atraso de source antes do fechamento e mostrar, num painel, o estado de cada source contra a data esperada (contexto de negócio, seção 8.3) | US7, US10 | K7, K8 |
 | CAP5 | Conformidade de dados pessoais | Catalogar e mascarar dado pessoal de bureau conforme a LGPD (Lei Geral de Proteção de Dados) | US8 | — |
 | CAP6 | Síntese e comunicação executiva | Gerar resumo em linguagem natural das causas de variação de rentabilidade do mês | US11 | K1, K3 |
 
@@ -49,7 +49,7 @@ Limites externos ao escopo funcional, que correspondem às outras duas restriç�
 
 | Restrição | Detalhe |
 | --- | --- |
-| Custo mensal previsível dentro do teto | tetos mensais da plataforma, não custo estimado: ~R$ 23 mil no cenário base, que dimensiona o design, e ~R$ 2 mil no conservador, que testa se o mesmo design continua viável com menos orçamento (restrição de negócio #4; derivação completa: [`business-context.md` seção 9](./business-context.md)) |
+| Custo mensal previsível dentro do teto | tetos mensais da plataforma, não custo estimado: ~R$ 301 mil no cenário base, que dimensiona o design, e ~R$ 95 mil no conservador, que testa se o mesmo design continua viável com menos orçamento (restrição de negócio #4; derivação completa: [`business-context.md` seção 9](./business-context.md)) |
 | Operabilidade por um engenheiro de dados | o sistema é operável pelo engenheiro de dados contratado mais o time atual (2 a 4 pessoas, sem engenheiro de dados dedicado) (restrição de negócio #5) |
 
 ## 6. Encaminhamento para arquitetura
