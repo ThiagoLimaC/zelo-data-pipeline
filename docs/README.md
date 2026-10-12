@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.0
-Atualizado em: 2026-10-09
+Versão: 1.1
+Atualizado em: 2026-10-11
 ---
 
 # Documentação do zelo-data-pipeline
@@ -28,7 +28,17 @@ Organização da pasta `docs/` e onde cada tipo de documento vive.
 - [`decisions/0001-adotar-fluxo-trunk-based-com-squash.md`](./decisions/0001-adotar-fluxo-trunk-based-com-squash.md): primeira ADR, com a adoção do fluxo trunk-based e do squash em `main`.
 - [`decisions/0002-definir-camadas-de-teste-sem-proporcao-prescrita.md`](./decisions/0002-definir-camadas-de-teste-sem-proporcao-prescrita.md): segunda ADR, com as camadas de teste definidas por restrição, o gate de dados à parte e nenhuma proporção prescrita entre as camadas.
 - [`decisions/0003-admitir-padrao-de-arquitetura-so-com-fato-do-contexto.md`](./decisions/0003-admitir-padrao-de-arquitetura-so-com-fato-do-contexto.md): terceira ADR, com a regra de que um padrão de arquitetura só entra se um fato do contexto de negócio o exige, e o mapa de forças e padrões que saiu do contexto.
-- [`normas.md`](./normas.md): tabela única das normas citadas pelo projeto (Res. CMN 4.966 e 5.050, Circular BCB 3.978, CTN e LGPD), com o dispositivo de cada uso, o que o texto oficial diz e os documentos que o citam.
+- [`decisions/0004-manter-dado-e-processamento-no-brasil-por-padrao.md`](./decisions/0004-manter-dado-e-processamento-no-brasil-por-padrao.md): quarta ADR, com a residência do dado no Brasil por padrão e a exceção só por ADR.
+- [`decisions/0005-armazenar-em-s3-com-parquet-e-iceberg-so-na-camada-tratada.md`](./decisions/0005-armazenar-em-s3-com-parquet-e-iceberg-so-na-camada-tratada.md): quinta ADR, com o armazenamento em S3, Parquet no bruto e no mês fechado, e Iceberg só na camada tratada.
+- [`decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md`](./decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md): sexta ADR, com a ingestão por snapshot noturno de réplica de leitura e o dlt atrás de porta.
+- [`decisions/0007-processar-em-batch-diario-com-sql-serverless.md`](./decisions/0007-processar-em-batch-diario-com-sql-serverless.md): sétima ADR, com o processamento em batch diário com SQL serverless.
+- [`decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md`](./decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md): oitava ADR, com a orquestração em Airflow num contêiner próprio e os segredos no Secrets Manager.
+- [`decisions/0009-transformar-com-dbt-core-no-athena.md`](./decisions/0009-transformar-com-dbt-core-no-athena.md): nona ADR, com a transformação em dbt Core no Athena.
+- [`decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md`](./decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md): décima ADR, com o Athena no v1, os gatilhos para um warehouse dedicado e os marts por nível de acesso.
+- [`decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md`](./decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md): décima primeira ADR, com o mês fechado como cópia imutável e versionada.
+- [`decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md`](./decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md): décima segunda ADR, com o contrato ODCS, os testes de dados e a observabilidade em CloudWatch e Grafana.
+- [`design/matriz-restricoes-e-custo.md`](./design/matriz-restricoes-e-custo.md): matriz das cinco restrições inegociáveis contra as ADRs, com o custo mensal consolidado contra os dois tetos e as premissas de dimensionamento.
+- [`normas.md`](./normas.md): tabela única das normas citadas pelo projeto (Res. CMN 4.966, 4.893 e 5.050, Res. CD/ANPD 19/2024, Circular BCB 3.978, CTN e LGPD), com o dispositivo de cada uso, o que o texto oficial diz e os documentos que o citam.
 - [`glossario.md`](./glossario.md): forma adotada para cada termo dos documentos, com as siglas de mercado, de engenharia e de documentação e as notações do projeto (K, US, P, CAP, B, A, N), a definição curta e as formas que ficam de fora.
 
 ## Fluxo de branches
