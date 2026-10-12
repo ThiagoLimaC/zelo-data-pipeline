@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
 Versão: 1.0
-Atualizado em: 2026-10-09
+Atualizado em: 2026-10-12
 ---
 
 # Glossário do projeto
@@ -52,6 +52,13 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | Payload | conteúdo bruto que uma source devolve em uma consulta, antes da validação de contrato e do mascaramento; no pipeline existe só em memória | carga útil, resposta bruta |
 | Bypass | permissão para uma conta, como a de administrador, concluir uma ação sem cumprir as regras de proteção da branch (PR, checks e branch atualizada); fica desligada em `main` | exceção para o administrador |
 | Campo omitido | campo cujo valor foi retirado do registro enviado à quarentena, que guarda no lugar o motivo da rejeição e, até o fechamento do mês ou o reprocessamento, o HMAC do valor como evidência | campo redigido, campo tarjado |
+| Camada bruta | dado de cada source como chegou, já mascarado na borda de entrada, em Parquet imutável e nunca reescrito; é a entrada do teste de reprodutibilidade de mês fechado | raw, landing, bronze |
+| Camada tratada | tabelas Iceberg com histórico (SCD Type 2) e a regra de negócio aplicada, de onde saem os marts e o mês fechado | silver, curated |
+| Mart | tabela de consumo derivada da camada tratada, com um esquema por nível de acesso (N0 ou N1) | data mart sem nível, cubo |
+| Snapshot diário | cópia completa de uma tabela da source num dia; o diff entre dois snapshots revela exclusão e mudança retroativa. Não é o snapshot do dbt nem o do Iceberg | dump, foto |
+| Réplica de leitura | cópia somente leitura do banco da source 1, de onde a extração lê para não competir com o core | espelho, standby |
+| Gatilho | condição com número escrito antes da medição que reabre a decisão de uma ADR | threshold, limiar (quando for o de uma ADR) |
+| Teto base e teto conservador | tetos mensais de gasto da plataforma da seção 9 do contexto de negócio: o base dimensiona o design e o conservador testa a sensibilidade do mesmo design | orçamento, budget |
 
 ## Siglas de mercado e regulação
 
@@ -96,6 +103,11 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | RBAC | controle de acesso por papel | modelo de acesso adotado no security design doc |
 | ABAC | controle de acesso por atributos | modelo descartado no security design doc |
 | OWASP | Open Worldwide Application Security Project | fonte sobre segredos e logs |
+| ODCS | Open Data Contract Standard, padrão aberto de contrato de dados em YAML | formato do contrato de dados, [ADR 0012](./decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) |
+| CDC | captura de mudança (change data capture) a partir do log do banco | alternativa ao snapshot diário, com gatilho ([ADR 0006](./decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md)) |
+| BI | inteligência de negócio (business intelligence), o consumo em painel e planilha | usuários e premissas P29 e P30 |
+| DPU e RPU | unidades de capacidade cobradas pelo Athena (DPU) e pelo Redshift Serverless (RPU), por hora | preço por hora nas ADRs de custo |
+| DML | linguagem de manipulação de dados (inserir, atualizar, apagar) | cota de consultas DML ativas do Athena, gatilho da [ADR 0010](./decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md) |
 
 ## Siglas de documentação
 
@@ -114,7 +126,7 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | US1 a US11 | user stories do v1 | `docs/intention/user-stories.md`, seção 2 |
 | B1 a B3 | user stories do backlog | `docs/intention/user-stories.md`, seção 3 |
 | CAP1 a CAP6 | capacidades de negócio do PRD, que agrupam user stories | PRD, seção 3 |
-| P1 a P27 | premissas numeradas (🧮) | contexto de negócio, seção 3 |
+| P1 a P30 | premissas numeradas (🧮) | contexto de negócio, seção 3 |
 | A1, A2 | pontos em aberto | contexto de negócio, seção 14 |
 | Source 1 a 9 | universo de sources, seis delas no v1 | contexto de negócio, seção 7.1 |
 | v1 | primeira versão do pipeline, estágio 0 da trajetória | contexto de negócio, seção 10 |
