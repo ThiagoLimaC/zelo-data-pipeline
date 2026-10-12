@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
 Versão: 1.0
-Atualizado em: 2026-10-09
+Atualizado em: 2026-10-11
 ---
 
 # Engineering guidelines
@@ -143,7 +143,7 @@ O essencial é que o código seja auto-testável, e o TDD é um dos caminhos par
 | Falha significa | promessa quebrada | dado ruim | bug |
 | Efeito | bloqueia | nível erro bloqueia o fechamento mensal, nível aviso alerta (seção 2.3) | bloqueia o merge |
 
-🧭 Um contrato de estrutura não garante unicidade em todo motor, então a unicidade é verificada por teste de dados, e a duplicata segue a regra 12. O formato do contrato (padrão e ferramenta) é decisão de ADR.
+🧭 Um contrato de estrutura não garante unicidade em todo motor, então a unicidade é verificada por teste de dados, e a duplicata segue a regra 12. O formato do contrato (padrão e ferramenta) é decisão da [ADR 0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md).
 
 ### 4.5 Fixtures e reprodutibilidade de mês fechado
 
@@ -243,7 +243,7 @@ O rebase com `--onto` foi conferido em um repositório local descartável: a bra
 
 ## 7. Pontos em aberto e adiados
 
-- **Ferramentas** (orquestração, processamento, formato do contrato, teste de qualidade): decididas por ADR, a partir da issue #6.
+- **Ferramentas** (orquestração, processamento, formato do contrato, teste de qualidade): decididas nas ADRs [0004 a 0012](../decisions/). Orquestração na [0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md), processamento na [0007](../decisions/0007-processar-em-batch-diario-com-sql-serverless.md) e na [0009](../decisions/0009-transformar-com-dbt-core-no-athena.md), formato do contrato e teste de qualidade na [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md). A matriz das restrições e o custo estão no [documento de matriz e custo](./matriz-restricoes-e-custo.md).
 - **Imposição determinística** das regras da seção 5.4: segunda milestone.
 - **Retarget automático do PR empilhado:** o changelog do GitHub diz que o PR dependente muda de base ao apagar a branch da base. A documentação de exclusão de branch diz que não se apaga uma branch com PR aberto apontando para ela. As duas afirmações não se reconciliam, e o teste fica para a primeira pilha real. O mesmo teste verifica se a proteção de `main` e a CI incidem também sobre um PR cuja base é outra branch 🧭.
 - **Critério de "igual" na duplicata exata** (regra 12): depende da lista de colunas do contrato de dados, que ainda não existe. Fica para o primeiro contrato.
