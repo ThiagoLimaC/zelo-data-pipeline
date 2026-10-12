@@ -74,13 +74,13 @@ Opção escolhida: "B, D e F", porque a réplica protege o core (restrição 3),
 
 A réplica é a única linha própria desta decisão. O dlt não tem licença paga (Apache-2.0), e a computação das tarefas de extração está na decisão de orquestração.
 
-O preço da instância de réplica não foi conferido na tabela oficial, e o valor é premissa 🧮: instância de uso geral de Postgres gerenciado, com disco de 200 GB e instância de porte médio (o dobro de uma pequena), dimensionada a partir do preço dos Estados Unidos multiplicado por 1,8, que é o maior fator observado entre os serviços conferidos em São Paulo ([ADR 0004](./0004-manter-dado-e-processamento-no-brasil-por-padrao.md)). Premissa adicional: o core roda em Postgres gerenciado na nuvem do projeto. Câmbio de R$ 5,50.
+Preço conferido na tabela oficial da AWS para São Paulo (RDS para PostgreSQL, instância única de uso geral, sob demanda): db.t4g.large (2 vCPU e 8 GiB) a US$ 0,275 por hora e disco de uso geral a US$ 0,219 por GB por mês. Premissas 🧮: o core roda em Postgres gerenciado na nuvem do projeto, a réplica usa a instância de porte médio acima, com disco de 200 GB e 730 horas por mês. Ficam fora da conta o backup além do gratuito e a transferência de dados. Câmbio de R$ 5,50. Conta: (0,275 × 730 + 0,219 × 200) × 5,50 = R$ 1.345.
 
 | | v1 (1 banco) |
 | --- | --- |
-| Réplica de leitura 🧮 | **R$ 1.167** |
+| Réplica de leitura (db.t4g.large, 200 GB) | **R$ 1.345** |
 
-No v1 a réplica é cerca de 0,39% do teto base (~R$ 301 mil) e ~1,2% do conservador (~R$ 95 mil), a maior linha da plataforma. Cada banco a mais soma a mesma linha. Um modo de cortar a linha é restaurar um backup do core numa instância temporária por noite, pagando só as horas de uso. Ele não foi avaliado nesta decisão.
+No v1 a réplica é cerca de 0,45% do teto base (~R$ 301 mil) e ~1,4% do conservador (~R$ 95 mil), a maior linha da plataforma. Cada banco a mais soma a mesma linha. Um modo de cortar a linha é restaurar um backup do core numa instância temporária por noite, pagando só as horas de uso. Ele não foi avaliado nesta decisão.
 
 ## Mais informações
 
