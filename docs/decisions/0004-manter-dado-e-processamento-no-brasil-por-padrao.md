@@ -1,12 +1,10 @@
+---
+Status: Em vigor
+Versão: 1.1
+Atualizado em: 2026-10-13
+---
+
 # 0004. Manter dado e processamento no Brasil por padrão
-
-## Status
-
-Em vigor
-
-## Data
-
-2026-10-11
 
 ## Contexto e problema
 
@@ -43,7 +41,7 @@ A regra: dado e processamento ficam na região São Paulo (`sa-east-1`). Um serv
 
 ### Negativas
 
-- Os serviços conferidos custam mais em São Paulo. Athena: US$ 9 por TB lido, contra US$ 5 nos Estados Unidos (×1,8). Redshift Serverless: US$ 0,5976 por RPU-hora, contra US$ 0,375 (×1,59). Alarme padrão do CloudWatch: US$ 0,135, contra US$ 0,10. Ingestão de log: US$ 0,90 por GB, contra US$ 0,50. RDS para PostgreSQL, instância db.t4g.large: US$ 0,275 por hora, contra US$ 0,129 (×2,13), e disco de uso geral a US$ 0,219 por GB por mês, contra US$ 0,115 (×1,90). O Secrets Manager custa o mesmo (US$ 0,40 por segredo por mês). O preço conferido de cada serviço está na ADR que o escolhe.
+- Os serviços conferidos custam mais em São Paulo. Athena: US$ 9 por TB lido, contra US$ 5 nos Estados Unidos (×1,8). Redshift Serverless: US$ 0,5976 por RPU-hora, contra US$ 0,375 (×1,59). Alarme padrão do CloudWatch: US$ 0,135, contra US$ 0,10. Ingestão de log: US$ 0,90 por GB, contra US$ 0,50. RDS para PostgreSQL, instância db.t4g.large: US$ 0,275 por hora, contra US$ 0,129 (×2,13), e disco de uso geral a US$ 0,219 por GB por mês, contra US$ 0,115 (×1,90). O Secrets Manager custa o mesmo (US$ 0,40 por segredo por mês). O preço conferido de cada serviço está na ADR que o escolhe. O motor de consulta do v1 é o Redshift Serverless, e o preço do Athena fica aqui como referência do fator.
 - Nem todo serviço existe em São Paulo, e cada falta vira uma ADR de exceção ou uma escolha de outra ferramenta.
 - O contrato de nuvem no Brasil ainda pode exigir a comunicação do art. 15 ao BCB, que pede os países e as regiões onde o dado é armazenado ou processado. Isso a confirmar com Compliance.
 
