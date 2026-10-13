@@ -1,104 +1,122 @@
+---
+Status: Em vigor
+Versão: 1.1
+Atualizado em: 2026-10-13
+---
+
 # 0010. Escolher o motor de consulta e organizar os marts por nível de acesso
-
-## Status
-
-Em vigor
-
-## Data
-
-2026-10-11
 
 ## Contexto e problema
 
-O resultado do pipeline é consumido por pessoas em Power BI e em planilha. Duas coisas precisam ser decididas: com que motor as tabelas tratadas são consultadas, e como as tabelas de consumo (marts) respeitam os níveis de acesso a dado pessoal. A pergunta é: o contexto exige um warehouse dedicado já no v1, ou o motor que lê a camada tratada basta, e com que gatilho a resposta muda?
+O resultado do pipeline é consumido por pessoas em Power BI e em planilha. Duas coisas precisam ser decididas: com que motor a camada tratada é consultada, e como as tabelas de consumo (marts) respeitam os níveis de acesso a dado pessoal. A pergunta é: que warehouse entra no fluxo principal, e o que o Athena passa a ser?
+
+Ao montar o diagrama de visão geral do HLD (High-Level Design, #7), decidiu-se colocar um warehouse dedicado no fluxo principal, para o HLD nascer com o fluxo que vai valer. A [ADR 0003](./0003-admitir-padrao-de-arquitetura-so-com-fato-do-contexto.md) exige um fato do contexto para admitir o padrão.
 
 O consumo é pequeno e é premissa de negócio escrita antes da escolha: 12 usuários nominais no v1, com 25% ativos no pico, ou seja, 3 simultâneos (P29 e P30, [contexto de negócio, seção 3](../intention/business-context.md)). O time de dados é ativo no consumo: acessa o conteúdo, e o engenheiro de dados contratado entrega o sistema confiável e escalável.
 
 ## Forças da decisão
 
-- O custo cabe no teto (restrição 4, [seção 12](../intention/business-context.md)). O teto base é de ~R$ 301 mil por mês e o conservador, de ~R$ 95 mil, no total da plataforma, e o motor de consulta é a linha que mais varia com o uso.
+- Um contrato e suas parcelas fecham juntos ([engineering guidelines, seção 4.2](../design/engineering-guidelines.md#42-unidade-de-consistência)). É o fato do contexto que a regra da ADR 0003 pede: a garantia entre as duas tabelas é transação, e o commit do Iceberg é por tabela.
+- O custo cabe no teto (restrição 4, [seção 12](../intention/business-context.md)). O teto base é de ~R$ 301 mil por mês e o conservador, de ~R$ 95 mil, no total da plataforma.
 - Dado pessoal é minimizado e mascarado (restrição 2), e o acesso é por nível: N0 (agregado) para CFO, Parcerias e Compliance, e N1 (por contrato, com identificador substituto) para Risco, Controladoria, Cobrança e Time de dados ([security design, seções 7.1 e 7.2](../design/security-design.md#71-níveis-de-acesso)).
-- Operável por um engenheiro de dados mais o time atual (restrição 5): o consumidor usa Power BI e Excel, e o engenheiro de dados provisiona só o mínimo para isso funcionar.
-- A camada tratada é Iceberg no S3 ([ADR 0005](./0005-armazenar-em-s3-com-parquet-e-iceberg-so-na-camada-tratada.md)), a transformação é dbt no Athena ([ADR 0009](./0009-transformar-com-dbt-core-no-athena.md)), e o processamento é batch diário ([ADR 0007](./0007-processar-em-batch-diario-com-sql-serverless.md)).
+- Operável por um engenheiro de dados mais o time atual (restrição 5): um motor reduz a lista de componentes que o time opera e deixa o acesso por nível numa superfície só. O consumidor usa Power BI e Excel.
+- A camada tratada é tabela nativa do motor ([ADR 0005](./0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md)), a transformação é dbt ([ADR 0009](./0009-transformar-com-dbt-core-no-redshift.md)), e o processamento é batch diário ([ADR 0007](./0007-processar-em-batch-diario-com-sql-serverless.md)).
 - Nenhuma decisão do v1 exige frescor menor que um dia ([seção 8.3](../intention/business-context.md)), então o consumo não pede consulta interativa em tempo real.
-- Um contrato e suas parcelas fecham juntos, e o commit do Iceberg é por tabela (ADR 0005). É um fato candidato a gatilho.
-- A regra da [ADR 0003](./0003-admitir-padrao-de-arquitetura-so-com-fato-do-contexto.md): nenhum fato do contexto exige um warehouse dedicado hoje.
+- Dado e processamento ficam no Brasil por padrão ([ADR 0004](./0004-manter-dado-e-processamento-no-brasil-por-padrao.md)), e a ferramenta fica atrás de porta, com troca barata ([guidelines, seção 1.3](../design/engineering-guidelines.md#13-agnosticismo-de-ferramenta)).
 
 ## Opções consideradas
 
-Preços de São Paulo conferidos na tabela oficial da AWS, exceto onde marcado. Câmbio de R$ 5,50. O Athena cobra por dado lido, e o Redshift e o Snowflake cobram por hora de uso, então os custos vêm em duas tabelas.
+Preços em dólar, câmbio de R$ 5,50, para o mesmo uso: 60 horas por mês de computação e 100 GB armazenados, a premissa de 12 meses do v1 🧮.
 
-| Athena (US$ 9 por TB lido, sem custo parado) | v1 |
-| --- | --- |
-| Dado lido por mês 🧮 | 10 TB |
-| Custo por mês | R$ 495 |
+| Opção | US$ por mês | R$ por mês |
+| --- | --- | --- |
+| Redshift Serverless, 4 RPU (US$ 0,5976 por RPU-hora em São Paulo, conferido) | 147,72 | 812 |
+| Snowflake Standard (preço não conferido em São Paulo 🧮) | 190,05 | 1.045 |
+| Snowflake Enterprise (preço não conferido em São Paulo 🧮) | 283,05 | 1.557 |
+| Athena (US$ 9 por TB lido, 10 TB por mês 🧮) | 90,00 | 495 |
 
-| Warehouse, custo por horas de uso por mês | 60 h | 240 h | 720 h |
-| --- | --- | --- | --- |
-| **Redshift Serverless**, base de 4 RPU (US$ 0,5976 por RPU-hora, só enquanto roda) | R$ 789 | R$ 3.155 | R$ 9.466 |
-| **Snowflake**, X-Small, Standard em São Paulo (US$ 3,10 por crédito, 1 crédito por hora, porte assumido, não reconferido 🧮) | R$ 1.023 | R$ 4.092 | R$ 12.276 |
+O Athena é a opção mais barata e é a única das quatro sem transação entre tabelas.
 
-- **Opção 1: Athena no v1, com gatilho escrito para um warehouse dedicado.** Sem custo parado e sem componente a operar. Os limites são a cota de consultas simultâneas e a latência de uma consulta sobre Iceberg.
-- **Opção 2: Redshift Serverless desde o v1.** Resolve concorrência e transação entre tabelas. A 60 horas por mês custa R$ 789, e o total do v1 sobe para ~R$ 3.833 por mês, ainda dentro dos dois tetos (abaixo).
-- **Opção 3: Snowflake em São Paulo desde o v1.** Mesmo argumento do Redshift, com custo maior no porte assumido, e mais uma plataforma para o time conhecer.
+- **Opção 1: Redshift Serverless.** Um motor só, na mesma plataforma AWS do resto do pipeline. A transação entre tabelas vem do motor, e a base de 4 RPU está disponível em São Paulo (anúncio da AWS de 2026-05-29). Custa um componente gerenciado novo e um limite de capacidade (abaixo).
+- **Opção 2: Snowflake em São Paulo.** Mais caro para o mesmo uso e fornecedor fora da AWS, com autenticação nova. A residência dos metadados e da telemetria em `sa-east-1` não foi confirmada. O que ele tem a mais (viagem no tempo longa e política por linha) o desenho não exige.
+- **Opção 3: manter o Athena e o warehouse só por gatilho (a decisão anterior desta ADR).** Não custa nada parado, mas deixa a atomicidade entre contrato e parcelas numa regra do projeto, e o HLD já decidiu colocar o warehouse no fluxo.
+
+Outros warehouses não foram pesquisados.
 
 ## Decisão
 
-Opção escolhida: "Opção 1", porque nenhum fato do contexto exige um warehouse dedicado hoje. O custo não decide, porque as três opções cabem nos dois tetos: com o Redshift de 60 horas no lugar do Athena, o total do v1 passa de ~R$ 3.539 para ~R$ 3.833 por mês (1,3% do teto base e 4,0% do conservador), e com o Snowflake, para ~R$ 4.067 (1,4% e 4,3%). O total consolidado está no [documento de matriz e custo](../design/matriz-restricoes-e-custo.md). A escolha vem da regra da ADR 0003 e da ausência de fato que peça um warehouse.
+Opção escolhida: "Opção 1", o **Redshift Serverless** como warehouse do fluxo principal, com a camada tratada e os marts N0 e N1 em tabelas nativas dele. Ela cumpre o fato "contrato e parcelas fecham juntos" com transação do motor e sem formato intermediário, na mesma plataforma AWS do resto do pipeline, e custa menos que o Snowflake no mesmo uso.
 
-**Motor atrás de porta.** O motor é o adaptador de uma porta "consultar a camada tratada e publicar o mart". Redshift Serverless e Snowflake em São Paulo são os candidatos nomeados se um gatilho disparar, e o Athena fica com limites por workgroup (limite de dado lido por consulta e por grupo) enquanto for o motor.
+**Papel do Athena.** Sai do fluxo. Um motor reduz a lista de componentes operados e deixa o acesso por nível numa única superfície. O Athena como consulta ad hoc somente leitura sobre a camada tratada fica descartado por ora: seria um segundo motor e um caminho de acesso à camada tratada fora dos esquemas N0 e N1. A reabertura dele está ligada ao gatilho de custo.
 
-**Gatilhos para reabrir a escolha** (valores escritos antes da medição, avaliados na escala do v1):
+**Motor atrás de porta.** O motor é o adaptador de uma porta "consultar a camada tratada e publicar o mart". Trocar de motor é trocar de adaptador do dbt e rever o dialeto, e a camada bruta em Parquet mais o SQL do dbt preservam a portabilidade.
 
-- **Concorrência:** 16 ou mais consultas simultâneas, 80% da cota de 20 consultas DML ativas do Athena em `sa-east-1` (ajustável), em três picos seguidos. É o gatilho menos provável: com Power BI em modo de importação, a carga vem dos refreshes escalonados e não dos 3 a 6 usuários simultâneos.
-- **Latência:** p95 acima de 20 segundos nos painéis da prévia gerencial, em três dias seguidos, depois de checar a compactação do Iceberg ([ADR 0005](./0005-armazenar-em-s3-com-parquet-e-iceberg-so-na-camada-tratada.md)).
-- **Custo:** o Athena passar de R$ 500 por mês, cerca de 10,1 TB lidos a US$ 9 por TB, o que equivale a cerca de 38 horas por mês do Redshift Serverless de 4 RPU. A premissa do v1 (10 TB, R$ 495) fica na linha desse gatilho, e portanto ele pode disparar já no v1. É um gatilho que pode disparar, e não uma guarda que nunca tocaria.
-- **Governança e consistência (fatos candidatos):** (a) a necessidade de uma única tabela com restrição por linha ou coluna, em vez de dois marts; o suporte do Athena e do Lake Formation a isso em tabelas Iceberg não foi verificado; (b) o teste de invariante da unidade de consistência por entidade falhar mesmo com o registro de controle da ADR 0005, o que pede transação entre tabelas.
+**Fato justificador.** A regra da ADR 0003 é cumprida sem exceção: o fato é "contrato e parcelas fecham juntos" (guidelines, seção 4.2). A decisão é preventiva: o teste de invariante entre as duas tabelas nunca falhou, e o projeto ainda não tem medição que o contradiga. A restrição 5 entra como reforço, e não como motivo principal.
 
-Esta decisão só registra a escolha e os gatilhos. A medição real (leitura, latência, concorrência) vira issue de implementação.
+**Gatilhos para reabrir a escolha** (valores escritos antes da medição, avaliados na escala do v1 🧮). Cada gatilho da versão anterior desta ADR aparece com o destino dele:
+
+| Gatilho anterior | Destino | Motivo |
+| --- | --- | --- |
+| Custo: Athena acima de R$ 500 por mês | Reescrito | Passa a ser mais de 120 horas de uso do Redshift por mês, o dobro da premissa de 60 horas, o que dá ~R$ 1.578 de computação a 4 RPU. Ao disparar, reabre também o Athena como leitura ad hoc |
+| Latência: p95 acima de 20 s | Mantido | Mesmo valor, nos painéis da prévia gerencial, em três dias seguidos. Sai a checagem da compactação do Iceberg, que deixa de existir |
+| Concorrência: 16 consultas DML simultâneas | Removido | Dependia da cota de consultas DML ativas do Athena, que sai do fluxo |
+| Governança: política por linha em uma tabela só | Resolvido pela revisão | Com o warehouse no fluxo, deixa de ser gatilho. A convenção de um mart por nível continua, e a política por linha segue descartada pelo security design |
+| Consistência: teste de invariante falhar | Resolvido pela revisão | A transação entre tabelas passa a vir do motor 🧭. O mecanismo no dbt é ponto em aberto, e o teste de invariante segue valendo na implementação |
+| (novo) Capacidade da base | Criado | Tabela com mais de 100 colunas ou uso de memória acima de 64 GB, o que pede 8 RPU e dobra o custo por hora |
+
+Esta decisão só registra a escolha e os gatilhos. A medição real (uso, latência) vira issue de implementação.
 
 **Marts N0 e N1 como convenção.**
 
 - Há dois marts: N0 (agregado, sem dado pessoal) e N1 (por contrato, com identificador substituto e quase-identificadores generalizados). O N0 é derivado do N1.
 - Teste de dados: a soma do N0 é igual à soma do N1 por unidade de consistência. O contrato de dados do N1 barra qualquer coluna de identificador direto.
-- A permissão é por esquema (um para cada nível), e o papel humano recebe só o nível da matriz do security design. O mecanismo (políticas de IAM ou Lake Formation) fica para a implementação 🧭.
+- A permissão é por esquema (um para cada nível), com `GRANT` para o papel humano que a matriz do security design autoriza. O papel IAM da conexão do dbt (`GetCredentials`, método `iam_role` do `dbt-redshift`) é a direção e fica a confirmar na implementação 🧭.
 
 **Consumo.**
 
 - Power BI em modo de importação por padrão, com refresh diário escalonado, um modelo e um workspace por nível. Excel consome o modelo do Power BI ("Analisar no Excel", não verificado 🧭).
 - O modo DirectQuery só entra se surgir uma decisão com frescor menor que um dia.
-- O conector do Athena do Power BI está disponível de forma geral, é fornecido pela Amazon e aceita importação e DirectQuery, e exige o driver ODBC. O Power Query Online exige um gateway local com DSN de sistema. Se o refresh agendado no serviço também exigir um gateway, o custo e a operação do host dele entram nas medições (a confirmar). A capacidade compartilhada do Power BI Pro permite 8 refreshes por dia, com limite de 2 horas cada, e dois modelos com um refresh diário cada ficam bem abaixo disso.
+- O conector do Power BI para Redshift e a necessidade de gateway no refresh agendado não foram verificados. Se o gateway for necessário, o custo e a operação do host dele entram nas medições. A capacidade compartilhada do Power BI Pro permite 8 refreshes por dia, com limite de 2 horas cada, e dois modelos com um refresh diário cada ficam bem abaixo disso.
 - Licença do Power BI e do Excel é do cliente e está fora do teto da plataforma (premissa).
 
 ## Consequências
 
 ### Positivas
 
-- Custo próximo de zero parado: o Athena cobra por dado lido, e a plataforma do v1 usa ~3,7% do teto conservador.
+- Contrato e parcelas ficam no mesmo motor, e a atomicidade entre elas deixa de ser regra do projeto.
+- Um motor e uma superfície de acesso por nível, sem compactação de Iceberg nem consulta paralela para o time operar.
 - Dois marts por nível dão a separação do security design sem política por linha ou por atributo, que o security design descartou para o time pequeno.
-- A porta mantém aberta a troca de motor, e os gatilhos têm número escrito antes da medição.
 - O Power BI em importação tira a carga de consulta dos usuários e a põe num refresh previsível.
+- O custo continua dentro dos dois tetos.
 
 ### Negativas
 
-- A latência de uma consulta Athena sobre Iceberg é maior que a de um warehouse, e a compactação do Iceberg passa a ser parte do desempenho.
-- A atomicidade entre contrato e parcelas depende da regra do registro de controle (ADR 0005), e não do motor.
-- O Athena tem cota de consultas simultâneas, ajustável mas limitada.
-- O custo do Athena cresce com o dado lido, e o v1 chega à linha do gatilho de custo na premissa de 10 TB.
+- O custo parado deixa de ser zero: há um componente que cobra por hora de uso e por armazenamento, e a linha do motor sobe de R$ 495 (Athena) para R$ 812 no v1.
+- Limite de capacidade conhecido: 100 colunas por tabela e 64 GB na base de 4 RPU, a verificar contra o esquema real de contratos e parcelas.
+- O snapshot e o merge ficam presos ao Redshift. A portabilidade depende de a camada bruta em Parquet estar íntegra e de o SQL do dbt ser reexecutável em outro dialeto.
 - Dois marts duplicam o dado derivado e exigem o teste de soma para não divergirem.
 - O refresh agendado do Power BI pode exigir um gateway com um host a operar, ainda não confirmado.
 
 ## Custo mensal
 
+Preço do Redshift Serverless conferido na tabela oficial da AWS para São Paulo em 2026-10-11 (US$ 0,5976 por RPU-hora). O armazenamento gerenciado e o snapshot em São Paulo vêm da lista de preços da AWS lida por resumo, e são premissa 🧮.
+
 | | v1 |
 | --- | --- |
-| Athena (US$ 9 por TB; 10 TB lidos por mês 🧮) | **R$ 495** |
+| Redshift Serverless (4 RPU, 60 h por mês, 100 GB da camada tratada em 12 meses 🧮) | **R$ 812** |
 | Gateway do Power BI, se necessário | não calculado |
 
-No v1 são ~0,16% do teto base e ~0,5% do conservador. A premissa de leitura mensal (10 TB) vem de 30 execuções diárias sobre a camada tratada mais o refresh do Power BI e consultas avulsas, e é premissa 🧮 a medir.
+No v1 são ~0,27% do teto base e ~0,9% do conservador. As 60 horas são cerca de 2 horas por dia de batch e consulta, e as 120 horas do gatilho de custo são a sensibilidade. O total consolidado está no [documento de matriz e custo](../design/matriz-restricoes-e-custo.md).
 
 ## Mais informações
 
-- Fontes: página de preços do Athena (US$ 5 e US$ 9 por TB, Estados Unidos e São Paulo) e a tabela oficial de preços da AWS para Redshift Serverless e Athena Spark, lidas em 2026-10-11; documentação do conector Athena do Power BI e dos limites de refresh da capacidade compartilhada, lidas durante a avaliação desta decisão.
-- O preço do Snowflake vem da pesquisa desta avaliação e não foi reconferido na calculadora. As horas de uso do warehouse (60, 240 e 720) são premissas 🧮 de dimensionamento: 60 h é cerca de 2 h por dia de batch e consulta, e as outras duas são sensibilidade.
+- Fontes lidas na avaliação desta revisão (sem link anexado nesta versão): anúncio da AWS de 2026-05-29 (capacidade base de 4 RPU em São Paulo, AWS What's New); documentação da AWS sobre semântica transacional e capacidade do Redshift Serverless; Service Consumption Table da Snowflake de 2026-10-12; documentação dos limites de refresh da capacidade compartilhada do Power BI.
 - Gatilho de revisão desta ADR: qualquer um dos gatilhos acima.
+- Pontos em aberto, a verificar na implementação:
+  - **Isolamento padrão do Redshift Serverless:** duas páginas da AWS divergem (`SNAPSHOT` ou `SERIALIZABLE`). Conferir com `stv_db_isolation_level`.
+  - **Capacidade:** limite de 100 colunas e de 64 GB, contra o esquema real.
+  - **Preços:** RPU-hora, armazenamento gerenciado e snapshot em São Paulo, conferir na calculadora antes de fechar a matriz.
+  - **Segredo de conexão (ADR 0008):** a passagem do segredo do warehouse para a role IAM, a confirmar.
+  - **Power BI:** o conector para Redshift e o gateway, descritos acima.
+  - **Snowflake:** metadados e telemetria em `sa-east-1` não confirmados. Só importa se o Snowflake for reaberto.
+- Revisão de 2026-10-13 (issue #26): a versão anterior escolhia o Athena e deixava o warehouse como gatilho. Está no histórico do git.
