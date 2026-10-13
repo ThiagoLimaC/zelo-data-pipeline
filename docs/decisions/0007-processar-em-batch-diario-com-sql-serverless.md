@@ -1,12 +1,10 @@
+---
+Status: Em vigor
+Versão: 1.1
+Atualizado em: 2026-10-13
+---
+
 # 0007. Processar em batch diário, com SQL serverless
-
-## Status
-
-Em vigor
-
-## Data
-
-2026-10-11
 
 ## Contexto e problema
 
@@ -23,7 +21,7 @@ O pipeline precisa decidir com que cadência o dado é processado e com que tipo
 
 ## Opções consideradas
 
-- **Opção 1: batch diário, com a transformação em SQL no motor serverless da camada tratada.** Uma execução por dia, depois da carga noturna. Sem cluster nem processo contínuo. A transformação escala com o motor de consulta, que cobra por dado lido.
+- **Opção 1: batch diário, com a transformação em SQL no motor serverless da camada tratada.** Uma execução por dia, depois da carga noturna. Sem cluster nem processo contínuo. A transformação escala com o motor de consulta, que cobra por hora de uso.
 - **Opção 2: micro-batch (horário).** Dá dado mais fresco que o pedido por qualquer decisão, ao custo de 24 execuções por dia, mais leituras de snapshot e mais alertas a tratar.
 - **Opção 3: streaming com captura de mudança do core.** A resposta ao frescor de minutos do estágio 2. Exige replicação lógica no core, um componente contínuo e o tratamento de ordem e de reprocessamento, sem fato do v1 que a peça.
 - **Opção 4: batch diário com Spark (Glue, EMR ou Databricks).** Cobre volumes bem maiores. No Athena, o Apache Spark custa US$ 0,35 por DPU-hora em São Paulo (preço conferido), e um job só vale quando a transformação em SQL não cabe, o que nenhum número do v1 indica.
@@ -52,7 +50,7 @@ Opção escolhida: "Opção 1", porque o contexto não exige frescor menor que u
 
 ## Custo mensal
 
-Esta decisão não tem linha própria. A computação da execução diária está nas decisões de orquestração e de consulta, e o armazenamento está na decisão de plataforma. Se o Apache Spark do Athena substituísse a transformação em SQL, uma execução de 20 DPU por 1 hora por dia custaria 20 × 1 × 30 × US$ 0,35 = US$ 210, ou R$ 1.155 por mês (preço conferido de São Paulo, câmbio de R$ 5,50, premissa 🧮 de DPU e de duração), contra a leitura do SQL de ~R$ 495 por mês (premissa 🧮 de 10 TB lidos por mês). Esse é o motivo de a opção 4 não entrar sem um fato que a peça.
+Esta decisão não tem linha própria. A computação da execução diária está nas decisões de orquestração e de consulta, e o armazenamento está na decisão de plataforma. Se o Apache Spark do Athena substituísse a transformação em SQL, uma execução de 20 DPU por 1 hora por dia custaria 20 × 1 × 30 × US$ 0,35 = US$ 210, ou R$ 1.155 por mês (preço conferido de São Paulo, câmbio de R$ 5,50, premissa 🧮 de DPU e de duração), contra a computação do SQL no Redshift Serverless de ~R$ 812 por mês (premissa 🧮 de 60 horas a 4 RPU e 100 GB). Esse é o motivo de a opção 4 não entrar sem um fato que a peça.
 
 ## Mais informações
 
