@@ -1,12 +1,10 @@
+---
+Status: Em vigor
+Versão: 1.1
+Atualizado em: 2026-10-13
+---
+
 # 0008. Orquestrar com Airflow em contêiner próprio e guardar segredos no Secrets Manager
-
-## Status
-
-Em vigor
-
-## Data
-
-2026-10-11
 
 ## Contexto e problema
 
@@ -34,7 +32,7 @@ O pipeline tem tarefas com dependência entre si (extrair, transformar, testar, 
 **Como rodar o dbt dentro do Airflow.**
 
 - **Opção A: uma tarefa que executa o dbt em contêiner próprio.** O projeto dbt e a imagem ficam independentes do orquestrador.
-- **Opção B: Cosmos, que transforma o projeto dbt em tarefas do Airflow.** Pacote de código aberto para o Airflow, com quatro modos de execução: local (o dbt roda no ambiente do próprio worker do Airflow, e as dependências do dbt passam a conviver com as do Airflow), ambiente virtual (isola as dependências e é mais lento), Docker e Kubernetes (exigem uma imagem do dbt e um daemon de Docker ou um cluster). Dá ao Airflow uma tarefa por modelo, com repetição e falha por modelo. A leitura da documentação não verificou o mapeamento de modelos para tarefas nem o comportamento com o adaptador do Athena. Por inferência, e não por teste: o modo Docker pede acesso a um daemon, que o Fargate não oferece, e o modo local prende o dbt à imagem do Airflow, o oposto de tarefas portáveis.
+- **Opção B: Cosmos, que transforma o projeto dbt em tarefas do Airflow.** Pacote de código aberto para o Airflow, com quatro modos de execução: local (o dbt roda no ambiente do próprio worker do Airflow, e as dependências do dbt passam a conviver com as do Airflow), ambiente virtual (isola as dependências e é mais lento), Docker e Kubernetes (exigem uma imagem do dbt e um daemon de Docker ou um cluster). Dá ao Airflow uma tarefa por modelo, com repetição e falha por modelo. A leitura da documentação não verificou o mapeamento de modelos para tarefas nem o comportamento com o adaptador do Redshift. Por inferência, e não por teste: o modo Docker pede acesso a um daemon, que o Fargate não oferece, e o modo local prende o dbt à imagem do Airflow, o oposto de tarefas portáveis.
 
 **Segredos.**
 
@@ -87,5 +85,5 @@ No v1 são ~0,35% do teto base e ~1,1% do conservador. Usar processador ARM no F
 
 - Fontes: documentação de limites e preço do Step Functions, de arquitetura do Dagster e de SLA e Deadline Alerts do Airflow 3, página de preço do Secrets Manager, documentação de limites e preço do Parameter Store, modos de execução do Cosmos e tabela de preço do RDS para PostgreSQL em São Paulo, lidos durante a avaliação desta decisão.
 - Gatilhos de revisão: o time gastar mais horas por mês operando o Airflow do que o ganho de custo sobre o MWAA justifica (medir na implementação); a diferença de custo para o MWAA deixar de compensar a operação (restrição 5), ponto a reconfirmar já na implementação; ou o Airflow 3 trazer alerta de atraso estável, caso em que a verificação própria pode ser reavaliada.
-- Gatilho do Cosmos: o time precisar de repetição ou de falha por modelo dbt no Airflow, ou o dbt passar a rodar no mesmo ambiente do Airflow por outra razão. A verificação pendente é o mapeamento de modelos para tarefas e o comportamento com o adaptador do Athena, a testar na implementação.
+- Gatilho do Cosmos: o time precisar de repetição ou de falha por modelo dbt no Airflow, ou o dbt passar a rodar no mesmo ambiente do Airflow por outra razão. A verificação pendente é o mapeamento de modelos para tarefas e o comportamento com o adaptador do Redshift, a testar na implementação.
 - Gatilho do Parameter Store: o número de segredos crescer a ponto de a cobrança por segredo pesar, ou a rotação gerenciada se mostrar desnecessária. A rotação e o registro de acesso do Parameter Store ficam a verificar na implementação.
