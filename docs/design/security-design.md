@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.0
-Atualizado em: 2026-10-11
+Versão: 1.1
+Atualizado em: 2026-10-13
 ---
 
 # Security design doc: dado pessoal e LGPD
@@ -29,7 +29,7 @@ A base legal é a Lei Geral de Proteção de Dados (LGPD, Lei nº 13.709/2018) [
 
 ### 1.3 O que o documento não decide
 
-- **Ferramenta, formato e adaptador.** Cada etapa é descrita pelo contrato que cumpre. A ferramenta é decisão de ADR (ingestão: [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md); segredos: [0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md); consumo por nível: [0010](../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md); contrato e observabilidade: [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md)).
+- **Ferramenta, formato e adaptador.** Cada etapa é descrita pelo contrato que cumpre. A ferramenta é decisão de ADR (ingestão: [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md); segredos: [0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md); motor de consulta e consumo por nível: [0010](../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md); contrato e observabilidade: [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md)).
 - **O modelo de provisão.** O v1 não calcula a probabilidade de inadimplência (PD), a perda em caso de inadimplência (LGD) nem a exposição no momento da inadimplência (EAD).
 - **Os papéis de controlador e operador dos terceiros** (parceiros, bureau, assessoria e fundo). Dependem de contrato e ficam como ponto em aberto (seção 9).
 - **A validação jurídica.** As bases legais e os prazos aqui são propostas a validar com Compliance e o DPO.
@@ -247,7 +247,7 @@ Os níveis são convenção interna do projeto 🧭.
 | N2 | caso do N3 com finalidade fixa: exclusão | a tabela de mapeamento (nome e CPF), só para executar o fluxo de exclusão (seção 6.2). Herda os controles do N3 (seção 7.3) |
 | N3 | acesso excepcional | dado em claro, com justificativa, segundo aprovador, janela curta e trilha |
 
-Na camada de consumo, o N0 e o N1 viram dois marts, um esquema por nível, e o N0 é derivado do N1. A convenção, o teste de soma e o consumo em Power BI e Excel estão na [ADR 0010](../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md). O N2 e o N3 não têm mart: o acesso em claro é pela tabela de mapeamento, na forma da seção 7.3.
+Na camada de consumo, o N0 e o N1 viram dois marts, um esquema por nível, e o N0 é derivado do N1. A convenção, o teste de soma e o consumo em Power BI e Excel estão na [ADR 0010](../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md), e a permissão de cada nível é por esquema do motor. O N2 e o N3 não têm mart: o acesso em claro é pela tabela de mapeamento, na forma da seção 7.3.
 
 ### 7.2 Matriz de papéis
 

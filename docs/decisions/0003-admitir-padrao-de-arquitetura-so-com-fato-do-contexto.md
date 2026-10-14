@@ -1,8 +1,10 @@
+---
+Status: Em vigor
+Versão: 1.1
+Atualizado em: 2026-10-13
+---
+
 # 0003. Admitir um padrão de arquitetura só quando um fato do contexto o exige
-
-## Status
-
-Em vigor
 
 ## Contexto e problema
 
@@ -33,11 +35,12 @@ A regra: um padrão só entra no projeto se um fato do contexto de negócio o ex
 | --- | --- |
 | SCD Type 2 (dimensão que muda devagar, com histórico) e JOINs temporais | renegociação reescreve o contrato mantendo o ID; status muda retroativamente; safra e parceiro mudam de regra |
 | Reprodutibilidade de mês fechado | exigência da Controladoria e da Res. CMN 4.966 (K2, seção 5 do contexto; frescor por decisão, seção 8.2) |
+| Transação entre tabelas | contrato e parcelas fecham juntos, e o teste de invariante entre as duas tabelas exige leitura de um par consistente ([guidelines, seção 4.2](../design/engineering-guidelines.md#42-unidade-de-consistência)) |
 | Dedup e dead-letter | proposta reenviada por parceiro, consulta de bureau repetida, baixa duplicada no core |
 | Dado atrasado | arquivo da cobrança e planilha do fundo chegam fora de hora |
 | Data contracts | schema de parceiro muda sem aviso; planilha do fundo muda de formato |
 | Apagar cliente (LGPD) | dado pessoal de bureau e direito de exclusão (seção 12 do contexto) |
-| Build × Buy × Open Source | time sem engenheiro de dados e teto de plataforma (teto mensal base ~R$ 23 mil, que dimensiona o design; conservador ~R$ 2 mil, como teste de sensibilidade do mesmo design) |
+| Build × Buy × Open Source | time sem engenheiro de dados e teto de plataforma (teto mensal base ~R$ 301 mil, que dimensiona o design; conservador ~R$ 95 mil, como teste de sensibilidade do mesmo design) |
 | Domínios e mesh | só a partir do estágio 2, com conta e cartão |
 | Observabilidade operacional (logging, métricas, alertas) | falha ou atraso de source só era percebido no fechamento mensal, não durante a execução (US10, K8) |
 | Sumarização / geração de linguagem natural | CFO e Risco precisam da causa da variação de rentabilidade sem interpretar dashboard manualmente (US11) |

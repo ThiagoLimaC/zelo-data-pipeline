@@ -1,12 +1,10 @@
+---
+Status: Em vigor | Depreciada
+Versão: 1.0
+Atualizado em: AAAA-MM-DD
+---
+
 # NNNN. Título curto da decisão
-
-## Status
-
-Em vigor | Substituída por `NNNN-titulo.md` | Depreciada
-
-## Data
-
-AAAA-MM-DD, dia em que a decisão foi tomada.
 
 ## Contexto e problema
 
@@ -41,7 +39,7 @@ Opção escolhida: "Opção X", porque [justificativa: resolve a força relevant
 
 ## Custo mensal *(opcional, para decisão que escolhe serviço ou ferramenta paga)*
 
-Valor da escolha no v1, em R$ por mês, comparado com o teto base (~R$ 301 mil) e com o conservador (~R$ 95 mil) do [contexto de negócio, seção 9](../intention/business-context.md). Cada preço diz se foi conferido na tabela oficial do provedor ou se é premissa 🧮, e as premissas de câmbio e de volume ficam no [[documento de matriz e custo](../design/matriz-restricoes-e-custo.md)](../design/matriz-restricoes-e-custo.md).
+Valor da escolha no v1, em R$ por mês, comparado com o teto base (~R$ 301 mil) e com o conservador (~R$ 95 mil) do [contexto de negócio, seção 9](../intention/business-context.md). Cada preço diz se foi conferido na tabela oficial do provedor ou se é premissa 🧮, e as premissas de câmbio e de volume ficam no [documento de matriz e custo](../design/matriz-restricoes-e-custo.md).
 
 ## Mais informações *(opcional)*
 
@@ -49,4 +47,4 @@ Links, discussões relacionadas, gatilhos de revisão, ou como confirmar que a d
 
 ---
 
-**Convenção de numeração:** arquivos em `docs/decisions/` seguem `NNNN-titulo-em-kebab-case.md`, com `NNNN` zero-padded (4 dígitos), em um pool único e sequencial, independente de a decisão ser sobre intenção, design ou plano do projeto. O número nunca é reciclado: quando uma decisão é substituída, o ADR antigo apenas tem o `Status` atualizado para "Substituída por NNNN", preservando o histórico e as referências antigas.
+**Convenção de numeração:** arquivos em `docs/decisions/` seguem `NNNN-titulo-em-kebab-case.md`, com `NNNN` zero-padded (4 dígitos), em um pool único e sequencial, independente de a decisão ser sobre intenção, design ou plano do projeto. O número nunca é reciclado. Para mudar uma decisão, cria-se uma ADR nova, que cita a antiga em "Contexto e problema", e a ADR antiga só tem o `Status` alterado para "Depreciada" (a `Versão` e o `Atualizado em` acompanham), preservando o histórico e as referências antigas. Enquanto a decisão ainda não foi implementada, a ADR pode ser reescrita no lugar, com a `Versão` subida e a revisão registrada em "Mais informações".
