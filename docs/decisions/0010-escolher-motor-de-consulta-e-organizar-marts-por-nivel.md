@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.1
-Atualizado em: 2026-10-13
+Versão: 1.2
+Atualizado em: 2026-10-15
 ---
 
 # 0010. Escolher o motor de consulta e organizar os marts por nível de acesso
@@ -76,7 +76,7 @@ Esta decisão só registra a escolha e os gatilhos. A medição real (uso, latê
 
 - Power BI em modo de importação por padrão, com refresh diário escalonado, um modelo e um workspace por nível. Excel consome o modelo do Power BI ("Analisar no Excel", não verificado 🧭).
 - O modo DirectQuery só entra se surgir uma decisão com frescor menor que um dia.
-- O conector do Power BI para Redshift e a necessidade de gateway no refresh agendado não foram verificados. Se o gateway for necessário, o custo e a operação do host dele entram nas medições. A capacidade compartilhada do Power BI Pro permite 8 refreshes por dia, com limite de 2 horas cada, e dois modelos com um refresh diário cada ficam bem abaixo disso.
+- O conector do Power BI para Redshift existe e aceita Importação e DirectQuery, segundo a documentação da Microsoft. A necessidade de gateway no refresh agendado não foi verificada, porque a documentação não afirma se ele é obrigatório, e fica como premissa 🧭. Se o gateway for necessário, o custo e a operação do host dele entram nas medições. A capacidade compartilhada do Power BI Pro permite 8 refreshes por dia, com limite de 2 horas cada, e dois modelos com um refresh diário cada ficam bem abaixo disso.
 - Licença do Power BI e do Excel é do cliente e está fora do teto da plataforma (premissa).
 
 ## Consequências
@@ -106,17 +106,17 @@ Preço do Redshift Serverless conferido na tabela oficial da AWS para São Paulo
 | Redshift Serverless (4 RPU, 60 h por mês, 100 GB da camada tratada em 12 meses 🧮) | **R$ 812** |
 | Gateway do Power BI, se necessário | não calculado |
 
-No v1 são ~0,27% do teto base e ~0,9% do conservador. As 60 horas são cerca de 2 horas por dia de batch e consulta, e as 120 horas do gatilho de custo são a sensibilidade. O total consolidado está no [documento de matriz e custo](../design/matriz-restricoes-e-custo.md).
+No v1 são ~0,27% do teto base e ~0,9% do conservador. As 60 horas são cerca de 2 horas por dia de batch e consulta, e as 120 horas do gatilho de custo são a sensibilidade. O total consolidado está no [documento de custo](../design/matriz-restricoes-e-custo.md).
 
 ## Mais informações
 
 - Fontes lidas na avaliação desta revisão (sem link anexado nesta versão): anúncio da AWS de 2026-05-29 (capacidade base de 4 RPU em São Paulo, AWS What's New); documentação da AWS sobre semântica transacional e capacidade do Redshift Serverless; Service Consumption Table da Snowflake de 2026-10-12; documentação dos limites de refresh da capacidade compartilhada do Power BI.
 - Gatilho de revisão desta ADR: qualquer um dos gatilhos acima.
 - Pontos em aberto, a verificar na implementação:
-  - **Isolamento padrão do Redshift Serverless:** duas páginas da AWS divergem (`SNAPSHOT` ou `SERIALIZABLE`). Conferir com `stv_db_isolation_level`.
+  - **Isolamento padrão do Redshift Serverless:** uma página da AWS documenta `SNAPSHOT` como padrão do Serverless, e outra diverge (`SERIALIZABLE`). Confirmar no workgroup real com `stv_db_isolation_level`.
   - **Capacidade:** limite de 100 colunas e de 64 GB, contra o esquema real.
   - **Preços:** RPU-hora, armazenamento gerenciado e snapshot em São Paulo, conferir na calculadora antes de fechar a matriz.
   - **Segredo de conexão (ADR 0008):** a passagem do segredo do warehouse para a role IAM, a confirmar.
-  - **Power BI:** o conector para Redshift e o gateway, descritos acima.
+  - **Power BI:** o conector existe, e o gateway segue em aberto, descrito acima.
   - **Snowflake:** metadados e telemetria em `sa-east-1` não confirmados. Só importa se o Snowflake for reaberto.
 - Revisão de 2026-10-13 (issue #26): a versão anterior escolhia o Athena e deixava o warehouse como gatilho. Está no histórico do git.
