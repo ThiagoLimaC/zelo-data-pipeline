@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.1
-Atualizado em: 2026-10-13
+Versão: 1.2
+Atualizado em: 2026-10-15
 ---
 
 # 0012. Garantir qualidade com contrato ODCS, testes de dados e observabilidade em CloudWatch
@@ -26,8 +26,8 @@ A qualidade do dado e a saúde da execução têm três peças ligadas: o contra
 **Testes de dados.**
 
 - **Opção 1: só os testes do dbt.** Os testes `unique`, `not_null`, `accepted_values` e `relationships`, com severidade de aviso e de erro (`warn_if` e `error_if`). O `store_failures` substitui as falhas a cada execução, então a quarentena precisa ser uma tabela própria, com inserção. Sem verificação de frescor, volume e reconciliação além do que o SQL de teste expressar.
-- **Opção 2: testes do dbt mais Soda Core v4.** Licença Elastic License 2.0, que permite usar, copiar, modificar e criar derivados, e proíbe oferecer o software a terceiros como serviço hospedado, contornar chave de licença e remover avisos (o uso interno do projeto está dentro). O repositório traz o pacote `soda-athena` e contratos em YAML. O pacote equivalente para o Redshift não foi verificado. Os limiares usam `must_be` e variantes, com nível `fail` por padrão e `warn` como alternativa, e um segundo limiar (`additional`) permite os dois níveis na mesma métrica (a página registra a exigência de uma versão mínima do Soda Runner, a verificar para o Core). Não há quarentena nativa, e o histórico de resultados fica no Soda Cloud, pago.
-- **Opção 3: testes do dbt mais Great Expectations Core.** Licença Apache-2.0, repositório sob a organização Fivetran. A documentação atual (GX 1.24.0) não menciona Athena, e só a documentação legada 0.x o faz, então o suporte atual não está confirmado. O suporte ao Redshift também não foi verificado.
+- **Opção 2: testes do dbt mais Soda Core v4.** Licença Elastic License 2.0, que permite usar, copiar, modificar e criar derivados, e proíbe oferecer o software a terceiros como serviço hospedado, contornar chave de licença e remover avisos (o uso interno do projeto está dentro). O repositório traz o pacote `soda-athena` e contratos em YAML, e a documentação da v4 lista o pacote `soda-redshift` para o Redshift. O comando de instalação vigente fica a conferir, porque outras páginas da v4 usam índices de pacote próprios. Os limiares usam `must_be` e variantes, com nível `fail` por padrão e `warn` como alternativa, e um segundo limiar (`additional`) permite os dois níveis na mesma métrica (a página registra a exigência de uma versão mínima do Soda Runner, a verificar para o Core). Não há quarentena nativa, e o histórico de resultados fica no Soda Cloud, pago.
+- **Opção 3: testes do dbt mais Great Expectations Core.** Licença Apache-2.0, repositório sob a organização Fivetran. A documentação atual (GX 1.24.0) não menciona Athena, e só a documentação legada 0.x o faz, então o suporte atual não está confirmado. A documentação do GX Core 1.x lista o Redshift entre as fontes SQL, e a compatibilidade com o SQLAlchemy 2 fica a conferir.
 - **Opção 4: pacotes do dbt (dbt-expectations, Elementary).** O dbt-expectations está sem manutenção, e o Elementary lista o Athena só nas integrações do plano de nuvem.
 
 **Formato do contrato.**
@@ -88,5 +88,5 @@ No v1 são ~0,10% do teto base e ~0,3% do conservador. O processador ARM leva o 
 ## Mais informações
 
 - Fontes: [Soda, referência da linguagem de contratos](https://docs.soda.io/soda-v4/reference/contract-language-reference), o `LICENSE` do repositório do Soda Core, a documentação do dbt sobre testes e `store_failures`, a página do Open Data Contract Standard, e a página de preços do CloudWatch e do Managed Grafana, lidos durante a avaliação desta decisão.
-- Pontos em aberto, a verificar na implementação do primeiro contrato: (1) o nível de aviso e de erro do Soda v4 no Core, e não só no Runner; (2) a conversão do ODCS para o contrato do Soda; (3) o suporte do GX 1.x ao Redshift; (4) a autenticação por papel do Grafana de código aberto; (5) o suporte do Soda Core v4 ao Redshift, no lugar do `soda-athena`.
-- Gatilhos de revisão: o conversor do ODCS custar mais manutenção que o ganho (recuo para a opção B); a licença do Soda mudar; nenhum dos dois adaptadores (Soda e Great Expectations) ter suporte verificado ao Redshift, caso em que os testes do dbt (opção 1) cobrem a qualidade até a verificação; ou o teto apertar (corte do painel).
+- Pontos em aberto, a verificar na implementação do primeiro contrato: (1) o nível de aviso e de erro do Soda v4 no Core, e não só no Runner; (2) a conversão do ODCS para o contrato do Soda; (3) a compatibilidade do GX 1.x com o SQLAlchemy 2, já que o Redshift consta na documentação; (4) a autenticação por papel do Grafana de código aberto; (5) o comando de instalação vigente do `soda-redshift` e o teste dele contra o Redshift real.
+- Gatilhos de revisão: o conversor do ODCS custar mais manutenção que o ganho (recuo para a opção B); a licença do Soda mudar; nenhum dos dois adaptadores (Soda e Great Expectations) funcionar contra o Redshift real no teste do primeiro contrato, caso em que os testes do dbt (opção 1) cobrem a qualidade até a verificação; ou o teto apertar (corte do painel).

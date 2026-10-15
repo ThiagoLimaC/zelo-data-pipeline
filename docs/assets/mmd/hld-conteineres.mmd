@@ -1,0 +1,39 @@
+flowchart LR
+  subgraph fontes["Sources"]
+    f14["<b>Sources 1, 3, 4 e 5</b><br/><i>réplica, APIs e arquivos</i>"]
+    f3578["<b>Sources 7 e 8</b><br/><i>planilha e financeiro<br/>(a 7 com identificação passa pela função)</i>"]
+  end
+  subgraph aws["AWS São Paulo"]
+    ext["<b>Função de extração</b><br/><i>contrato e mascaramento</i>"]
+    dlt["<b>dlt com fonte pronta</b><br/><i>carga padrão</i>"]
+    bruta[("<b>Camada bruta</b><br/><i>Parquet no S3</i>")]
+    soda["<b>Soda Core</b><br/><i>qualidade</i>"]
+    quar[("<b>Quarentena</b><br/><i>registros reprovados</i>")]
+    dbt["<b>dbt Core</b><br/><i>transformações e testes</i>"]
+    tratada[("<b>Camada tratada</b><br/><i>SCD Type 2 no Redshift</i>")]
+    marts[("<b>Marts N0 e N1</b><br/><i>Redshift Serverless</i>")]
+    fechado[("<b>Mês fechado</b><br/><i>Parquet imutável no S3</i>")]
+    airflow["<b>Airflow</b><br/><i>orquestração</i>"]
+    segredos["<b>Secrets Manager</b><br/><i>segredos</i>"]
+    cw["<b>CloudWatch</b><br/><i>métricas e alarmes</i>"]
+    grafana["<b>Grafana</b><br/><i>painel por papel</i>"]
+  end
+  pbi["<b>Power BI e Excel</b><br/><i>consumo</i>"]
+  f14 -->|"1. lê o lote"| ext
+  f3578 -->|"1. carrega"| dlt
+  ext -->|"2. grava já mascarado"| bruta
+  dlt -->|"2. grava"| bruta
+  bruta -->|"3. mede a qualidade"| soda
+  soda -->|"4. isola os reprovados"| quar
+  soda -->|"5. libera o lote"| dbt
+  dbt -->|"6. aplica SCD Type 2"| tratada
+  tratada -->|"7. publica por nível"| marts
+  tratada -->|"8. congela o mês"| fechado
+  marts -->|"9. importa e atualiza"| pbi
+  airflow -.->|"agenda e repete"| ext
+  airflow -.-> dlt
+  airflow -.-> soda
+  airflow -.-> dbt
+  segredos -.->|"injeta"| ext
+  airflow -->|"estado"| cw
+  cw --> grafana

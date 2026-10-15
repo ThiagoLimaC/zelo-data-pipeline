@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.2
-Atualizado em: 2026-10-13
+Versão: 1.3
+Atualizado em: 2026-10-15
 ---
 
 # Documentação do zelo-data-pipeline
@@ -15,7 +15,7 @@ Organização da pasta `docs/` e onde cada tipo de documento vive.
 | [`intention/`](./intention/) | Documentos de intenção e contexto de negócio, a fonte de verdade do "porquê" do projeto |
 | [`design/`](./design/) | Documentos de design técnico: arquitetura, modelagem e as engineering guidelines que regem como o projeto é construído |
 | `plan/` | Documentos de planejamento e roadmap  |
-| [`assets/`](./assets/) | Imagens e diagramas usados pelos documentos, em SVG |
+| [`assets/`](./assets/) | Imagens e diagramas usados pelos documentos, em subpastas por formato: `svg/` (imagens), `drawio/` (fonte editável do draw.io) e `mmd/` (fonte em Mermaid) |
 | [`decisions/`](./decisions/) | ADRs (Architecture Decision Records): decisões de arquitetura registradas com status, contexto, alternativas e consequências. Pool único, numeração sequencial, independentemente de a decisão ser sobre intenção, design ou plano. Para mudar uma decisão, cria-se uma ADR nova e a antiga passa a `Depreciada` (antes da implementação, a ADR pode ser reescrita no lugar, com a `Versão` subida) |
 
 ## Documentos existentes
@@ -27,7 +27,8 @@ As ADRs não são listadas aqui: a pasta [`decisions/`](./decisions/) é o índi
 - [`intention/user-stories.md`](./intention/user-stories.md): user stories do pipeline v1, com as 11 user stories do v1 e as 3 do backlog, no formato Connextra, com critério de aceite e frescor tolerável por user story e indicador (K) quando aplicável. Fonte única de verdade dessa granularidade.
 - [`design/engineering-guidelines.md`](./design/engineering-guidelines.md): engineering guidelines, que definem como a inteligência artificial (IA) agêntica e o desenvolvedor trabalham nos cinco pilares (coding standards, code review, testing, CI/CD (integração e entrega contínuas) e gitflow), adaptados a engenharia de dados e sem exigir ferramenta específica. O [`CLAUDE.md`](../CLAUDE.md) da raiz resume as regras inegociáveis e aponta para as seções do documento.
 - [`design/security-design.md`](./design/security-design.md): security design doc, com a política de dado pessoal do pipeline v1: classificação por source, mascaramento, retenção, exclusão, acesso por papel, segredos e logs. Não escolhe ferramenta.
-- [`design/matriz-restricoes-e-custo.md`](./design/matriz-restricoes-e-custo.md): matriz das cinco restrições inegociáveis contra as ADRs, com o custo mensal consolidado contra os dois tetos e as premissas de dimensionamento.
+- [`design/system-design-hld.md`](./design/system-design-hld.md): system design doc (HLD), com os diagramas de contexto, contêineres e implantação, os três fluxos (carga diária, fechamento mensal e alerta de atraso) e o mapa das cinco restrições inegociáveis aos mecanismos do design e às ADRs. Os diagramas de contexto e de fluxo são escritos em Mermaid, e os de contêineres e implantação, no draw.io (fonte em `assets/`).
+- [`design/matriz-restricoes-e-custo.md`](./design/matriz-restricoes-e-custo.md): custo mensal consolidado contra os dois tetos, com as premissas de custo e o dimensionamento. O nome do arquivo ainda diz "matriz", e a renomeação fica para a issue 9.
 - [`normas.md`](./normas.md): tabela única das normas citadas pelo projeto (Res. CMN 4.966, 4.893 e 5.050, Res. CD/ANPD 19/2024, Circular BCB 3.978, CTN e LGPD), com o dispositivo de cada uso, o que o texto oficial diz e os documentos que o citam.
 - [`glossario.md`](./glossario.md): forma adotada para cada termo dos documentos, com as siglas de mercado, de engenharia e de documentação e as notações do projeto (K, US, P, CAP, B, A, N), a definição curta e as formas que ficam de fora.
 

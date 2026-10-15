@@ -47,7 +47,7 @@ A regra: dado e processamento ficam na região São Paulo (`sa-east-1`). Um serv
 
 ## Custo mensal
 
-A decisão não tem custo próprio. Ela fixa o preço de lista de São Paulo como a base de todas as ADRs de ferramenta, e os fatores acima mostram que usar o preço dos Estados Unidos subestimaria o custo entre 0% e 80%, conforme o serviço. O câmbio de R$ 5,50 e as demais premissas estão no [documento de matriz e custo](../design/matriz-restricoes-e-custo.md).
+A decisão não tem custo próprio. Ela fixa o preço de lista de São Paulo como a base de todas as ADRs de ferramenta, e os fatores acima mostram que usar o preço dos Estados Unidos subestimaria o custo entre 0% e 80%, conforme o serviço. O câmbio de R$ 5,50 e as demais premissas estão no [documento de custo](../design/matriz-restricoes-e-custo.md).
 
 ## Mais informações
 
