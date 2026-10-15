@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.1
-Atualizado em: 2026-10-13
+Versão: 1.2
+Atualizado em: 2026-10-15
 ---
 
 # 0009. Transformar com dbt Core no Redshift
@@ -21,7 +21,7 @@ A camada tratada guarda o histórico de contratos e de parcelas (SCD Type 2) e a
 
 ## Opções consideradas
 
-- **Opção 1: dbt Core 1.x com o adaptador `dbt-redshift`, com a versão fixada.** O dbt entrega a materialização de snapshots para o SCD Type 2 em tabela nativa, o grafo de dependência, os testes e a documentação. O adaptador é da dbt Labs. Os limites do snapshot e o `contract: enforced` no `dbt-redshift` não foram verificados, e essa combinação precisa de teste antes de ser contada como certa.
+- **Opção 1: dbt Core 1.x com o adaptador `dbt-redshift`, com a versão fixada.** O dbt entrega a materialização de snapshots para o SCD Type 2 em tabela nativa, o grafo de dependência, os testes e a documentação. O adaptador é da dbt Labs. A documentação do dbt registra que `check_cols` é suportado no snapshot, que `contract: enforced` vale só para modelos (com `not_null` aplicada) e que o `autocommit` é o padrão desde o dbt-redshift 1.5. A combinação do snapshot com a tabela nativa precisa de teste antes de ser contada como certa.
 - **Opção 2: SQLMesh.** Projeto sob a Linux Foundation desde 2026-03-25. Não tem reprocessamento parcial em SCD Type 2, que é a tabela que mais muda no contexto.
 - **Opção 3: SQL próprio, versionado no repositório e executado por código.** Controle total e nenhuma dependência de ferramenta. O time passa a manter o grafo de dependência, a ordem de execução, os testes e a documentação que o dbt já entrega.
 
@@ -33,7 +33,7 @@ Opção escolhida: "Opção 1", porque entrega o que a restrição 5 pede (SQL p
 
 - **Versão:** dbt Core 1.12 com versão fixada, num contêiner que a tarefa de transformação executa ([ADR 0008](./0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md)). A fixação cumpre a regra 10 das guidelines.
 - **SCD Type 2:** a camada tratada usa snapshots do dbt, em tabela nativa, sobre os snapshots diários da camada bruta. A estratégia de checagem de colunas é a candidata para o status retroativo, porque ela não depende de uma data de atualização que a renegociação possa deixar de mover. Isso é intenção de projeto a validar no teste do snapshot em tabela nativa.
-- **Unidade de consistência:** o contrato e as parcelas são construídos na mesma execução e fecham juntos por transação do motor 🧭. O dbt não abre uma transação que cubra dois modelos, e o `TRUNCATE` faz commit, então o padrão (macro com `BEGIN` e `COMMIT` entre contrato e parcelas) é inferência a testar na implementação. Os testes de invariante entre as duas tabelas rodam sobre o par gravado.
+- **Unidade de consistência:** o contrato e as parcelas são construídos na mesma execução e fecham juntos por transação do motor 🧭. O dbt não abre uma transação que cubra dois modelos, e o `TRUNCATE` faz commit, então o mecanismo fica para a issue 8, com três candidatas a testar: procedimento armazenado, macro com `BEGIN` e `COMMIT` entre contrato e parcelas, e troca de esquema 🧭. Os testes de invariante entre as duas tabelas rodam sobre o par gravado.
 - **Troca barata:** o SQL e o grafo ficam no projeto dbt, e a regra de negócio não importa o adaptador. Mudar de motor é trocar de adaptador do dbt e rever o dialeto, e não reescrever o modelo.
 - **Contrato de dados:** os modelos publicados usam `contract: enforced` do dbt, e o formato do contrato é decidido na ADR de qualidade ([ADR 0012](./0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md)).
 
@@ -48,7 +48,7 @@ Opção escolhida: "Opção 1", porque entrega o que a restrição 5 pede (SQL p
 
 ### Negativas
 
-- A combinação snapshot e tabela nativa no `dbt-redshift` não está verificada, e o teste dela é pré-requisito do SCD Type 2.
+- O `check_cols` é suportado no snapshot, e a combinação com a tabela nativa do `dbt-redshift` ainda depende de teste, pré-requisito do SCD Type 2.
 - A atomicidade entre contrato e parcelas depende de um padrão de transação no dbt que as fontes lidas não descrevem.
 - A transição do dbt para a versão 2, o adaptador v1 só com correção e a incorporação da dbt Labs pela Fivetran trazem risco de licença e de caminho de atualização. A fixação da 1.x só adia o problema.
 - O dbt Core 1.12 é ativo só até 2027-07-15, e a atualização de versão é tarefa recorrente.
