@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.1
-Atualizado em: 2026-10-13
+Versão: 1.2
+Atualizado em: 2026-10-15
 ---
 
 # 0005. Armazenar em S3 com Parquet e a camada tratada em tabelas nativas do Redshift
@@ -37,6 +37,7 @@ Opção escolhida: "Opção 4", porque a restrição 1 pede arquivo imutável na
 
 - **Camada bruta:** Parquet no S3, já mascarada (o payload só existe em memória até o mascaramento, [security design, seção 2](../design/security-design.md#2-princípios)), particionada pela data de processamento e nunca reescrita, guardada por pelo menos 5 anos (piso de guarda da trilha, [security design, seção 5.2](../design/security-design.md#52-prazos-por-classe-de-dado)).
 - **Camada tratada:** tabelas nativas do Redshift Serverless, com SCD Type 2 para contratos e parcelas, por snapshot do dbt ([ADR 0009](./0009-transformar-com-dbt-core-no-redshift.md)).
+- **Leitura da bruta pelo motor:** o dbt e o Soda Core leem o Parquet por tabelas externas do Redshift sobre o S3, catalogadas no Glue Data Catalog, sem copiar a camada bruta para dentro do Redshift 🧭. A escolha mantém uma só cópia da bruta, imutável no S3, e troca a duplicação por um catálogo a operar.
 - **Mês fechado:** Parquet imutável e versionado. O mecanismo de imutabilidade e de versão é objeto de decisão própria ([ADR 0011](./0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)).
 - **Exclusão LGPD:** a eliminação de um titular remove a linha da tabela de mapeamento e não reescreve arquivo bruto nem mês fechado ([security design, seção 6.3](../design/security-design.md#63-mês-fechado)).
 - **Unidade de consistência por entidade:** contrato e parcelas fecham juntos por transação do motor 🧭. O teste de invariante entre as tabelas roda sobre o par gravado ([guidelines, seção 4.2](../design/engineering-guidelines.md#42-unidade-de-consistência)). O mecanismo no dbt (o dbt não abre transação que cubra dois modelos, e o `TRUNCATE` faz commit) é ponto em aberto.
@@ -72,7 +73,7 @@ O v1 usa ~0,08% do teto base (~R$ 301 mil) e ~0,2% do conservador (~R$ 95 mil). 
 - Fontes: documentação do dbt sobre snapshots e documentação da AWS sobre consulta e escrita em Iceberg no Redshift e sobre semântica transacional (sem link anexado nesta versão). A decisão anterior usava [dbt-athena, configurações](https://docs.getdbt.com/reference/resource-configs/athena-configs) e [AWS, conflitos de escrita no Iceberg com o Glue](https://aws.amazon.com/blogs/big-data/manage-concurrent-write-conflicts-in-apache-iceberg-on-the-aws-glue-data-catalog) (concorrência otimista por tabela).
 - Gatilho de revisão: o limite de capacidade da base (ADR 0010).
 - Pontos em aberto, a verificar na implementação:
-  - **Camada bruta no Redshift:** a forma de carga (`COPY` ou consulta externa) e o papel do Glue Data Catalog não foram decididos.
+  - **Tabelas externas sobre a bruta:** o registro de partições a cada data de processamento, o suporte do dbt a source em tabela externa no Redshift e o custo da leitura por volume (não conferido em São Paulo) não foram verificados 🧭. A leitura por tabela externa não tem a transação do motor, então o contrato e as parcelas continuam fechando na camada tratada.
   - **Backup:** recovery points guardam 24 horas e snapshots manuais, de 1 a 3.653 dias. O agendamento do snapshot por cron não foi lido, e a política de backup da camada tratada fica para a implementação.
   - **Armazenamento da tratada em 5 anos:** não dimensionado. A 100 GB em 12 meses, a tratada em 5 anos seria ~511 GB.
 - Revisão de 2026-10-13 (issue #26): a versão anterior mantinha a camada tratada em Iceberg com um registro de controle de publicação. Está no histórico do git.
