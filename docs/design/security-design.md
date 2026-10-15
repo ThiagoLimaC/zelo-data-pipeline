@@ -151,7 +151,7 @@ A quarentena guarda o registro já mascarado, a regra violada e a versão da reg
 
 **Exclusão por titular.** Como o valor é malformado, a tabela de mapeamento não tem linha para ele, e o alcance da exclusão por titular sobre esse caso é ponto em aberto (seção 9, ponto 19).
 
-A quarentena continua entrando no que se reproduz no mês fechado (seção 4.5 das guidelines). A eliminação por titular a alcança pela mesma tabela de mapeamento. A ordem das etapas é requisito para o design de alto nível (HLD).
+A quarentena continua entrando no que se reproduz no mês fechado (seção 4.5 das guidelines). A eliminação por titular a alcança pela mesma tabela de mapeamento. A ordem das etapas é requisito para o design de alto nível (HLD), que a cumpre na [carga diária](./system-design-hld.md#51-carga-diária).
 
 ### 4.5 Anonimização como resultado
 
