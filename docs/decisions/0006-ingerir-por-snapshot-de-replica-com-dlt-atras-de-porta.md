@@ -6,7 +6,7 @@ Em vigor
 
 ## Data
 
-2026-10-11
+2026-10-15
 
 ## Contexto e problema
 
@@ -38,7 +38,7 @@ A source 1 pode ser um banco Postgres ou vários, um por microsserviço. O CPF s
 
 **Com que ferramenta.**
 
-- **Opção F: dlt (biblioteca Python de código aberto, licença Apache-2.0) atrás de uma porta.** Cuida de esquema, gravação em Parquet no S3, estado e retry. A extração da source 1 e da source 4 é uma função nossa que troca o CPF pelo identificador substituto antes de o dlt receber a linha. A fonte pronta de SQL do dlt só é usada em sources sem dado pessoal.
+- **Opção F: dlt (biblioteca Python de código aberto, licença Apache-2.0) atrás de uma porta.** Cuida de esquema, gravação em Parquet no S3, estado e retry. A extração das sources com dado pessoal (1, 3, 4 e 5, e a 7 quando o relatório do fundo traz identificação) é uma função nossa que troca o CPF pelo identificador substituto antes de o dlt receber a linha. A fonte pronta de SQL do dlt só é usada em sources sem dado pessoal.
 - **Opção G: Airbyte Core.** Conectores prontos. Os mapeamentos de campo (hash, criptografia, renomear, filtrar) não estão no Core nem no Standard, só nos planos Plus, Pro e Enterprise Flex, e um hash não gera valor aleatório com tabela de mapeamento. O mascaramento da restrição 2 teria de acontecer fora dele, antes de a linha chegar.
 - **Opção H: código próprio sem biblioteca.** Controle total, e o maior volume de código para o time manter, contra a restrição 5.
 
@@ -50,7 +50,7 @@ Opção escolhida: "B, D e F", porque a réplica protege o core (restrição 3),
 
 - **Réplica por banco:** a extração lê só da réplica, nunca do primário. O custo é medido por banco na calculadora, e o número de bancos da source 1 é premissa a confirmar.
 - **Frescor:** o batch diário é consequência das restrições e do frescor (seção 8.3), e o modelo de processamento é decidido à parte.
-- **Mascaramento:** a função de extração das sources 1 e 4 resolve o CPF para o identificador substituto na tabela de mapeamento e descarta o contato. O dlt só vê linha mascarada. A documentação do dlt diz que filtros e mapas servem para ofuscar ou remover dado pessoal na etapa de extração, mas não diz se isso acontece antes de o pacote de carga ser gravado em disco, e por isso o desenho não depende dessa ordem.
+- **Mascaramento:** a função de extração cobre as sources com dado pessoal ([security design, seção 3.2](../design/security-design.md#32-campos-pessoais-por-source)): as sources 1, 3, 4 e 5, e a 7 quando o relatório do fundo traz identificação. A source 8 e a 7 sem identificação usam a fonte pronta do dlt, e a 8 passa para a função se o lançamento identificar o cliente 🧭. Ela resolve o CPF para o identificador substituto na tabela de mapeamento e descarta o contato. O dlt só vê linha mascarada. A documentação do dlt diz que filtros e mapas servem para ofuscar ou remover dado pessoal na etapa de extração, mas não diz se isso acontece antes de o pacote de carga ser gravado em disco, e por isso o desenho não depende dessa ordem.
 - **Troca barata:** a porta é "ler um lote de uma source e gravar a partição". O dlt é o adaptador, e a regra de negócio não importa o dlt.
 
 ## Consequências
@@ -60,14 +60,14 @@ Opção escolhida: "B, D e F", porque a réplica protege o core (restrição 3),
 - A leitura pesada fica fora do primário, e a restrição 3 é cumprida por construção, e não por janela.
 - O snapshot enxerga delete, renegociação e status retroativo sem depender de campo de atualização.
 - O dado pessoal não chega ao dlt nem ao disco de extração em claro.
-- Sources sem dado pessoal (arquivos, planilhas) usam a fonte pronta do dlt, com pouco código.
+- As sources sem dado pessoal (a 8, e a 7 sem identificação) usam a fonte pronta do dlt, com pouco código.
 
 ### Negativas
 
 - A réplica é a maior linha de custo do pipeline (abaixo), e cresce com o número de bancos da source 1.
 - Os snapshots de contratos e de parcelas são cerca de 97% do volume bruto.
 - O snapshot não é tempo real: a defasagem é a de um dia.
-- A função de extração das sources 1 e 4 é código próprio, com o teste do mascaramento e do log sem dado pessoal a manter ([guidelines, regras 6 e 17](../design/engineering-guidelines.md#21-regras-gerais)).
+- A função de extração das sources com dado pessoal (1, 3, 4 e 5, e a 7 com identificação) é código próprio, com o teste do mascaramento e do log sem dado pessoal a manter ([guidelines, regras 6 e 17](../design/engineering-guidelines.md#21-regras-gerais)).
 - O dlt é uma biblioteca com versão 1.x ainda ativa. A porta limita o custo de uma troca, e não o zera.
 
 ## Custo mensal
