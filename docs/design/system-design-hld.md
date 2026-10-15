@@ -1,0 +1,233 @@
+---
+Status: Em vigor
+Versão: 1.0
+Atualizado em: 2026-10-15
+---
+
+# System design doc (HLD) do pipeline v1
+
+> **Escopo:** mostra como as peças escolhidas nas ADRs 0004 a 0012 se encaixam, das sources ao consumo, e como o desenho atende as cinco restrições inegociáveis do [contexto de negócio, seção 12](../intention/business-context.md). É um documento de explicação: não decide nada novo, e cada decisão está na ADR citada. O custo mensal está na [matriz de custo](./matriz-restricoes-e-custo.md), e a política de dado pessoal, no [security design](./security-design.md). A terminologia segue o [glossário](../glossario.md).
+
+## 1. Como ler este documento
+
+Os diagramas seguem o modelo C4 em três vistas. O contexto e os fluxos são escritos em Mermaid (`flowchart` e `sequenceDiagram`), que o GitHub renderiza e que fica como texto no diff [1] [2] [3]. Os contêineres e a implantação são desenhados no draw.io, para controlar posição e ícones, e exportados em SVG. O fonte `.drawio` e o `.mmd` ficam em [`docs/assets/`](../assets/):
+
+- **Contexto (nível 1):** o sistema, as pessoas e as sources (seção 2).
+- **Contêineres (nível 2):** as partes que rodam e guardam dado (seção 3).
+- **Implantação:** onde cada parte roda e por onde o dado passa (seção 4). É a única vista que desenha a réplica de leitura (restrição 3) e o acesso do Power BI.
+
+O nível 3 (componentes por contêiner) não entra: ele repetiria o que as ADRs 0006, 0009 e 0012 já descrevem. Os tipos `C4Context` e `C4Container` do Mermaid não foram usados porque o próprio Mermaid os marca como experimentais [2], então os diagramas em Mermaid usam `flowchart` com `subgraph` e os nomes do C4 (Pessoa, Sistema, Contêiner).
+
+Marcas: 🧮 é premissa de projeto com a derivação na ADR que a usa, e 🧭 é inferência ou ponto ainda não verificado. As ADRs que justificam cada caixa estão nas tabelas das seções 2 e 3, e não nos diagramas.
+
+## 2. Contexto do sistema
+
+```mermaid
+flowchart LR
+  subgraph fontes["Sources do v1"]
+    s1["<b>Source 1</b><br/><i>Core de empréstimos</i><br/><i>banco transacional crítico</i>"]
+    s3["<b>Source 3</b><br/><i>Parceiros de originação</i><br/><i>API de terceiros</i>"]
+    s4["<b>Source 4</b><br/><i>Bureaus e bases externas</i><br/><i>API com custo por consulta</i>"]
+    s5["<b>Source 5</b><br/><i>Cobrança</i><br/><i>arquivo semanal</i>"]
+    s7["<b>Source 7</b><br/><i>Funding e cessão</i><br/><i>planilha mensal</i>"]
+    s8["<b>Source 8</b><br/><i>Financeiro e contábil</i><br/><i>fechamento mensal</i>"]
+  end
+  plataforma["<b>Plataforma de dados do zelo</b><br/><i>rentabilidade, prévia gerencial e mês fechado</i>"]
+  subgraph pessoas["Pessoas"]
+    cfo["<b>CFO</b>"]
+    ctrl["<b>Controladoria</b>"]
+    risco["<b>Risco</b>"]
+    cobr["<b>Cobrança</b>"]
+    parc["<b>Parcerias</b>"]
+    comp["<b>Compliance</b>"]
+    dados["<b>Time de dados</b>"]
+  end
+  s1 -->|"só da réplica de leitura,<br/>snapshot noturno"| plataforma
+  s3 -->|"API com limite de chamadas<br/>e indisponibilidades"| plataforma
+  s4 -->|"custo por chamada,<br/>só o necessário"| plataforma
+  s5 -->|"arquivo sem horário controlado"| plataforma
+  s7 -->|"entrega manual e irregular"| plataforma
+  s8 -->|"estável só depois da conciliação"| plataforma
+  plataforma -->|"Power BI e Excel"| cfo
+  plataforma -->|"mês fechado e conciliação"| ctrl
+  plataforma -->|"consultas de bureau e safra"| risco
+  plataforma -->|"acompanhamento de cobrança"| cobr
+  plataforma -->|"rentabilidade por parceiro"| parc
+  plataforma -->|"agregado sem dado<br/>pessoal (N0)"| comp
+  plataforma -->|"painel de estado das sources"| dados
+```
+
+As seis sources são as do v1 ([contexto, seção 7.1](../intention/business-context.md)). A tabela mostra a restrição de acesso de cada uma ([contexto, seção 7.2](../intention/business-context.md)) e como o desenho a respeita.
+
+| Source | Restrição de acesso | Como o desenho a respeita | ADR |
+| --- | --- | --- | --- |
+| 1 Core de empréstimos | sistema crítico: a extração não compete com o atendimento em horário comercial | lê só da réplica de leitura, nunca do primário, em snapshot noturno que termina antes do horário comercial | [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md), [0007](../decisions/0007-processar-em-batch-diario-com-sql-serverless.md) |
+| 3 Parceiros de originação | API com limite de chamadas e indisponibilidades | carga diária por tarefa que o orquestrador repete, com espera exponencial e a data de processamento como parâmetro (regras 1 e 13 das guidelines) | [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md), [0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md) |
+| 4 Bureaus | custo por chamada e guarda só do necessário | a função de extração troca o CPF pelo identificador substituto antes de o dlt receber a linha | [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md) |
+| 5 Cobrança | arquivo entregue por terceiro, sem controle de horário | vale o último arquivo recebido, com data de referência, e o alerta de atraso cobre a data esperada | [0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md), [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) |
+| 7 Funding e cessão | entrega manual e irregular | entra estimada na prévia gerencial, e o alerta de atraso cobre D+3 | [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) |
+| 8 Financeiro e contábil | dado estável só depois da conciliação | entra estimada na prévia gerencial, e o alerta de atraso cobre D+4, que deixa um dia útil para a conciliação | [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) |
+
+## 3. Contêineres
+
+![Diagrama de contêineres: sources à esquerda, grupo AWS Cloud com extração, camada bruta, qualidade, quarentena, dbt, Redshift Serverless e mês fechado, e o consumo no Power BI à direita, com as etapas numeradas de 1 a 8](../assets/svg/hld-conteineres.svg)
+
+*Figura 2. Contêineres do v1 e o fluxo numerado do dado, das sources ao consumo. Fonte editável: [`hld-conteineres.drawio`](../assets/drawio/hld-conteineres.drawio), com a versão em Mermaid em [`hld-conteineres.mmd`](../assets/mmd/hld-conteineres.mmd).*
+
+A tabela dá, por contêiner, a responsabilidade, a ADR que o justifica, se o time o opera e as restrições que ele sustenta. "Operado pelo time" é a evidência honesta da restrição 5, e não um argumento a favor dela. Serviços gerenciados (S3, Redshift Serverless, Secrets Manager e CloudWatch) não entram como operados.
+
+| Contêiner | Responsabilidade | ADR | Operado pelo time | Restrições |
+| --- | --- | --- | --- | --- |
+| Réplica de leitura (source 1) | cópia do banco do core, de onde a extração lê; uma por banco | [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md) | sim | 2, 3, 4 e 5 |
+| Função de extração | lê o lote das sources com dado pessoal (1, 3, 4 e 5, e a 7 quando traz identificação), valida o contrato, troca o CPF pelo identificador substituto e entrega só linha mascarada ao dlt, atrás da porta "ler um lote e gravar a partição" | [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md) | sim | 2, 3, 4 e 5 |
+| dlt com fonte pronta | carrega a source 8, e a 7 sem identificação, pelo caminho padrão do dlt, atrás da mesma porta | [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md) | não | 4 e 5 |
+| Conversor do ODCS | deriva do contrato ODCS a validação de borda e o `contract: enforced` do dbt | [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | sim | 1, 2, 4 e 5 |
+| Camada bruta | Parquet já mascarado, particionado pela data de processamento, nunca reescrito, guardado por pelo menos 5 anos, lido pelo Redshift por tabelas externas catalogadas no Glue Data Catalog 🧭 | [0005](../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md) | não (S3) | 1, 2, 4 e 5 |
+| Soda Core | mede volume, frescor, validade e reconciliação atrás da porta "medir a qualidade", com o Great Expectations como segundo adaptador | [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | não: roda como tarefa em contêiner [7] | 1, 2, 4 e 5 |
+| Quarentena | tabela própria, só com inserção, com o registro mascarado, a regra violada e a versão da regra | [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | não | 1 e 2 |
+| dbt Core | transforma em SQL, com versão fixada, em tarefa em contêiner: snapshots SCD Type 2, marts e testes de estrutura | [0009](../decisions/0009-transformar-com-dbt-core-no-redshift.md) | não: roda como tarefa em contêiner [6] | 1, 4 e 5 |
+| Camada tratada | tabelas nativas do Redshift Serverless, com SCD Type 2 para contratos e parcelas | [0005](../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md), [0010](../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md) | não (gerenciado) | 1, 4 e 5 |
+| Marts N0 e N1 | um esquema por nível de acesso: N0 agregado, N1 por contrato com identificador substituto | [0010](../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md) | não (gerenciado) | 2, 4 e 5 |
+| Mês fechado | cópia em Parquet, por mês e versão, com Object Lock e o commit do código nos metadados | [0011](../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md) | não (S3) | 1, 4 e 5 |
+| Airflow | agenda, repete e passa a data de processamento; scheduler, API server, processador de DAG e banco de metadados | [0007](../decisions/0007-processar-em-batch-diario-com-sql-serverless.md), [0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md) | sim | 1, 3, 4 e 5 |
+| Verificação de atraso | compara a entrega de cada source com a data esperada e grava o estado como métrica; verificação própria, e não o SLA do Airflow | [0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md), [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | sim (código próprio, tarefa do Airflow) | 1, 4 e 5 |
+| Secrets Manager | guarda e injeta os segredos na execução da tarefa | [0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md) | não (gerenciado) | 1, 2, 4 e 5 |
+| CloudWatch | logs, métricas e alarmes, atrás da porta de observabilidade, e o estado de cada source | [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | não (gerenciado) | 1, 2, 4 e 5 |
+| Grafana | painel de operação por papel, lendo o CloudWatch, que continua de pé se o consumo ou o Redshift falharem | [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | sim | 1, 2, 4 e 5 |
+| Power BI e Excel | consumo em modo de importação, um modelo e um workspace por nível; o Excel consome o modelo do Power BI 🧭 | [0010](../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md) | gateway, se o refresh exigir 🧭 | 2, 4 e 5 |
+
+Duas ressalvas sobre o desenho:
+
+- **Quarentena no Redshift:** a ADR 0012 define a tabela e não fixa onde ela mora. O diagrama a coloca no Redshift Serverless por ser o único motor de dados do fluxo 🧭.
+- **Soda Core entre a camada bruta e o dbt:** o security design fixa a ordem contrato, mascaramento e qualidade ([seção 4.4](./security-design.md#44-quarentena)), e não o ponto exato em que o Soda Core roda no dia. A posição do desenho é a leitura mais direta dessa ordem 🧭.
+
+## 4. Implantação
+
+![Diagrama de implantação: core de empréstimos com banco primário e réplica de leitura, AWS Cloud com computação em contêineres, dados e serviços gerenciados, e o Power BI do cliente com o gateway a confirmar](../assets/svg/hld-implantacao.svg)
+
+*Figura 3. Implantação do v1. Fonte editável: [`hld-implantacao.drawio`](../assets/drawio/hld-implantacao.drawio), com a versão em Mermaid em [`hld-implantacao.mmd`](../assets/mmd/hld-implantacao.mmd).*
+
+- **Região:** dado e processamento ficam em São Paulo (`sa-east-1`), por padrão ([ADR 0004](../decisions/0004-manter-dado-e-processamento-no-brasil-por-padrao.md)).
+- **Réplica:** a extração da source 1 lê só da réplica, nunca do banco primário ([ADR 0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md)). A ligação de rede entre o core e a AWS fica para a [issue 9](https://github.com/ThiagoLimaC/zelo-data-pipeline/issues/9) 🧭.
+- **Contêineres:** o Airflow roda em contêiner próprio na AWS, em ECS com Fargate ou em EC2, e a escolha fica para a implementação ([ADR 0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md)).
+- **Gateway do Power BI (a confirmar 🧭):** o conector do Power BI para Amazon Redshift existe e aceita os modos Importação e DirectQuery [4]. A documentação oficial lida não afirma se o gateway é obrigatório para o refresh agendado. O desenho traceja o caminho privado com gateway como hipótese. Uma alternativa em análise (hipótese do desenho 🧭, sem fonte oficial lida) é o workgroup público com lista de permissão dos IPs do Power BI Service. A escolha é de segurança de rede e fecha na [issue 9](https://github.com/ThiagoLimaC/zelo-data-pipeline/issues/9) e no security design, com o teste do refresh agendado.
+
+## 5. Fluxos
+
+### 5.1 Carga diária
+
+Cobre a extração sem degradar o core e o frescor D-1. A ordem contrato, mascaramento e qualidade vem do [security design, seção 4.4](./security-design.md#44-quarentena): a violação de contrato aborta o lote, e a violação de qualidade manda o registro para a quarentena enquanto o lote segue.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant AF as Airflow
+  participant EX as Função de extração (sources com dado pessoal)
+  participant RP as Réplica de leitura
+  participant S3 as Camada bruta (S3)
+  participant QA as Soda Core
+  participant DBT as dbt Core
+  participant RS as Redshift Serverless
+  participant CW as CloudWatch
+  AF->>EX: inicia a tarefa com a data de processamento
+  EX->>RP: lê o snapshot noturno (nunca o primário)
+  RP-->>EX: linhas do lote
+  EX->>EX: valida o contrato (viola: aborta o lote)
+  EX->>EX: mascara o CPF (identificador substituto)
+  EX->>S3: grava Parquet já mascarado
+  AF->>QA: inicia a verificação de qualidade
+  QA->>RS: lê o lote pela tabela externa 🧭
+  QA->>RS: registros reprovados vão para a quarentena
+  AF->>DBT: inicia a transformação
+  DBT->>RS: snapshot SCD Type 2 e marts N0 e N1
+  AF->>CW: grava o estado de cada source e do lote
+```
+
+A carga incremental publica os registros bons, e o dado fica provisório até o fechamento mensal ([guidelines, seção 2.3](./engineering-guidelines.md#23-limite-de-rejeitados-e-fechamento-mensal)). Reexecutar com a mesma data de processamento dá o mesmo resultado (regra 1 das guidelines).
+
+### 5.2 Fechamento mensal
+
+Cobre o mês fechado reproduzível. Só o fechamento mensal aborta pelo limite de rejeitados, e a versão 1 é a publicada na aprovação da conciliação.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant CT as Controladoria
+  participant AF as Airflow
+  participant DBT as dbt Core
+  participant RS as Redshift Serverless
+  participant S3 as Mês fechado (S3)
+  CT->>AF: aprova a conciliação 🧭
+  AF->>DBT: constrói contrato e parcelas na mesma execução
+  DBT->>RS: grava o par por unidade de consistência
+  AF->>AF: aplica o limite de rejeitados do fechamento (guidelines 2.3)
+  Note over AF: acima do limite aborta, salvo exceção justificada pelo desenvolvedor
+  AF->>RS: UNLOAD da camada tratada em Parquet 🧭
+  RS->>S3: grava a versão por mês, com Object Lock e metadados
+  AF->>AF: reexecuta o período sobre a camada bruta
+  AF->>S3: compara contagem e soma de verificação (diferença zero)
+```
+
+A saída da tabela do Redshift para o Parquet por `UNLOAD` é inferência a testar 🧭 ([ADR 0011](../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)). O modo de Object Lock (governança no v1) e a decisão da Controladoria sobre o modo conformidade ficam na mesma ADR.
+
+### 5.3 Alerta de atraso
+
+Reflete o atraso das sources 5, 7 e 8, com as datas esperadas do [contexto, seção 8.3](../intention/business-context.md): source 5 até D+1, source 7 até D+3 e source 8 até D+4. O alerta é uma verificação própria da data esperada de cada source (P26), e não o SLA do Airflow ([ADR 0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md)).
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant AF as Airflow
+  participant VA as Verificação de atraso
+  participant CW as CloudWatch
+  participant GF as Grafana
+  participant TD as Time de dados e Controladoria
+  AF->>VA: dispara a verificação diária por source
+  VA->>VA: compara a entrega com a data esperada (sources 5, 7 e 8)
+  VA->>CW: grava o estado de cada source como métrica
+  CW-->>TD: alarme até o fim do dia útil do atraso
+  CW->>GF: expõe o estado de cada source e do fechamento
+  TD->>GF: consulta o que falta para o mês fechar
+```
+
+A exclusão por titular não tem fluxo neste documento: ela está na [seção 6 do security design](./security-design.md#6-direito-de-exclusão).
+
+## 6. Como o design atende as cinco restrições
+
+Cada linha diz como a arquitetura cumpre a restrição, em que ADR está a decisão e como se verifica.
+
+| Restrição | Como a arquitetura cumpre | ADRs | Como se verifica |
+| --- | --- | --- | --- |
+| 1. Um mês fechado é sempre reproduzível | camada bruta imutável em Parquet e camada tratada em tabelas nativas do Redshift Serverless; batch diário determinístico com a data como parâmetro; dbt com versão fixada; mês fechado como cópia imutável e versionada, com trava de exclusão e o commit do código nos metadados; regras de qualidade e quarentena com versão | [0005](../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md), [0007](../decisions/0007-processar-em-batch-diario-com-sql-serverless.md), [0009](../decisions/0009-transformar-com-dbt-core-no-redshift.md), [0011](../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md), [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | reexecutar o período sobre a camada bruta e comparar contagem e soma de verificação por unidade de consistência, com diferença zero ([guidelines, seção 4.5](./engineering-guidelines.md#45-fixtures-e-reprodutibilidade-de-mês-fechado)) |
+| 2. Dado pessoal de bureau é minimizado e mascarado | dado e processamento no Brasil; troca do CPF pelo identificador substituto dentro da função de extração, antes de o dlt receber a linha; camada bruta já mascarada; exclusão pela tabela de mapeamento; segredos no Secrets Manager; marts N0 e N1 por esquema; contrato que barra identificador direto no N1; validação de borda; log sem dado pessoal | [0004](../decisions/0004-manter-dado-e-processamento-no-brasil-por-padrao.md), [0005](../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md), [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md), [0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md), [0010](../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md), [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | teste de log sem dado pessoal (gate de merge); teste de que o N1 não tem coluna de identificador direto; teste de soma N0 igual a N1 ([security design, seção 7](./security-design.md#7-acesso-por-papel)) |
+| 3. A extração nunca degrada o core | extração só da réplica de leitura, nunca do primário; snapshot noturno; captura de mudança só por gatilho | [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md), [0007](../decisions/0007-processar-em-batch-diario-com-sql-serverless.md) | a extração da source 1 só aponta para a réplica, e o snapshot termina antes do horário comercial do core (gatilho da ADR 0006); restringir a credencial à réplica é proposta a confirmar na implementação 🧭 |
+| 4. O custo mensal cabe no teto | preço de São Paulo conferido onde há tabela oficial (réplica e banco de metadados são premissa 🧮); computação cobrada só enquanto roda (Redshift Serverless e Fargate por hora), com gatilho de custo de 120 horas de uso do Redshift Serverless por mês; sem licença paga nas ferramentas; base de 4 RPU | [0004](../decisions/0004-manter-dado-e-processamento-no-brasil-por-padrao.md) a [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | tabela de custo consolidado na [matriz de custo](./matriz-restricoes-e-custo.md), conferida a cada mudança de premissa |
+| 5. O sistema é operável por um engenheiro de dados mais o time atual | SQL como linguagem de transformação; Redshift Serverless sem cluster para dimensionar, com um motor e um formato na camada tratada; dlt no lugar de código próprio de extração; tarefas em contêiner portáveis; componentes operados listados na seção 3 | [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md), [0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md), [0009](../decisions/0009-transformar-com-dbt-core-no-redshift.md), [0010](../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md), [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | a coluna "Operado pelo time" da seção 3 e o gatilho de revisão da ADR 0008 (horas de operação por mês) |
+
+A coluna "Operado pelo time" é o principal risco da restrição 5. É o motivo de o MWAA continuar em aberto: o custo não o exclui, e a [ADR 0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md) registra o ponto a reconfirmar.
+
+### 6.1 Atomicidade de contrato e parcelas
+
+Contrato e parcelas fecham juntos por unidade de consistência ([guidelines, seção 4.2](./engineering-guidelines.md#42-unidade-de-consistência)). Uma página da AWS documenta `SNAPSHOT` como nível de isolamento padrão do Redshift Serverless [5], o que sustenta o requisito sem formato intermediário, e outra diverge, então o valor do workgroup real é ponto em aberto. O mecanismo no dbt, que não abre transação sobre dois modelos, fica para a [issue 8](https://github.com/ThiagoLimaC/zelo-data-pipeline/issues/8), com três candidatas: procedimento armazenado, macro com `BEGIN` e `COMMIT` e troca de esquema. O teste exige um Redshift real, com o workgroup do ambiente.
+
+## 7. Pontos em aberto
+
+- **Gateway do Power BI:** necessário ou não, e rede do workgroup (privado com gateway ou público com lista de permissão). Fecha na [issue 9](https://github.com/ThiagoLimaC/zelo-data-pipeline/issues/9) e no teste do refresh agendado.
+- **Mecanismo de transação entre contrato e parcelas no dbt:** fecha na [issue 8](https://github.com/ThiagoLimaC/zelo-data-pipeline/issues/8), com teste.
+- **Isolamento do workgroup:** confirmar o nível com `SELECT * FROM stv_db_isolation_level` no ambiente real.
+- **Adaptadores de qualidade:** compatibilidade do Great Expectations 1.x com SQLAlchemy 2 e comando de instalação vigente do `soda-redshift` (outras páginas da v4 usam índices de pacote próprios). Conferir antes de fixar versão.
+- **Tabelas externas sobre a bruta:** o registro de partições a cada data de processamento, o suporte do dbt a source em tabela externa no Redshift e o custo da leitura por volume (não conferido em São Paulo) não foram verificados ([ADR 0005](../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md)) 🧭.
+- **Source 8 e dado pessoal:** a source 8 usa a fonte pronta do dlt enquanto o lançamento contábil não identificar o cliente ([ADR 0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md)). Conferir no contrato de dados da source 8 e, se identificar, passar à função de extração 🧭.
+- **Gatilho da aprovação da conciliação:** a ADR 0011 diz que a versão 1 é publicada na aprovação da Controladoria, e não como a aprovação chega ao pipeline. O fluxo 5.2 a desenha como evento 🧭.
+- **Renderização do Mermaid no GitHub:** os tipos `flowchart` e `sequenceDiagram` precisam ser confirmados no preview do PR. A versão do Mermaid do GitHub não foi verificada em fonte oficial.
+- **Nome da matriz:** `matriz-restricoes-e-custo.md` deixa de descrever o conteúdo, que passa a ser só custo. A renomeação fica para a [issue 9](https://github.com/ThiagoLimaC/zelo-data-pipeline/issues/9).
+
+## 8. Fontes
+
+1. C4 model, [Diagrams](https://c4model.com/diagrams): níveis de diagrama (contexto, contêineres, componentes e código) e o diagrama de implantação. Site do autor do modelo.
+2. Mermaid, [diagrama C4](https://mermaid.js.org/syntax/c4.html) e [sequenceDiagram](https://mermaid.js.org/syntax/sequenceDiagram.html): documentação oficial. O diagrama C4 é marcado como experimental, e o `sequenceDiagram` é a sintaxe usada nos fluxos.
+3. GitHub Docs, [Creating diagrams](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams): documentação oficial. Mermaid em bloco de código renderiza no GitHub.
+4. Microsoft Learn, [Amazon Redshift connector](https://learn.microsoft.com/power-query/connectors/amazon-redshift): documentação oficial. O conector existe e aceita Importação e DirectQuery. Não afirma se o gateway é obrigatório.
+5. AWS Documentation, páginas `c_serial_isolation` e `CREATE DATABASE` do Amazon Redshift: isolamento `SNAPSHOT` como padrão documentado do Serverless. Duas páginas da AWS divergem, e o valor do workgroup real fica a confirmar.
+6. dbt Docs, páginas `redshift-changes`, `model-contracts` e `check_cols`: `check_cols` suportado no snapshot, `contract: enforced` só em modelos e `autocommit` padrão desde o dbt-redshift 1.5.
+7. Soda Docs, v4, `amazon-redshift`: pacote `soda-redshift`. Great Expectations Docs, `connect_to_data/sql_data`: Redshift listado no Core 1.x.
