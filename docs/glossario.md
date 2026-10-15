@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.1
-Atualizado em: 2026-10-13
+Versão: 1.2
+Atualizado em: 2026-10-15
 ---
 
 # Glossário do projeto
@@ -116,7 +116,8 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | Sigla | Significado | Uso no projeto |
 | --- | --- | --- |
 | PRD | Product Requirements Document | `docs/intention/prd.md` |
-| HLD | High-Level Design | documento de arquitetura que vem depois do PRD |
+| HLD | High-Level Design | documento de arquitetura que vem depois do PRD, em [`docs/design/system-design-hld.md`](./design/system-design-hld.md) |
+| C4 | modelo de diagramas de arquitetura em níveis (contexto, contêineres, componentes e código) | usado no HLD em três vistas: contexto, contêineres e implantação, escritas em Mermaid. Contêiner é uma parte que roda ou guarda dado, e não só o contêiner de execução |
 | TRD | Technical Requirements Document | especificação técnica de implementação, se fizer sentido |
 | ADR | Architecture Decision Record | registro de decisão em `docs/decisions/` |
 
