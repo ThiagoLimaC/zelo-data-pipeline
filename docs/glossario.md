@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.2
-Atualizado em: 2026-10-15
+Versão: 1.3
+Atualizado em: 2026-10-16
 ---
 
 # Glossário do projeto
@@ -52,6 +52,7 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | Payload | conteúdo bruto que uma source devolve em uma consulta, antes da validação de contrato e do mascaramento; no pipeline existe só em memória | carga útil, resposta bruta |
 | Bypass | permissão para uma conta, como a de administrador, concluir uma ação sem cumprir as regras de proteção da branch (PR, checks e branch atualizada); fica desligada em `main` | exceção para o administrador |
 | Campo omitido | campo cujo valor foi retirado do registro enviado à quarentena, que guarda no lugar o motivo da rejeição e, até o fechamento do mês ou o reprocessamento, o HMAC do valor como evidência | campo redigido, campo tarjado |
+| Contêiner (C4) | parte do sistema que roda código ou guarda dado e precisa estar de pé para ele funcionar, como uma tarefa, um banco ou um bucket; é a unidade do diagrama de nível 2 do HLD. Não é o contêiner Docker, que o texto chama de "tarefa em contêiner" | container sem qualificar, componente |
 | Camada bruta | dado de cada source como chegou, já mascarado na borda de entrada, em Parquet imutável e nunca reescrito; é a entrada do teste de reprodutibilidade de mês fechado | raw, landing, bronze |
 | Camada tratada | tabelas nativas do Redshift Serverless com histórico (SCD Type 2) e a regra de negócio aplicada, de onde saem os marts e o mês fechado | silver, curated |
 | Redshift Serverless | warehouse gerenciado da AWS, cobrado por RPU-hora enquanto roda e por armazenamento, que é o motor da camada tratada e dos marts ([ADR 0010](./decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md)) | Redshift provisionado, cluster |
@@ -117,7 +118,7 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | --- | --- | --- |
 | PRD | Product Requirements Document | `docs/intention/prd.md` |
 | HLD | High-Level Design | documento de arquitetura que vem depois do PRD, em [`docs/design/system-design-hld.md`](./design/system-design-hld.md) |
-| C4 | modelo de diagramas de arquitetura em níveis (contexto, contêineres, componentes e código) | usado no HLD em três vistas: contexto, contêineres e implantação, escritas em Mermaid. Contêiner é uma parte que roda ou guarda dado, e não só o contêiner de execução |
+| C4 | modelo de diagramas de arquitetura em níveis (contexto, contêineres, componentes e código) | usado no HLD em três vistas: contexto (em Mermaid), contêineres e implantação (em draw.io). Os fluxos do HLD também são em Mermaid. Ver "Contêiner (C4)" |
 | TRD | Technical Requirements Document | especificação técnica de implementação, se fizer sentido |
 | ADR | Architecture Decision Record | registro de decisão em `docs/decisions/` |
 

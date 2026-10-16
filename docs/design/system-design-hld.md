@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.0
-Atualizado em: 2026-10-15
+Versão: 1.1
+Atualizado em: 2026-10-16
 ---
 
 # System design doc (HLD) do pipeline v1
@@ -10,7 +10,7 @@ Atualizado em: 2026-10-15
 
 ## 1. Como ler este documento
 
-Os diagramas seguem o modelo C4 em três vistas. O contexto e os fluxos são escritos em Mermaid (`flowchart` e `sequenceDiagram`), que o GitHub renderiza e que fica como texto no diff [1] [2] [3]. Os contêineres e a implantação são desenhados no draw.io, para controlar posição e ícones, e exportados em SVG. O fonte `.drawio` e o `.mmd` ficam em [`docs/assets/`](../assets/):
+Os diagramas seguem o modelo C4 em três vistas. O contexto e os fluxos são escritos em Mermaid (`flowchart` e `sequenceDiagram`), que o GitHub renderiza e que fica como texto no diff [1] [2] [3]. Os contêineres e a implantação são desenhados no draw.io, para controlar posição e ícones, e exportados em SVG. O fonte `.drawio` (com o `.svg` exportado) e o `.mmd` ficam em [`docs/assets/`](../assets/). "Contêiner" aqui é o do C4, uma parte que roda ou guarda dado, e não o contêiner Docker; "tarefa em contêiner" usa o sentido Docker ([glossário](../glossario.md)):
 
 - **Contexto (nível 1):** o sistema, as pessoas e as sources (seção 2).
 - **Contêineres (nível 2):** as partes que rodam e guardam dado (seção 3).
@@ -70,42 +70,49 @@ As seis sources são as do v1 ([contexto, seção 7.1](../intention/business-con
 
 ## 3. Contêineres
 
-![Diagrama de contêineres: sources à esquerda, grupo AWS Cloud com extração, camada bruta, qualidade, quarentena, dbt, Redshift Serverless e mês fechado, e o consumo no Power BI à direita, com as etapas numeradas de 1 a 8](../assets/svg/hld-conteineres.svg)
+![Diagrama de contêineres: três sistemas externos (sources 1, 3, 4 e 5; sources 7 e 8; Power BI e Excel) e, dentro da plataforma, o Airflow, a função de extração, o dlt, o mapa de identificadores, a camada bruta, a verificação de qualidade, a quarentena, a transformação com dbt, o Redshift Serverless, o mês fechado, o CloudWatch e o Grafana](../assets/svg/hld-conteineres.svg)
 
-*Figura 2. Contêineres do v1 e o fluxo numerado do dado, das sources ao consumo. Fonte editável: [`hld-conteineres.drawio`](../assets/drawio/hld-conteineres.drawio), com a versão em Mermaid em [`hld-conteineres.mmd`](../assets/mmd/hld-conteineres.mmd).*
+*Figura 2. Contêineres do v1: só o que roda ou guarda dado, com a tecnologia entre colchetes. Seta cheia é o caminho do dado, tracejada azul é o Airflow disparando a tarefa e tracejada verde é a verificação de qualidade. Região, ECS ou EC2, banco de metadados do Airflow e Glue Data Catalog estão na Figura 3. Fonte editável: [`hld-conteineres.drawio`](../assets/drawio/hld-conteineres.drawio).*
 
-A tabela dá, por contêiner, a responsabilidade, a ADR que o justifica, se o time o opera e as restrições que ele sustenta. "Operado pelo time" é a evidência honesta da restrição 5, e não um argumento a favor dela. Serviços gerenciados (S3, Redshift Serverless, Secrets Manager e CloudWatch) não entram como operados.
+A tabela dá, por elemento do diagrama, a responsabilidade, a ADR que o justifica, se o time o opera e as restrições que ele sustenta. "Operado pelo time" é a evidência honesta da restrição 5, e não um argumento a favor dela. Serviços gerenciados (S3, Redshift Serverless, Secrets Manager e CloudWatch) não entram como operados.
 
 | Contêiner | Responsabilidade | ADR | Operado pelo time | Restrições |
 | --- | --- | --- | --- | --- |
-| Réplica de leitura (source 1) | cópia do banco do core, de onde a extração lê; uma por banco | [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md) | sim | 2, 3, 4 e 5 |
 | Função de extração | lê o lote das sources com dado pessoal (1, 3, 4 e 5, e a 7 quando traz identificação), valida o contrato, troca o CPF pelo identificador substituto e entrega só linha mascarada ao dlt, atrás da porta "ler um lote e gravar a partição" | [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md) | sim | 2, 3, 4 e 5 |
 | dlt com fonte pronta | carrega a source 8, e a 7 sem identificação, pelo caminho padrão do dlt, atrás da mesma porta | [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md) | não | 4 e 5 |
-| Conversor do ODCS | deriva do contrato ODCS a validação de borda e o `contract: enforced` do dbt | [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | sim | 1, 2, 4 e 5 |
+| Mapa de identificadores | guarda a correspondência entre o CPF e o identificador substituto, em armazenamento de acesso restrito; o local fica em aberto 🧭 ([security design, seção 4.1](./security-design.md#41-identificador-substituto-e-tabela-de-mapeamento)) | [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md) | sim 🧭 | 1 e 2 |
 | Camada bruta | Parquet já mascarado, particionado pela data de processamento, nunca reescrito, guardado por pelo menos 5 anos, lido pelo Redshift por tabelas externas catalogadas no Glue Data Catalog 🧭 | [0005](../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md) | não (S3) | 1, 2, 4 e 5 |
-| Soda Core | mede volume, frescor, validade e reconciliação atrás da porta "medir a qualidade", com o Great Expectations como segundo adaptador | [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | não: roda como tarefa em contêiner [7] | 1, 2, 4 e 5 |
+| Verificação de qualidade (Soda Core) | mede volume, frescor, validade e reconciliação atrás da porta "medir a qualidade", com o Great Expectations como segundo adaptador | [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | não: roda como tarefa em contêiner [7] | 1, 2, 4 e 5 |
 | Quarentena | tabela própria, só com inserção, com o registro mascarado, a regra violada e a versão da regra | [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | não | 1 e 2 |
-| dbt Core | transforma em SQL, com versão fixada, em tarefa em contêiner: snapshots SCD Type 2, marts e testes de estrutura | [0009](../decisions/0009-transformar-com-dbt-core-no-redshift.md) | não: roda como tarefa em contêiner [6] | 1, 4 e 5 |
-| Camada tratada | tabelas nativas do Redshift Serverless, com SCD Type 2 para contratos e parcelas | [0005](../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md), [0010](../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md) | não (gerenciado) | 1, 4 e 5 |
-| Marts N0 e N1 | um esquema por nível de acesso: N0 agregado, N1 por contrato com identificador substituto | [0010](../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md) | não (gerenciado) | 2, 4 e 5 |
+| Transformação (dbt Core) | transforma em SQL, com versão fixada, em tarefa em contêiner: snapshots SCD Type 2, marts e testes de estrutura | [0009](../decisions/0009-transformar-com-dbt-core-no-redshift.md) | não: roda como tarefa em contêiner [6] | 1, 4 e 5 |
+| Redshift Serverless | camada tratada em tabelas nativas, com SCD Type 2 para contratos e parcelas, e os marts: um esquema por nível de acesso, N0 agregado e N1 por contrato com identificador substituto | [0005](../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md), [0010](../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md) | não (gerenciado) | 1, 2, 4 e 5 |
 | Mês fechado | cópia em Parquet, por mês e versão, com Object Lock e o commit do código nos metadados | [0011](../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md) | não (S3) | 1, 4 e 5 |
 | Airflow | agenda, repete e passa a data de processamento; scheduler, API server, processador de DAG e banco de metadados | [0007](../decisions/0007-processar-em-batch-diario-com-sql-serverless.md), [0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md) | sim | 1, 3, 4 e 5 |
-| Verificação de atraso | compara a entrega de cada source com a data esperada e grava o estado como métrica; verificação própria, e não o SLA do Airflow | [0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md), [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | sim (código próprio, tarefa do Airflow) | 1, 4 e 5 |
-| Secrets Manager | guarda e injeta os segredos na execução da tarefa | [0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md) | não (gerenciado) | 1, 2, 4 e 5 |
 | CloudWatch | logs, métricas e alarmes, atrás da porta de observabilidade, e o estado de cada source | [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | não (gerenciado) | 1, 2, 4 e 5 |
 | Grafana | painel de operação por papel, lendo o CloudWatch, que continua de pé se o consumo ou o Redshift falharem | [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | sim | 1, 2, 4 e 5 |
 | Power BI e Excel | consumo em modo de importação, um modelo e um workspace por nível; o Excel consome o modelo do Power BI 🧭 | [0010](../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md) | gateway, se o refresh exigir 🧭 | 2, 4 e 5 |
 
+Ficam fora do diagrama, cada um no lugar indicado:
+
+| Item | Onde está |
+| --- | --- |
+| Réplica de leitura (source 1) | Figura 3, e dentro do sistema externo "Sources 1, 3, 4 e 5" |
+| Conversor do ODCS | rótulo da função de extração e da transformação; [ADR 0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) |
+| Verificação de atraso | componente do Airflow; fluxo 5.3 |
+| Secrets Manager | Figura 3 |
+| Glue Data Catalog | Figura 3 |
+| Great Expectations | segundo adaptador da porta de qualidade, fora do v1; [ADR 0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) |
+
 Duas ressalvas sobre o desenho:
 
-- **Quarentena no Redshift:** a ADR 0012 define a tabela e não fixa onde ela mora. O diagrama a coloca no Redshift Serverless por ser o único motor de dados do fluxo 🧭.
-- **Soda Core entre a camada bruta e o dbt:** o security design fixa a ordem contrato, mascaramento e qualidade ([seção 4.4](./security-design.md#44-quarentena)), e não o ponto exato em que o Soda Core roda no dia. A posição do desenho é a leitura mais direta dessa ordem 🧭.
+- **Quarentena no Redshift:** a ADR 0012 define a tabela e não fixa onde ela mora. O diagrama a mostra como esquema do Redshift Serverless, por ser o único motor de dados do fluxo 🧭.
+- **Verificação de qualidade:** o diagrama mostra o que o Soda Core lê (a camada bruta) e para onde manda os reprovados (a quarentena). A ordem contrato, mascaramento e qualidade está no [security design, seção 4.4](./security-design.md#44-quarentena) e no fluxo 5.1, e o ponto exato em que o Soda Core roda no dia é leitura do desenho 🧭.
 
 ## 4. Implantação
 
-![Diagrama de implantação: core de empréstimos com banco primário e réplica de leitura, AWS Cloud com computação em contêineres, dados e serviços gerenciados, e o Power BI do cliente com o gateway a confirmar](../assets/svg/hld-implantacao.svg)
+![Diagrama de implantação: core de empréstimos com banco primário e réplica de leitura, AWS Cloud com computação em contêineres (Airflow, tarefas e o banco de metadados do Airflow), dados (S3, Redshift Serverless e Glue Data Catalog) e serviços gerenciados, e o Power BI do cliente com o gateway a confirmar, além dos sistemas externos das sources 3 e 4 (APIs, chamada de API) e das sources 5, 7 e 8 (arquivos, com a chegada a decidir)](../assets/svg/hld-implantacao.svg)
 
-*Figura 3. Implantação do v1. Fonte editável: [`hld-implantacao.drawio`](../assets/drawio/hld-implantacao.drawio), com a versão em Mermaid em [`hld-implantacao.mmd`](../assets/mmd/hld-implantacao.mmd).*
+*Figura 3. Implantação do v1, com o banco de metadados do Airflow e o Glue Data Catalog. As sources 3 e 4 entram por chamada de API, e a chegada dos arquivos das sources 5, 7 e 8 está a decidir 🧭. Fonte editável: [`hld-implantacao.drawio`](../assets/drawio/hld-implantacao.drawio), com a versão em Mermaid em [`hld-implantacao.mmd`](../assets/mmd/hld-implantacao.mmd).*
 
 - **Região:** dado e processamento ficam em São Paulo (`sa-east-1`), por padrão ([ADR 0004](../decisions/0004-manter-dado-e-processamento-no-brasil-por-padrao.md)).
 - **Réplica:** a extração da source 1 lê só da réplica, nunca do banco primário ([ADR 0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md)). A ligação de rede entre o core e a AWS fica para a [issue 9](https://github.com/ThiagoLimaC/zelo-data-pipeline/issues/9) 🧭.
