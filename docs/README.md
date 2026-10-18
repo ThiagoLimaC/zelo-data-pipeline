@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.3
-Atualizado em: 2026-10-15
+Versão: 1.4
+Atualizado em: 2026-10-18
 ---
 
 # Documentação do zelo-data-pipeline
@@ -30,6 +30,7 @@ As ADRs não são listadas aqui: a pasta [`decisions/`](./decisions/) é o índi
 - [`design/system-design-hld.md`](./design/system-design-hld.md): system design doc (HLD), com os diagramas de contexto, contêineres e implantação, os três fluxos (carga diária, fechamento mensal e alerta de atraso) e o mapa das cinco restrições inegociáveis aos mecanismos do design e às ADRs. Os diagramas de contexto e de fluxo são escritos em Mermaid, e os de contêineres e implantação, no draw.io (fonte em `assets/`).
 - [`design/matriz-restricoes-e-custo.md`](./design/matriz-restricoes-e-custo.md): custo mensal consolidado contra os dois tetos, com as premissas de custo e o dimensionamento. O nome do arquivo ainda diz "matriz", e a renomeação fica para a issue 9.
 - [`normas.md`](./normas.md): tabela única das normas citadas pelo projeto (Res. CMN 4.966, 4.893 e 5.050, Res. CD/ANPD 19/2024, Circular BCB 3.978, CTN e LGPD), com o dispositivo de cada uso, o que o texto oficial diz e os documentos que o citam.
+- [`referencias-cruzadas.md`](./referencias-cruzadas.md): política de referências cruzadas, com o ID estável por âncora, a citação por link, o dono de cada fato, a revisão por subagente em documento com referência cruzada e o uso do script `impacto`.
 - [`glossario.md`](./glossario.md): forma adotada para cada termo dos documentos, com as siglas de mercado, de engenharia e de documentação e as notações do projeto (K, US, P, CAP, B, A, N), a definição curta e as formas que ficam de fora.
 
 ## Fluxo de branches
