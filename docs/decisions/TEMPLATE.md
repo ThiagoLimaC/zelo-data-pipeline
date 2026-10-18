@@ -12,7 +12,7 @@ Descreva o contexto e o problema em algumas frases. Pode ser formulado como uma 
 
 ## Forças da decisão
 
-- Força ou restrição 1, com a seção do contexto de negócio que a sustenta
+- Força ou restrição 1, com o link para o ID da restrição ou da regra que a sustenta (enquanto o alvo não tem ID, o link leva à âncora do título; ver [referências cruzadas](../referencias-cruzadas.md))
 - Força ou restrição 2
 
 ## Opções consideradas
@@ -39,7 +39,7 @@ Opção escolhida: "Opção X", porque [justificativa: resolve a força relevant
 
 ## Custo mensal *(opcional, para decisão que escolhe serviço ou ferramenta paga)*
 
-Valor da escolha no v1, em R$ por mês, comparado com o teto base (~R$ 301 mil) e com o conservador (~R$ 95 mil) do [contexto de negócio, seção 9](../intention/business-context.md). Cada preço diz se foi conferido na tabela oficial do provedor ou se é premissa 🧮, e as premissas de câmbio e de volume ficam no [documento de custo](../design/matriz-restricoes-e-custo.md).
+Valor da escolha no v1, em R$ por mês, comparado com o teto base (~R$ 301 mil) e com o conservador (~R$ 95 mil) do [orçamento do contexto de negócio](../intention/business-context.md#9-orçamento). Cada preço diz se foi conferido na tabela oficial do provedor ou se é premissa 🧮, e as premissas de câmbio e de volume ficam no [documento de custo](../design/matriz-restricoes-e-custo.md).
 
 ## Mais informações *(opcional)*
 
