@@ -1,0 +1,257 @@
+import hashlib
+import io
+import os
+import socket
+import unittest
+from unittest import mock
+
+import impacto
+
+
+class AncoraDeTituloTest(unittest.TestCase):
+    def test_titulo_vira_ancora_no_padrao_do_github(self):
+        self.assertEqual(
+            impacto.ancora_de_titulo("2.3 Limite de rejeitados e fechamento mensal"),
+            "23-limite-de-rejeitados-e-fechamento-mensal",
+        )
+        self.assertEqual(
+            impacto.ancora_de_titulo("4.2 Unidade de consistência"),
+            "42-unidade-de-consistência",
+        )
+
+
+class AncorasDoDocumentoTest(unittest.TestCase):
+    def test_titulo_e_a_name_sao_ancoras_validas(self):
+        texto = (
+            "# Documento\n"
+            '<a name="calendario-de-entrega"></a>\n'
+            "## 8. Frescor\n"
+        )
+        self.assertEqual(
+            impacto.ancoras_do_documento(texto),
+            {"documento", "calendario-de-entrega", "8-frescor"},
+        )
+
+    def test_titulo_repetido_ganha_sufixo_como_no_github(self):
+        texto = "## Regras\n## Regras\n## Regras\n"
+        self.assertEqual(
+            impacto.ancoras_do_documento(texto), {"regras", "regras-1", "regras-2"}
+        )
+
+    def test_titulo_dentro_de_bloco_de_codigo_nao_e_ancora(self):
+        texto = "```\n# comentario de shell\n```\n## Real\n"
+        self.assertEqual(impacto.ancoras_do_documento(texto), {"real"})
+
+
+class SecaoPorNumeroTest(unittest.TestCase):
+    TEXTO = (
+        "# Contexto\n"
+        "## 8. Frescor\n"
+        '<a name="calendario"></a>\n'
+        "\n"
+        "### 8.3 Calendário de entrega\n"
+        "texto\n"
+        '<a name="leitura"></a>\n'
+        "mais texto\n"
+        "### 8.4 Outra\n"
+    )
+
+    def test_secao_reune_ancora_do_titulo_e_os_a_name_dela(self):
+        secao = impacto.resolver_secao(self.TEXTO, "8.3")
+        self.assertEqual(
+            secao,
+            {"83-calendário-de-entrega", "calendario", "leitura"},
+        )
+
+    def test_titulo_com_ponto_final_no_numero_casa_com_o_numero_simples(self):
+        self.assertEqual(impacto.resolver_secao(self.TEXTO, "8"), {"8-frescor"})
+
+    def test_secao_inexistente_devolve_none(self):
+        self.assertIsNone(impacto.resolver_secao(self.TEXTO, "9.9"))
+
+
+FIXTURES = os.path.join(os.path.dirname(__file__), "fixtures")
+CONTEXTO = "docs/intention/business-context.md"
+
+
+def listar(caso, arquivo, secao=None, tipo=None):
+    raiz = os.path.join(FIXTURES, caso)
+    achados = impacto.dependentes(raiz, arquivo, secao)
+    return [(d.arquivo, d.linha) for d in achados if tipo is None or d.tipo == tipo]
+
+
+class LinkComAncoraTest(unittest.TestCase):
+    def test_link_para_a_secao_pelo_titulo_ou_pelo_a_name(self):
+        self.assertEqual(
+            listar("calendario", CONTEXTO, "8.3", "link-com-ancora"),
+            [
+                ("docs/decisions/0001-um.md", 3),
+                ("docs/decisions/0002-dois.md", 3),
+                ("docs/decisions/0007-sete.md", 3),
+            ],
+        )
+
+
+class LinkSemAncoraTest(unittest.TestCase):
+    def test_link_ao_arquivo_sem_fragmento_numa_linha_que_cita_a_secao(self):
+        self.assertEqual(
+            listar("calendario", CONTEXTO, "8.3", "link-sem-ancora"),
+            [("docs/decisions/0003-tres.md", 3)],
+        )
+
+
+class TextoSoltoTest(unittest.TestCase):
+    def test_citacao_sem_link_que_nomeia_o_documento_ou_esta_nele(self):
+        self.assertEqual(
+            listar("calendario", CONTEXTO, "8.3", "texto-solto"),
+            [
+                ("docs/decisions/0004-quatro.md", 3),
+                ("docs/decisions/0005-cinco.md", 3),
+                (CONTEXTO, 14),
+            ],
+        )
+
+    def test_citacao_sem_nome_de_documento_sai_marcada_como_implicita(self):
+        achados = impacto.dependentes(
+            os.path.join(FIXTURES, "calendario"), CONTEXTO, "8.3"
+        )
+        trechos = {d.arquivo: d.trecho for d in achados if d.tipo == "texto-solto"}
+        self.assertEqual(trechos["docs/decisions/0005-cinco.md"], "seção 8.3 (alvo implícito)")
+        self.assertEqual(trechos["docs/decisions/0004-quatro.md"], "seção 8.3")
+        self.assertEqual(trechos[CONTEXTO], "seção 8.3")
+
+
+class ArquivoInteiroTest(unittest.TestCase):
+    def test_todos_os_dependentes_do_arquivo_nos_tres_tipos(self):
+        def por_tipo(tipo):
+            return listar("calendario", CONTEXTO, tipo=tipo)
+
+        self.assertEqual(
+            por_tipo("link-com-ancora"),
+            [
+                ("docs/decisions/0001-um.md", 3),
+                ("docs/decisions/0002-dois.md", 3),
+                ("docs/decisions/0002-dois.md", 4),
+                ("docs/decisions/0007-sete.md", 3),
+            ],
+        )
+        self.assertEqual(
+            por_tipo("link-sem-ancora"),
+            [("docs/decisions/0003-tres.md", 3), ("docs/decisions/0003-tres.md", 5)],
+        )
+        self.assertEqual(por_tipo("texto-solto"), [("docs/decisions/0004-quatro.md", 3)])
+
+
+class AlvoPorAncoraEErroTest(unittest.TestCase):
+    RAIZ = os.path.join(FIXTURES, "calendario")
+
+    def test_ancora_a_name_como_alvo_lista_so_os_links_para_ela(self):
+        achados = impacto.dependentes(self.RAIZ, CONTEXTO, ancora="calendario-de-entrega")
+        self.assertEqual(
+            [(d.arquivo, d.linha, d.tipo) for d in achados],
+            [("docs/decisions/0002-dois.md", 3, "link-com-ancora")],
+        )
+
+    def test_alvo_inexistente_levanta_erro_claro(self):
+        for kwargs in (
+            {"arquivo": "docs/nao-existe.md"},
+            {"arquivo": CONTEXTO, "secao": "9.9"},
+            {"arquivo": CONTEXTO, "ancora": "nao-existe"},
+        ):
+            with self.subTest(kwargs=kwargs):  # noqa: SIM117
+                with self.assertRaises(impacto.AlvoInexistente):
+                    impacto.dependentes(self.RAIZ, **kwargs)
+
+
+class DependentesDeIdTest(unittest.TestCase):
+    def test_id_so_casa_como_palavra_inteira_e_fora_de_bloco_de_codigo(self):
+        achados = impacto.dependentes_de_id(os.path.join(FIXTURES, "calendario"), "K8")
+        self.assertEqual(
+            [(d.arquivo, d.linha, d.tipo, d.trecho) for d in achados],
+            [
+                ("docs/intention/ids.md", 3, "texto-solto", "K8"),
+                ("docs/intention/ids.md", 5, "texto-solto", "K8"),
+            ],
+        )
+
+
+def executar(*argv):
+    saida, erro = io.StringIO(), io.StringIO()
+    codigo = impacto.main(list(argv), saida, erro)
+    return codigo, saida.getvalue(), erro.getvalue()
+
+
+def instantaneo(pasta):
+    resumo = {}
+    for diretorio, _, nomes in os.walk(pasta):
+        for nome in nomes:
+            caminho = os.path.join(diretorio, nome)
+            with open(caminho, "rb") as arquivo:
+                resumo[caminho] = hashlib.sha256(arquivo.read()).hexdigest()
+    return resumo
+
+
+class LinhaDeComandoTest(unittest.TestCase):
+    RAIZ = os.path.join(FIXTURES, "calendario")
+
+    def test_saida_tem_arquivo_linha_tipo_e_trecho_separados_por_tabulacao(self):
+        codigo, saida, erro = executar("--raiz", self.RAIZ, CONTEXTO, "8.3")
+        linhas = saida.splitlines()
+        self.assertEqual(codigo, 0)
+        self.assertEqual(
+            linhas[0].split("\t")[:3],
+            ["1", "docs/decisions/0001-um.md:3", "link-com-ancora"],
+        )
+        self.assertIn(
+            "5\tdocs/decisions/0005-cinco.md:3\ttexto-solto\tseção 8.3 (alvo implícito)",
+            linhas,
+        )
+        self.assertEqual([l.split("\t")[0] for l in linhas], [str(n) for n in range(1, 8)])
+        self.assertIn("link-com-ancora: 3", erro)
+        self.assertIn("link-sem-ancora: 1", erro)
+        self.assertIn("texto-solto: 3", erro)
+
+    def test_id_e_ancora_embutida_no_alvo(self):
+        _, saida, _ = executar("--raiz", self.RAIZ, "K8")
+        self.assertEqual(len(saida.splitlines()), 2)
+        _, saida, _ = executar("--raiz", self.RAIZ, CONTEXTO + "#calendario-de-entrega")
+        self.assertEqual(saida.splitlines()[0].split("\t")[:3],
+            ["1", "docs/decisions/0002-dois.md:3", "link-com-ancora"],)
+
+    def test_alvo_inexistente_sai_com_codigo_2_e_mensagem(self):
+        codigo, saida, erro = executar("--raiz", self.RAIZ, CONTEXTO, "9.9")
+        self.assertEqual((codigo, saida), (2, ""))
+        self.assertIn("seção 9.9 não encontrada", erro)
+
+    def test_sem_dependentes_sai_com_codigo_0(self):
+        codigo, saida, _ = executar("--raiz", self.RAIZ, "K999")
+        self.assertEqual((codigo, saida), (0, ""))
+
+    def test_roda_offline_e_nao_altera_nenhum_arquivo(self):
+        antes = instantaneo(self.RAIZ)
+        with mock.patch.object(socket, "socket", side_effect=AssertionError("rede")):
+            executar("--raiz", self.RAIZ, CONTEXTO, "8.3")
+            executar("--raiz", self.RAIZ, "K8")
+        self.assertEqual(instantaneo(self.RAIZ), antes)
+
+
+class CitacoesAmbiguasTest(unittest.TestCase):
+    def test_link_de_outra_secao_e_secao_propria_de_outro_documento_ficam_de_fora(self):
+        achados = impacto.dependentes(
+            os.path.join(FIXTURES, "ambiguas"), CONTEXTO, "8.3"
+        )
+        self.assertEqual(
+            [(d.arquivo, d.linha, d.tipo, d.trecho) for d in achados],
+            [
+                (
+                    "docs/decisions/0001-um.md",
+                    3,
+                    "link-sem-ancora",
+                    "[seção 8.3](../intention/business-context.md)",
+                )
+            ],
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
