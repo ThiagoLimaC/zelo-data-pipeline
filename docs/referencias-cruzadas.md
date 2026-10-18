@@ -1,0 +1,145 @@
+---
+Status: Em vigor
+Versão: 1.0
+Atualizado em: 2026-10-18
+---
+
+# Política de referências cruzadas
+
+> **Escopo:** define como um documento de `docs/` cita outro e quem é o dono de cada fato, para que renumerar uma seção ou mudar um valor não deixe uma citação errada em silêncio. Vale para todas as subpastas de `docs/`. A terminologia segue o [glossário](./glossario.md).
+>
+> **Convenção:** *referência cruzada* é a citação de um documento a outro, seja por link, seja em texto solto. *ID estável* e *dono do fato* estão definidos na seção 1.
+
+## 1. O problema e as três partes da política
+
+Uma citação por número, como "seção 8.3" ou "restrição 4", não quebra quando o alvo muda de lugar: ela continua apontando, só que para outra coisa. O gate de links ([seção 5.2 das engineering guidelines](./design/engineering-guidelines.md#52-gates)) confere link e âncora, mas não enxerga citação em texto solto.
+
+O script `impacto` (seção 6) mostra o tamanho do problema. Antes da correção dos documentos existentes, a seção 8.3 do [contexto de negócio](./intention/business-context.md#83-calendário-de-entrega-esperado-das-sources) tinha 22 linhas que a citam: 1 com link e âncora, 6 com link sem âncora e 15 em texto solto.
+
+A política tem três partes:
+
+- **ID estável:** nome semântico fixado numa âncora, que não depende do número nem do texto do título. É o que se cita (seções 2 e 3).
+- **Dono do fato:** o documento que decide um fato (um valor, um prazo, um limite, uma definição). Os outros documentos apontam para ele (seção 4).
+- **Revisão por subagente:** a prova, no PR, de que alguém conferiu os dependentes de um documento alterado (seção 5).
+
+Os documentos existentes ganham ID e tabela de donos em correções próprias, depois desta política. Até lá, a citação nova já segue a política, e o ID que falta é substituído pelo link com a âncora do título.
+
+## 2. ID estável
+
+O ID é uma âncora HTML colocada antes do título:
+
+```markdown
+<a name="restricao-mes-fechado-reproduzivel"></a>
+### Um mês fechado é sempre reproduzível
+```
+
+Uma regra ou uma restrição costuma ser item de lista, não título. Nesse caso a âncora abre a linha do item:
+
+```markdown
+1. <a name="restricao-mes-fechado-reproduzivel"></a>Um mês fechado é sempre reproduzível.
+```
+
+Regras do ID:
+
+- Escreva em minúsculas, sem acento, com hífen, e diga o que o item afirma. Prefixe com o tipo (`regra-`, `restricao-`) para o ID não colidir com o de uma seção.
+- Seja único dentro do documento. O ID só vale junto com o arquivo: `arquivo.md#id`.
+- O ID não muda quando o item é renumerado, movido ou renomeado. Se o item passa a dizer outra coisa, crie um ID novo e use o `impacto` (seção 6) para achar quem citava o antigo.
+- Toda regra e toda restrição tem ID. Seção só ganha ID se for citada com frequência e o título puder mudar.
+- A bibliografia (`[n]` no fim de um documento) não tem ID. Ela é citada pelo número e só recebe item novo no fim da lista, sem renumerar nem reordenar. Dar ID a cada item custaria mais do que o risco que cobre.
+
+A âncora personalizada é descrita na [documentação do GitHub](https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax), na seção de âncoras personalizadas. Ela não aparece no sumário do documento.
+
+## 3. Como citar
+
+Toda citação a outro documento é um link com âncora. O texto do link diz o que o alvo afirma, e o destino é o ID. O número da seção não é identificador.
+
+| Em vez de | Escreva |
+|---|---|
+| `seção 12, restrição 1` (texto solto) | `[um mês fechado é sempre reproduzível](./intention/business-context.md#restricao-mes-fechado-reproduzivel)` |
+| `[seção 8.3](./intention/business-context.md)` (link sem âncora) | `[calendário de entrega esperado](./intention/business-context.md#83-calendário-de-entrega-esperado-das-sources)`, enquanto a seção não tiver ID |
+| `regra 17` (texto solto) | `[regra de log sem dado pessoal](./design/engineering-guidelines.md#regra-log-sem-dado-pessoal)`, depois que a regra ganhar ID |
+
+Quando a leitura precisa do valor, ele vem ao lado do link, e o dono continua sendo o documento do link: "o teto base de ~R$ 301 mil por mês ([orçamento](./intention/business-context.md#9-orçamento))". Quando não precisa, fica só o link.
+
+Um link com âncora quebrado reprova o gate de links. Um texto solto não reprova nada, e é por isso que a política o proíbe.
+
+## 4. Dono do fato
+
+Todo fato tem um documento dono, e só ele escreve o fato por inteiro. Os outros documentos apontam para o dono (seção 3). A cópia só é permitida quando a tabela de donos a lista. A regra segue a ideia de aceitar alguma repetição, mas com limite explícito: o [Write the Docs](https://www.writethedocs.org/guide/writing/docs-principles/) defende que parte da lógica aparece de novo na documentação, e o [arc42](https://docs.arc42.org/section-8/) recomenda registrar um conceito num lugar central e ligar os demais a ele.
+
+A tabela de donos mora no documento que decide o fato, ao lado de quem decide. Ela tem este formato:
+
+| Fato | Dono | Cópias permitidas |
+|---|---|---|
+| `<o fato, em uma frase>` | `<link com âncora para o ID ou a seção que o decide>` | `<documentos que podem repetir o valor, ou "nenhuma">` |
+
+Duas exceções valem sem entrar na tabela:
+
+- **Glossário:** repete a definição por natureza, porque é a referência de terminologia.
+- **Snapshot histórico de ADR:** uma ADR registra o valor da data da decisão. Esse valor não é atualizado, e o texto da ADR diz que é o valor daquela data.
+
+Mudar um fato é mudar o dono. Antes de mudar, rode o `impacto` (seção 6) para listar as cópias, e atualize todas no mesmo PR.
+
+## 5. Revisão por subagente
+
+A [seção 3.1 das engineering guidelines](./design/engineering-guidelines.md#31-as-três-camadas) lista cinco casos em que a revisão por subagente é obrigatória. Esta política acrescenta o sexto: **mudança em documento com referência cruzada**, isto é, que cita ou é citado por outro documento.
+
+Instrução em texto é contexto, não imposição ([seção 5.4](./design/engineering-guidelines.md#54-imposição-determinística)). Como não há agente na CI, a prova vai no PR: o resultado do subagente, ou a frase "sem achados", é colado na seção de evidência do template do PR. O desenvolvedor lê esse resultado na leitura do diff, a terceira camada da seção 3.1.
+
+O subagente roda em contexto novo, que não viu a escrita, e reporta sem editar nem aprovar. O pedido padrão limita o que ele procura, porque um revisor mandado achar lacunas quase sempre encontra alguma:
+
+```text
+Revise o diff desta branch contra os documentos que citam ou são citados pelos arquivos alterados.
+Para cada arquivo, ID ou seção que o diff altera, rode `python3 scripts/impacto.py <arquivo.md|ID> [seção]`
+e confira os dependentes que o diff não tocou.
+Reporte só achados que afetam requisito, contrato ou restrição declarada, com arquivo, trecho e motivo.
+Não reporte preferência de estilo. Não edite arquivo e não aprove.
+Se não houver achado, responda "sem achados".
+```
+
+O caminho do subagente, do diff até o PR, é este:
+
+```mermaid
+flowchart TD
+    A["Diff altera documento<br/>com referência cruzada"] --> B["Subagente em contexto novo<br/>recebe o pedido padrão"]
+    B --> C["Para cada arquivo, ID ou seção alterado:<br/>python3 scripts/impacto.py"]
+    C --> D["Confere os dependentes<br/>que o diff não tocou"]
+    D --> E{"Afeta requisito, contrato<br/>ou restrição declarada?"}
+    E -- "Sim" --> F["Reporta arquivo, trecho e motivo"]
+    E -- "Não, ou só estilo" --> G["Responde: sem achados"]
+    F --> H["Desenvolvedor cola o resultado<br/>na seção de evidência do PR"]
+    G --> H
+    H --> I["Desenvolvedor lê o diff<br/>e decide o merge"]
+```
+
+*Figura 1. Fluxo da revisão por subagente. O subagente só reporta; quem cola o resultado no PR, lê o diff e decide o merge é o desenvolvedor.*
+
+## 6. Medir o impacto de uma mudança
+
+O script `scripts/impacto.py` lista quem depende de um alvo. Ele é consultivo e local: não bloqueia nada e não roda na CI.
+
+```bash
+python3 scripts/impacto.py <arquivo.md|arquivo.md#id|ID> [seção]
+```
+
+O alvo pode ser:
+
+- um arquivo (`docs/glossario.md`);
+- uma seção de um arquivo (`docs/intention/business-context.md 8.3`);
+- uma âncora (`docs/design/security-design.md#52-prazos-por-classe-de-dado`);
+- uma notação do projeto, como `K8` ou `US3`, que não é um ID estável.
+
+A saída tem uma linha por dependente, com número, `arquivo:linha`, tipo e trecho. Os tipos são `link-com-ancora`, `link-sem-ancora` e `texto-solto`, e a contagem de cada um sai ao final. O script termina com código 2 quando o alvo não existe. O `texto-solto` marcado como "alvo implícito" é uma citação "seção N" sem o nome do documento, que o script atribui ao alvo.
+
+Use o `impacto` em três momentos: antes de renomear, mover ou mudar um alvo citado; na autorrevisão do desenvolvedor; e no pedido ao subagente (seção 5).
+
+Os testes do script rodam só com a biblioteca padrão, sem rede. Rode-os antes de mudar o `scripts/impacto.py`:
+
+```bash
+PYTHONPATH=scripts python3 -m unittest discover -s scripts/tests
+```
+
+## 7. Pontos em aberto
+
+- **Check de CI contra texto solto:** não foi adotado. Ele falharia nas citações soltas que já existem, então fica adiado até os documentos existentes serem corrigidos. Até lá, o `impacto` e a revisão por subagente cobrem essa lacuna.
+- **Dividir documentos grandes em pastas:** reduziria o número de dependentes por documento, mas não há fonte primária que prescreva isso. Fica sem decisão.
