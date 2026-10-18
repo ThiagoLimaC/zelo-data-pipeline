@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.1
-Atualizado em: 2026-10-15
+Versão: 1.2
+Atualizado em: 2026-10-18
 ---
 
 # Engineering guidelines
@@ -75,7 +75,7 @@ Esta seção fixa a forma da decisão sobre quanto de rejeição o pipeline tole
 ### 3.1 As três camadas
 
 1. **Autorrevisão pelo desenvolvedor, antes do PR.** O checklist: a mudança tem uma issue só; testes vão junto do código; sem segredo no diff; sem dado pessoal em log; commits e título do PR em padrão semântico; documentos dependentes atualizados no mesmo PR.
-2. **Revisão por subagente em contexto novo**, que não viu a escrita. É obrigatória quando a mudança toca dado pessoal ou mascaramento, muda um contrato de dados, muda reprocessamento ou idempotência, muda um gate ou envolve ação sobre dado real. Nas demais é opcional. O pedido ao subagente se limita a achados que afetam requisito, contrato ou restrição declarada, sem preferência de estilo, porque um revisor mandado procurar lacunas quase sempre encontra alguma, mesmo com o trabalho correto [12]. O subagente reporta e não edita nem aprova.
+2. **Revisão por subagente em contexto novo**, que não viu a escrita. É obrigatória quando a mudança toca dado pessoal ou mascaramento, muda um contrato de dados, muda reprocessamento ou idempotência, muda um gate, envolve ação sobre dado real ou muda um documento com referência cruzada, caso em que o resultado da revisão (ou "sem achados") vai colado no PR ([política de referências cruzadas](../referencias-cruzadas.md#5-revisão-por-subagente)). Nas demais é opcional. O pedido ao subagente se limita a achados que afetam requisito, contrato ou restrição declarada, sem preferência de estilo, porque um revisor mandado procurar lacunas quase sempre encontra alguma, mesmo com o trabalho correto [12]. O subagente reporta e não edita nem aprova.
 3. **Leitura do diff inteiro pelo desenvolvedor antes do merge.** O merge é sempre uma decisão humana.
 
 ### 3.2 Padrão de aprovação

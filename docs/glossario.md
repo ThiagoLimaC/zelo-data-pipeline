@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.3
-Atualizado em: 2026-10-16
+Versão: 1.4
+Atualizado em: 2026-10-18
 ---
 
 # Glossário do projeto
@@ -40,6 +40,9 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | Carga incremental | carga recorrente dentro do mês, cujo dado publicado é provisório até o fechamento mensal | carga delta |
 | Fixture | dado sintético fixo, gerado com semente fixa, que alimenta um teste | massa de teste |
 | Subagente | agente de IA com contexto novo, usado para revisar sem ter visto a produção do trabalho | revisor automático |
+| Referência cruzada | citação de um documento a outro, por link ou em texto solto; a política está em [referências cruzadas](./referencias-cruzadas.md) | referência entre documentos |
+| ID estável | nome semântico fixado numa âncora `<a name>`, que não depende do número nem do texto do título; é o que se cita | âncora do título, número de seção (como identificador) |
+| Dono do fato | documento que decide um fato (valor, prazo, limite ou definição) e é o único que o escreve por inteiro; os outros apontam para ele | proprietário do fato, documento-fonte |
 | Identificador substituto | valor aleatório que representa o titular no conjunto reproduzido, sem relação matemática com o dado original | token, pseudônimo, hash do CPF |
 | Tabela de mapeamento | tabela de acesso restrito que liga o identificador substituto aos identificadores diretos do titular; apagar a linha impede o caminho de volta | cofre, vault |
 | Bloqueio | suspensão temporária de qualquer operação de tratamento, mediante guarda do dado pessoal ou do banco de dados (LGPD, art. 5, XIII); no projeto, vale para o dado retido por obrigação legal | congelamento |

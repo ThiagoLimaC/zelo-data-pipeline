@@ -19,7 +19,8 @@ Resumo para a inteligência artificial (IA) que trabalha neste repositório. Cad
 ## Testes e revisão
 
 - TDD (desenvolvimento guiado por testes) só com regra escrita e contrato estável, e não em exploração, prova de conceito ou requisito volátil. [Seção 4.3](docs/design/engineering-guidelines.md#4-testing)
-- A revisão por subagente é obrigatória quando a mudança toca dado pessoal, contrato, reprocessamento, um gate ou dado real. [Seção 3.1](docs/design/engineering-guidelines.md#3-code-review)
+- A revisão por subagente é obrigatória quando a mudança toca dado pessoal, contrato, reprocessamento, um gate, dado real ou um documento com referência cruzada, e o resultado vai colado no PR. [Seção 3.1](docs/design/engineering-guidelines.md#3-code-review)
+- Um documento cita outro por link com âncora para um ID estável, e cada fato tem um documento dono. Antes de mudar um alvo citado, rode `python3 scripts/impacto.py`. [Política de referências cruzadas](docs/referencias-cruzadas.md)
 - Rode o gate local antes de pedir revisão. [Seção 5.3](docs/design/engineering-guidelines.md#5-cicd)
 
 ## Git
