@@ -387,6 +387,12 @@ class RestricaoTest(unittest.TestCase):
             [(3, "link-sem-ancora", "[contexto, seção 12](../intention/business-context.md)")],
         )
 
+    def test_contexto_na_linha_dispensa_a_marca_de_alvo_implicito(self):
+        self.assertEqual(
+            [c for c in self.citacoes(CONTEXTO, "12") if c[0].endswith("0010-dez.md")],
+            [("docs/decisions/0010-dez.md", 3, "texto-solto", "restrição 4")],
+        )
+
     def test_links_para_o_item_ou_para_o_arquivo(self):
         def do_cinco(*args, **kwargs):
             return [
