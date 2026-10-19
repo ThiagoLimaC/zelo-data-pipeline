@@ -12,10 +12,10 @@ O pipeline tem tarefas com dependência entre si (extrair, transformar, testar, 
 
 ## Forças da decisão
 
-- O custo mensal cabe no teto (restrição 4, [contexto de negócio, seção 12](../intention/business-context.md)). O teto base é de ~R$ 301 mil por mês e o conservador, de ~R$ 95 mil, no total da plataforma (seção 9). Com esses tetos, o custo deixa de ser o fator que mais pesa na escolha do orquestrador.
-- Operável por um engenheiro de dados mais o time atual (restrição 5): cada componente do orquestrador é algo que esse time derruba, atualiza e depura.
-- Um mês fechado é sempre reproduzível (restrição 1): a execução recebe a data de processamento como parâmetro e a reexecução dá o mesmo resultado ([engineering guidelines, regra 1](../design/engineering-guidelines.md#21-regras-gerais)).
-- O time de dados é alertado até o fim do dia útil em que a source falha ou passa da data esperada (K8 e US10, [seção 8.3](../intention/business-context.md)). O alerta não pode depender de um recurso do orquestrador que só avalia no fim da execução.
+- O custo mensal cabe no teto ([restrição 4](../intention/business-context.md#restricao-custo-previsivel-dentro-do-teto), [contexto de negócio, seção 12](../intention/business-context.md#restricoes-negocio-inegociaveis)). O teto base é de ~R$ 301 mil por mês e o conservador, de ~R$ 95 mil, no total da plataforma ([seção 9](../intention/business-context.md#orcamento-teto-plataforma)). Os tetos são os da data desta decisão. Com esses tetos, o custo deixa de ser o fator que mais pesa na escolha do orquestrador.
+- Operável por um engenheiro de dados mais o time atual ([restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro)): cada componente do orquestrador é algo que esse time derruba, atualiza e depura.
+- Um mês fechado é sempre reproduzível ([restrição 1](../intention/business-context.md#restricao-mes-fechado-reproduzivel)): a execução recebe a data de processamento como parâmetro e a reexecução dá o mesmo resultado ([engineering guidelines, regra 1](../design/engineering-guidelines.md#21-regras-gerais)).
+- O time de dados é alertado até o fim do dia útil em que a source falha ou passa da data esperada (K8 e US10, [seção 8.3](../intention/business-context.md#calendario-entrega-esperado-sources)). O alerta não pode depender de um recurso do orquestrador que só avalia no fim da execução.
 - Credenciais chegam à execução por injeção do ambiente, a partir de um gerenciador de segredos ([security design, seção 8.1](../design/security-design.md#81-segredos-e-credenciais)).
 - Dado e processamento ficam no Brasil por padrão ([ADR 0004](./0004-manter-dado-e-processamento-no-brasil-por-padrao.md)), e o processamento é um batch diário ([ADR 0007](./0007-processar-em-batch-diario-com-sql-serverless.md)).
 - A ferramenta fica atrás de portas e adaptadores, e a troca precisa ser barata ([guidelines, seção 1.3](../design/engineering-guidelines.md#13-agnosticismo-de-ferramenta)).
@@ -38,12 +38,12 @@ O pipeline tem tarefas com dependência entre si (extrair, transformar, testar, 
 
 - **Opção X: AWS Secrets Manager.** US$ 0,40 por segredo por mês e US$ 0,000005 por chamada de API em São Paulo (preço conferido), com rotação e registro de acesso.
 - **Opção Y: variável de ambiente sem gerenciador.** Excluída pelo security design (seção 8.1, item 3): só vale se a origem for um gerenciador de segredos.
-- **Opção Z: HashiCorp Vault.** Mais recursos que o necessário, e mais um serviço a operar contra a restrição 5.
+- **Opção Z: HashiCorp Vault.** Mais recursos que o necessário, e mais um serviço a operar contra a [restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro).
 - **Opção W: Parameter Store do Systems Manager.** O parâmetro padrão é gratuito (até 4 KB e 10.000 parâmetros), e o avançado custa US$ 0,05 por parâmetro por mês (até 8 KB e 100.000 parâmetros), com políticas de parâmetro; a chamada de API tem custo só no avançado e na vazão maior. Cabe como gerenciador de segredos do security design (valor cifrado). As páginas lidas não mencionam rotação gerenciada, que é recurso do Secrets Manager, e a diferença de registro de acesso por segredo não foi verificada. Para 10 segredos a diferença de custo é de R$ 22 por mês.
 
 ## Decisão
 
-Opção escolhida: "Opção 2, Opção A e Opção X", porque o Step Functions prende a definição do fluxo à AWS e não tem alerta de atraso nativo, e o Airflow em contêiner é o menor formato que cumpre os fatos, com tarefas portáveis. **Ponto a reconfirmar:** o custo não exclui o MWAA (cerca de R$ 1.970 contra ~R$ 842 do plano de controle e do banco de metadados, uma diferença de ~R$ 1.130 por mês, ~0,4% do teto base, com o preço de São Paulo do MWAA ainda sem conferir), e o MWAA reduz a operação da restrição 5. O que sustenta hoje a opção 2 é a portabilidade das tarefas e a verificação do preço; se a restrição 5 pesar mais, a opção 1 volta à mesa sem mudar as tarefas em contêiner.
+Opção escolhida: "Opção 2, Opção A e Opção X", porque o Step Functions prende a definição do fluxo à AWS e não tem alerta de atraso nativo, e o Airflow em contêiner é o menor formato que cumpre os fatos, com tarefas portáveis. **Ponto a reconfirmar:** o custo não exclui o MWAA (cerca de R$ 1.970 contra ~R$ 842 do plano de controle e do banco de metadados, uma diferença de ~R$ 1.130 por mês, ~0,4% do teto base, com o preço de São Paulo do MWAA ainda sem conferir), e o MWAA reduz a operação da [restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro). O que sustenta hoje a opção 2 é a portabilidade das tarefas e a verificação do preço; se a [restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro) pesar mais, a opção 1 volta à mesa sem mudar as tarefas em contêiner.
 
 - **Airflow:** versão estável 3.3.2 no momento da avaliação, em contêiner próprio na AWS (ECS com Fargate, ou EC2, a escolha fica na implementação). O time opera scheduler, API server, processador de DAG e banco de metadados.
 - **Tarefas portáveis:** cada etapa (extração com dlt, transformação com dbt, testes de qualidade) roda como tarefa em contêiner, com a data de processamento como parâmetro. O orquestrador agenda e repete, e não contém regra de negócio. Trocar o orquestrador é reescrever o agendamento, e não as etapas. É o desempate pela facilidade de troca, depois do filtro de custo e de operação.
@@ -62,7 +62,7 @@ Opção escolhida: "Opção 2, Opção A e Opção X", porque o Step Functions p
 
 ### Negativas
 
-- O time opera três componentes do Airflow e o banco de metadados: patch, atualização de versão, backup e monitoramento são trabalho do time (restrição 5).
+- O time opera três componentes do Airflow e o banco de metadados: patch, atualização de versão, backup e monitoramento são trabalho do time ([restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro)).
 - O Airflow roda o dia inteiro mesmo com uma execução de poucas horas, e o custo fixo é a maior linha do orquestrador.
 - Executar o dbt como uma tarefa só dá ao Airflow uma visão grossa: a falha de um modelo aparece no log do dbt e não como tarefa própria. O Cosmos devolveria esse detalhe e fica como evolução, com o gatilho descrito em Mais informações.
 - Os segredos do Secrets Manager custam por segredo, e o número de segredos cresce com as sources.
@@ -84,6 +84,6 @@ No v1 são ~0,35% do teto base e ~1,1% do conservador. Usar processador ARM no F
 ## Mais informações
 
 - Fontes: documentação de limites e preço do Step Functions, de arquitetura do Dagster e de SLA e Deadline Alerts do Airflow 3, página de preço do Secrets Manager, documentação de limites e preço do Parameter Store, modos de execução do Cosmos e tabela de preço do RDS para PostgreSQL em São Paulo, lidos durante a avaliação desta decisão.
-- Gatilhos de revisão: o time gastar mais horas por mês operando o Airflow do que o ganho de custo sobre o MWAA justifica (medir na implementação); a diferença de custo para o MWAA deixar de compensar a operação (restrição 5), ponto a reconfirmar já na implementação; ou o Airflow 3 trazer alerta de atraso estável, caso em que a verificação própria pode ser reavaliada.
+- Gatilhos de revisão: o time gastar mais horas por mês operando o Airflow do que o ganho de custo sobre o MWAA justifica (medir na implementação); a diferença de custo para o MWAA deixar de compensar a operação ([restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro)), ponto a reconfirmar já na implementação; ou o Airflow 3 trazer alerta de atraso estável, caso em que a verificação própria pode ser reavaliada.
 - Gatilho do Cosmos: o time precisar de repetição ou de falha por modelo dbt no Airflow, ou o dbt passar a rodar no mesmo ambiente do Airflow por outra razão. A verificação pendente é o mapeamento de modelos para tarefas e o comportamento com o adaptador do Redshift, a testar na implementação.
 - Gatilho do Parameter Store: o número de segredos crescer a ponto de a cobrança por segredo pesar, ou a rotação gerenciada se mostrar desnecessária. A rotação e o registro de acesso do Parameter Store ficam a verificar na implementação.
