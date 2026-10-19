@@ -14,9 +14,9 @@ A [Res. CMN 4.893](../normas.md) vale para as instituições autorizadas a funci
 
 ## Forças da decisão
 
-- O dado pessoal de bureau é minimizado e mascarado (restrição 2, [contexto de negócio, seção 12](../intention/business-context.md)), e o dado entra mascarado na borda. Ainda assim, o conjunto retido contém identificador substituto, e a tabela de mapeamento guarda nome e CPF ([security design, seção 4.1](../design/security-design.md#41-identificador-substituto-e-tabela-de-mapeamento)).
-- O custo mensal precisa caber no teto (restrição 4, seção 9 do contexto). A região do Brasil custa mais que a dos Estados Unidos nos serviços conferidos (tabela abaixo).
-- O sistema é operado por um engenheiro de dados mais o time atual (restrição 5). Cada serviço prestado no exterior soma uma trilha regulatória que o time precisa manter.
+- O dado pessoal de bureau é minimizado e mascarado ([restrição 2](../intention/business-context.md#restricao-dado-bureau-minimizado-mascarado), [contexto de negócio, seção 12](../intention/business-context.md#restricoes-negocio-inegociaveis)), e o dado entra mascarado na borda. Ainda assim, o conjunto retido contém identificador substituto, e a tabela de mapeamento guarda nome e CPF ([security design, seção 4.1](../design/security-design.md#41-identificador-substituto-e-tabela-de-mapeamento)).
+- O custo mensal precisa caber no teto ([restrição 4](../intention/business-context.md#restricao-custo-previsivel-dentro-do-teto), [seção 9 do contexto](../intention/business-context.md#orcamento-teto-plataforma)). A região do Brasil custa mais que a dos Estados Unidos nos serviços conferidos (tabela abaixo).
+- O sistema é operado por um engenheiro de dados mais o time atual ([restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro)). Cada serviço prestado no exterior soma uma trilha regulatória que o time precisa manter.
 - A regra da [ADR 0003](./0003-admitir-padrao-de-arquitetura-so-com-fato-do-contexto.md): uma decisão que sai do padrão precisa de um fato do contexto que a exija.
 
 ## Opções consideradas
@@ -29,7 +29,7 @@ A [Res. CMN 4.893](../normas.md) vale para as instituições autorizadas a funci
 
 Opção escolhida: "Opção 2", porque o caso comum (dado pessoal e processamento) fica sem trilha de exterior, e a exceção continua possível quando um fato a exigir, com a justificativa escrita.
 
-A regra: dado e processamento ficam na região São Paulo (`sa-east-1`). Um serviço fora do Brasil só entra por uma ADR própria que declare as classes de dado envolvidas, a justificativa de custo ou de disponibilidade, e a trilha regulatória (Res. CMN 4.893, arts. 15 a 17, e, se houver dado pessoal, LGPD art. 33 e Res. CD/ANPD nº 19/2024). Esta decisão não muda a restrição 2 e não cria uma sexta restrição: ela escolhe onde o dado fica e deixa a exceção por ADR.
+A regra: dado e processamento ficam na região São Paulo (`sa-east-1`). Um serviço fora do Brasil só entra por uma ADR própria que declare as classes de dado envolvidas, a justificativa de custo ou de disponibilidade, e a trilha regulatória (Res. CMN 4.893, arts. 15 a 17, e, se houver dado pessoal, LGPD art. 33 e Res. CD/ANPD nº 19/2024). Esta decisão não muda a [restrição 2](../intention/business-context.md#restricao-dado-bureau-minimizado-mascarado) e não cria uma sexta restrição: ela escolhe onde o dado fica e deixa a exceção por ADR.
 
 ## Consequências
 
