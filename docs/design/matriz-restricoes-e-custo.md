@@ -6,13 +6,13 @@ Atualizado em: 2026-10-15
 
 # Custo da arquitetura do v1
 
-> **Escopo:** consolida o custo mensal de cada escolha das ADRs 0004 a 0012 contra os dois tetos da seção 9 do [contexto de negócio](../intention/business-context.md), com as premissas e o dimensionamento. O mapa das cinco restrições inegociáveis e dos componentes está no [HLD](./system-design-hld.md). Não decide nada novo: cada decisão está na ADR citada, e este documento reúne a evidência. O nome do arquivo ainda diz "matriz", e a renomeação fica para a issue 9. A terminologia segue o [glossário](../glossario.md).
+> **Escopo:** consolida o custo mensal de cada escolha das ADRs 0004 a 0012 contra os dois tetos da seção 9 do [contexto de negócio](../intention/business-context.md#orcamento-teto-plataforma), com as premissas e o dimensionamento. O mapa das cinco restrições inegociáveis e dos componentes está no [HLD](./system-design-hld.md). Não decide nada novo: cada decisão está na ADR citada, e este documento reúne a evidência. O nome do arquivo ainda diz "matriz", e a renomeação fica para a issue 9. A terminologia segue o [glossário](../glossario.md).
 
 ## 1. Como ler este documento
 
 - **Teto base:** ~R$ 301 mil por mês. Dimensiona o design.
-- **Teto conservador:** ~R$ 95 mil por mês. Testa a sensibilidade do mesmo design, reduzindo parâmetros ajustáveis, sem exigir outra stack ([contexto, seção 9](../intention/business-context.md)).
-- **Volume do v1:** 1,5 mi de contratos ativos e carteira de R$ 4,5 bi (P1 e P3, [contexto, seção 3](../intention/business-context.md)). Os tetos acima refletem essa carteira ([seção 9](../intention/business-context.md)). Os estágios 1 e 2 não têm volume definido e não entram nas tabelas. As ADRs 0004 e 0007 não têm custo próprio a somar, e a 0007 só compara o Spark.
+- **Teto conservador:** ~R$ 95 mil por mês. Testa a sensibilidade do mesmo design, reduzindo parâmetros ajustáveis, sem exigir outra stack ([contexto, seção 9](../intention/business-context.md#orcamento-teto-plataforma)).
+- **Volume do v1:** 1,5 mi de contratos ativos e carteira de R$ 4,5 bi (P1 e P3, [contexto, seção 3](../intention/business-context.md#premissas-numeradas)). Os tetos acima refletem essa carteira ([seção 9](../intention/business-context.md#orcamento-teto-plataforma)). Os estágios 1 e 2 não têm volume definido e não entram nas tabelas. As ADRs 0004 e 0007 não têm custo próprio a somar, e a 0007 só compara o Spark.
 - **Marcas de origem:** o preço sem marca foi conferido na tabela oficial da AWS para São Paulo (`sa-east-1`) em 2026-10-11. 🧮 é premissa com a derivação na ADR que a usa.
 
 ## 2. Premissas de custo
@@ -22,9 +22,9 @@ Atualizado em: 2026-10-15
 | Câmbio | R$ 5,50 por US$ | premissa de projeto 🧮, fixa em todas as ADRs |
 | Região | São Paulo (`sa-east-1`) | [ADR 0004](../decisions/0004-manter-dado-e-processamento-no-brasil-por-padrao.md) |
 | Fator para preço não conferido | preço dos Estados Unidos × 1,8 | 🧮: referência dos fatores observados em São Paulo (Athena ×1,8; Redshift Serverless ×1,59; alarme do CloudWatch ×1,35; Secrets Manager ×1,0; RDS para PostgreSQL ×2,13 na instância e ×1,90 no disco). Nenhuma linha do total usa mais o fator, depois da conferência do Postgres gerenciado |
-| Volume bruto em 12 meses | 204,4 GB (v1) | [contexto, seção 10](../intention/business-context.md) |
+| Volume bruto em 12 meses | 204,4 GB (v1) | [contexto, seção 10](../intention/business-context.md#trajetoria-crescimento) |
 | Uso do Redshift Serverless por mês | 60 h a 4 RPU e 100 GB armazenados (v1) | 🧮: cerca de 2 h por dia de batch e consulta; 100 GB é a camada tratada em 12 meses ([ADR 0010](../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md)) |
-| Usuários de consumo | 12 nominais e 3 simultâneos (v1) | P29 e P30, [contexto, seção 3](../intention/business-context.md) |
+| Usuários de consumo | 12 nominais e 3 simultâneos (v1) | P29 e P30, [contexto, seção 3](../intention/business-context.md#premissas-numeradas) |
 | Licença de Power BI e de Excel | do cliente, fora do teto da plataforma | premissa de projeto |
 
 Preços de São Paulo conferidos: Athena US$ 9 por TB lido; Athena Spark US$ 0,35 por DPU-hora; Redshift Serverless US$ 0,5976 por RPU-hora; S3 Standard US$ 0,0405 por GB por mês; Fargate US$ 0,0696 por vCPU-hora e US$ 0,0076 por GB-hora (x86), US$ 0,0557 e US$ 0,00612 (ARM); Secrets Manager US$ 0,40 por segredo e US$ 0,000005 por chamada; CloudWatch US$ 0,135 por alarme padrão, US$ 0,90 por GB de log ingerido e US$ 0,0408 por GB armazenado. RDS para PostgreSQL, sob demanda, instância única: db.t4g.large US$ 0,275 por hora, db.t4g.micro US$ 0,034 por hora e disco de uso geral US$ 0,219 por GB por mês. O Amazon Managed Grafana não existe em São Paulo. Os preços do Glue Data Catalog, do Snowflake e do MWAA em São Paulo não foram conferidos.
@@ -48,18 +48,18 @@ Em R$ por mês, câmbio de R$ 5,50, no volume do v1. Cada linha vem do bloco "Cu
 
 **Leitura.**
 
-- O v1 cabe nos dois tetos com folga. A restrição 4 deixou de ser a que decide a escolha de ferramenta: ela continua exigindo previsibilidade, garantida pela computação cobrada só enquanto roda e pelo gatilho de custo de 120 horas de uso por mês do Redshift Serverless ([ADR 0010](../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md)).
+- O v1 cabe nos dois tetos com folga. A [restrição 4](../intention/business-context.md#restricao-custo-previsivel-dentro-do-teto) deixou de ser a que decide a escolha de ferramenta: ela continua exigindo previsibilidade, garantida pela computação cobrada só enquanto roda e pelo gatilho de custo de 120 horas de uso por mês do Redshift Serverless ([ADR 0010](../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md)).
 - As duas maiores linhas são a réplica de leitura (R$ 1.345) e o Airflow (R$ 1.062), juntas ~64% do total.
 - O motor é a terceira maior linha (R$ 812), e o Redshift Serverless custa R$ 317 por mês a mais que o Athena (R$ 495 na premissa de 10 TB lidos). O Snowflake Standard no mesmo uso custaria ~R$ 1.045 e levaria o total a ~R$ 3.976, e o Enterprise, ~R$ 1.557, a ~R$ 4.488. Os preços do Snowflake não foram conferidos em São Paulo.
 - O custo também não exclui o MWAA (cerca de R$ 1.970 nos preços dos Estados Unidos, não conferido em São Paulo). A [ADR 0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md) mantém o Airflow em contêiner e registra o ponto a reconfirmar.
 - O Redshift Serverless a 60 horas por mês (R$ 812) fica abaixo do gatilho de custo de 120 horas (~R$ 1.578 de computação a 4 RPU), com folga de duas vezes na premissa.
-- O benefício das horas (R$ 453,6 mil por ano, P12 em 600 h) cobre o engenheiro (R$ 216 mil por ano) sozinho, então o teto é positivo mesmo sem captura de vazamento (~R$ 20 mil/mês, dos quais o total usa ~18%). O vazamento (P17), a premissa mais incerta, define os tetos acima desse piso ([contexto, seção 9](../intention/business-context.md)).
+- O benefício das horas (R$ 453,6 mil por ano, P12 em 600 h) cobre o engenheiro (R$ 216 mil por ano) sozinho, então o teto é positivo mesmo sem captura de vazamento (~R$ 20 mil/mês, dos quais o total usa ~18%). O vazamento (P17), a premissa mais incerta, define os tetos acima desse piso ([contexto, seção 9](../intention/business-context.md#orcamento-teto-plataforma)).
 
 **Alavancas de custo, sem necessidade hoje.** O processador ARM no Fargate leva o plano de controle do Airflow de R$ 681 a R$ 546 e o Grafana de R$ 170 a R$ 136. O painel no Power BI em vez do Grafana (ADR 0012) corta mais R$ 136. A réplica de leitura restaurada por noite numa instância temporária também reduziria a maior linha, e não foi avaliada (ADR 0006).
 
 ## 4. Dimensionamento
 
-O dimensionamento do design usa o volume do v1 (P28). O volume em linhas e GB por entidade está na [seção 10 do contexto de negócio](../intention/business-context.md). Os snapshots diários de contratos e de parcelas são cerca de 97% do volume bruto, então a decisão de manter snapshot completo ([ADR 0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md)) é a que mais pesa no armazenamento e na leitura.
+O dimensionamento do design usa o volume do v1 (P28). O volume em linhas e GB por entidade está na [seção 10 do contexto de negócio](../intention/business-context.md#trajetoria-crescimento). Os snapshots diários de contratos e de parcelas são cerca de 97% do volume bruto, então a decisão de manter snapshot completo ([ADR 0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md)) é a que mais pesa no armazenamento e na leitura.
 
 ## 5. Pontos em aberto
 
@@ -70,7 +70,7 @@ O dimensionamento do design usa o volume do v1 (P28). O volume em linhas e GB po
 - **Número de bancos da source 1:** a réplica soma uma linha por banco.
 - **Gateway do Power BI:** o conector para Redshift existe, e a necessidade de gateway no refresh agendado não foi verificada. Se o gateway for necessário, o host entra no custo ([ADR 0010](../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md) e [HLD](./system-design-hld.md)).
 - **Medições reais:** horas de uso do Redshift Serverless, duração do snapshot e do batch, e latência são premissas até a implementação, e viram issue de implementação.
-- **Estágios 1 e 2:** sem multiplicador de volume (ponto A1 do contexto, seção 14).
+- **Estágios 1 e 2:** sem multiplicador de volume (ponto A1 do [contexto, seção 14](../intention/business-context.md#14-pontos-em-aberto)).
 - **MWAA ou Airflow em contêiner:** o custo não decide mais (ADR 0008), e o ponto fica a reconfirmar pelo desenvolvedor.
 - **Horas de fechamento manual (P12):** 600 h/mês, premissa 🧮 sem dado público que ligue esforço a volume (contexto, seção 3).
 - **Normas:** os arts. 15 a 17 da Res. CMN 4.893 foram lidos em cópia não oficial, e a Res. CD/ANPD nº 19/2024, em resumo ([ADR 0004](../decisions/0004-manter-dado-e-processamento-no-brasil-por-padrao.md)).

@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.4
-Atualizado em: 2026-10-18
+Versão: 1.5
+Atualizado em: 2026-10-19
 ---
 
 # Glossário do projeto
@@ -51,7 +51,7 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | Pseudonimização | tratamento por meio do qual um dado perde a possibilidade de associação, direta ou indireta, a um indivíduo, senão pelo uso de informação adicional mantida separadamente pelo controlador, em ambiente controlado e seguro (LGPD, art. 13, §4º); o dado continua pessoal | anonimização reversível |
 | Nível de acesso (N0 a N3) | classe de acesso a dado pessoal, convenção interna do projeto | perfil, grau de permissão |
 | Acesso excepcional | acesso em claro com justificativa, segundo aprovador, janela curta e trilha | break-glass |
-| Source | sistema, API ou arquivo que entrega dado ao pipeline, numerado de 1 a 9 no contexto de negócio; "Fontes" fica só para a bibliografia | fonte de dados, fonte (quando for dado) |
+| Source | sistema, API ou arquivo que entrega dado ao pipeline, numerado de 1 a 9 no [contexto de negócio](./intention/business-context.md#71-universo-de-sources); "Fontes" fica só para a bibliografia | fonte de dados, fonte (quando for dado) |
 | Payload | conteúdo bruto que uma source devolve em uma consulta, antes da validação de contrato e do mascaramento; no pipeline existe só em memória | carga útil, resposta bruta |
 | Bypass | permissão para uma conta, como a de administrador, concluir uma ação sem cumprir as regras de proteção da branch (PR, checks e branch atualizada); fica desligada em `main` | exceção para o administrador |
 | Campo omitido | campo cujo valor foi retirado do registro enviado à quarentena, que guarda no lugar o motivo da rejeição e, até o fechamento do mês ou o reprocessamento, o HMAC do valor como evidência | campo redigido, campo tarjado |
@@ -64,7 +64,7 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | Snapshot diário | cópia completa de uma tabela da source num dia; o diff entre dois snapshots revela exclusão e mudança retroativa. Não é o snapshot do dbt nem o de backup do Redshift | dump, foto |
 | Réplica de leitura | cópia somente leitura do banco da source 1, de onde a extração lê para não competir com o core | espelho, standby |
 | Gatilho | condição com número escrito antes da medição que reabre a decisão de uma ADR | threshold, limiar (quando for o de uma ADR) |
-| Teto base e teto conservador | tetos mensais de gasto da plataforma da seção 9 do contexto de negócio: o base dimensiona o design e o conservador testa a sensibilidade do mesmo design | orçamento, budget |
+| Teto base e teto conservador | tetos mensais de gasto da plataforma da [seção 9 do contexto de negócio](./intention/business-context.md#orcamento-teto-plataforma): o base dimensiona o design e o conservador testa a sensibilidade do mesmo design | orçamento, budget |
 
 ## Siglas de mercado e regulação
 
@@ -129,16 +129,16 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 
 | Notação | Significado | Onde está definida |
 | --- | --- | --- |
-| K1 a K8 | indicadores (K vem de indicador) | contexto de negócio, seção 5 |
-| US1 a US11 | user stories do v1 | `docs/intention/user-stories.md`, seção 2 |
-| B1 a B3 | user stories do backlog | `docs/intention/user-stories.md`, seção 3 |
-| CAP1 a CAP6 | capacidades de negócio do PRD, que agrupam user stories | PRD, seção 3 |
-| P1 a P30 | premissas numeradas (🧮) | contexto de negócio, seção 3 |
-| A1, A2 | pontos em aberto | contexto de negócio, seção 14 |
-| Source 1 a 9 | universo de sources, seis delas no v1 | contexto de negócio, seção 7.1 |
-| v1 | primeira versão do pipeline, estágio 0 da trajetória | contexto de negócio, seção 10 |
-| Estágios 0, 1 e 2 | trajetória de crescimento do negócio | contexto de negócio, seção 10 |
-| N0 a N3 | níveis de acesso a dado pessoal | `docs/design/security-design.md`, seção 7.1 |
+| K1 a K8 | indicadores (K vem de indicador) | [contexto de negócio, seção 5](./intention/business-context.md#5-indicadores) |
+| US1 a US11 | user stories do v1 | [`docs/intention/user-stories.md`, seção 2](./intention/user-stories.md#2-user-stories-v1) |
+| B1 a B3 | user stories do backlog | [`docs/intention/user-stories.md`, seção 3](./intention/user-stories.md#3-backlog) |
+| CAP1 a CAP6 | capacidades de negócio do PRD, que agrupam user stories | [PRD, seção 3](./intention/prd.md#3-requisitos-funcionais) |
+| P1 a P30 | premissas numeradas (🧮) | [contexto de negócio, seção 3](./intention/business-context.md#premissas-numeradas) |
+| A1, A2 | pontos em aberto | [contexto de negócio, seção 14](./intention/business-context.md#14-pontos-em-aberto) |
+| Source 1 a 9 | universo de sources, seis delas no v1 | [contexto de negócio, seção 7.1](./intention/business-context.md#71-universo-de-sources) |
+| v1 | primeira versão do pipeline, estágio 0 da trajetória | [contexto de negócio, seção 10](./intention/business-context.md#trajetoria-crescimento) |
+| Estágios 0, 1 e 2 | trajetória de crescimento do negócio | [contexto de negócio, seção 10](./intention/business-context.md#trajetoria-crescimento) |
+| N0 a N3 | níveis de acesso a dado pessoal | [`docs/design/security-design.md`, seção 7.1](./design/security-design.md#71-níveis-de-acesso) |
 
 ## Marcas de origem
 

@@ -6,7 +6,7 @@ Atualizado em: 2026-10-16
 
 # System design doc (HLD) do pipeline v1
 
-> **Escopo:** mostra como as peças escolhidas nas ADRs 0004 a 0012 se encaixam, das sources ao consumo, e como o desenho atende as cinco restrições inegociáveis do [contexto de negócio, seção 12](../intention/business-context.md). É um documento de explicação e não substitui as ADRs: cada decisão está na ADR citada, e este documento mostra como as peças se encaixam e o que segue em aberto. O custo mensal está na [matriz de custo](./matriz-restricoes-e-custo.md), e a política de dado pessoal, no [security design](./security-design.md). A terminologia segue o [glossário](../glossario.md).
+> **Escopo:** mostra como as peças escolhidas nas ADRs 0004 a 0012 se encaixam, das sources ao consumo, e como o desenho atende as cinco restrições inegociáveis do [contexto de negócio, seção 12](../intention/business-context.md#restricoes-negocio-inegociaveis). É um documento de explicação e não substitui as ADRs: cada decisão está na ADR citada, e este documento mostra como as peças se encaixam e o que segue em aberto. O custo mensal está na [matriz de custo](./matriz-restricoes-e-custo.md), e a política de dado pessoal, no [security design](./security-design.md). A terminologia segue o [glossário](../glossario.md).
 
 ## 1. Como ler este documento
 
@@ -14,7 +14,7 @@ Os diagramas seguem o modelo C4 em três vistas [1]. O contexto e os fluxos são
 
 - **Contexto (nível 1):** o sistema, as pessoas e as sources (seção 2).
 - **Contêineres (nível 2):** as partes que rodam e guardam dado (seção 3).
-- **Implantação:** onde cada parte roda e por onde o dado passa (seção 4). É a única vista que desenha a réplica de leitura (restrição 3) e o acesso do Power BI.
+- **Implantação:** onde cada parte roda e por onde o dado passa (seção 4). É a única vista que desenha a réplica de leitura ([restrição 3](../intention/business-context.md#restricao-extracao-nao-degrada-core)) e o acesso do Power BI.
 
 O nível 3 (componentes por contêiner) não entra: ele repetiria o que as ADRs 0006, 0009 e 0012 já descrevem. Os tipos `C4Context` e `C4Container` do Mermaid não foram usados porque o próprio Mermaid os marca como experimentais [2], então os diagramas em Mermaid usam `flowchart` com `subgraph` e os nomes do C4 (Pessoa, Sistema, Contêiner).
 
@@ -57,7 +57,7 @@ flowchart LR
   plataforma -->|"painel de estado das sources"| dados
 ```
 
-As seis sources são as do v1 ([contexto, seção 7.1](../intention/business-context.md)). A tabela mostra a restrição de acesso de cada uma ([contexto, seção 7.2](../intention/business-context.md)) e como o desenho a respeita.
+As seis sources são as do v1 ([contexto, seção 7.1](../intention/business-context.md#71-universo-de-sources)). A tabela mostra a restrição de acesso de cada uma ([contexto, seção 7.2](../intention/business-context.md#72-comportamento-das-sources-do-v1-)) e como o desenho a respeita.
 
 | Source | Restrição de acesso | Como o desenho a respeita | ADR |
 | --- | --- | --- | --- |
@@ -75,9 +75,9 @@ Cada linha diz onde está o fato, sem copiar valor. O que o v1 não cobre e o qu
 | Tema | Linha do HLD | Dono do fato |
 | --- | --- | --- |
 | Não-metas e estratégia | o v1 entrega rentabilidade, prévia gerencial e mês fechado; o que fica para depois está no backlog | [contexto, seção 4](<../intention/business-context.md#4-a-dor>) e [seção 11](<../intention/business-context.md#11-user-stories>) |
-| Capacidade | o volume dimensionado (P28) sustenta o gatilho de custo da restrição 4 e o horário do snapshot da restrição 3 | [contexto, seção 10](<../intention/business-context.md#10-trajetória-de-crescimento>) |
+| Capacidade | o volume dimensionado (P28) sustenta o gatilho de custo da [restrição 4](../intention/business-context.md#restricao-custo-previsivel-dentro-do-teto) e o horário do snapshot da [restrição 3](../intention/business-context.md#restricao-extracao-nao-degrada-core) | [contexto, seção 10](<../intention/business-context.md#trajetoria-crescimento>) |
 | Ambientes | fora do HLD do v1: quantos ambientes e como se separam fica em aberto 🧭 | sem dono escrito hoje; fecha no design de infraestrutura |
-| Entrada das sources 5, 7 e 8 | vale o calendário de entrega esperado; como o arquivo chega (onde cai e quem o grava) não está decidido 🧭 e fecha no design de infraestrutura | [contexto, seção 8.3](<../intention/business-context.md#83-calendário-de-entrega-esperado-das-sources>) |
+| Entrada das sources 5, 7 e 8 | vale o calendário de entrega esperado; como o arquivo chega (onde cai e quem o grava) não está decidido 🧭 e fecha no design de infraestrutura | [contexto, seção 8.3](<../intention/business-context.md#calendario-entrega-esperado-sources>) |
 | Dado pessoal | categorias, identificador substituto e zona de acesso restrito do mapa; o mês fechado guarda o substituto, e a exclusão remove só o elo, o que resolve a tensão com o Object Lock | [security design, 3.1](<./security-design.md#31-categorias>), [4.1](<./security-design.md#41-identificador-substituto-e-tabela-de-mapeamento>) e [6.3](<./security-design.md#63-mês-fechado>) |
 
 ## 3. Contêineres
@@ -86,11 +86,11 @@ Cada linha diz onde está o fato, sem copiar valor. O que o v1 não cobre e o qu
 
 *Figura 2. Contêineres do v1: só o que roda ou guarda dado, com a tecnologia entre colchetes. Seta cheia é o caminho do dado, tracejada azul é o Airflow disparando a tarefa e tracejada verde é a verificação de qualidade. Região, ECS ou EC2, banco de metadados do Airflow e Glue Data Catalog estão na Figura 3. Fonte editável: [`hld-conteineres.drawio`](../assets/drawio/hld-conteineres.drawio).*
 
-A tabela dá, por elemento do diagrama, a responsabilidade, a ADR que o justifica e quem o opera. O mapa das restrições a mecanismos está na seção 6, e não se repete aqui. "Operado pelo time" é a evidência honesta da restrição 5, e não um argumento a favor dela. Dois valores: **time** é o que o time mantém (código, imagem, versão fixada ou configuração, mesmo quando roda em tarefa em contêiner); **gerenciado** é serviço da AWS que o time só configura (S3, Redshift Serverless, CloudWatch).
+A tabela dá, por elemento do diagrama, a responsabilidade, a ADR que o justifica e quem o opera. O mapa das restrições a mecanismos está na seção 6, e não se repete aqui. "Operado pelo time" é a evidência honesta da [restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro), e não um argumento a favor dela. Dois valores: **time** é o que o time mantém (código, imagem, versão fixada ou configuração, mesmo quando roda em tarefa em contêiner); **gerenciado** é serviço da AWS que o time só configura (S3, Redshift Serverless, CloudWatch).
 
 | Elemento | Responsabilidade | ADR | Operado pelo time |
 | --- | --- | --- | --- |
-| Função de extração | lê o lote das sources com dado pessoal (1, 3, 4 e 5, e a 7 quando traz identificação), valida o contrato, troca o CPF pelo identificador substituto e entrega só linha mascarada ao dlt, atrás da porta "ler um lote e gravar a partição" | [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md) | time |
+| Função de extração | lê o lote das sources com dado pessoal (1, 3, 4 e 5, e a 7 e a 8 quando trazem identificação, conforme o [security design](./security-design.md#32-campos-pessoais-por-source)), valida o contrato, troca o CPF pelo identificador substituto e entrega só linha mascarada ao dlt, atrás da porta "ler um lote e gravar a partição" | [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md) | time |
 | dlt com fonte pronta | carrega a source 8, e a 7 sem identificação, pelo caminho padrão do dlt, atrás da mesma porta | [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md) | time (versão fixada) |
 | Mapa de identificadores | guarda a correspondência entre o CPF e o identificador substituto, em armazenamento de acesso restrito; o local fica em aberto 🧭 ([security design, seção 4.1](./security-design.md#41-identificador-substituto-e-tabela-de-mapeamento)) | [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md) | time 🧭 |
 | Camada bruta | Parquet já mascarado, particionado pela data de processamento, nunca reescrito, guardado por pelo menos 5 anos, lido pelo Redshift por tabelas externas catalogadas no Glue Data Catalog 🧭 | [0005](../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md) | gerenciado (S3) |
@@ -191,7 +191,7 @@ A forma de copiar a camada tratada para o Parquet é inferência a testar 🧭. 
 
 ### 5.3 Alerta de atraso
 
-Reflete o atraso das sources 5, 7 e 8, com as datas esperadas do [contexto, seção 8.3](../intention/business-context.md): source 5 até D+1, source 7 até D+3 e source 8 até D+4. O alerta é uma verificação própria da data esperada de cada source (P26), e não o SLA do Airflow ([ADR 0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md)).
+Reflete o atraso das sources 5, 7 e 8, com as datas esperadas do [contexto, seção 8.3](../intention/business-context.md#calendario-entrega-esperado-sources): source 5 até D+1, source 7 até D+3 e source 8 até D+4. O alerta é uma verificação própria da data esperada de cada source (P26), e não o SLA do Airflow ([ADR 0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md)).
 
 ```mermaid
 sequenceDiagram
@@ -236,7 +236,7 @@ Cada linha diz como a arquitetura cumpre a restrição, em que ADR está a decis
 | 4. O custo mensal cabe no teto | preço de São Paulo conferido onde há tabela oficial (réplica e banco de metadados são premissa 🧮); computação cobrada só enquanto roda (Redshift Serverless e Fargate por hora), com gatilho de custo de 120 horas de uso do Redshift Serverless por mês; sem licença paga nas ferramentas; base de 4 RPU | [0004](../decisions/0004-manter-dado-e-processamento-no-brasil-por-padrao.md) a [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | tabela de custo consolidado na [matriz de custo](./matriz-restricoes-e-custo.md), conferida a cada mudança de premissa |
 | 5. O sistema é operável por um engenheiro de dados mais o time atual | SQL como linguagem de transformação; Redshift Serverless sem cluster para dimensionar, com um motor e um formato na camada tratada; dlt no lugar de código próprio de extração; tarefas em contêiner portáveis; componentes operados listados na seção 3 | [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md), [0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md), [0009](../decisions/0009-transformar-com-dbt-core-no-redshift.md), [0010](../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md), [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | a coluna "Operado pelo time" da seção 3 e o gatilho de revisão da ADR 0008 (horas de operação por mês) |
 
-A coluna "Operado pelo time" é o principal risco da restrição 5. É o motivo de o MWAA continuar em aberto: o custo não o exclui, e a [ADR 0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md) registra o ponto a reconfirmar.
+A coluna "Operado pelo time" é o principal risco da [restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro). É o motivo de o MWAA continuar em aberto: o custo não o exclui, e a [ADR 0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md) registra o ponto a reconfirmar.
 
 ## 7. Pontos em aberto
 

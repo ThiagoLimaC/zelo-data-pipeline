@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.1
-Atualizado em: 2026-10-12
+Versão: 1.2
+Atualizado em: 2026-10-19
 ---
 
 # Contexto de negócio do pipeline v1
@@ -12,14 +12,14 @@ Atualizado em: 2026-10-12
 
 Cada afirmação carrega uma marca de origem:
 
-- 🔗 **Pesquisado:** tem fonte verificável (seção 13).
+- 🔗 **Pesquisado:** tem fonte verificável ([seção 13](#13-fontes)).
 - 🧭 **Projetado:** inferência de domínio, sem fonte direta. Não é fato confirmado.
-- 🧮 **Premissa:** número ou cenário inventado, com derivação explícita (seção 3). Nunca é apresentado como fato.
-- ❌ **Sem fonte pública:** informação comercial ou de mercado não encontrada; permanece estimativa própria (seção 3).
+- 🧮 **Premissa:** número ou cenário inventado, com derivação explícita ([seção 3](#premissas-numeradas)). Nunca é apresentado como fato.
+- ❌ **Sem fonte pública:** informação comercial ou de mercado não encontrada; permanece estimativa própria ([seção 3](#premissas-numeradas)).
 
 ## 1. Resumo
 
-Uma **fintech de crédito ao consumidor** fictícia (sociedade de crédito direto, ou SCD, de empréstimo pessoal digital) tem os dados da carteira espalhados em sistemas que não conversam. O resultado é que **não existe rentabilidade líquida confiável por cliente, produto e safra**, e o fechamento gerencial demora dias e diverge da contabilidade. A Resolução 4.966 do Conselho Monetário Nacional (Res. CMN 4.966), em vigor desde 1º/1/2025, agrava o problema ao exigir provisão por perda esperada (🔗), regime que já se aplica na prática a SCDs reais, não só a bancos grandes (🔗, seção 13).
+Uma **fintech de crédito ao consumidor** fictícia (sociedade de crédito direto, ou SCD, de empréstimo pessoal digital) tem os dados da carteira espalhados em sistemas que não conversam. O resultado é que **não existe rentabilidade líquida confiável por cliente, produto e safra**, e o fechamento gerencial demora dias e diverge da contabilidade. A Resolução 4.966 do Conselho Monetário Nacional (Res. CMN 4.966), em vigor desde 1º/1/2025, agrava o problema ao exigir provisão por perda esperada (🔗), regime que já se aplica na prática a SCDs reais, não só a bancos grandes (🔗, [seção 13](#13-fontes)).
 
 O pipeline v1 consolida seis sources numa visão única, com qualidade, reprodutibilidade de mês fechado e trilha de auditoria. Ele **não** implementa o modelo de provisão. O negócio cresce em três estágios: sources fragmentadas (v1), volume crescente com o transacional sob carga analítica e, por fim, conta e cartão com vários donos de dado. Isso dá ao v1 um caminho natural de escala.
 
@@ -28,15 +28,16 @@ O pipeline v1 consolida seis sources numa visão única, com qualidade, reprodut
 | Item | Definição |
 | --- | --- |
 | Nome | Zelo Crédito |
-| Natureza | fintech de crédito ao consumidor, operando como SCD, regime real criado pela Res. CMN 4.656/2018 e hoje regido pela Res. CMN 5.050 (🔗, seção 13) |
+| Natureza | fintech de crédito ao consumidor, operando como SCD, regime real criado pela Res. CMN 4.656/2018 e hoje regido pela Res. CMN 5.050 (🔗, [seção 13](#13-fontes)) |
 | Produto | empréstimo pessoal digital não consignado |
 | Originação | mista: app próprio + 2 a 3 parceiros integrados por API |
-| Funding | capital próprio (ou repasses do BNDES) + cessão de carteira a instituições financeiras, fundos de investimento exclusivos para investidores qualificados ou securitizadoras, o que não é hipótese, e sim regra do regime da SCD (Res. CMN 5.050, arts. 7º e 8º; 🔗, seção 13) |
-| Porte | ~1,5 mi de contratos ativos, carteira ~R$ 4,5 bi (🧮, P1 e P3, seção 3). Sem verificação de mercado para este porte |
+| Funding | capital próprio (ou repasses do BNDES) + cessão de carteira a instituições financeiras, fundos de investimento exclusivos para investidores qualificados ou securitizadoras, o que não é hipótese, e sim regra do regime da SCD (Res. CMN 5.050, arts. 7º e 8º; 🔗, [seção 13](#13-fontes)) |
+| Porte | ~1,5 mi de contratos ativos, carteira ~R$ 4,5 bi (🧮, P1 e P3, [seção 3](#premissas-numeradas)). Sem verificação de mercado para este porte |
 | Time de dados | 2 a 4 pessoas, BI e análise, **sem engenheiro de dados dedicado** |
 | Foco do negócio | reduzir custos e ampliar faturamento |
 | Papel simulado pelo Thiago | o engenheiro de dados que o pacote de orçamento contrata |
 
+<a name="premissas-numeradas"></a>
 ## 3. Premissas numeradas (🧮) e verificação de mercado
 
 | ID  | Premissa | Valor | Derivação |
@@ -52,7 +53,7 @@ O pipeline v1 consolida seis sources numa visão única, com qualidade, reprodut
 | P9  | Parcelas dos contratos ativos | ~18 mi | P1 × P4 = 1.500.000 × 12 |
 | P10 | Parcelas em aberto | ~9 mi | P1 × 6 parcelas restantes em média |
 | P11 | Pagamentos por mês | ~1,5 mi | uma parcela por contrato ativo por mês |
-| P12 | Horas de fechamento manual e conciliação | 600 h/mês | premissa de projeto: o esforço manual cresce com as exceções (P20, ~3% de divergência) e não com as linhas, e as sources e as rotinas de fechamento são poucas. 600 h/mês equivalem a ~3,75 pessoas em tempo integral, compatível com o time de dados (2 a 4) mais a Controladoria. Não há dado público que ligue o esforço de fechamento ao volume (🧮; 🔗 só para a ordem de grandeza: a conciliação toma 30% a 40% do ciclo de fechamento, segundo estudos citados pela Velixo, seção 13) |
+| P12 | Horas de fechamento manual e conciliação | 600 h/mês | premissa de projeto: o esforço manual cresce com as exceções (P20, ~3% de divergência) e não com as linhas, e as sources e as rotinas de fechamento são poucas. 600 h/mês equivalem a ~3,75 pessoas em tempo integral, compatível com o time de dados (2 a 4) mais a Controladoria. Não há dado público que ligue o esforço de fechamento ao volume (🧮; 🔗 só para a ordem de grandeza: a conciliação toma 30% a 40% do ciclo de fechamento, segundo estudos citados pela Velixo, [seção 13](#13-fontes)) |
 | P13 | Custo carregado por hora | R$ 90 | premissa de partida, 🔗 consistente com mercado (ver abaixo) |
 | P14 | Custo das horas | R$ 648 mil/ano | P12 × P13 × 12 = 54.000 × 12 |
 | P15 | Custo carregado do engenheiro de dados | R$ 18 mil/mês (R$ 216 mil/ano) | premissa de partida, 🔗 consistente com mercado (ver abaixo) |
@@ -62,19 +63,19 @@ O pipeline v1 consolida seis sources numa visão única, com qualidade, reprodut
 | P19 | Baseline de K1 (dias úteis para fechar a rentabilidade do mês) | 6 dias úteis | premissa de partida: é o fechamento completo de hoje, com conciliação e sem prévia |
 | P20 | Baseline de K2 (% de divergência gerencial × contábil) | ~3% | premissa de partida |
 | P21 | Baseline de K6 (% da carteira com rentabilidade atribuída) | ~70% | premissa de partida |
-| P22 | Baseline de K7 (% de fechamentos com todas as sources no prazo) | ~50% | premissa de partida; hoje o prazo não tem definição, e passa a ser o calendário de entrega esperado da seção 8.3 |
+| P22 | Baseline de K7 (% de fechamentos com todas as sources no prazo) | ~50% | premissa de partida; hoje o prazo não tem definição, e passa a ser o calendário de entrega esperado da [seção 8.3](#calendario-entrega-esperado-sources) |
 | P23 | Teto de dias úteis até o mês fechado | 5 dias úteis (D+5) | premissa de projeto, abaixo do baseline de 6 dias úteis (P19); sem o teto, o mês fechado ficaria aberto pelo tempo que fosse necessário e o K7 não teria régua |
 | P24 | Defasagem máxima do acompanhamento de cobrança | 10 dias corridos | 7 dias da cadência semanal do arquivo + 3 dias de atraso tolerado |
 | P25 | Defasagem máxima do controle de consultas de bureau | 1 dia | consulta diária (source 4), com tolerância de um dia |
 | P26 | Datas esperadas de entrega das sources para o fechamento | source 5 até D+1; source 7 até D+3; source 8 até D+4 | premissa de projeto, para o mês fechado caber em D+5 (P23) com um dia útil para a conciliação |
 | P27 | Ticket originado médio por contrato | ~R$ 5 mil | derivado de P2 e P4: num contrato de 12 parcelas iguais, o saldo médio ao longo da vida fica entre 56% e 62% do valor originado (juros de 2% a 8,2% a.m.), então R$ 3.000 ÷ ~0,6 ≈ R$ 5 mil; cálculo próprio |
-| P28 | Volume bruto em 12 meses | 204,4 GB (v1) | derivado de P1, P7, P8, P10 e P11: linhas por ano e bytes por linha por entidade, na tabela da seção 10. Os snapshots diários de contratos e de parcelas são cerca de 97% do volume. Os estágios 1 e 2 não têm volume definido (A1) |
-| P29 | Usuários nominais do consumo analítico (BI e planilha) | 12 no v1 | premissa de projeto: 4 do Time de dados (teto da faixa de 2 a 4, seção 2) + 8 dos demais papéis da seção 6 (CFO 1, Risco 2, Controladoria 2, Parcerias 1, Compliance e DPO 1, Cobrança 1). |
+| P28 | Volume bruto em 12 meses | 204,4 GB (v1) | derivado de P1, P7, P8, P10 e P11: linhas por ano e bytes por linha por entidade, na tabela da [seção 10](#trajetoria-crescimento). Os snapshots diários de contratos e de parcelas são cerca de 97% do volume. Os estágios 1 e 2 não têm volume definido (A1) |
+| P29 | Usuários nominais do consumo analítico (BI e planilha) | 12 no v1 | premissa de projeto: 4 do Time de dados (teto da faixa de 2 a 4, [seção 2](#2-empresa-fictícia)) + 8 dos demais papéis da [seção 6](#6-stakeholders-fictícios) (CFO 1, Risco 2, Controladoria 2, Parcerias 1, Compliance e DPO 1, Cobrança 1). |
 | P30 | Fração dos usuários ativos ao mesmo tempo no pico | 25% (3 usuários no v1) | premissa de projeto: o pico é a abertura do painel na prévia gerencial (D+1), e o uso é por consulta pontual, não contínuo. É premissa de negócio, escrita antes da escolha de motor e de ferramenta de consumo |
 
-Premissa de cenário: as áreas fornecedoras (Cobrança, Tesouraria e Controladoria) cumprem o calendário de entrega da seção 8.3, e o descumprimento aparece no K7.
+Premissa de cenário: as áreas fornecedoras (Cobrança, Tesouraria e Controladoria) cumprem o calendário de entrega da [seção 8.3](#calendario-entrega-esperado-sources), e o descumprimento aparece no K7.
 
-O alvo de cada baseline (para onde o indicador deve ir) está na tabela da seção 5, junto com a alavanca de cada um; aqui fica só o ponto de partida.
+O alvo de cada baseline (para onde o indicador deve ir) está na tabela da [seção 5](#5-indicadores), junto com a alavanca de cada um; aqui fica só o ponto de partida.
 
 **O que o mercado confirma (🔗):**
 
@@ -92,11 +93,11 @@ O alvo de cada baseline (para onde o indicador deve ir) está na tabela da seç�
 
 **Dor central (estágio 0):** não existe rentabilidade líquida confiável por cliente, produto e safra. Juros, custo de fundos, provisão, custo de cobrança, tarifas e custo de aquisição vivem em sistemas diferentes. O fechamento gerencial demora dias e diverge da contabilidade.
 
-**Face regulatória:** a provisão de perda esperada da Res. CMN 4.966 (art. 40) só é confiável com a carteira consolidada e auditável. A norma (art. 50) prevê duas metodologias: uma simplificada (padrão) e uma completa, facultativa, dirigida a instituições do Segmento 4 (S4). Uma SCD do porte deste contexto tende a se enquadrar no Segmento 5 (S5), que não é banco e usa metodologia simplificada de capital, e por padrão fica na metodologia simplificada de perda esperada também (🔗, seção 13 e [normas](../normas.md)). O pipeline entrega a carteira consolidada; **não** calcula PD (probabilidade de inadimplência), LGD (perda em caso de inadimplência) ou EAD (exposição no momento da inadimplência), e não pressupõe qual metodologia a empresa fictícia adota.
+**Face regulatória:** a provisão de perda esperada da Res. CMN 4.966 (art. 40) só é confiável com a carteira consolidada e auditável. A norma (art. 50) prevê duas metodologias: uma simplificada (padrão) e uma completa, facultativa, dirigida a instituições do Segmento 4 (S4). Uma SCD do porte deste contexto tende a se enquadrar no Segmento 5 (S5), que não é banco e usa metodologia simplificada de capital, e por padrão fica na metodologia simplificada de perda esperada também (🔗, [seção 13](#13-fontes) e [normas](../normas.md)). O pipeline entrega a carteira consolidada; **não** calcula PD (probabilidade de inadimplência), LGD (perda em caso de inadimplência) ou EAD (exposição no momento da inadimplência), e não pressupõe qual metodologia a empresa fictícia adota.
 
 **Por que é dor real de negócio:** sem esse número o CFO (Chief Financial Officer) decide tarde, Risco não sabe quais safras e parceiros destroem valor, e Parcerias não consegue realocar volume. Isso liga diretamente a reduzir custo e ampliar faturamento.
 
-**Fora do v1 (backlog, ver seção 11):** três itens.
+**Fora do v1 (backlog, ver [seção 11](#11-user-stories)):** três itens.
 
 1. **Política de crédito que não realimenta o desempenho da carteira (B1).** A fronteira com o v1: o v1 informa a Risco a rentabilidade por safra e produto, e Risco decide limite e política. A realimentação automática da política com o desempenho da carteira é backlog.
 2. **Cobrança sem visão única do cliente entre canais (B2).**
@@ -106,18 +107,18 @@ O alvo de cada baseline (para onde o indicador deve ir) está na tabela da seç�
 
 | #   | Indicador | Alavanca | Baseline → alvo |
 | --- | --- | --- | --- |
-| K1  | Dias úteis para fechar a rentabilidade do mês (D+n; prévia gerencial e mês fechado, seção 8.1) | reduz custo (horas) | 6 → 1 na prévia gerencial; 6 → ≤ 5 no mês fechado |
-| K2  | % de divergência entre gerencial e contábil, medida no mês fechado (seção 8.1) | reduz custo e risco de auditoria | ~3% → < 0,5% |
+| K1  | Dias úteis para fechar a rentabilidade do mês (D+n; prévia gerencial e mês fechado, [seção 8.1](#previa-gerencial-e-mes-fechado)) | reduz custo (horas) | 6 → 1 na prévia gerencial; 6 → ≤ 5 no mês fechado |
+| K2  | % de divergência entre gerencial e contábil, medida no mês fechado ([seção 8.1](#previa-gerencial-e-mes-fechado)) | reduz custo e risco de auditoria | ~3% → < 0,5% |
 | K3  | Rentabilidade líquida por safra e por parceiro de originação | amplia receita (realocar volume, reprecificar) | a derivar (dados internos, não de mercado) |
-| K4  | Custo de consulta de bureau por contrato aprovado | reduz custo | sem baseline pública (seção 3) |
-| K5  | Custo de cobrança por real recuperado | reduz custo | sem baseline em R$; referência de eficiência em % (seção 3) |
+| K4  | Custo de consulta de bureau por contrato aprovado | reduz custo | sem baseline pública ([seção 3](#premissas-numeradas)) |
+| K5  | Custo de cobrança por real recuperado | reduz custo | sem baseline em R$; referência de eficiência em % ([seção 3](#premissas-numeradas)) |
 | K6  | % da carteira com rentabilidade atribuída *(produto de dados)* | habilita todos | ~70% → ≥ 98% |
-| K7  | % de fechamentos com todas as sources no prazo, medido contra o calendário de entrega esperado da seção 8.3, em duas réguas (prévia gerencial e mês fechado, seção 8.1): prévia gerencial (sources 1, 3, 4 e 5 até D+1) e mês fechado (source 7 até D+3 e source 8 até D+4) *(produto de dados)* | confiança no dado | ~50% → ≥ 95% em cada régua |
-| K8  | Tempo até o time de dados ser alertado sobre falha ou atraso de uma source | reduz custo (retrabalho) e risco de fechamento incompleto | sem alerta automatizado hoje (detecção só no fechamento) → alertar até o fim do dia útil em que a source falha ou passa da data esperada (seção 8.3), sempre antes do prazo da régua que a source alimenta: D+1 para a prévia gerencial e D+5 para o mês fechado (🧮) |
+| K7  | % de fechamentos com todas as sources no prazo, medido contra o calendário de entrega esperado da [seção 8.3](#calendario-entrega-esperado-sources), em duas réguas (prévia gerencial e mês fechado, [seção 8.1](#previa-gerencial-e-mes-fechado)): prévia gerencial (sources 1, 3, 4 e 5 até D+1) e mês fechado (source 7 até D+3 e source 8 até D+4) *(produto de dados)* | confiança no dado | ~50% → ≥ 95% em cada régua |
+| K8  | Tempo até o time de dados ser alertado sobre falha ou atraso de uma source | reduz custo (retrabalho) e risco de fechamento incompleto | sem alerta automatizado hoje (detecção só no fechamento) → alertar até o fim do dia útil em que a source falha ou passa da data esperada ([seção 8.3](#calendario-entrega-esperado-sources)), sempre antes do prazo da régua que a source alimenta: D+1 para a prévia gerencial e D+5 para o mês fechado (🧮) |
 
-Os baselines de K1, K2, K6 e K7 são premissas (🧮), com a derivação em P19 a P22 (seção 3). Os alvos de prazo (5 dias úteis, defasagens e datas esperadas) são premissas de projeto: P23 a P26 (seção 3). K3, K4 e K5 não têm baseline numérica: K3 depende de dados internos, e K4/K5 não têm preço de mercado público (seção 3). K8 também é premissa (🧮), mas leve: o alvo vem do calendário da seção 8.3, e a baseline só marca que hoje não existe alerta automatizado.
+Os baselines de K1, K2, K6 e K7 são premissas (🧮), com a derivação em P19 a P22 ([seção 3](#premissas-numeradas)). Os alvos de prazo (5 dias úteis, defasagens e datas esperadas) são premissas de projeto: P23 a P26 ([seção 3](#premissas-numeradas)). K3, K4 e K5 não têm baseline numérica: K3 depende de dados internos, e K4/K5 não têm preço de mercado público ([seção 3](#premissas-numeradas)). K8 também é premissa (🧮), mas leve: o alvo vem do calendário da [seção 8.3](#calendario-entrega-esperado-sources), e a baseline só marca que hoje não existe alerta automatizado.
 
-K1 e K7 usam as definições de prévia gerencial e mês fechado da seção 8.1. A prévia gerencial sai em D+1 e é o que o CFO usa para decidir sem esperar; o mês fechado é o número definitivo, publicado depois da conciliação aprovada, em até D+5.
+K1 e K7 usam as definições de prévia gerencial e mês fechado da [seção 8.1](#previa-gerencial-e-mes-fechado). A prévia gerencial sai em D+1 e é o que o CFO usa para decidir sem esperar; o mês fechado é o número definitivo, publicado depois da conciliação aprovada, em até D+5.
 
 K1 e K2 respondem à dor central, K3 gera receita, K6 e K7 dizem se o pipeline entrega, e K8 dá visibilidade operacional ao time de dados antes do fechamento.
 
@@ -168,6 +169,7 @@ O v1 cobre os componentes da rentabilidade (juros e parcelas, custo de aquisiç�
 
 Frescor é a defasagem tolerável entre o fato acontecer e a decisão poder usá-lo. É um fato de negócio; como atendê-lo é decisão de arquitetura.
 
+<a name="previa-gerencial-e-mes-fechado"></a>
 ### 8.1 Prévia gerencial e mês fechado
 
 O mês tem duas versões da rentabilidade, e os termos abaixo valem em todos os documentos. **D+n** é o n-ésimo dia útil depois do fim do mês de referência (D+1 é o 1º dia útil).
@@ -184,13 +186,14 @@ Esse é o único lugar em que "mês fechado" é definido. K1, K2, K7, US1, US2, 
 | Fechamento gerencial | CFO | mensal | prévia gerencial em D+1 |
 | Conciliação com a contabilidade | Controladoria | mensal | mês fechado, em até D+5 |
 | Trilha auditável para a provisão da Res. CMN 4.966 | Controladoria | mensal | reprodutibilidade de mês fechado: reconstruir o número fechado de meses passados |
-| Ajuste de limite e política por safra | Risco | semanal | até o dia anterior; decisão humana de Risco com base na rentabilidade informada (a realimentação automática é backlog, seção 4) |
+| Ajuste de limite e política por safra | Risco | semanal | até o dia anterior; decisão humana de Risco com base na rentabilidade informada (a realimentação automática é backlog, [seção 4](#4-a-dor)) |
 | Realocação de volume e reprecificação por parceiro | Parcerias, Risco | mensal, revisão trimestral | mês fechado |
 | Controle de consultas de bureau | Risco | semanal, com refresh semanal | até o dia anterior, com defasagem máxima de 1 dia (P25) |
 | Acompanhamento de cobrança | Cobrança | semanal, com refresh semanal | último arquivo recebido, com data de referência; defasagem máxima de 10 dias corridos (P24) |
 
 A cadência de atualização (de quanto em quanto tempo o dado é atualizado) é diferente da defasagem máxima (quanto o dado mais antigo pode ter, medido pela data de referência). Para a cobrança, o arquivo chega semanalmente e a defasagem máxima é de 10 dias corridos.
 
+<a name="calendario-entrega-esperado-sources"></a>
 ### 8.3 Calendário de entrega esperado das sources
 
 | Source | Entrega esperada | Alimenta |
@@ -206,13 +209,14 @@ Entre D+1 e D+5, o time de dados e a Controladoria precisam ver, num painel de a
 
 **Leitura:** nenhuma decisão do v1 exige frescor menor que um dia. O requisito mais exigente é a **reprodutibilidade de mês fechado**, vinda da Res. CMN 4.966 e da auditoria. Frescor de minutos só aparece no estágio 2, com fraude em conta e cartão (🧭), e é o argumento de negócio para um v2 de tempo real.
 
+<a name="orcamento-teto-plataforma"></a>
 ## 9. Orçamento
 
 **Natureza:** pacote incremental aprovado para consolidar os dados da carteira, separado do custo recorrente do time atual. Cobre um engenheiro de dados e a plataforma. O teto da plataforma vem de uma regra de payback de até 12 meses sobre o benefício anual da dor.
 
 **Critérios do negócio além do custo:** previsibilidade de custo mensal, auditabilidade para a Controladoria e LGPD desde o dia 1.
 
-**Derivação (premissas da seção 3, custo de pessoal já checado contra o mercado):**
+**Derivação (premissas da [seção 3](#premissas-numeradas), custo de pessoal já checado contra o mercado):**
 
 - Benefício anual = 70% das horas (P16 × P14 = 0,7 × 648.000 = R$ 453,6 mil) + fração do vazamento (P17 × P18 × R$ 4,5 bi, a carteira da P3)
 - Teto da plataforma = benefício anual − custo do engenheiro (R$ 216 mil/ano)
@@ -225,8 +229,22 @@ Entre D+1 e D+5, o time de dados e a Controladoria precisam ver, num painel de a
 
 **Uso:** os valores da coluna "Teto da plataforma" são **tetos mensais de gasto da plataforma**, não custo estimado. O design é **um só**, dimensionado pelo teto do cenário base (~R$ 301 mil/mês). O cenário conservador (~R$ 95 mil/mês) é um **teste de sensibilidade desse mesmo design**: mostra se ele continua viável ao reduzir parâmetros ajustáveis, como frequência de carga, retenção e ambientes não produtivos, sem exigir outra stack. O benefício das horas (R$ 453,6 mil por ano, P12) cobre sozinho o custo do engenheiro (R$ 216 mil por ano), então o teto é positivo mesmo sem nenhuma captura de vazamento (~R$ 237,6 mil por ano, ~R$ 20 mil/mês); o vazamento (P17), a premissa mais incerta, define a diferença entre os cenários. O cenário otimista (~R$ 770 mil/mês) não gera requisito de design.
 
-**Ressalvas:** as horas liberadas só viram dinheiro se forem realocadas para trabalho de valor, e a captura do vazamento (P17, P18) é estimativa sem base empírica, pois não há taxa de mercado publicada para "vazamento por decisão com número errado" (seção 3). O custo por ferramenta está calculado em cada ADR de ferramenta e consolidado no [documento de custo](../design/matriz-restricoes-e-custo.md), em R$ por mês, contra os dois tetos.
+**Ressalvas:** as horas liberadas só viram dinheiro se forem realocadas para trabalho de valor, e a captura do vazamento (P17, P18) é estimativa sem base empírica, pois não há taxa de mercado publicada para "vazamento por decisão com número errado" ([seção 3](#premissas-numeradas)). O custo por ferramenta está calculado em cada ADR de ferramenta e consolidado no [documento de custo](../design/matriz-restricoes-e-custo.md), em R$ por mês, contra os dois tetos.
 
+### 9.1 Donos dos fatos
+
+Os quatro fatos abaixo são copiados em outros documentos. Cada um tem um dono, que o escreve por inteiro, e uma lista fechada de cópias permitidas, como manda a [política de referências cruzadas](../referencias-cruzadas.md#4-dono-do-fato). Além delas, valem as duas exceções da política: o glossário e o snapshot histórico de ADR.
+
+| Fato | Dono | Cópias permitidas |
+| --- | --- | --- |
+| Tetos mensais da plataforma (~R$ 301 mil no cenário base e ~R$ 95 mil no conservador) | [seção 9](#orcamento-teto-plataforma) | [restrição 4](#restricao-custo-previsivel-dentro-do-teto), [PRD](./prd.md) e [matriz de custo](../design/matriz-restricoes-e-custo.md) |
+| Prazos da prévia gerencial (D+1) e do mês fechado (D+5) | [seção 8.1](#previa-gerencial-e-mes-fechado) | [seção 15](#15-registro-das-decisões-chave), [user stories](./user-stories.md) e [HLD](../design/system-design-hld.md) |
+| Sources do v1 (1, 3, 4, 5, 7 e 8) | [seção 7.1](#71-universo-de-sources) | [seção 15](#15-registro-das-decisões-chave), [PRD](./prd.md) e [security design](../design/security-design.md) |
+| Sources com dado pessoal | [security design, seção 3.2](../design/security-design.md#32-campos-pessoais-por-source) | [HLD](../design/system-design-hld.md) |
+
+O contexto não decide quais sources têm dado pessoal: essa classificação é do security design, e o catálogo por coluna é dos contratos de dados.
+
+<a name="trajetoria-crescimento"></a>
 ## 10. Trajetória de crescimento
 
 | Estágio | Arquétipo | Gatilho de negócio | O que muda em volume e demandas |
@@ -235,7 +253,7 @@ Entre D+1 e D+5, o time de dados e a Controladoria precisam ver, num painel de a
 | **1** | 2: transacional sob carga analítica | contrato com varejista grande ou marketplace como canal de originação (crédito embutido na compra) | originação e consultas de bureau crescem de forma acentuada sobre o v1 (multiplicador não definido, A1); o core, que aguenta a operação, passa a sofrer com a carga analítica |
 | **2** | 3: domínios e governança | lançamento de conta digital e cartão | novos domínios (conta, cartão, crédito) com donos distintos, LGPD mais pesada, dado como produto e fraude com exigência de tempo real |
 
-**Estágio 2, cartão:** a Res. CMN 5.050 (art. 7º, §1º, V) inclui a emissão de instrumento de pagamento pós-pago, como o cartão, entre os serviços que a SCD pode prestar, sem depender de parceiro emissor (🔗, seção 13 e [normas](../normas.md)). As opções "licença própria" e "via parceiro emissor" são igualmente plausíveis, e a escolha entre elas segue em aberto por não mudar o v1 (seção 14).
+**Estágio 2, cartão:** a Res. CMN 5.050 (art. 7º, §1º, V) inclui a emissão de instrumento de pagamento pós-pago, como o cartão, entre os serviços que a SCD pode prestar, sem depender de parceiro emissor (🔗, [seção 13](#13-fontes) e [normas](../normas.md)). As opções "licença própria" e "via parceiro emissor" são igualmente plausíveis, e a escolha entre elas segue em aberto por não mudar o v1 ([seção 14](#14-pontos-em-aberto)).
 
 **Volume dimensionado do v1 (🧮, P28).** O v1 tem 1,5 mi de contratos ativos, ~9 mi de parcelas em aberto, ~1,5 mi de pagamentos por mês, ~420 mil propostas por mês e 400 a 600 mil consultas de bureau por mês (P1, P7, P8, P10 e P11). A tabela traz o tamanho em Parquet, em linhas e em GB, para o design ser dimensionado por um volume escrito.
 
@@ -252,23 +270,24 @@ Entre D+1 e D+5, o time de dados e a Controladoria precisam ver, num painel de a
 | **Total bruto** | | | | **204,4** |
 | Mês fechado (cópia imutável) | uma por mês | 18 mi (1,5 mi de contratos × 12 meses) | 200 | 3,6 |
 
-Os snapshots de contratos e de parcelas somam cerca de 97% do volume bruto. A largura por linha é premissa de dimensionamento, a ser conferida com dado real na implementação. Os estágios 1 e 2 seguem sem multiplicador (seção 14).
+Os snapshots de contratos e de parcelas somam cerca de 97% do volume bruto. A largura por linha é premissa de dimensionamento, a ser conferida com dado real na implementação. Os estágios 1 e 2 seguem sem multiplicador ([seção 14](#14-pontos-em-aberto)).
 
 ## 11. User stories
 
 Fonte única de verdade das onze user stories (US) do v1 e das três do backlog (persona, critério de aceite, indicador, frescor): [`user-stories.md`](./user-stories.md).
 
-As onze user stories do v1 cobrem todas as decisões da seção 8 e todos os indicadores da seção 5, incluindo a visibilidade operacional (US10/K8) e a síntese em linguagem natural (US11) que fundamentam, sem nomeá-las, ferramentas de observabilidade e de geração de insight citadas no ponto de partida do projeto. O backlog reúne as demandas que aparecem quando o v1 escala.
+As onze user stories do v1 cobrem todas as decisões da [seção 8](#8-frescor-por-decisão) e todos os indicadores da [seção 5](#5-indicadores), incluindo a visibilidade operacional (US10/K8) e a síntese em linguagem natural (US11) que fundamentam, sem nomeá-las, ferramentas de observabilidade e de geração de insight citadas no ponto de partida do projeto. O backlog reúne as demandas que aparecem quando o v1 escala.
 
+<a name="restricoes-negocio-inegociaveis"></a>
 ## 12. Restrições de negócio inegociáveis
 
-1. Um mês fechado é sempre reproduzível.
-2. Dado pessoal de bureau é minimizado e mascarado.
-3. A extração nunca degrada o core operacional.
-4. O custo mensal é previsível e cabe no teto da plataforma: ~R$ 301 mil/mês no cenário base, que dimensiona o design, e ~R$ 95 mil/mês no conservador, que testa a sensibilidade do mesmo design (seção 9).
-5. O sistema é operável por um engenheiro de dados mais o time atual.
+1. <a name="restricao-mes-fechado-reproduzivel"></a>Um mês fechado é sempre reproduzível.
+2. <a name="restricao-dado-bureau-minimizado-mascarado"></a>Dado pessoal de bureau é minimizado e mascarado.
+3. <a name="restricao-extracao-nao-degrada-core"></a>A extração nunca degrada o core operacional.
+4. <a name="restricao-custo-previsivel-dentro-do-teto"></a>O custo mensal é previsível e cabe no teto da plataforma: ~R$ 301 mil/mês no cenário base, que dimensiona o design, e ~R$ 95 mil/mês no conservador, que testa a sensibilidade do mesmo design ([seção 9](#orcamento-teto-plataforma)).
+5. <a name="restricao-operavel-por-um-engenheiro"></a>O sistema é operável por um engenheiro de dados mais o time atual.
 
-**Tensão LGPD × guarda regulatória:** o titular pode pedir exclusão, mas a lei já prevê a saída para isso: o art. 16, I da LGPD permite conservar o dado quando há obrigação legal ou regulatória, mesmo após o pedido de eliminação (🔗, seção 13). Não existe um prazo único de guarda "de crédito"; o que existe é a combinação de duas obrigações concretas: documentos contábeis e fiscais (sem número fixo: a guarda vai até a prescrição dos créditos tributários, e cada prazo do Código Tributário Nacional, CTN, é de 5 anos; art. 195, parágrafo único) e registros de KYC/PLD-FT (conheça seu cliente e prevenção à lavagem de dinheiro e ao financiamento do terrorismo; 10 anos, Circular BCB nº 3.978/2020, norma específica de PLD-FT para instituições autorizadas a funcionar pelo BC e mais rígida que o prazo genérico de 5 anos da Lei nº 9.613/1998). O prazo de 10 anos do art. 67 da Circular cobre as informações de conhecimento do cliente e também os registros de operação, pagamento e recebimento (arts. 28 a 37), e não é prazo de guarda do contrato em si; a tabela por classe de dado está no [security design doc](../design/security-design.md#52-prazos-por-classe-de-dado). A premissa de design é manter o mínimo de dado pessoal necessário durante a vida do contrato e, encerrada essa vida, reter apenas o que essas duas obrigações exigirem (10 anos para o KYC e para os registros de operação; para o contábil e fiscal, até a prescrição, sem número fixo), anonimizando ou excluindo o restante. Não verificado (🧭): se o Banco Central fixa, em norma própria, um prazo de guarda para o contrato de crédito em si, distinto da obrigação de KYC/PLD-FT e da contábil.
+**Tensão LGPD × guarda regulatória:** o titular pode pedir exclusão, mas a lei já prevê a saída para isso: o art. 16, I da LGPD permite conservar o dado quando há obrigação legal ou regulatória, mesmo após o pedido de eliminação (🔗, [seção 13](#13-fontes)). Não existe um prazo único de guarda "de crédito"; o que existe é a combinação de duas obrigações concretas: documentos contábeis e fiscais (sem número fixo: a guarda vai até a prescrição dos créditos tributários, e cada prazo do Código Tributário Nacional, CTN, é de 5 anos; art. 195, parágrafo único) e registros de KYC/PLD-FT (conheça seu cliente e prevenção à lavagem de dinheiro e ao financiamento do terrorismo; 10 anos, Circular BCB nº 3.978/2020, norma específica de PLD-FT para instituições autorizadas a funcionar pelo BC e mais rígida que o prazo genérico de 5 anos da Lei nº 9.613/1998). O prazo de 10 anos do art. 67 da Circular cobre as informações de conhecimento do cliente e também os registros de operação, pagamento e recebimento (arts. 28 a 37), e não é prazo de guarda do contrato em si; a tabela por classe de dado está no [security design doc](../design/security-design.md#52-prazos-por-classe-de-dado). A premissa de design é manter o mínimo de dado pessoal necessário durante a vida do contrato e, encerrada essa vida, reter apenas o que essas duas obrigações exigirem (10 anos para o KYC e para os registros de operação; para o contábil e fiscal, até a prescrição, sem número fixo), anonimizando ou excluindo o restante. Não verificado (🧭): se o Banco Central fixa, em norma própria, um prazo de guarda para o contrato de crédito em si, distinto da obrigação de KYC/PLD-FT e da contábil.
 
 ## 13. Fontes
 
@@ -288,7 +307,7 @@ As onze user stories do v1 cobrem todas as decisões da seção 8 e todos os ind
 - Eficiência de cobrança no mercado brasileiro. [SPC Brasil e Meu Bolso Feliz — Pesquisa Recuperação de Crédito e Cobrança](https://www.spcbrasil.org.br/uploads/st_imprensa/cobranca_analise.pdf) (pesquisa de fevereiro de 2015; acesso em 09/10/2026) · [Belvo — Da originação à cobrança, 2026](https://www.letsmoney.com.br/noticias/belvo-cobranca-ia-whatsapp/)
 - Esforço de fechamento mensal. [Velixo — anatomia de um fechamento de médio porte](https://www.velixo.com/the-anatomy-of-a-mid-market-close-where-the-days-really-go/) (conciliação em 30% a 40% do ciclo; 10 a 20 h por mês por pessoa; mediana de 6,4 dias úteis; acesso em 12/10/2026) · [Ledge — benchmarks de fechamento 2025](https://ledge.co/content/month-end-close-benchmarks-for-2025) (pesquisa autodeclarada com 100 profissionais; 20 a 50 h por mês na conciliação de caixa; não relaciona esforço a volume; acesso em 12/10/2026)
 
-**Arquétipos de referência:** casos reais de mercado (separação de sistemas transacionais e analíticos em alta escala, consolidação de pipelines, dado como produto) que inspiraram os estágios 1 e 2 da trajetória de crescimento (seção 10), levantados em pesquisa e observação de mercado feita à parte deste documento.
+**Arquétipos de referência:** casos reais de mercado (separação de sistemas transacionais e analíticos em alta escala, consolidação de pipelines, dado como produto) que inspiraram os estágios 1 e 2 da trajetória de crescimento ([seção 10](#trajetoria-crescimento)), levantados em pesquisa e observação de mercado feita à parte deste documento.
 
 **Pesquisado sem sucesso** (informação comercial não publicada): preço por consulta de bureau para pessoa jurídica; comissão de assessorias de cobrança terceirizadas; taxa de aprovação de crédito específica de fintechs.
 
@@ -298,10 +317,10 @@ As onze user stories do v1 cobrem todas as decisões da seção 8 e todos os ind
 
 | #   | Ponto | Situação |
 | --- | --- | --- |
-| A1  | Volume dos estágios 1 e 2 | não definido; o do v1 está na seção 10 (P28) |
-| A2  | Escolha entre licença própria e parceiro emissor para o cartão (estágio 2) | em aberto, não muda o v1 (seção 10) |
+| A1  | Volume dos estágios 1 e 2 | não definido; o do v1 está na [seção 10](#trajetoria-crescimento) (P28) |
+| A2  | Escolha entre licença própria e parceiro emissor para o cartão (estágio 2) | em aberto, não muda o v1 ([seção 10](#trajetoria-crescimento)) |
 
-O único ponto de guarda ainda sem fonte é o prazo específico do BC para o contrato de crédito em si (distinto do CTN e da Circular 3.978/2020, seção 13).
+O único ponto de guarda ainda sem fonte é o prazo específico do BC para o contrato de crédito em si (distinto do CTN e da Circular 3.978/2020, [seção 13](#13-fontes)).
 
 ## 15. Registro das decisões-chave
 
@@ -315,6 +334,6 @@ O único ponto de guarda ainda sem fonte é o prazo específico do BC para o con
 | Dor central | rentabilidade líquida por cliente, produto e safra |
 | Escopo regulatório | Res. CMN 4.966 e LGPD como requisitos reais; sem modelo de provisão |
 | Orçamento | pacote incremental; teto pelo payback de 12 meses; um design só, dimensionado pelo teto base, com o conservador como teste de sensibilidade do mesmo design |
-| Fechamento | prévia gerencial em D+1 e mês fechado em até D+5 (seção 8.1) |
+| Fechamento | prévia gerencial em D+1 e mês fechado em até D+5 ([seção 8.1](#previa-gerencial-e-mes-fechado)) |
 | Sources do v1 | 1, 3, 4, 5, 7 e 8 |
 | Escopo de user stories | 11 no v1 (US1-US9 de negócio/regulatório, US10 de visibilidade operacional, US11 de síntese em linguagem natural); 3 no backlog |
