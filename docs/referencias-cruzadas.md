@@ -158,7 +158,7 @@ A busca textual ignora o código inline (entre crases), como já ignora o bloco 
 
 A saída tem uma linha por dependente, com número, `arquivo:linha`, tipo e trecho. Os tipos são `link-com-ancora`, `link-sem-ancora` e `texto-solto`, e a contagem de cada um sai ao final. Uma citação com vários números (`restrições 1, 4 e 5`) gera uma linha por número. O script termina com código 2 quando o alvo não existe.
 
-O `texto-solto` marcado como "alvo implícito" é uma citação por número ("seção N", "restrição N" ou "regra N") sem o nome do documento, que o script atribui ao alvo. A marca não aparece quando a linha nomeia o documento (para as guidelines, basta a palavra "guidelines"), nem dentro do próprio alvo; para `regra N`, nem dentro do `CLAUDE.md`.
+O `texto-solto` marcado como "alvo implícito" é uma citação por número ("seção N", "restrição N" ou "regra N") sem o nome do documento, que o script atribui ao alvo. A marca não aparece quando a linha nomeia o documento (basta "guidelines" para as engineering guidelines e "contexto" para o contexto de negócio), nem dentro do próprio alvo; para `regra N`, nem dentro do `CLAUDE.md`.
 
 Use o `impacto` em três momentos: antes de renomear, mover ou mudar um alvo citado; na autorrevisão do desenvolvedor; e no pedido ao subagente (seção 5).
 
