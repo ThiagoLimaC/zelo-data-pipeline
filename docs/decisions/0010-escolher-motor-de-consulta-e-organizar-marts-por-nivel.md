@@ -12,16 +12,16 @@ O resultado do pipeline é consumido por pessoas em Power BI e em planilha. Duas
 
 Ao montar o diagrama de visão geral do HLD (High-Level Design, #7), decidiu-se colocar um warehouse dedicado no fluxo principal, para o HLD nascer com o fluxo que vai valer. A [ADR 0003](./0003-admitir-padrao-de-arquitetura-so-com-fato-do-contexto.md) exige um fato do contexto para admitir o padrão.
 
-O consumo é pequeno e é premissa de negócio escrita antes da escolha: 12 usuários nominais no v1, com 25% ativos no pico, ou seja, 3 simultâneos (P29 e P30, [contexto de negócio, seção 3](../intention/business-context.md)). O time de dados é ativo no consumo: acessa o conteúdo, e o engenheiro de dados contratado entrega o sistema confiável e escalável.
+O consumo é pequeno e é premissa de negócio escrita antes da escolha: 12 usuários nominais no v1, com 25% ativos no pico, ou seja, 3 simultâneos (P29 e P30, [contexto de negócio, seção 3](../intention/business-context.md#premissas-numeradas)). O time de dados é ativo no consumo: acessa o conteúdo, e o engenheiro de dados contratado entrega o sistema confiável e escalável.
 
 ## Forças da decisão
 
 - Um contrato e suas parcelas fecham juntos ([engineering guidelines, seção 4.2](../design/engineering-guidelines.md#42-unidade-de-consistência)). É o fato do contexto que a regra da ADR 0003 pede: a garantia entre as duas tabelas é transação, e o commit do Iceberg é por tabela.
-- O custo cabe no teto (restrição 4, [seção 12](../intention/business-context.md)). O teto base é de ~R$ 301 mil por mês e o conservador, de ~R$ 95 mil, no total da plataforma.
-- Dado pessoal é minimizado e mascarado (restrição 2), e o acesso é por nível: N0 (agregado) para CFO, Parcerias e Compliance, e N1 (por contrato, com identificador substituto) para Risco, Controladoria, Cobrança e Time de dados ([security design, seções 7.1 e 7.2](../design/security-design.md#71-níveis-de-acesso)).
-- Operável por um engenheiro de dados mais o time atual (restrição 5): um motor reduz a lista de componentes que o time opera e deixa o acesso por nível numa superfície só. O consumidor usa Power BI e Excel.
+- O custo cabe no teto ([restrição 4](../intention/business-context.md#restricao-custo-previsivel-dentro-do-teto), [seção 12](../intention/business-context.md#restricoes-negocio-inegociaveis)). O teto base é de ~R$ 301 mil por mês e o conservador, de ~R$ 95 mil, no total da plataforma (valores da data desta decisão; os vigentes estão no [orçamento](../intention/business-context.md#orcamento-teto-plataforma)).
+- Dado pessoal é minimizado e mascarado ([restrição 2](../intention/business-context.md#restricao-dado-bureau-minimizado-mascarado)), e o acesso é por nível: N0 (agregado) para CFO, Parcerias e Compliance, e N1 (por contrato, com identificador substituto) para Risco, Controladoria, Cobrança e Time de dados ([security design, seções 7.1 e 7.2](../design/security-design.md#71-níveis-de-acesso)).
+- Operável por um engenheiro de dados mais o time atual ([restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro)): um motor reduz a lista de componentes que o time opera e deixa o acesso por nível numa superfície só. O consumidor usa Power BI e Excel.
 - A camada tratada é tabela nativa do motor ([ADR 0005](./0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md)), a transformação é dbt ([ADR 0009](./0009-transformar-com-dbt-core-no-redshift.md)), e o processamento é batch diário ([ADR 0007](./0007-processar-em-batch-diario-com-sql-serverless.md)).
-- Nenhuma decisão do v1 exige frescor menor que um dia ([seção 8.3](../intention/business-context.md)), então o consumo não pede consulta interativa em tempo real.
+- Nenhuma decisão do v1 exige frescor menor que um dia ([seção 8.3](../intention/business-context.md#calendario-entrega-esperado-sources)), então o consumo não pede consulta interativa em tempo real.
 - Dado e processamento ficam no Brasil por padrão ([ADR 0004](./0004-manter-dado-e-processamento-no-brasil-por-padrao.md)), e a ferramenta fica atrás de porta, com troca barata ([guidelines, seção 1.3](../design/engineering-guidelines.md#13-agnosticismo-de-ferramenta)).
 
 ## Opções consideradas
@@ -51,7 +51,7 @@ Opção escolhida: "Opção 1", o **Redshift Serverless** como warehouse do flux
 
 **Motor atrás de porta.** O motor é o adaptador de uma porta "consultar a camada tratada e publicar o mart". Trocar de motor é trocar de adaptador do dbt e rever o dialeto, e a camada bruta em Parquet mais o SQL do dbt preservam a portabilidade.
 
-**Fato justificador.** A regra da ADR 0003 é cumprida sem exceção: o fato é "contrato e parcelas fecham juntos" (guidelines, seção 4.2). A decisão é preventiva: o teste de invariante entre as duas tabelas nunca falhou, e o projeto ainda não tem medição que o contradiga. A restrição 5 entra como reforço, e não como motivo principal.
+**Fato justificador.** A regra da ADR 0003 é cumprida sem exceção: o fato é "contrato e parcelas fecham juntos" (guidelines, seção 4.2). A decisão é preventiva: o teste de invariante entre as duas tabelas nunca falhou, e o projeto ainda não tem medição que o contradiga. A [restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro) entra como reforço, e não como motivo principal.
 
 **Gatilhos para reabrir a escolha** (valores escritos antes da medição, avaliados na escala do v1 🧮). Cada gatilho da versão anterior desta ADR aparece com o destino dele:
 
