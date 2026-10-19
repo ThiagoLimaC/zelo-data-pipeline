@@ -10,13 +10,13 @@ Atualizado em: 2026-10-15
 
 O pipeline precisa guardar o dado que chega das sources, o dado tratado com histórico e o mês fechado, e o time só pode sustentar poucos componentes. A pergunta é: onde e em que formato cada camada fica, de modo que o mês fechado seja reproduzível, o histórico de contrato e parcela seja consultável e o custo e a operação caibam no time?
 
-O volume dimensiona a decisão: ~204 GB brutos em 12 meses no v1 (P28, [contexto de negócio, seção 10](../intention/business-context.md)), dos quais os snapshots diários de contratos e parcelas são cerca de 97%.
+O volume dimensiona a decisão: ~204 GB brutos em 12 meses no v1 (P28, [contexto de negócio, seção 10](../intention/business-context.md#trajetoria-crescimento)), dos quais os snapshots diários de contratos e parcelas são cerca de 97%.
 
 ## Forças da decisão
 
-- Um mês fechado é sempre reproduzível (restrição 1, [contexto, seção 12](../intention/business-context.md)): a camada que alimenta o fechamento não pode ser reescrita nem perder versões.
-- O custo cabe no teto (restrição 4): armazenamento de objeto é a linha mais barata do pipeline, e o volume é de dezenas de GB, não de TB.
-- Operável por um engenheiro de dados mais o time atual (restrição 5): cada formato de tabela com manutenção própria é uma tarefa a mais.
+- Um mês fechado é sempre reproduzível ([restrição 1](../intention/business-context.md#restricao-mes-fechado-reproduzivel), [contexto, seção 12](../intention/business-context.md#restricoes-negocio-inegociaveis)): a camada que alimenta o fechamento não pode ser reescrita nem perder versões.
+- O custo cabe no teto ([restrição 4](../intention/business-context.md#restricao-custo-previsivel-dentro-do-teto)): armazenamento de objeto é a linha mais barata do pipeline, e o volume é de dezenas de GB, não de TB.
+- Operável por um engenheiro de dados mais o time atual ([restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro)): cada formato de tabela com manutenção própria é uma tarefa a mais.
 - Renegociação reescreve o contrato mantendo o ID, e o status muda retroativamente. Esses são os fatos que exigem histórico do tipo SCD Type 2 ([ADR 0003](./0003-admitir-padrao-de-arquitetura-so-com-fato-do-contexto.md), tabela de padrões).
 - Dado e processamento ficam no Brasil por padrão ([ADR 0004](./0004-manter-dado-e-processamento-no-brasil-por-padrao.md)).
 - Um contrato e suas parcelas precisam fechar juntos: é a unidade de consistência por entidade ([engineering guidelines, seção 4.2](../design/engineering-guidelines.md#42-unidade-de-consistência)), e a garantia entre as duas tabelas é transação.
@@ -33,7 +33,7 @@ O Delta Lake e o Hudi não foram comparados: o motor escolhido na [ADR 0010](./0
 
 ## Decisão
 
-Opção escolhida: "Opção 4", porque a restrição 1 pede arquivo imutável nas camadas que alimentam o fechamento, e o fato de contrato e parcelas fecharem juntos pede transação entre tabelas, que a tabela nativa do motor dá e o Iceberg não dá. É também a opção de menor operação: some o registro de controle e a compactação do Iceberg.
+Opção escolhida: "Opção 4", porque a [restrição 1](../intention/business-context.md#restricao-mes-fechado-reproduzivel) pede arquivo imutável nas camadas que alimentam o fechamento, e o fato de contrato e parcelas fecharem juntos pede transação entre tabelas, que a tabela nativa do motor dá e o Iceberg não dá. É também a opção de menor operação: some o registro de controle e a compactação do Iceberg.
 
 - **Camada bruta:** Parquet no S3, já mascarada (o payload só existe em memória até o mascaramento, [security design, seção 2](../design/security-design.md#2-princípios)), particionada pela data de processamento e nunca reescrita, guardada por pelo menos 5 anos (piso de guarda da trilha, [security design, seção 5.2](../design/security-design.md#52-prazos-por-classe-de-dado)).
 - **Camada tratada:** tabelas nativas do Redshift Serverless, com SCD Type 2 para contratos e parcelas, por snapshot do dbt ([ADR 0009](./0009-transformar-com-dbt-core-no-redshift.md)).
@@ -66,7 +66,7 @@ Preço conferido na tabela oficial da AWS para São Paulo: S3 Standard US$ 0,040
 | --- | --- | --- |
 | Armazenamento da camada bruta | 5 anos (piso de guarda da trilha), 1.022 GB | **R$ 228** |
 
-O v1 usa ~0,08% do teto base (~R$ 301 mil) e ~0,2% do conservador (~R$ 95 mil). O armazenamento da camada tratada no Redshift (100 GB em 12 meses) está na linha do motor, na [ADR 0010](./0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md). As requisições e o Glue Data Catalog ficam fora da linha por serem desprezíveis na premissa, e a medição os confirma.
+O v1 usa ~0,08% do teto base (~R$ 301 mil) e ~0,2% do conservador (~R$ 95 mil). Os tetos são os da data desta decisão, e os vigentes estão no [orçamento](../intention/business-context.md#orcamento-teto-plataforma). O armazenamento da camada tratada no Redshift (100 GB em 12 meses) está na linha do motor, na [ADR 0010](./0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md). As requisições e o Glue Data Catalog ficam fora da linha por serem desprezíveis na premissa, e a medição os confirma.
 
 ## Mais informações
 
