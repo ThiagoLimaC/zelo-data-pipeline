@@ -14,7 +14,7 @@ Atualizado em: 2026-10-13
 
 ### 1.1 Objetivo
 
-Compliance e o encarregado de proteção de dados (DPO) exigem dado pessoal identificado, mascarado e com retenção definida ([US8](../intention/user-stories.md)). O [contexto de negócio](../intention/business-context.md) impõe ainda a minimização do dado de bureau (restrição 2 da seção 12). Este documento fixa a política antes de qualquer desenho de armazenamento, porque a tensão entre o pedido de exclusão do titular e a guarda regulatória não se resolve depois.
+Compliance e o encarregado de proteção de dados (DPO) exigem dado pessoal identificado, mascarado e com retenção definida ([US8](../intention/user-stories.md)). O [contexto de negócio](../intention/business-context.md#restricoes-negocio-inegociaveis) impõe ainda a minimização do dado de bureau ([restrição 2 da seção 12](../intention/business-context.md#restricao-dado-bureau-minimizado-mascarado)). Este documento fixa a política antes de qualquer desenho de armazenamento, porque a tensão entre o pedido de exclusão do titular e a guarda regulatória não se resolve depois.
 
 A base legal é a Lei Geral de Proteção de Dados (LGPD, Lei nº 13.709/2018) [1]. A autoridade que a regulamenta é a Autoridade Nacional de Proteção de Dados (ANPD).
 
@@ -42,7 +42,7 @@ A base legal é a Lei Geral de Proteção de Dados (LGPD, Lei nº 13.709/2018) [
 
 ## 2. Princípios
 
-1. **Minimização.** Durante a vida do contrato, guarda-se o mínimo de dado pessoal necessário. Encerrada essa vida, retém-se só o que uma obrigação legal ou regulatória exige. A premissa vem da seção 12 do contexto de negócio e do princípio da necessidade (LGPD, art. 6, III) [1].
+1. **Minimização.** Durante a vida do contrato, guarda-se o mínimo de dado pessoal necessário. Encerrada essa vida, retém-se só o que uma obrigação legal ou regulatória exige. A premissa vem da [seção 12 do contexto de negócio](../intention/business-context.md#restricoes-negocio-inegociaveis) e do princípio da necessidade (LGPD, art. 6, III) [1].
 2. **Mascarar na borda de entrada**, depois da validação de contrato e antes da validação de qualidade, inclusive para o que vai à quarentena (regra 6 das [engineering guidelines](./engineering-guidelines.md)). O payload bruto existe só em memória até o mascaramento, em todas as sources (seção 4.3, para o bureau).
 3. **Segregar o identificador direto.** O conjunto que se reproduz no mês fechado guarda só o identificador substituto. Os identificadores diretos ficam numa tabela de mapeamento de acesso restrito.
 4. **Reprodutibilidade de mês fechado sem dado pessoal em claro.** O mês fechado reproduz com valores e identificador substituto, não com nome ou CPF.
@@ -133,7 +133,7 @@ O mascaramento parcial (por exemplo, exibir só os últimos dígitos do CPF) val
 
 ### 4.3 Bureau
 
-O bureau é a source em que a minimização pesa mais (contexto de negócio, seção 7.2, e restrição 2). A política tem três regras:
+O bureau é a source em que a minimização pesa mais ([contexto de negócio, seção 7.2](../intention/business-context.md#72-comportamento-das-sources-do-v1-), e [restrição 2](../intention/business-context.md#restricao-dado-bureau-minimizado-mascarado)). A política tem três regras:
 
 1. Guardam-se só os campos necessários à decisão de crédito e ao indicador K4 (custo de bureau por contrato aprovado). A lista exata é definida no contrato de dados da source 4 🧭.
 2. O payload bruto da consulta existe só em memória, o tempo de validar o contrato e mascarar. Nada dele é gravado antes do mascaramento, e a quarentena recebe o registro já mascarado (seção 4.4).
@@ -166,7 +166,7 @@ Não existe um prazo único de guarda "de crédito". A retenção de cada dado r
 - **10 anos para os registros de conhecimento do cliente (KYC) e de operação**, pela Circular BCB nº 3.978/2020 [4] 🔗. É a norma específica de prevenção à lavagem de dinheiro e ao financiamento do terrorismo (PLD-FT), mais rígida que o piso de 5 anos da Lei nº 9.613/1998 [5];
 - **Documentos contábeis e fiscais: até a prescrição dos créditos tributários**, pelo parágrafo único do art. 195 do Código Tributário Nacional (CTN) [22] 🔗. O CTN não fixa número de anos para a guarda. Os prazos de decadência (art. 173) e de prescrição (art. 174) são de 5 anos cada, e a guarda pode passar disso (seção 5.2).
 
-O contexto de negócio chega à mesma conclusão sobre a ausência de prazo único (seção 12). Sua seção 12 remete a este documento para o alcance exato dos 10 anos, que cobrem também os registros de operação (ponto 3 da seção 9).
+O contexto de negócio chega à mesma conclusão sobre a ausência de prazo único ([seção 12](../intention/business-context.md#restricoes-negocio-inegociaveis)). Sua seção 12 remete a este documento para o alcance exato dos 10 anos, que cobrem também os registros de operação (ponto 3 da seção 9).
 
 ### 5.2 Prazos por classe de dado
 
@@ -284,7 +284,7 @@ A trilha registra identificador substituto, nunca o valor do dado. Seu piso de r
 
 ### 7.5 Modelo adotado
 
-O modelo é controle de acesso por papel (RBAC), com mascaramento por coluna como padrão e acesso excepcional auditado 🧭. O padrão do NIST para RBAC é o INCITS 359 [16]. O controle por atributos (ABAC, NIST SP 800-162) [17] foi descartado. O NIST o descreve como fácil de configurar e complexo de gerenciar. A equipe de um engenheiro de dados mais o time atual (restrição 5 do contexto de negócio) tem pouco espaço para testar e auditar políticas por atributo.
+O modelo é controle de acesso por papel (RBAC), com mascaramento por coluna como padrão e acesso excepcional auditado 🧭. O padrão do NIST para RBAC é o INCITS 359 [16]. O controle por atributos (ABAC, NIST SP 800-162) [17] foi descartado. O NIST o descreve como fácil de configurar e complexo de gerenciar. A equipe de um engenheiro de dados mais o time atual ([restrição 5 do contexto de negócio](../intention/business-context.md#restricao-operavel-por-um-engenheiro)) tem pouco espaço para testar e auditar políticas por atributo.
 
 A LGPD exige medidas de segurança aptas a proteger de acesso não autorizado (art. 46) e a demonstração de medidas eficazes (art. 6, VII e X) [1] 🔗.
 
@@ -325,7 +325,7 @@ Os pontos estão em duas tabelas: os decididos pelo projeto, alguns ainda a vali
 | # | Ponto | Decisão |
 | --- | --- | --- |
 | 1 | Prazo de guarda do contrato de crédito em si | prazo provisório de 10 anos (seção 5.2), posição conservadora 🧭 confirmada pelo desenvolvedor. Nenhuma norma do BCB ou do CMN que fixe a guarda do contrato foi encontrada. A validar com Compliance |
-| 3 | Divergência com o contexto de negócio | a seção 12 do contexto trata os 10 anos como prazo de KYC e de PLD-FT, e a seção 13 acrescenta o conhecimento de funcionários e parceiros. O art. 67 da Circular BCB nº 3.978/2020 cobre também os registros de operação (inciso III). O contexto marca o prazo de 5 anos do CTN como pesquisado (🔗). O texto oficial do CTN, lido em 02/10/2026, não fixa 5 anos para a guarda (art. 195, parágrafo único), e a frase do contexto estava imprecisa. A frase foi ajustada no contexto (seção 12 e nota de fontes), que também ganhou o alcance exato dos 10 anos, com remissão a este documento. A marca 🔗 do CTN no contexto foi mantida, porque agora há fonte oficial lida |
+| 3 | Divergência com o contexto de negócio | a [seção 12 do contexto](../intention/business-context.md#restricoes-negocio-inegociaveis) trata os 10 anos como prazo de KYC e de PLD-FT, e a [seção 13](../intention/business-context.md#13-fontes) acrescenta o conhecimento de funcionários e parceiros. O art. 67 da Circular BCB nº 3.978/2020 cobre também os registros de operação (inciso III). O contexto marca o prazo de 5 anos do CTN como pesquisado (🔗). O texto oficial do CTN, lido em 02/10/2026, não fixa 5 anos para a guarda (art. 195, parágrafo único), e a frase do contexto estava imprecisa. A frase foi ajustada no contexto (seção 12 e nota de fontes), que também ganhou o alcance exato dos 10 anos, com remissão a este documento. A marca 🔗 do CTN no contexto foi mantida, porque agora há fonte oficial lida |
 | 4 | Valor de corte dos registros de pagamento e transferência | **confirmado em 02/10/2026.** Não há valor de corte: o art. 28 exige registrar todas as operações, e os arts. 29 e 30 não trazem valor mínimo. O valor de R$ 2.000 do art. 33 se refere a recursos em espécie e só acrescenta ao registro o nome e o CPF do portador dos recursos [4] 🔗 |
 | 9 | Execução da exclusão e aprovação do acesso excepcional | decidido 🧭 (seção 7.2): o engenheiro de dados executa o N2, que é o N3 com finalidade fixa, e a Controladoria aprova cada pedido de N2 e de N3. A validar com Compliance |
 | 20 | Uso analítico do dado pseudonimizado de titular com pedido parcialmente retido | decidido 🧭 (seção 6.2, passo 4): o substituto sai das análises novas e permanece só onde a obrigação exige. A validar com Compliance |
