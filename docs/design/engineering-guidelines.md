@@ -14,7 +14,7 @@ Atualizado em: 2026-10-18
 
 ### 1.1 Objetivo
 
-Este documento existe para que a IA trabalhe de forma previsível e verificável, e para que o desenvolvedor tenha um critério explícito de revisão. Ele trata de pipeline de dados, não de aplicação: as regras dão peso à reprodutibilidade de mês fechado, ao dado pessoal e à transformação sobre dado, que são as restrições do [contexto de negócio](../intention/business-context.md) e do [PRD (Product Requirements Document)](../intention/prd.md).
+Este documento existe para que a IA trabalhe de forma previsível e verificável, e para que o desenvolvedor tenha um critério explícito de revisão. Ele trata de pipeline de dados, não de aplicação: as regras dão peso à reprodutibilidade de mês fechado, ao dado pessoal e à transformação sobre dado, que são as [restrições do contexto de negócio](../intention/business-context.md#restricoes-negocio-inegociaveis) e do [PRD (Product Requirements Document)](../intention/prd.md).
 
 ### 1.2 O que a IA faz e o que exige o desenvolvedor
 
