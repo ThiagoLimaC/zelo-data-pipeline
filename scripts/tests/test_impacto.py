@@ -321,7 +321,7 @@ class RestricaoTest(unittest.TestCase):
         def soltas(*args):
             return [c for c in self.citacoes(CONTEXTO, *args) if c[2] == "texto-solto"]
 
-        self.assertEqual(soltas("12"), soltas())
+        self.assertLessEqual(set(soltas()), set(soltas("12")))
         self.assertEqual(soltas("8"), [])
 
     def test_alvo_ancora_do_item_ve_so_a_restricao_da_posicao_dele(self):
@@ -343,6 +343,48 @@ class RestricaoTest(unittest.TestCase):
         self.assertNotIn("restrição 3 (alvo implícito)", [c[3] for c in por_ancora])
         self.assertIn(
             "restrição 3 (alvo implícito)", [c[3] for c in self.citacoes(CONTEXTO, "12")]
+        )
+
+    def test_link_para_outro_documento_na_linha_nao_esconde_a_citacao(self):
+        self.assertEqual(
+            [c for c in self.citacoes(CONTEXTO, "12") if c[0].endswith("0006-seis.md")],
+            [
+                (
+                    "docs/decisions/0006-seis.md",
+                    3,
+                    "texto-solto",
+                    "restrição 1 (alvo implícito)",
+                )
+            ],
+        )
+
+    def test_link_para_outra_secao_do_contexto_nao_esconde_a_restricao(self):
+        self.assertEqual(
+            [c for c in self.citacoes(CONTEXTO, "12") if c[0].endswith("0007-sete.md")],
+            [("docs/decisions/0007-sete.md", 3, "texto-solto", "restrição 4")],
+        )
+
+    def test_arquivo_inteiro_so_considera_coberta_a_restricao_que_o_link_leva_a_secao_12(self):
+        def do_arquivo(nome):
+            return [
+                (c[1], c[2], c[3])
+                for c in self.citacoes(CONTEXTO)
+                if c[0].endswith(nome)
+            ]
+
+        self.assertEqual(
+            do_arquivo("0007-sete.md"),
+            [(3, "link-sem-ancora", "[seção 9](../intention/business-context.md)"),
+             (3, "texto-solto", "restrição 4")],
+        )
+        self.assertEqual(
+            do_arquivo("0008-oito.md"),
+            [(3, "link-com-ancora", "[frescor](../intention/business-context.md#8-frescor)"),
+             (3, "texto-solto", "restrição 3")],
+        )
+        self.assertEqual(
+            do_arquivo("0009-nove.md"),
+            [(3, "link-sem-ancora", "[contexto, seção 12](../intention/business-context.md)")],
         )
 
     def test_links_para_o_item_ou_para_o_arquivo(self):
@@ -380,6 +422,8 @@ class RegraTest(unittest.TestCase):
                 ("docs/decisions/0001-um.md", 3, "texto-solto", "regra 4 (alvo implícito)"),
                 ("docs/decisions/0002-dois.md", 3, "texto-solto", "regra 1"),
                 ("docs/decisions/0002-dois.md", 3, "texto-solto", "regra 3"),
+                ("docs/decisions/0003-tres.md", 3, "texto-solto", "regra 4 (alvo implícito)"),
+                ("docs/decisions/0004-quatro.md", 3, "texto-solto", "regra 3"),
                 (GUIDELINES, 8, "texto-solto", "regra 1"),
             ],
         )
@@ -400,8 +444,11 @@ class RegraTest(unittest.TestCase):
             soltas("2.2"),
             [
                 ("CLAUDE.md", "regra 4"),
+                ("CLAUDE.md", "regra 3"),
                 ("0001-um.md", "regra 4 (alvo implícito)"),
                 ("0002-dois.md", "regra 3"),
+                ("0003-tres.md", "regra 4 (alvo implícito)"),
+                ("0004-quatro.md", "regra 3"),
             ],
         )
         self.assertEqual(soltas("2.3"), [])
