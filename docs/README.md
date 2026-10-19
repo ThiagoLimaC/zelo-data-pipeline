@@ -22,7 +22,7 @@ Organização da pasta `docs/` e onde cada tipo de documento vive.
 
 As ADRs não são listadas aqui: a pasta [`decisions/`](./decisions/) é o índice, e cada ADR traz o `Status` no cabeçalho.
 
-- [`intention/business-context.md`](./intention/business-context.md): contexto de negócio, com a dor, os indicadores, os stakeholders e as restrições que a arquitetura do pipeline vai precisar atender. Não decide arquitetura nem ferramentas.
+- [`intention/business-context.md`](./intention/business-context.md#1-resumo): contexto de negócio, com a dor, os indicadores, os stakeholders e as restrições que a arquitetura do pipeline vai precisar atender. Não decide arquitetura nem ferramentas.
 - [`intention/prd.md`](./intention/prd.md): PRD (Product Requirements Document) do pipeline v1, com requisitos em alto nível do produto, que incluem os funcionais (capacidades de negócio), os não-funcionais e as restrições, para público de negócio. Encaminha para a arquitetura sem decidi-la.
 - [`intention/user-stories.md`](./intention/user-stories.md): user stories do pipeline v1, com as 11 user stories do v1 e as 3 do backlog, no formato Connextra, com critério de aceite e frescor tolerável por user story e indicador (K) quando aplicável. Fonte única de verdade dessa granularidade.
 - [`design/engineering-guidelines.md`](./design/engineering-guidelines.md): engineering guidelines, que definem como a inteligência artificial (IA) agêntica e o desenvolvedor trabalham nos cinco pilares (coding standards, code review, testing, CI/CD (integração e entrega contínuas) e gitflow), adaptados a engenharia de dados e sem exigir ferramenta específica. O [`CLAUDE.md`](../CLAUDE.md) da raiz resume as regras inegociáveis e aponta para as seções do documento.
