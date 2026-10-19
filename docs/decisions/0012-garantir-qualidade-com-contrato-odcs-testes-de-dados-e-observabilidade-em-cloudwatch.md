@@ -12,10 +12,10 @@ A qualidade do dado e a saúde da execução têm três peças ligadas: o contra
 
 ## Forças da decisão
 
-- Um mês fechado é sempre reproduzível (restrição 1, [contexto de negócio, seção 12](../intention/business-context.md)). A quarentena entra no que se reproduz ([guidelines, regra 12](../design/engineering-guidelines.md#22-princípios-de-etl)), e a regra de qualidade tem versão.
-- Dado pessoal de bureau é minimizado e mascarado (restrição 2). A ordem é contrato, mascaramento e qualidade, e nenhum dado pessoal entra em log ([regras 6 e 17](../design/engineering-guidelines.md#21-regras-gerais)).
-- Operável por um engenheiro de dados mais o time atual (restrição 5), e custo dentro do teto (restrição 4).
-- O time de dados é alertado até o fim do dia útil em que a source falha ou passa da data esperada (K8 e US10, [seção 8.3](../intention/business-context.md)), e precisa ver, entre D+1 e D+5, o estado de cada source e do fechamento num painel de acesso por papel, sem acesso ao console da nuvem (seção 8.3). A falha ou o atraso de source só era percebido no fechamento, e essa é a base da observabilidade na [ADR 0003](./0003-admitir-padrao-de-arquitetura-so-com-fato-do-contexto.md).
+- Um mês fechado é sempre reproduzível ([restrição 1](../intention/business-context.md#restricao-mes-fechado-reproduzivel), [contexto de negócio, seção 12](../intention/business-context.md#restricoes-negocio-inegociaveis)). A quarentena entra no que se reproduz ([guidelines, regra 12](../design/engineering-guidelines.md#22-princípios-de-etl)), e a regra de qualidade tem versão.
+- Dado pessoal de bureau é minimizado e mascarado ([restrição 2](../intention/business-context.md#restricao-dado-bureau-minimizado-mascarado)). A ordem é contrato, mascaramento e qualidade, e nenhum dado pessoal entra em log ([regras 6 e 17](../design/engineering-guidelines.md#21-regras-gerais)).
+- Operável por um engenheiro de dados mais o time atual ([restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro)), e custo dentro do teto ([restrição 4](../intention/business-context.md#restricao-custo-previsivel-dentro-do-teto)).
+- O time de dados é alertado até o fim do dia útil em que a source falha ou passa da data esperada (K8 e US10, [seção 8.3](../intention/business-context.md#calendario-entrega-esperado-sources)), e precisa ver, entre D+1 e D+5, o estado de cada source e do fechamento num painel de acesso por papel, sem acesso ao console da nuvem ([seção 8.3](../intention/business-context.md#calendario-entrega-esperado-sources)). A falha ou o atraso de source só era percebido no fechamento, e essa é a base da observabilidade na [ADR 0003](./0003-admitir-padrao-de-arquitetura-so-com-fato-do-contexto.md). Os prazos D+1 e D+5 são os da data desta decisão, e os vigentes estão na [seção 8.1](../intention/business-context.md#previa-gerencial-e-mes-fechado).
 - O schema de parceiro muda sem aviso e a planilha do fundo muda de formato, o que justifica o contrato de dados (ADR 0003).
 - Dado e processamento ficam no Brasil por padrão, e uma exceção exige ADR com trilha regulatória ([ADR 0004](./0004-manter-dado-e-processamento-no-brasil-por-padrao.md)).
 - A transformação é dbt no Redshift Serverless, e a orquestração é Airflow, sem alerta de atraso nativo confiável ([ADR 0008](./0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md)).
@@ -39,9 +39,9 @@ A qualidade do dado e a saúde da execução têm três peças ligadas: o contra
 
 - **Opção X: CloudWatch atrás de uma porta, mais Grafana de código aberto em contêiner em São Paulo.**
 - **Opção Y: Power BI sobre as métricas.** Sem custo novo. O painel passa a depender do refresh agendado (8 por dia na capacidade compartilhada), dos modelos de BI e do Redshift Serverless, que são justamente o que ele observa.
-- **Opção Z: painéis nativos do CloudWatch.** O acesso passa pelo console da nuvem, que o fato da seção 8.3 exclui.
+- **Opção Z: painéis nativos do CloudWatch.** O acesso passa pelo console da nuvem, que o fato da [seção 8.3](../intention/business-context.md#calendario-entrega-esperado-sources) exclui.
 - **Opção W: Amazon Managed Grafana.** Não existe em São Paulo (a tabela oficial de preços lista só Estados Unidos, Europa e Ásia). Usá-lo exige uma exceção da ADR 0004 e a trilha regulatória, e nenhum fato do contexto a justifica.
-- **Opção V: só alarmes, sem painel.** Não cumpre o fato da seção 8.3.
+- **Opção V: só alarmes, sem painel.** Não cumpre o fato da [seção 8.3](../intention/business-context.md#calendario-entrega-esperado-sources).
 
 ## Decisão
 
@@ -61,7 +61,7 @@ Opção escolhida: "Opção 2, Opção A e Opção X", com a Opção 3 admitida 
 - O contrato é um arquivo que o dono da source consegue ler, e nele nascem as regras da validação de borda, do dbt e do Soda.
 - Os testes cobrem estrutura (dbt) e dado vivo (Soda) sem exigir o Soda Cloud nem o GX.
 - O alerta de atraso depende da data esperada do contexto, e não de um recurso do orquestrador que só avalia no fim da DAG.
-- O painel atende o fato da seção 8.3 sem acesso ao console e sem exceção de residência.
+- O painel atende o fato da [seção 8.3](../intention/business-context.md#calendario-entrega-esperado-sources) sem acesso ao console e sem exceção de residência.
 - A porta de qualidade deixa o GX entrar sem mexer na regra de negócio.
 
 ### Negativas
@@ -69,7 +69,7 @@ Opção escolhida: "Opção 2, Opção A e Opção X", com a Opção 3 admitida 
 - O conversor do ODCS é código nosso a manter: ele só existe porque nenhuma ferramenta lida o importa, e se o conversor falhar o contrato volta a ficar no código (opção B).
 - O Soda Core v4 usa a licença Elastic 2.0, que não é de código aberto no sentido da OSI. O uso interno é permitido, e o risco é uma mudança futura de licença.
 - A quarentena e o histórico de resultados dos testes são desenho nosso: o Soda mantém o histórico no serviço pago, e o `store_failures` do dbt sobrescreve.
-- O Grafana de código aberto é mais um serviço que o time opera (restrição 5), com autenticação por papel a configurar.
+- O Grafana de código aberto é mais um serviço que o time opera ([restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro)), com autenticação por papel a configurar.
 - Dois serviços de teste admitidos aumentam a superfície a manter, se os dois forem usados.
 - O painel em Grafana custa mais que reaproveitar o Power BI. Se o teto apertar, o painel é a primeira linha a cortar, e o Power BI sobre as métricas é o recuo.
 

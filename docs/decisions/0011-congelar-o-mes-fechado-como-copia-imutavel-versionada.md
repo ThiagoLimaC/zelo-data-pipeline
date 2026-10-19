@@ -8,16 +8,16 @@ Atualizado em: 2026-10-13
 
 ## Contexto e problema
 
-O mês fechado é a versão definitiva da rentabilidade, publicada depois que a Controladoria aprova a conciliação, em até D+5 ([contexto de negócio, seção 8.1](../intention/business-context.md)). A Controladoria precisa reconstruir um mês fechado "exatamente como foi" ([US3](../intention/user-stories.md)), e a Res. CMN 4.966 pede guarda por no mínimo 5 anos dos dados e documentos de provisão e dos critérios de classificação e mensuração (art. 68; ver [normas](../normas.md)). A pergunta é: o que guarda o número fechado, de modo que ele não mude depois, mudanças posteriores fiquem rastreáveis e a reprodução seja demonstrável?
+O mês fechado é a versão definitiva da rentabilidade, publicada depois que a Controladoria aprova a conciliação, em até D+5 (valor da data desta decisão, [contexto de negócio, seção 8.1](../intention/business-context.md#previa-gerencial-e-mes-fechado)). A Controladoria precisa reconstruir um mês fechado "exatamente como foi" ([US3](../intention/user-stories.md)), e a Res. CMN 4.966 pede guarda por no mínimo 5 anos dos dados e documentos de provisão e dos critérios de classificação e mensuração (art. 68; ver [normas](../normas.md)). A pergunta é: o que guarda o número fechado, de modo que ele não mude depois, mudanças posteriores fiquem rastreáveis e a reprodução seja demonstrável?
 
 ## Forças da decisão
 
-- Um mês fechado é sempre reproduzível (restrição 1, [contexto de negócio, seção 12](../intention/business-context.md)). É a restrição mais exigente do v1 em frescor ([seção 8.3](../intention/business-context.md), "Leitura").
+- Um mês fechado é sempre reproduzível ([restrição 1](../intention/business-context.md#restricao-mes-fechado-reproduzivel), [contexto de negócio, seção 12](../intention/business-context.md#restricoes-negocio-inegociaveis)). É a restrição mais exigente do v1 em frescor ([seção 8.3](../intention/business-context.md#calendario-entrega-esperado-sources), "Leitura").
 - A exigência do projeto é maior que a da norma: o art. 68 manda manter dados e documentos à disposição do BCB, sem pedir reexecução idêntica, e a US3 pede o número "exatamente como foi" ([normas](../normas.md)).
 - A correção de um registro da quarentena depois do fechamento é uma revisão nova do mês, com rastro, e não uma sobrescrita ([engineering guidelines, seção 2.3, item 7](../design/engineering-guidelines.md#23-limite-de-rejeitados-e-fechamento-mensal)).
 - O mês fechado reproduz com valores e identificador substituto, e a exclusão de um titular remove só o elo na tabela de mapeamento ([security design, seção 6.3](../design/security-design.md#63-mês-fechado)).
 - O armazenamento é S3, com o mês fechado em Parquet imutável.
-- Operável por um engenheiro de dados mais o time atual (restrição 5), e custo dentro do teto (restrição 4): o mês fechado é pequeno (~3,6 GB por ano no v1, [seção 10](../intention/business-context.md)).
+- Operável por um engenheiro de dados mais o time atual ([restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro)), e custo dentro do teto ([restrição 4](../intention/business-context.md#restricao-custo-previsivel-dentro-do-teto)): o mês fechado é pequeno (~3,6 GB por ano no v1, [seção 10](../intention/business-context.md#trajetoria-crescimento)).
 
 ## Opções consideradas
 
@@ -27,7 +27,7 @@ O mês fechado é a versão definitiva da rentabilidade, publicada depois que a 
 
 ## Decisão
 
-Opção escolhida: "Opção 2", porque é a única que guarda o número fechado fora de qualquer rotina de manutenção, e a restrição 1 pede exatamente isso. A reexecução sobre a camada bruta, que é imutável, vira o teste de reprodutibilidade e não o único meio de guardar o número.
+Opção escolhida: "Opção 2", porque é a única que guarda o número fechado fora de qualquer rotina de manutenção, e a [restrição 1](../intention/business-context.md#restricao-mes-fechado-reproduzivel) pede exatamente isso. A reexecução sobre a camada bruta, que é imutável, vira o teste de reprodutibilidade e não o único meio de guardar o número.
 
 - **Cópia:** o mês fechado é gravado em Parquet no S3, num prefixo por mês de referência e por versão (v1, v2 e seguintes). A origem é a camada tratada, e a saída da tabela do Redshift para o Parquet é por `UNLOAD ... FORMAT PARQUET` 🧭. A versão 1 é a publicada na aprovação da conciliação. Uma versão nova só nasce de correção, nunca de sobrescrita, e a anterior continua guardada ([guidelines, seção 2.3, item 7](../design/engineering-guidelines.md#23-limite-de-rejeitados-e-fechamento-mensal)).
 - **Trava de exclusão:** o bucket usa versionamento e o S3 Object Lock, que impede a exclusão permanente de uma versão protegida. No modo governança, só uma permissão específica contorna o bloqueio, e no modo conformidade nem a conta raiz exclui antes do prazo. O v1 adota o modo governança, sem dar a permissão de contorno à identidade do pipeline, e a Controladoria decide se passa ao modo conformidade 🧭.
@@ -59,7 +59,7 @@ Preço conferido na tabela oficial da AWS para São Paulo: S3 Standard US$ 0,040
 | --- | --- | --- |
 | Mês fechado, 5 anos, até 2 versões por mês | 36 GB | **R$ 8** |
 
-No v1 é menos de 0,01% do teto base (~R$ 301 mil) e cerca de 0,01% do conservador (~R$ 95 mil).
+No v1 é menos de 0,01% do teto base (~R$ 301 mil) e cerca de 0,01% do conservador (~R$ 95 mil). Os tetos são os da data desta decisão, e os vigentes estão no [orçamento](../intention/business-context.md#orcamento-teto-plataforma).
 
 ## Mais informações
 

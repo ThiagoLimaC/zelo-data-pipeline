@@ -12,12 +12,12 @@ A camada tratada guarda o histórico de contratos e de parcelas (SCD Type 2) e a
 
 ## Forças da decisão
 
-- Um mês fechado é sempre reproduzível (restrição 1, [contexto de negócio, seção 12](../intention/business-context.md)): a mesma versão do código, sobre a mesma entrada e a mesma data de processamento, dá o mesmo resultado ([engineering guidelines, regras 1 e 10](../design/engineering-guidelines.md#21-regras-gerais)).
-- Operável por um engenheiro de dados mais o time atual (restrição 5). O time de dados faz BI e análise (seção 2), e SQL é a linguagem que ele já escreve.
+- Um mês fechado é sempre reproduzível ([restrição 1](../intention/business-context.md#restricao-mes-fechado-reproduzivel), [contexto de negócio, seção 12](../intention/business-context.md#restricoes-negocio-inegociaveis)): a mesma versão do código, sobre a mesma entrada e a mesma data de processamento, dá o mesmo resultado ([engineering guidelines, regras 1 e 10](../design/engineering-guidelines.md#21-regras-gerais)).
+- Operável por um engenheiro de dados mais o time atual ([restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro)). O time de dados faz BI e análise ([seção 2](../intention/business-context.md#2-empresa-fictícia)), e SQL é a linguagem que ele já escreve.
 - O histórico exige SCD Type 2 e junções temporais, porque a renegociação reescreve o contrato mantendo o ID e o status muda retroativamente ([ADR 0003](./0003-admitir-padrao-de-arquitetura-so-com-fato-do-contexto.md)).
 - Um contrato e suas parcelas fecham juntos, e as invariantes entre elas são testadas em conjunto ([guidelines, seção 4.2](../design/engineering-guidelines.md#42-unidade-de-consistência)).
 - A camada tratada é tabela nativa do Redshift Serverless ([ADR 0005](./0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md) e [ADR 0010](./0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md)), o processamento é batch diário em SQL serverless ([ADR 0007](./0007-processar-em-batch-diario-com-sql-serverless.md)), e a execução é uma tarefa em contêiner ([ADR 0008](./0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md)).
-- O custo cabe no teto (restrição 4). A ferramenta de transformação não cobra licença, e o custo é a computação do motor.
+- O custo cabe no teto ([restrição 4](../intention/business-context.md#restricao-custo-previsivel-dentro-do-teto)). A ferramenta de transformação não cobra licença, e o custo é a computação do motor.
 
 ## Opções consideradas
 
@@ -29,7 +29,7 @@ O dbt Labs foi incorporada à Fivetran em 2026-06-01, e o dbt v2 (mecanismo Fusi
 
 ## Decisão
 
-Opção escolhida: "Opção 1", porque entrega o que a restrição 5 pede (SQL para um time de BI, grafo de dependência, testes e documentação prontos) sem licença, com o adaptador do motor escolhido.
+Opção escolhida: "Opção 1", porque entrega o que a [restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro) pede (SQL para um time de BI, grafo de dependência, testes e documentação prontos) sem licença, com o adaptador do motor escolhido.
 
 - **Versão:** dbt Core 1.12 com versão fixada, num contêiner que a tarefa de transformação executa ([ADR 0008](./0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md)). A fixação cumpre a regra 10 das guidelines.
 - **SCD Type 2:** a camada tratada usa snapshots do dbt, em tabela nativa, sobre os snapshots diários da camada bruta. A estratégia de checagem de colunas é a candidata para o status retroativo, porque ela não depende de uma data de atualização que a renegociação possa deixar de mover. Isso é intenção de projeto a validar no teste do snapshot em tabela nativa.
@@ -56,7 +56,7 @@ Opção escolhida: "Opção 1", porque entrega o que a restrição 5 pede (SQL p
 
 ## Custo mensal
 
-Sem licença: o dbt Core é de código aberto. A computação da tarefa de transformação está na [ADR 0008](./0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md), e a computação do SQL está no motor, na [ADR 0010](./0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md). Esta decisão tem linha própria de R$ 0, no v1, contra os tetos de ~R$ 301 mil e ~R$ 95 mil.
+Sem licença: o dbt Core é de código aberto. A computação da tarefa de transformação está na [ADR 0008](./0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md), e a computação do SQL está no motor, na [ADR 0010](./0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md). Esta decisão tem linha própria de R$ 0, no v1, contra os tetos de ~R$ 301 mil e ~R$ 95 mil (valores da data desta decisão; os vigentes estão no [orçamento](../intention/business-context.md#orcamento-teto-plataforma)).
 
 ## Mais informações
 

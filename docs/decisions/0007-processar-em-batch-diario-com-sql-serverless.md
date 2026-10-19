@@ -12,11 +12,11 @@ O pipeline precisa decidir com que cadência o dado é processado e com que tipo
 
 ## Forças da decisão
 
-- Nenhuma decisão do v1 exige frescor menor que um dia ([contexto de negócio, seção 8.3](../intention/business-context.md), "Leitura"). A prévia gerencial sai em D+1, e o dado mais fresco pedido é "até o dia anterior" (seção 8.2).
+- Nenhuma decisão do v1 exige frescor menor que um dia ([contexto de negócio, seção 8.3](../intention/business-context.md#calendario-entrega-esperado-sources), "Leitura"). A prévia gerencial sai em D+1, e o dado mais fresco pedido é "até o dia anterior" ([seção 8.2](../intention/business-context.md#82-frescor-por-decisão)). O prazo D+1 e as sources citadas nesta ADR são os da data desta decisão, e os vigentes estão na [seção 8.1](../intention/business-context.md#previa-gerencial-e-mes-fechado) e na [seção 7.1](../intention/business-context.md#71-universo-de-sources).
 - Frescor de minutos só aparece no estágio 2, com fraude em conta e cartão (🧭), e é o argumento de negócio para um v2 de tempo real.
-- A extração nunca degrada o core (restrição 3, [seção 12](../intention/business-context.md)). Uma captura contínua do core é um componente a mais sobre um sistema que a restrição protege ([ADR 0006](./0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md)).
-- Operável por um engenheiro de dados mais o time atual (restrição 5) e custo dentro do teto (restrição 4): um cluster ou um job contínuo soma operação e custo fixo.
-- O volume: ~204 GB brutos em 12 meses no v1 (P28, seção 10). A camada tratada lida por execução é uma fração disso.
+- A extração nunca degrada o core ([restrição 3](../intention/business-context.md#restricao-extracao-nao-degrada-core), [seção 12](../intention/business-context.md#restricoes-negocio-inegociaveis)). Uma captura contínua do core é um componente a mais sobre um sistema que a restrição protege ([ADR 0006](./0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md)).
+- Operável por um engenheiro de dados mais o time atual ([restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro)) e custo dentro do teto ([restrição 4](../intention/business-context.md#restricao-custo-previsivel-dentro-do-teto)): um cluster ou um job contínuo soma operação e custo fixo.
+- O volume: ~204 GB brutos em 12 meses no v1 (P28, [seção 10](../intention/business-context.md#trajetoria-crescimento)). A camada tratada lida por execução é uma fração disso.
 - A regra da [ADR 0003](./0003-admitir-padrao-de-arquitetura-so-com-fato-do-contexto.md): um padrão só entra se um fato do contexto o exige. Nenhum fato exige streaming nem processamento distribuído no v1.
 
 ## Opções consideradas
@@ -30,7 +30,7 @@ O pipeline precisa decidir com que cadência o dado é processado e com que tipo
 
 Opção escolhida: "Opção 1", porque o contexto não exige frescor menor que um dia, e a regra da ADR 0003 não admite streaming nem cluster sem fato que os peça.
 
-- **Cadência:** uma execução diária depois da carga noturna das sources 1, 3 e 4, mais a carga semanal da source 5 e as mensais das sources 7 e 8, conforme o calendário da seção 8.3.
+- **Cadência:** uma execução diária depois da carga noturna das sources 1, 3 e 4, mais a carga semanal da source 5 e as mensais das sources 7 e 8, conforme o [calendário da seção 8.3](../intention/business-context.md#calendario-entrega-esperado-sources).
 - **Motor:** SQL serverless sobre a camada tratada. A escolha do motor e da ferramenta de transformação fica nas decisões seguintes.
 - **Evolução:** a captura de mudança (opção 3) e o micro-batch (opção 2) são caminhos de evolução, com os gatilhos abaixo, e não requisitos do v1.
 
