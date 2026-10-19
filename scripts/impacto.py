@@ -1,4 +1,5 @@
 import argparse
+import functools
 import os
 import posixpath
 import re
@@ -20,6 +21,8 @@ REGRA = re.compile(rf"(?<!\w)regras?\s+({LISTA})", re.IGNORECASE)
 
 CONTEXTO = "docs/intention/business-context.md"
 GUIDELINES = "docs/design/engineering-guidelines.md"
+# Como os documentos o chamam no texto, além do nome do arquivo.
+APELIDOS = {GUIDELINES: "guidelines"}
 ISENTOS_DE_MARCA = {"regra": {GUIDELINES, "CLAUDE.md"}}
 
 
@@ -160,6 +163,35 @@ def _citacoes_de_numero(linha):
     return achadas
 
 
+SECAO_DO_TIPO = {"restrição": "12", "regra": None}
+
+
+@functools.lru_cache(maxsize=None)
+def _ancoras_da_citacao(raiz, arquivo, tipo):
+    """Âncoras das seções em que moram os itens citados por número."""
+    texto = _ler(raiz, arquivo)
+    numeros = ("12",) if tipo == "restrição" else ("2.1", "2.2")
+    ancoras = set()
+    for numero in numeros:
+        ancoras |= resolver_secao(texto, numero) or set()
+    return ancoras
+
+
+def _coberta_por_link(raiz, arquivo, tipo, numero, listados):
+    """Um link listado na linha cobre a citação por número quando o texto dele
+    a traz ou quando leva à seção em que o item mora."""
+    secao = SECAO_DO_TIPO[tipo]
+    ancoras = _ancoras_da_citacao(raiz, arquivo, tipo)
+    for texto, fragmento in listados:
+        if (tipo, numero) in _citacoes_de_numero(texto):
+            return True
+        if _link_de_outra_secao(texto, secao):
+            continue
+        if not fragmento or fragmento in ancoras:
+            return True
+    return False
+
+
 def _aceita_numero(raiz, arquivo, secao, ancora):
     """Diz se a citação por número (tipo, número) aponta para o alvo."""
     ancoras_dos_itens, regras = [], set()
@@ -224,6 +256,7 @@ def _link_de_outra_secao(texto_do_link, secao):
 def dependentes(raiz, arquivo, secao=None, ancora=None):
     ancoras = _ancoras_do_alvo(raiz, arquivo, secao, ancora)
     nome = posixpath.splitext(posixpath.basename(arquivo))[0]
+    apelido = APELIDOS.get(arquivo, nome)
     aceita = _aceita_numero(raiz, arquivo, secao, ancora)
     achados = []
     for documento in documentos_do_gate(raiz):
@@ -242,6 +275,7 @@ def dependentes(raiz, arquivo, secao=None, ancora=None):
             ha_citacao = bool(citacao or numericas)
             link_ao_alvo = False
             link_a_outro = False
+            listados = []
             for link in LINK.finditer(linha):
                 caminho, _, fragmento = (link.group(2) or link.group(3)).partition("#")
                 destino = _destino_do_link(documento, caminho)
@@ -260,6 +294,7 @@ def dependentes(raiz, arquivo, secao=None, ancora=None):
                 else:
                     continue
                 achados.append(Dependente(documento, numero, tipo, link.group(0)))
+                listados.append((link.group(1), fragmento))
             if citacao and not link_ao_alvo and not (secao and link_a_outro):
                 trecho = citacao.group(0)
                 implicito = secao and documento != arquivo and nome not in linha
@@ -268,17 +303,16 @@ def dependentes(raiz, arquivo, secao=None, ancora=None):
                 if implicito:
                     trecho += " (alvo implícito)"
                 achados.append(Dependente(documento, numero, "texto-solto", trecho))
-            if not link_ao_alvo:
-                for tipo, n in numericas:
-                    implicito = (
-                        documento != arquivo
-                        and documento not in ISENTOS_DE_MARCA.get(tipo, ())
-                        and nome not in linha
-                    )
-                    if implicito and link_a_outro:
-                        continue
-                    trecho = f"{tipo} {n}" + (" (alvo implícito)" if implicito else "")
-                    achados.append(Dependente(documento, numero, "texto-solto", trecho))
+            for tipo, n in numericas:
+                if _coberta_por_link(raiz, arquivo, tipo, n, listados):
+                    continue
+                implicito = (
+                    documento != arquivo
+                    and documento not in ISENTOS_DE_MARCA.get(tipo, ())
+                    and apelido not in linha
+                )
+                trecho = f"{tipo} {n}" + (" (alvo implícito)" if implicito else "")
+                achados.append(Dependente(documento, numero, "texto-solto", trecho))
     return achados
 
 
