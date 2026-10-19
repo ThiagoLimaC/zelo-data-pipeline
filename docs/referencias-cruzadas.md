@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.0
+Versão: 1.1
 Atualizado em: 2026-10-19
 ---
 
@@ -86,16 +86,34 @@ A [seção 3.1 das engineering guidelines](./design/engineering-guidelines.md#31
 
 Instrução em texto é contexto, não imposição ([seção 5.4](./design/engineering-guidelines.md#54-imposição-determinística)). Como não há agente na CI, a prova vai no PR: o resultado do subagente, ou a frase "sem achados", é colado na seção de evidência do template do PR. O desenvolvedor lê esse resultado na leitura do diff, a terceira camada da seção 3.1.
 
-O subagente roda em contexto novo, que não viu a escrita, e reporta sem editar nem aprovar. O pedido padrão limita o que ele procura, porque um revisor mandado achar lacunas quase sempre encontra alguma:
+O subagente roda em contexto novo, que não viu a escrita, e reporta sem editar nem aprovar. A revisão é cega: ele não recebe a conversa da escrita, só a issue e, se existir, a pasta de handoff `issue-<N>-<slug>/` (as decisões e os casos de borda do PR). O pedido padrão limita o que ele procura, porque um revisor mandado achar lacunas quase sempre encontra alguma. Preencha `<N>`, `<owner>/<repo>`, `<branch>` e `<base>` (`main`, ou a branch da issue bloqueadora numa pilha):
 
 ```text
-Revise o diff desta branch contra os documentos que citam ou são citados pelos arquivos alterados.
-Para cada arquivo, ID ou seção que o diff altera, rode `python3 scripts/impacto.py <arquivo.md|ID> [seção]`
-e confira os dependentes que o diff não tocou.
-Reporte só achados que afetam requisito, contrato ou restrição declarada, com arquivo, trecho e motivo.
-Não reporte preferência de estilo. Não edite arquivo e não aprove.
-Se não houver achado, responda "sem achados".
+Revise às cegas o PR da issue #<N>, repositório <owner>/<repo>, branch <branch>, base <base>. Você não viu a escrita e não deve supor intenção além do que as fontes abaixo dizem.
+
+FONTES, nesta ordem de autoridade
+1. O corpo da issue (gh api repos/<owner>/<repo>/issues/<N>): escopo e critérios de aceitação.
+2. A pasta issue-<N>-<slug>/ na raiz, se existir (01-intencao.md e 02-design.md): decisões, "Mudanças em relação ao escopo da issue", "Documentos afetados", "Casos de borda" e "Critério → decisão".
+3. Esta política e a seção 3.1 de docs/design/engineering-guidelines.md.
+
+REGRAS
+Não edite arquivo. Use git só para leitura (diff, show, log, archive). Não rode add, commit, push, checkout, switch, rebase, merge, reset nem stash. Não use rede, exceto a leitura da issue. Para rodar a branch, extraia-a: mkdir -p "$TMPDIR/pr" && git archive <branch> | tar -x -C "$TMPDIR/pr". Para o código da base: git show <base>:<caminho>.
+
+PASSOS
+1. Escopo. Compare git diff --stat <base>...<branch> com "Documentos afetados" do design. Arquivo no diff fora da lista, ou da lista fora do diff, é achado.
+2. Critérios. Para cada critério da issue, aponte a evidência no diff. Critério sem evidência é achado.
+3. Decisões. Para cada decisão do design, confirme que o diff a cumpre. Contradição é achado. Não reabra a decisão: se ela lhe parecer errada, reporte à parte como "decisão questionável", sem contá-la como defeito do PR.
+4. Referências cruzadas. Para cada arquivo, ID ou seção que o diff altera, rode python3 scripts/impacto.py <alvo> [seção] e confira os dependentes que o diff não tocou. Âncora ou número renomeado, movido ou removido sem atualizar os dependentes é achado.
+5. Gates locais. Descubra pelas guidelines (seções 5.2 e 5.3) os gates que rodam local (testes, links, formato de commit) e rode-os na extração. Falha é achado. Gate que o PR deveria cobrir e não cobre também.
+6. Regressão (se o PR muda código ou script). Rode a versão da base e a da branch com os mesmos argumentos, sobre os mesmos documentos, e compare a saída. Diferença que o design não explica é achado.
+7. Contagem independente. Onde o design cita números medidos (menções, arquivos, linhas, dependentes), recompute com grep ou com a ferramenta da base, sem usar a ferramenta alterada pelo PR. Divergência é achado.
+8. Fatos. Valor, prazo, sigla, ID ou lista novo ou alterado confere com o documento dono (tabela de donos, se existir). Procure também segredo no diff e dado pessoal em log ou exemplo.
+
+COMO REPORTAR
+Só achados que afetam critério de aceitação, contrato, requisito ou restrição declarada. Cada um com arquivo:linha, trecho, motivo e como reproduzir. Nada de preferência de estilo, nome ou refatoração. Não aprove. Se não houver achado, responda exatamente "sem achados".
 ```
+
+Os passos 1 a 8 também servem de lista para a autorrevisão do desenvolvedor.
 
 O caminho do subagente, do diff até o PR, é este:
 
