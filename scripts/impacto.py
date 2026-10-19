@@ -22,7 +22,7 @@ REGRA = re.compile(rf"(?<!\w)regras?\s+({LISTA})", re.IGNORECASE)
 CONTEXTO = "docs/intention/business-context.md"
 GUIDELINES = "docs/design/engineering-guidelines.md"
 # Como os documentos o chamam no texto, além do nome do arquivo.
-APELIDOS = {GUIDELINES: "guidelines"}
+APELIDOS = {GUIDELINES: ("guidelines",), CONTEXTO: ("contexto",)}
 ISENTOS_DE_MARCA = {"regra": {GUIDELINES, "CLAUDE.md"}}
 
 
@@ -256,7 +256,7 @@ def _link_de_outra_secao(texto_do_link, secao):
 def dependentes(raiz, arquivo, secao=None, ancora=None):
     ancoras = _ancoras_do_alvo(raiz, arquivo, secao, ancora)
     nome = posixpath.splitext(posixpath.basename(arquivo))[0]
-    apelido = APELIDOS.get(arquivo, nome)
+    nomes = (nome, *APELIDOS.get(arquivo, ()))
     aceita = _aceita_numero(raiz, arquivo, secao, ancora)
     achados = []
     for documento in documentos_do_gate(raiz):
@@ -309,7 +309,7 @@ def dependentes(raiz, arquivo, secao=None, ancora=None):
                 implicito = (
                     documento != arquivo
                     and documento not in ISENTOS_DE_MARCA.get(tipo, ())
-                    and apelido not in linha
+                    and not any(n in linha for n in nomes)
                 )
                 trecho = f"{tipo} {n}" + (" (alvo implícito)" if implicito else "")
                 achados.append(Dependente(documento, numero, "texto-solto", trecho))
