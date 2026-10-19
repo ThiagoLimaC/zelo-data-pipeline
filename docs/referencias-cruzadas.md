@@ -149,14 +149,16 @@ O alvo pode ser:
 
 Além de "seção N", o script reconhece duas citações por número, que um link não cobre:
 
-- **Restrição:** `restrição N`, `restrições N, M e K` e `restrição de negócio #N` apontam para o item N da seção 12 do contexto de negócio, pela posição do item na lista. O alvo pode ser a seção 12 (todas as citações), o arquivo inteiro ou a âncora do item (`business-context.md#restricao-...`). Um item sem `<a name>` só aparece no alvo da seção 12 ou do arquivo.
-- **Regra:** `regra N` e `regras N e M` apontam para a regra de número N impresso nas seções 2.1 e 2.2 das engineering guidelines. O alvo pode ser o arquivo inteiro ou a seção 2.1 ou 2.2. O "item N" da seção 2.3 não conta como regra. A comparação ignora maiúscula, então `Regra 17` casa.
+- **Restrição:** `restrição N`, `restrições N, M e K` e `restrição de negócio #N` apontam para o item N da [lista de restrições do contexto de negócio](./intention/business-context.md#12-restrições-de-negócio-inegociáveis), pela posição do item. O alvo pode ser o arquivo inteiro, a seção (argumento `12`) ou a âncora do item (`business-context.md#restricao-...`). Um item sem `<a name>` só aparece no alvo da seção ou do arquivo.
+- **Regra:** `regra N` e `regras N e M` apontam para a regra de número N impresso nas [regras gerais](./design/engineering-guidelines.md#21-regras-gerais) e nos [princípios de ETL](./design/engineering-guidelines.md#22-princípios-de-etl) das engineering guidelines. O alvo pode ser o arquivo inteiro ou a seção (argumento `2.1` ou `2.2`). Os itens numerados da seção de limite de rejeitados não contam como regra. A comparação ignora maiúscula, então `Regra 17` casa.
+
+Uma citação por número só deixa de gerar `texto-solto` quando um link da mesma linha a cobre: o texto do link traz a citação, ou o link leva à seção em que o item mora (sem fragmento ou com a âncora dela). Um link para outra seção do mesmo documento não cobre a citação, que continua listada ao lado do link.
 
 A busca textual ignora o código inline (entre crases), como já ignora o bloco cercado, para que um exemplo como o da seção 3 não conte como citação. Os links da mesma linha continuam sendo lidos.
 
 A saída tem uma linha por dependente, com número, `arquivo:linha`, tipo e trecho. Os tipos são `link-com-ancora`, `link-sem-ancora` e `texto-solto`, e a contagem de cada um sai ao final. Uma citação com vários números (`restrições 1, 4 e 5`) gera uma linha por número. O script termina com código 2 quando o alvo não existe.
 
-O `texto-solto` marcado como "alvo implícito" é uma citação por número ("seção N", "restrição N" ou "regra N") sem o nome do documento, que o script atribui ao alvo. A marca não aparece quando a linha nomeia o documento, nem dentro do próprio alvo; para `regra N`, nem dentro do `CLAUDE.md`.
+O `texto-solto` marcado como "alvo implícito" é uma citação por número ("seção N", "restrição N" ou "regra N") sem o nome do documento, que o script atribui ao alvo. A marca não aparece quando a linha nomeia o documento (para as guidelines, basta a palavra "guidelines"), nem dentro do próprio alvo; para `regra N`, nem dentro do `CLAUDE.md`.
 
 Use o `impacto` em três momentos: antes de renomear, mover ou mudar um alvo citado; na autorrevisão do desenvolvedor; e no pedido ao subagente (seção 5).
 
