@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.1
+Versão: 1.2
 Atualizado em: 2026-10-19
 ---
 
@@ -12,9 +12,9 @@ Atualizado em: 2026-10-19
 
 ## 1. O problema e as três partes da política
 
-Uma citação por número, como "seção 8.3" ou "restrição 4", não quebra quando o alvo muda de lugar: ela continua apontando, só que para outra coisa. O gate de links ([seção 5.2 das engineering guidelines](./design/engineering-guidelines.md#52-gates)) confere link e âncora, mas não enxerga citação em texto solto.
+Uma citação por número, como `seção 8.3` ou `restrição 4`, não quebra quando o alvo muda de lugar: ela continua apontando, só que para outra coisa. O gate de links ([seção 5.2 das engineering guidelines](./design/engineering-guidelines.md#52-gates)) confere link e âncora, mas não enxerga citação em texto solto.
 
-O script `impacto` (seção 6) mostra o tamanho do problema. Antes da correção dos documentos existentes, a seção 8.3 do [contexto de negócio](./intention/business-context.md#83-calendário-de-entrega-esperado-das-sources) tinha 22 linhas que a citam: 1 com link e âncora, 6 com link sem âncora e 15 em texto solto.
+O script `impacto` (seção 6) mostra o tamanho do problema. Antes da correção dos documentos existentes, a seção 8.3 do [contexto de negócio](./intention/business-context.md#calendario-entrega-esperado-sources) tinha 22 linhas que a citam: 1 com link e âncora, 6 com link sem âncora e 15 em texto solto.
 
 A política tem três partes:
 
@@ -22,7 +22,7 @@ A política tem três partes:
 - **Dono do fato:** o documento que decide um fato (um valor, um prazo, um limite, uma definição). Os outros documentos apontam para ele (seção 4).
 - **Revisão por subagente:** a prova, no PR, de que alguém conferiu os dependentes de um documento alterado (seção 5).
 
-Os documentos existentes ganham ID e tabela de donos em correções próprias, depois desta política. Até lá, a citação nova já segue a política, e o ID que falta é substituído pelo link com a âncora do título.
+O [contexto de negócio](./intention/business-context.md#91-donos-dos-fatos) já tem IDs e tabela de donos. Os demais documentos ganham os seus em correções próprias. Até lá, a citação nova já segue a política, e o ID que falta é substituído pelo link com a âncora do título.
 
 ## 2. ID estável
 
@@ -56,10 +56,10 @@ Toda citação a outro documento é um link com âncora. O texto do link diz o q
 | Em vez de | Escreva |
 |---|---|
 | `seção 12, restrição 1` (texto solto) | `[um mês fechado é sempre reproduzível](./intention/business-context.md#restricao-mes-fechado-reproduzivel)` |
-| `[seção 8.3](./intention/business-context.md)` (link sem âncora) | `[calendário de entrega esperado](./intention/business-context.md#83-calendário-de-entrega-esperado-das-sources)`, enquanto a seção não tiver ID |
+| `[seção 8.3](./outro-documento.md)` (link sem âncora) | `[calendário de entrega esperado](./intention/business-context.md#calendario-entrega-esperado-sources)` |
 | `regra 17` (texto solto) | `[regra de log sem dado pessoal](./design/engineering-guidelines.md#regra-log-sem-dado-pessoal)`, depois que a regra ganhar ID |
 
-Quando a leitura precisa do valor, ele vem ao lado do link, e o dono continua sendo o documento do link: "o teto base de ~R$ 301 mil por mês ([orçamento](./intention/business-context.md#9-orçamento))". Quando não precisa, fica só o link.
+Quando a leitura precisa do valor, ele vem ao lado do link, e o dono continua sendo o documento do link: "o teto base de ~R$ 301 mil por mês ([orçamento](./intention/business-context.md#orcamento-teto-plataforma))". Quando não precisa, fica só o link.
 
 Um link com âncora quebrado reprova o gate de links. Um texto solto não reprova nada, e é por isso que a política o proíbe.
 
@@ -143,13 +143,13 @@ python3 scripts/impacto.py <arquivo.md|arquivo.md#id|ID> [seção]
 O alvo pode ser:
 
 - um arquivo (`docs/glossario.md`);
-- uma seção de um arquivo (`docs/intention/business-context.md 8.3`);
+- uma seção de um arquivo (`docs/design/security-design.md 3.2`);
 - uma âncora (`docs/design/security-design.md#52-prazos-por-classe-de-dado`);
 - uma notação do projeto, como `K8` ou `US3`, que não é um ID estável.
 
 Além de "seção N", o script reconhece duas citações por número, que um link não cobre:
 
-- **Restrição:** `restrição N`, `restrições N, M e K` e `restrição de negócio #N` apontam para o item N da [lista de restrições do contexto de negócio](./intention/business-context.md#12-restrições-de-negócio-inegociáveis), pela posição do item. O alvo pode ser o arquivo inteiro, a seção (argumento `12`) ou a âncora do item (`business-context.md#restricao-...`). Um item sem `<a name>` só aparece no alvo da seção ou do arquivo.
+- **Restrição:** `restrição N`, `restrições N, M e K` e `restrição de negócio #N` apontam para o item N da [lista de restrições do contexto de negócio](./intention/business-context.md#restricoes-negocio-inegociaveis), pela posição do item. O alvo pode ser o arquivo inteiro, a seção (argumento `12`) ou a âncora do item (`business-context.md#restricao-...`). Um item sem `<a name>` só aparece no alvo da seção ou do arquivo.
 - **Regra:** `regra N` e `regras N e M` apontam para a regra de número N impresso nas [regras gerais](./design/engineering-guidelines.md#21-regras-gerais) e nos [princípios de ETL](./design/engineering-guidelines.md#22-princípios-de-etl) das engineering guidelines. O alvo pode ser o arquivo inteiro ou a seção (argumento `2.1` ou `2.2`). Os itens numerados da seção de limite de rejeitados não contam como regra. A comparação ignora maiúscula, então `Regra 17` casa.
 
 Uma citação por número só deixa de gerar `texto-solto` quando um link da mesma linha a cobre: o texto do link traz a citação, ou o link leva à seção em que o item mora (sem fragmento ou com a âncora dela). Um link para outra seção do mesmo documento não cobre a citação, que continua listada ao lado do link.
