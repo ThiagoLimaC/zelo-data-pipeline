@@ -232,6 +232,8 @@ Use um subagente em **contexto novo** (que não viu a redação sendo feita) par
 
 O subagente compara o diff com a issue e com os documentos existentes (números, siglas, restrições, decisões já tomadas). Para este subagente de consistência, reporte só o que afeta critérios de aceitação ou gera inconsistência factual, nunca preferência de estilo.
 
+Se o repositório tiver `docs/referencias-cruzadas.md`, use o pedido padrão da seção 5 dele (revisão cega, com passos e formato de relato) no lugar do prompt acima, e cole o resultado, ou "sem achados", na evidência do PR. Sem esse documento, vale o prompt acima.
+
 A revisão de texto depende do tipo de documento:
 - **Documento público:** rode também um segundo subagente, em contexto novo, com escopo restrito à seção 3 e limitado a achados objetivos (trecho, regra violada, correção). Ele não avalia consistência factual nem critérios de aceitação. Como o subagente não tem esta skill carregada, cole no prompt dele o texto da seção 3 e o glossário do projeto. Prompt base:
 
