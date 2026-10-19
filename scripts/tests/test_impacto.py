@@ -72,6 +72,7 @@ class SecaoPorNumeroTest(unittest.TestCase):
 
 FIXTURES = os.path.join(os.path.dirname(__file__), "fixtures")
 CONTEXTO = "docs/intention/business-context.md"
+GUIDELINES = "docs/design/engineering-guidelines.md"
 
 
 def listar(caso, arquivo, secao=None, tipo=None):
@@ -119,6 +120,24 @@ class TextoSoltoTest(unittest.TestCase):
         self.assertEqual(trechos["docs/decisions/0005-cinco.md"], "seção 8.3 (alvo implícito)")
         self.assertEqual(trechos["docs/decisions/0004-quatro.md"], "seção 8.3")
         self.assertEqual(trechos[CONTEXTO], "seção 8.3")
+
+
+class CodigoInlineTest(unittest.TestCase):
+    RAIZ = os.path.join(FIXTURES, "codigo")
+
+    def test_citacao_entre_crases_e_ignorada(self):
+        for alvo in ((CONTEXTO, "8.3"), (CONTEXTO, "12"), (CONTEXTO, None), (GUIDELINES, None)):
+            with self.subTest(alvo=alvo):
+                achados = impacto.dependentes(self.RAIZ, *alvo)
+                self.assertEqual(
+                    [d.linha for d in achados if d.tipo == "texto-solto"], []
+                )
+
+    def test_link_na_mesma_linha_do_codigo_continua_lido(self):
+        achados = impacto.dependentes(self.RAIZ, CONTEXTO, "12")
+        self.assertEqual(
+            [(d.linha, d.tipo) for d in achados], [(4, "link-com-ancora")]
+        )
 
 
 class ArquivoInteiroTest(unittest.TestCase):
@@ -251,6 +270,141 @@ class CitacoesAmbiguasTest(unittest.TestCase):
                 )
             ],
         )
+
+
+class RestricaoTest(unittest.TestCase):
+    RAIZ = os.path.join(FIXTURES, "restricoes")
+
+    def citacoes(self, *args, **kwargs):
+        achados = impacto.dependentes(self.RAIZ, *args, **kwargs)
+        return [
+            (d.arquivo, d.linha, d.tipo, d.trecho)
+            for d in achados
+            if d.tipo != "texto-solto" or d.trecho.startswith("restri")
+        ]
+
+    def test_restricao_sem_nome_de_documento_sai_como_implicita(self):
+        self.assertEqual(
+            self.citacoes(CONTEXTO)[0],
+            ("docs/decisions/0001-um.md", 3, "texto-solto", "restrição 1 (alvo implícito)"),
+        )
+
+    def test_nome_do_documento_na_linha_ou_estar_nele_dispensa_a_marca(self):
+        self.assertEqual(
+            [c for c in self.citacoes(CONTEXTO) if c[0].endswith(("0002-dois.md", "context.md"))],
+            [
+                ("docs/decisions/0002-dois.md", 3, "texto-solto", "restrição 2"),
+                (CONTEXTO, 5, "texto-solto", "restrição 1"),
+            ],
+        )
+
+    def test_lista_de_numeros_gera_uma_linha_por_numero(self):
+        trechos = [
+            (d[1], d[3]) for d in self.citacoes(CONTEXTO) if d[0].endswith("0003-tres.md")
+        ]
+        self.assertEqual(
+            trechos,
+            [
+                (3, "restrição 1 (alvo implícito)"),
+                (3, "restrição 2 (alvo implícito)"),
+                (3, "restrição 3 (alvo implícito)"),
+            ],
+        )
+
+    def test_restricao_de_negocio_com_cerquilha(self):
+        self.assertEqual(
+            [c for c in self.citacoes(CONTEXTO) if c[0].endswith("0004-quatro.md")],
+            [("docs/decisions/0004-quatro.md", 3, "texto-solto", "restrição 2 (alvo implícito)")],
+        )
+
+    def test_alvo_secao_12_ve_todas_as_citacoes_e_outra_secao_nenhuma(self):
+        def soltas(*args):
+            return [c for c in self.citacoes(CONTEXTO, *args) if c[2] == "texto-solto"]
+
+        self.assertEqual(soltas("12"), soltas())
+        self.assertEqual(soltas("8"), [])
+
+    def test_alvo_ancora_do_item_ve_so_a_restricao_da_posicao_dele(self):
+        self.assertEqual(
+            [
+                (os.path.basename(c[0]), c[3])
+                for c in self.citacoes(CONTEXTO, ancora="restricao-dois")
+                if c[2] == "texto-solto"
+            ],
+            [
+                ("0002-dois.md", "restrição 2"),
+                ("0003-tres.md", "restrição 2 (alvo implícito)"),
+                ("0004-quatro.md", "restrição 2 (alvo implícito)"),
+            ],
+        )
+
+    def test_item_sem_ancora_so_aparece_no_alvo_secao_12(self):
+        por_ancora = self.citacoes(CONTEXTO, ancora="restricao-um")
+        self.assertNotIn("restrição 3 (alvo implícito)", [c[3] for c in por_ancora])
+        self.assertIn(
+            "restrição 3 (alvo implícito)", [c[3] for c in self.citacoes(CONTEXTO, "12")]
+        )
+
+    def test_links_para_o_item_ou_para_o_arquivo(self):
+        def do_cinco(*args, **kwargs):
+            return [
+                (c[1], c[2])
+                for c in self.citacoes(CONTEXTO, *args, **kwargs)
+                if c[0].endswith("0005-cinco.md")
+            ]
+
+        self.assertEqual(
+            do_cinco("12"), [(3, "link-com-ancora"), (4, "link-sem-ancora")]
+        )
+        self.assertEqual(do_cinco(ancora="restricao-dois"), [(3, "link-com-ancora")])
+        self.assertEqual(do_cinco(ancora="restricao-um"), [(4, "link-sem-ancora")])
+
+
+class RegraTest(unittest.TestCase):
+    RAIZ = os.path.join(FIXTURES, "regras")
+
+    def citacoes(self, *args):
+        achados = impacto.dependentes(self.RAIZ, GUIDELINES, *args)
+        return [
+            (d.arquivo, d.linha, d.tipo, d.trecho)
+            for d in achados
+            if d.tipo != "texto-solto" or d.trecho.startswith("regra")
+        ]
+
+    def test_regra_n_atribuida_as_guidelines_com_a_marca_de_alvo_implicito(self):
+        self.assertEqual(
+            self.citacoes(),
+            [
+                ("CLAUDE.md", 3, "texto-solto", "regra 4"),
+                ("CLAUDE.md", 4, "link-com-ancora", "[Regra 3](docs/design/engineering-guidelines.md#2-coding-standards)"),
+                ("docs/decisions/0001-um.md", 3, "texto-solto", "regra 4 (alvo implícito)"),
+                ("docs/decisions/0002-dois.md", 3, "texto-solto", "regra 1"),
+                ("docs/decisions/0002-dois.md", 3, "texto-solto", "regra 3"),
+                (GUIDELINES, 8, "texto-solto", "regra 1"),
+            ],
+        )
+
+    def test_secao_do_alvo_filtra_pelo_numero_impresso_da_regra(self):
+        def soltas(secao):
+            return [
+                (os.path.basename(c[0]), c[3])
+                for c in self.citacoes(secao)
+                if c[2] == "texto-solto"
+            ]
+
+        self.assertEqual(
+            soltas("2.1"),
+            [("0002-dois.md", "regra 1"), ("engineering-guidelines.md", "regra 1")],
+        )
+        self.assertEqual(
+            soltas("2.2"),
+            [
+                ("CLAUDE.md", "regra 4"),
+                ("0001-um.md", "regra 4 (alvo implícito)"),
+                ("0002-dois.md", "regra 3"),
+            ],
+        )
+        self.assertEqual(soltas("2.3"), [])
 
 
 if __name__ == "__main__":
