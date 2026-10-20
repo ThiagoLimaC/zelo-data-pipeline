@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.2
+Versão: 1.3
 Atualizado em: 2026-10-19
 ---
 
@@ -46,6 +46,7 @@ Regras do ID:
 - O ID não muda quando o item é renumerado, movido ou renomeado. Se o item passa a dizer outra coisa, crie um ID novo e use o `impacto` (seção 6) para achar quem citava o antigo.
 - Toda regra e toda restrição tem ID. Seção só ganha ID se for citada com frequência e o título puder mudar.
 - A bibliografia (`[n]` no fim de um documento) não tem ID. Ela é citada pelo número e só recebe item novo no fim da lista, sem renumerar nem reordenar. Dar ID a cada item custaria mais do que o risco que cobre.
+- Os pontos em aberto de um documento que declara a numeração estável também são citados pelo número, como a bibliografia. É o caso da seção 9 do [security design](./design/security-design.md#pontos-em-aberto): a citação é um link para o ID da seção, com o texto "ponto N da seção 9", e a seção nunca renumera um ponto.
 
 A âncora personalizada é descrita na [documentação do GitHub](https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax), na seção de âncoras personalizadas. Ela não aparece no sumário do documento.
 
@@ -144,7 +145,7 @@ O alvo pode ser:
 
 - um arquivo (`docs/glossario.md`);
 - uma seção de um arquivo (`docs/design/security-design.md 3.2`);
-- uma âncora (`docs/design/security-design.md#52-prazos-por-classe-de-dado`);
+- uma âncora (`docs/design/security-design.md#prazos-por-classe-de-dado`);
 - uma notação do projeto, como `K8` ou `US3`, que não é um ID estável.
 
 Além de "seção N", o script reconhece duas citações por número, que um link não cobre:
