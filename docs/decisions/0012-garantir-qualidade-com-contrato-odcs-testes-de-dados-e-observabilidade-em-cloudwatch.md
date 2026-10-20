@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.3
-Atualizado em: 2026-10-19
+Versão: 1.4
+Atualizado em: 2026-10-20
 ---
 
 # 0012. Garantir qualidade com contrato ODCS, testes de dados e observabilidade em CloudWatch
@@ -75,7 +75,7 @@ Opção escolhida: "Opção 2, Opção A e Opção X", com a Opção 3 admitida 
 
 ## Custo mensal
 
-Preços conferidos na tabela oficial da AWS para São Paulo: alarme padrão do CloudWatch US$ 0,135 por mês, ingestão de log US$ 0,90 por GB, armazenamento de log US$ 0,0408 por GB; Fargate US$ 0,0696 por vCPU-hora e US$ 0,0076 por GB-hora. Câmbio de R$ 5,50. Soda Core, dbt, Pandera e ODCS não têm licença paga.
+Preços conferidos na tabela oficial da AWS para São Paulo: alarme padrão do CloudWatch US$ 0,135 por mês, ingestão de log US$ 0,90 por GB, armazenamento de log US$ 0,0408 por GB; Fargate US$ 0,0696 por vCPU-hora e US$ 0,0076 por GB-hora. Câmbio de R$ 5,50 (valor da data desta decisão; o vigente está na [linha do câmbio](../design/matriz-restricoes-e-custo.md#premissa-cambio) da matriz). Soda Core, dbt, Pandera e ODCS não têm licença paga.
 
 | Linha | Premissa 🧮 | v1 |
 | --- | --- | --- |
@@ -83,7 +83,7 @@ Preços conferidos na tabela oficial da AWS para São Paulo: alarme padrão do C
 | Grafana de código aberto no Fargate | 0,5 vCPU e 1 GB, 730 h | R$ 170 |
 | **Total** | | **R$ 288** |
 
-No v1 são ~0,10% do teto base e ~0,3% do conservador. O processador ARM leva o Grafana de R$ 170 a R$ 136. O prazo de retenção do log operacional não é fixado aqui: fica para a issue de observabilidade ([security design, ponto 13 da seção 9](../design/security-design.md#pontos-em-aberto)).
+No v1 são ~0,10% do teto base e ~0,3% do conservador. Os tetos são os da data desta decisão, e os vigentes estão no [orçamento](../intention/business-context.md#orcamento-teto-plataforma). O processador ARM leva o Grafana de R$ 170 a R$ 136. O prazo de retenção do log operacional não é fixado aqui: fica para a issue de observabilidade ([security design, ponto 13 da seção 9](../design/security-design.md#pontos-em-aberto)).
 
 ## Mais informações
 
