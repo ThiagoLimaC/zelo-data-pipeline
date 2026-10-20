@@ -17,11 +17,11 @@ A source 1 pode ser um banco Postgres ou vários, um por microsserviço. O CPF s
 ## Forças da decisão
 
 - A extração nunca degrada o core ([restrição 3](../intention/business-context.md#restricao-extracao-nao-degrada-core), [contexto de negócio, seção 12](../intention/business-context.md#restricoes-negocio-inegociaveis)). O core é um sistema crítico, e a extração não pode competir com o atendimento em horário comercial ([seção 7.2](../intention/business-context.md#72-comportamento-das-sources-do-v1-)).
-- Dado pessoal de bureau é minimizado e mascarado ([restrição 2](../intention/business-context.md#restricao-dado-bureau-minimizado-mascarado)). O payload bruto existe só em memória até o mascaramento, e a ordem é contrato, mascaramento e qualidade ([engineering guidelines, regra 6](../design/engineering-guidelines.md#21-regras-gerais)).
+- Dado pessoal de bureau é minimizado e mascarado ([restrição 2](../intention/business-context.md#restricao-dado-bureau-minimizado-mascarado)). O payload bruto existe só em memória até o mascaramento, e a ordem é contrato, mascaramento e qualidade ([engineering guidelines, regra 6](../design/engineering-guidelines.md#regra-dado-pessoal-mascarado-na-borda)).
 - Renegociação reescreve o contrato mantendo o ID, e o status muda retroativamente, e há baixa duplicada no core ([seção 7.2](../intention/business-context.md#72-comportamento-das-sources-do-v1-)). Uma extração incremental pura perde o delete e a mudança retroativa.
 - Operável por um engenheiro de dados mais o time atual ([restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro)): código próprio a manter é custo recorrente.
 - O custo cabe no teto ([restrição 4](../intention/business-context.md#restricao-custo-previsivel-dentro-do-teto)). O contexto não pede frescor menor que um dia para a source 1 ([seção 8.3](../intention/business-context.md#calendario-entrega-esperado-sources): entrega diária).
-- A ferramenta fica atrás de uma porta e um adaptador ([guidelines, seção 1.3](../design/engineering-guidelines.md#13-agnosticismo-de-ferramenta)), para a troca ser barata.
+- A ferramenta fica atrás de uma porta e um adaptador ([guidelines, seção 1.3](../design/engineering-guidelines.md#agnosticismo-de-ferramenta)), para a troca ser barata.
 
 ## Opções consideradas
 
@@ -67,7 +67,7 @@ Opção escolhida: "B, D e F", porque a réplica protege o core ([restrição 3]
 - A réplica é a maior linha de custo do pipeline (abaixo), e cresce com o número de bancos da source 1.
 - Os snapshots de contratos e de parcelas são cerca de 97% do volume bruto.
 - O snapshot não é tempo real: a defasagem é a de um dia.
-- A função de extração das sources com dado pessoal (1, 3, 4 e 5, e a 7 e a 8 quando identificam o cliente) é código próprio, com o teste do mascaramento e do log sem dado pessoal a manter ([guidelines, regras 6 e 17](../design/engineering-guidelines.md#21-regras-gerais)).
+- A função de extração das sources com dado pessoal (1, 3, 4 e 5, e a 7 e a 8 quando identificam o cliente) é código próprio, com o teste do mascaramento e do log sem dado pessoal a manter ([guidelines, regras 6](../design/engineering-guidelines.md#regra-dado-pessoal-mascarado-na-borda) e [17](../design/engineering-guidelines.md#regra-log-sem-dado-pessoal)).
 - O dlt é uma biblioteca com versão 1.x ainda ativa. A porta limita o custo de uma troca, e não o zera.
 
 ## Custo mensal

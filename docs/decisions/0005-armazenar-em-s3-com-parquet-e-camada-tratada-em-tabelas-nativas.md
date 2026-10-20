@@ -19,7 +19,7 @@ O volume dimensiona a decisão: ~204 GB brutos em 12 meses no v1 (P28, [contexto
 - Operável por um engenheiro de dados mais o time atual ([restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro)): cada formato de tabela com manutenção própria é uma tarefa a mais.
 - Renegociação reescreve o contrato mantendo o ID, e o status muda retroativamente. Esses são os fatos que exigem histórico do tipo SCD Type 2 ([ADR 0003](./0003-admitir-padrao-de-arquitetura-so-com-fato-do-contexto.md), tabela de padrões).
 - Dado e processamento ficam no Brasil por padrão ([ADR 0004](./0004-manter-dado-e-processamento-no-brasil-por-padrao.md)).
-- Um contrato e suas parcelas precisam fechar juntos: é a unidade de consistência por entidade ([engineering guidelines, seção 4.2](../design/engineering-guidelines.md#42-unidade-de-consistência)), e a garantia entre as duas tabelas é transação.
+- Um contrato e suas parcelas precisam fechar juntos: é a unidade de consistência por entidade ([engineering guidelines, seção 4.2](../design/engineering-guidelines.md#unidade-de-consistencia)), e a garantia entre as duas tabelas é transação.
 - O motor de consulta é o Redshift Serverless ([ADR 0010](./0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md)).
 
 ## Opções consideradas
@@ -40,7 +40,7 @@ Opção escolhida: "Opção 4", porque a [restrição 1](../intention/business-c
 - **Leitura da bruta pelo motor:** o dbt e o Soda Core leem o Parquet por tabelas externas do Redshift sobre o S3, catalogadas no Glue Data Catalog, sem copiar a camada bruta para dentro do Redshift 🧭. A escolha mantém uma só cópia da bruta, imutável no S3, e troca a duplicação por um catálogo a operar.
 - **Mês fechado:** Parquet imutável e versionado. O mecanismo de imutabilidade e de versão é objeto de decisão própria ([ADR 0011](./0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)).
 - **Exclusão LGPD:** a eliminação de um titular remove a linha da tabela de mapeamento e não reescreve arquivo bruto nem mês fechado ([security design, seção 6.3](../design/security-design.md#63-mês-fechado)).
-- **Unidade de consistência por entidade:** contrato e parcelas fecham juntos por transação do motor 🧭. O teste de invariante entre as tabelas roda sobre o par gravado ([guidelines, seção 4.2](../design/engineering-guidelines.md#42-unidade-de-consistência)). O mecanismo no dbt (o dbt não abre transação que cubra dois modelos, e o `TRUNCATE` faz commit) é ponto em aberto.
+- **Unidade de consistência por entidade:** contrato e parcelas fecham juntos por transação do motor 🧭. O teste de invariante entre as tabelas roda sobre o par gravado ([guidelines, seção 4.2](../design/engineering-guidelines.md#unidade-de-consistencia)). O mecanismo no dbt (o dbt não abre transação que cubra dois modelos, e o `TRUNCATE` faz commit) é ponto em aberto.
 
 ## Consequências
 

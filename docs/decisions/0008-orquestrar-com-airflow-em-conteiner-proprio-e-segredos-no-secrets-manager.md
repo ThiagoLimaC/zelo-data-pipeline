@@ -14,11 +14,11 @@ O pipeline tem tarefas com dependência entre si (extrair, transformar, testar, 
 
 - O custo mensal cabe no teto ([restrição 4](../intention/business-context.md#restricao-custo-previsivel-dentro-do-teto), [contexto de negócio, seção 12](../intention/business-context.md#restricoes-negocio-inegociaveis)). O teto base é de ~R$ 301 mil por mês e o conservador, de ~R$ 95 mil, no total da plataforma ([seção 9](../intention/business-context.md#orcamento-teto-plataforma)). Os tetos são os da data desta decisão. Com esses tetos, o custo deixa de ser o fator que mais pesa na escolha do orquestrador.
 - Operável por um engenheiro de dados mais o time atual ([restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro)): cada componente do orquestrador é algo que esse time derruba, atualiza e depura.
-- Um mês fechado é sempre reproduzível ([restrição 1](../intention/business-context.md#restricao-mes-fechado-reproduzivel)): a execução recebe a data de processamento como parâmetro e a reexecução dá o mesmo resultado ([engineering guidelines, regra 1](../design/engineering-guidelines.md#21-regras-gerais)).
+- Um mês fechado é sempre reproduzível ([restrição 1](../intention/business-context.md#restricao-mes-fechado-reproduzivel)): a execução recebe a data de processamento como parâmetro e a reexecução dá o mesmo resultado ([engineering guidelines, regra 1](../design/engineering-guidelines.md#regra-determinismo-idempotencia)).
 - O time de dados é alertado até o fim do dia útil em que a source falha ou passa da data esperada (K8 e US10, [seção 8.3](../intention/business-context.md#calendario-entrega-esperado-sources)). O alerta não pode depender de um recurso do orquestrador que só avalia no fim da execução.
 - Credenciais chegam à execução por injeção do ambiente, a partir de um gerenciador de segredos ([security design, seção 8.1](../design/security-design.md#81-segredos-e-credenciais)).
 - Dado e processamento ficam no Brasil por padrão ([ADR 0004](./0004-manter-dado-e-processamento-no-brasil-por-padrao.md)), e o processamento é um batch diário ([ADR 0007](./0007-processar-em-batch-diario-com-sql-serverless.md)).
-- A ferramenta fica atrás de portas e adaptadores, e a troca precisa ser barata ([guidelines, seção 1.3](../design/engineering-guidelines.md#13-agnosticismo-de-ferramenta)).
+- A ferramenta fica atrás de portas e adaptadores, e a troca precisa ser barata ([guidelines, seção 1.3](../design/engineering-guidelines.md#agnosticismo-de-ferramenta)).
 
 ## Opções consideradas
 

@@ -35,7 +35,7 @@ A regra: um padrão só entra no projeto se um fato do contexto de negócio o ex
 | --- | --- |
 | SCD Type 2 (dimensão que muda devagar, com histórico) e JOINs temporais | renegociação reescreve o contrato mantendo o ID; status muda retroativamente; safra e parceiro mudam de regra |
 | Reprodutibilidade de mês fechado | exigência da Controladoria e da Res. CMN 4.966 (K2, [seção 5 do contexto](../intention/business-context.md#5-indicadores); frescor por decisão, [seção 8.2](../intention/business-context.md#82-frescor-por-decisão)) |
-| Transação entre tabelas | contrato e parcelas fecham juntos, e o teste de invariante entre as duas tabelas exige leitura de um par consistente ([guidelines, seção 4.2](../design/engineering-guidelines.md#42-unidade-de-consistência)) |
+| Transação entre tabelas | contrato e parcelas fecham juntos, e o teste de invariante entre as duas tabelas exige leitura de um par consistente ([guidelines, seção 4.2](../design/engineering-guidelines.md#unidade-de-consistencia)) |
 | Dedup e dead-letter | proposta reenviada por parceiro, consulta de bureau repetida, baixa duplicada no core |
 | Dado atrasado | arquivo da cobrança e planilha do fundo chegam fora de hora |
 | Data contracts | schema de parceiro muda sem aviso; planilha do fundo muda de formato |

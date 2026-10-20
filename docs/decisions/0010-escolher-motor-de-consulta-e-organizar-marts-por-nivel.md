@@ -16,13 +16,13 @@ O consumo é pequeno e é premissa de negócio escrita antes da escolha: 12 usu�
 
 ## Forças da decisão
 
-- Um contrato e suas parcelas fecham juntos ([engineering guidelines, seção 4.2](../design/engineering-guidelines.md#42-unidade-de-consistência)). É o fato do contexto que a regra da ADR 0003 pede: a garantia entre as duas tabelas é transação, e o commit do Iceberg é por tabela.
+- Um contrato e suas parcelas fecham juntos ([engineering guidelines, seção 4.2](../design/engineering-guidelines.md#unidade-de-consistencia)). É o fato do contexto que a regra da ADR 0003 pede: a garantia entre as duas tabelas é transação, e o commit do Iceberg é por tabela.
 - O custo cabe no teto ([restrição 4](../intention/business-context.md#restricao-custo-previsivel-dentro-do-teto), [seção 12](../intention/business-context.md#restricoes-negocio-inegociaveis)). O teto base é de ~R$ 301 mil por mês e o conservador, de ~R$ 95 mil, no total da plataforma (valores da data desta decisão; os vigentes estão no [orçamento](../intention/business-context.md#orcamento-teto-plataforma)).
 - Dado pessoal é minimizado e mascarado ([restrição 2](../intention/business-context.md#restricao-dado-bureau-minimizado-mascarado)), e o acesso é por nível: N0 (agregado) para CFO, Parcerias e Compliance, e N1 (por contrato, com identificador substituto) para Risco, Controladoria, Cobrança e Time de dados ([security design, seções 7.1 e 7.2](../design/security-design.md#71-níveis-de-acesso)).
 - Operável por um engenheiro de dados mais o time atual ([restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro)): um motor reduz a lista de componentes que o time opera e deixa o acesso por nível numa superfície só. O consumidor usa Power BI e Excel.
 - A camada tratada é tabela nativa do motor ([ADR 0005](./0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md)), a transformação é dbt ([ADR 0009](./0009-transformar-com-dbt-core-no-redshift.md)), e o processamento é batch diário ([ADR 0007](./0007-processar-em-batch-diario-com-sql-serverless.md)).
 - Nenhuma decisão do v1 exige frescor menor que um dia ([seção 8.3](../intention/business-context.md#calendario-entrega-esperado-sources)), então o consumo não pede consulta interativa em tempo real.
-- Dado e processamento ficam no Brasil por padrão ([ADR 0004](./0004-manter-dado-e-processamento-no-brasil-por-padrao.md)), e a ferramenta fica atrás de porta, com troca barata ([guidelines, seção 1.3](../design/engineering-guidelines.md#13-agnosticismo-de-ferramenta)).
+- Dado e processamento ficam no Brasil por padrão ([ADR 0004](./0004-manter-dado-e-processamento-no-brasil-por-padrao.md)), e a ferramenta fica atrás de porta, com troca barata ([guidelines, seção 1.3](../design/engineering-guidelines.md#agnosticismo-de-ferramenta)).
 
 ## Opções consideradas
 
