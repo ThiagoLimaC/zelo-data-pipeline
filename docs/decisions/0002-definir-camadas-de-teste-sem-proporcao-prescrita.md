@@ -6,7 +6,7 @@ Em vigor
 
 ## Contexto e problema
 
-Os modelos de divisão de testes divergem sobre qual camada deve ser a maior: a pirâmide (Cohn, 2009) [21] põe a unitária, e o favo de mel (Spotify, 2018) [21][22], o troféu (Dodds) [21][23] e o diamante [21] põem a de integração. Para sistemas de dados, Konieczny propõe o cone de testes de dados, em que os testes sobre o dado têm papel central [20]. Qual modelo o projeto adota, e que proporção entre as camadas ele prescreve? Os números entre colchetes remetem às referências da seção 8 das engineering guidelines.
+Os modelos de divisão de testes divergem sobre qual camada deve ser a maior: a pirâmide (Cohn, 2009) [21] põe a unitária, e o favo de mel (Spotify, 2018) [21][22], o troféu (Dodds) [21][23] e o diamante [21] põem a de integração. Para sistemas de dados, Konieczny propõe o cone de testes de dados, em que os testes sobre o dado têm papel central [20]. Qual modelo o projeto adota, e que proporção entre as camadas ele prescreve? Os números entre colchetes remetem às referências da [seção 8 das engineering guidelines](../design/engineering-guidelines.md#8-referências).
 
 O projeto tem quatro particularidades que os modelos não resolvem sozinhos. A lógica de transformação pode ser escrita em SQL (linguagem de consulta estruturada), e uma camada unitária que não toca o motor de dados não a executa. O defeito mais provável em pipelines é o dado inesperado, que o teste de código não pega porque a fixture só contém o que o autor imaginou. A reprodutibilidade de mês fechado e a idempotência são requisitos que nenhum dos modelos cobre. E a inteligência artificial (IA) escreve parte dos testes, com o risco de teste tautológico e de dublê inventado.
 
@@ -35,7 +35,7 @@ As regras operacionais estão em [`engineering-guidelines.md`, seção 4.1](../d
 1. As camadas de código são definidas pelo que o teste pode tocar: estática, unitário, integração e ponta a ponta.
 2. Cada regra de negócio é testada na camada mais barata que ainda executa a lógica real. Quando a lógica só roda no motor de dados, como SQL, a verificação sobe para a integração.
 3. A idempotência é teste de integração: executa-se duas vezes sobre o mesmo estado e compara-se o resultado.
-4. Os testes de dados (contrato, qualidade, publicação incremental e fechamento mensal) ficam fora das camadas. Rodam na execução, a cada lote. "Gate" tem um só sentido, o das engineering guidelines (seção 5.2): mecanismo que bloqueia ou avisa. O gate de merge roda na CI, e o gate de dados roda na execução.
+4. Os testes de dados (contrato, qualidade, publicação incremental e fechamento mensal) ficam fora das camadas. Rodam na execução, a cada lote. "Gate" tem um só sentido, o das [engineering guidelines, seção 5.2](../design/engineering-guidelines.md#52-gates): mecanismo que bloqueia ou avisa. O gate de merge roda na CI, e o gate de dados roda na execução.
 5. Cada regra de contrato e de qualidade tem fixtures de falha e de sucesso, que rodam na CI como teste de código. A lógica de decisão da publicação incremental e do fechamento mensal (o limite de rejeitados: publicar ou abortar) é lógica pura e tem as mesmas fixtures. O efeito dela sobre o motor de dados é verificado na integração.
 6. O reprocesso de mês fechado, com entrada congelada, é teste ponta a ponta.
 7. Não há proporção prescrita, nem como meta nem como gate de merge. A pergunta de revisão é se a verificação está na camada mais baixa que a captura.
@@ -59,4 +59,4 @@ As regras operacionais estão em [`engineering-guidelines.md`, seção 4.1](../d
 
 ## Mais informações
 
-As referências [15] e [20] a [23] estão na seção 8 das engineering guidelines. A revisão do modelo ao fim da primeira milestone de implementação está registrada na seção 7.
+As referências [15] e [20] a [23] estão na [seção 8 das engineering guidelines](../design/engineering-guidelines.md#8-referências). A revisão do modelo ao fim da primeira milestone de implementação está registrada na [seção 7 das engineering guidelines](../design/engineering-guidelines.md#7-pontos-em-aberto-e-adiados).

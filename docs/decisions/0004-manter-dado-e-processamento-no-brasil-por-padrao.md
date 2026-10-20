@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.1
-Atualizado em: 2026-10-13
+Versão: 1.2
+Atualizado em: 2026-10-19
 ---
 
 # 0004. Manter dado e processamento no Brasil por padrão
@@ -14,7 +14,7 @@ A [Res. CMN 4.893](../normas.md) vale para as instituições autorizadas a funci
 
 ## Forças da decisão
 
-- O dado pessoal de bureau é minimizado e mascarado ([restrição 2](../intention/business-context.md#restricao-dado-bureau-minimizado-mascarado), [contexto de negócio, seção 12](../intention/business-context.md#restricoes-negocio-inegociaveis)), e o dado entra mascarado na borda. Ainda assim, o conjunto retido contém identificador substituto, e a tabela de mapeamento guarda nome e CPF ([security design, seção 4.1](../design/security-design.md#41-identificador-substituto-e-tabela-de-mapeamento)).
+- O dado pessoal de bureau é minimizado e mascarado ([restrição 2](../intention/business-context.md#restricao-dado-bureau-minimizado-mascarado), [contexto de negócio, seção 12](../intention/business-context.md#restricoes-negocio-inegociaveis)), e o dado entra mascarado na borda. Ainda assim, o conjunto retido contém identificador substituto, e a tabela de mapeamento guarda nome e CPF ([security design, seção 4.1](../design/security-design.md#identificador-substituto-e-mapeamento)).
 - O custo mensal precisa caber no teto ([restrição 4](../intention/business-context.md#restricao-custo-previsivel-dentro-do-teto), [seção 9 do contexto](../intention/business-context.md#orcamento-teto-plataforma)). A região do Brasil custa mais que a dos Estados Unidos nos serviços conferidos (tabela abaixo).
 - O sistema é operado por um engenheiro de dados mais o time atual ([restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro)). Cada serviço prestado no exterior soma uma trilha regulatória que o time precisa manter.
 - A regra da [ADR 0003](./0003-admitir-padrao-de-arquitetura-so-com-fato-do-contexto.md): uma decisão que sai do padrão precisa de um fato do contexto que a exija.
@@ -51,6 +51,6 @@ A decisão não tem custo próprio. Ela fixa o preço de lista de São Paulo com
 
 ## Mais informações
 
-- Leitura das normas: os arts. 1º, 3º, 20 e 23 da Res. CMN 4.893 foram lidos no texto oficial do BCB ([security design, seção 8.3](../design/security-design.md#83-retenção-de-log)). Os arts. 15 a 17 foram lidos em cópia não oficial, e a conferência no portal do BCB fica pendente 🧭. A Res. CD/ANPD nº 19/2024 foi lida só em resumo 🧭. Nenhuma das duas leituras é parecer jurídico.
+- Leitura das normas: os arts. 1º, 3º, 20 e 23 da Res. CMN 4.893 foram lidos no texto oficial do BCB ([security design, seção 8.3](../design/security-design.md#retencao-de-log)). Os arts. 15 a 17 foram lidos em cópia não oficial, e a conferência no portal do BCB fica pendente 🧭. A Res. CD/ANPD nº 19/2024 foi lida só em resumo 🧭. Nenhuma das duas leituras é parecer jurídico.
 - Resumo do que a cópia não oficial diz: o art. 15 pede a comunicação ao BCB do contrato de serviço relevante em até dez dias, com os países e regiões; o art. 16 exige, para serviço prestado no exterior, acordo de troca de informação ou autorização prévia do BCB com 60 dias de antecedência; o art. 17 lista as cláusulas do contrato.
-- A decisão é revisada quando Compliance validar a aplicação das normas à SCD ([security design, seção 9.2, ponto 6](../design/security-design.md#92-abertos)).
+- A decisão é revisada quando Compliance validar a aplicação das normas à SCD ([security design, ponto 6 da seção 9](../design/security-design.md#pontos-em-aberto)).
