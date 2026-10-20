@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.3
-Atualizado em: 2026-10-19
+Versão: 1.4
+Atualizado em: 2026-10-20
 ---
 
 # 0005. Armazenar em S3 com Parquet e a camada tratada em tabelas nativas do Redshift
@@ -60,7 +60,7 @@ Opção escolhida: "Opção 4", porque a [restrição 1](../intention/business-c
 
 ## Custo mensal
 
-Preço conferido na tabela oficial da AWS para São Paulo: S3 Standard US$ 0,0405 por GB por mês (primeiros 50 TB), PUT US$ 0,000007 por requisição e GET US$ 0,00000056 por requisição. Câmbio de R$ 5,50.
+Preço conferido na tabela oficial da AWS para São Paulo: S3 Standard US$ 0,0405 por GB por mês (primeiros 50 TB), PUT US$ 0,000007 por requisição e GET US$ 0,00000056 por requisição. Câmbio de R$ 5,50 (valor da data desta decisão; o vigente está na [linha do câmbio](../design/matriz-restricoes-e-custo.md#premissa-cambio) da matriz).
 
 | | Premissa de volume 🧮 | v1 |
 | --- | --- | --- |
