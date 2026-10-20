@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.2
-Atualizado em: 2026-10-19
+Versão: 1.3
+Atualizado em: 2026-10-20
 ---
 
 # 0011. Congelar o mês fechado como cópia imutável e versionada
@@ -53,7 +53,7 @@ Opção escolhida: "Opção 2", porque é a única que guarda o número fechado 
 
 ## Custo mensal
 
-Preço conferido na tabela oficial da AWS para São Paulo: S3 Standard US$ 0,0405 por GB por mês. Câmbio de R$ 5,50. Premissas 🧮: retenção de 5 anos e até 2 versões por mês de referência. O preço do Object Lock não foi conferido: a documentação diz que as versões protegidas são cobradas como armazenamento comum.
+Preço conferido na tabela oficial da AWS para São Paulo: S3 Standard US$ 0,0405 por GB por mês. Câmbio de R$ 5,50 (valor da data desta decisão; o vigente está na [linha do câmbio](../design/matriz-restricoes-e-custo.md#premissa-cambio) da matriz). Premissas 🧮: retenção de 5 anos e até 2 versões por mês de referência. O preço do Object Lock não foi conferido: a documentação diz que as versões protegidas são cobradas como armazenamento comum.
 
 | | Volume guardado | v1 |
 | --- | --- | --- |

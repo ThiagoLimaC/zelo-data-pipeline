@@ -74,7 +74,7 @@ Opção escolhida: "B, D e F", porque a réplica protege o core ([restrição 3]
 
 A réplica é a única linha própria desta decisão. O dlt não tem licença paga (Apache-2.0), e a computação das tarefas de extração está na decisão de orquestração.
 
-Preço conferido na tabela oficial da AWS para São Paulo (RDS para PostgreSQL, instância única de uso geral, sob demanda): db.t4g.large (2 vCPU e 8 GiB) a US$ 0,275 por hora e disco de uso geral a US$ 0,219 por GB por mês. Premissas 🧮: o core roda em Postgres gerenciado na nuvem do projeto, a réplica usa a instância de porte médio acima, com disco de 200 GB e 730 horas por mês. Ficam fora da conta o backup além do gratuito e a transferência de dados. Câmbio de R$ 5,50. Conta: (0,275 × 730 + 0,219 × 200) × 5,50 = R$ 1.345.
+Preço conferido na tabela oficial da AWS para São Paulo (RDS para PostgreSQL, instância única de uso geral, sob demanda): db.t4g.large (2 vCPU e 8 GiB) a US$ 0,275 por hora e disco de uso geral a US$ 0,219 por GB por mês. Premissas 🧮: o core roda em Postgres gerenciado na nuvem do projeto, a réplica usa a instância de porte médio acima, com disco de 200 GB e 730 horas por mês. Ficam fora da conta o backup além do gratuito e a transferência de dados. Câmbio de R$ 5,50 (valor da data desta decisão; o vigente está na [linha do câmbio](../design/matriz-restricoes-e-custo.md#premissa-cambio) da matriz). Conta: (0,275 × 730 + 0,219 × 200) × 5,50 = R$ 1.345.
 
 | | v1 (1 banco) |
 | --- | --- |
