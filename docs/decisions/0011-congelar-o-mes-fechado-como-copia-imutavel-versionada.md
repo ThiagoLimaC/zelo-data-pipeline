@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.1
-Atualizado em: 2026-10-13
+Versão: 1.2
+Atualizado em: 2026-10-19
 ---
 
 # 0011. Congelar o mês fechado como cópia imutável e versionada
@@ -32,7 +32,7 @@ Opção escolhida: "Opção 2", porque é a única que guarda o número fechado 
 - **Cópia:** o mês fechado é gravado em Parquet no S3, num prefixo por mês de referência e por versão (v1, v2 e seguintes). A origem é a camada tratada, e a saída da tabela do Redshift para o Parquet é por `UNLOAD ... FORMAT PARQUET` 🧭. A versão 1 é a publicada na aprovação da conciliação. Uma versão nova só nasce de correção, nunca de sobrescrita, e a anterior continua guardada ([guidelines, seção 2.3, item 7](../design/engineering-guidelines.md#23-limite-de-rejeitados-e-fechamento-mensal)).
 - **Trava de exclusão:** o bucket usa versionamento e o S3 Object Lock, que impede a exclusão permanente de uma versão protegida. No modo governança, só uma permissão específica contorna o bloqueio, e no modo conformidade nem a conta raiz exclui antes do prazo. O v1 adota o modo governança, sem dar a permissão de contorno à identidade do pipeline, e a Controladoria decide se passa ao modo conformidade 🧭.
 - **Metadados de cada versão:** mês de referência, número da versão, motivo (publicação inicial ou correção), hash do commit do código, versões das regras de qualidade, versão da imagem das ferramentas, contagem de linhas e soma de verificação por unidade de consistência, instante da publicação e o registro da aprovação da Controladoria. Nenhum campo traz dado pessoal.
-- **Teste de reprodutibilidade:** reexecutar o mesmo período, com o código e as versões fixados, sobre a camada bruta e comparar a contagem e a soma de verificação com a cópia, com diferença zero ([guidelines, seção 4.5](../design/engineering-guidelines.md#45-fixtures-e-reprodutibilidade-de-mês-fechado)). A camada bruta é guardada por pelo menos 5 anos ([security design, seção 5.2](../design/security-design.md#52-prazos-por-classe-de-dado)), o que sustenta a reexecução.
+- **Teste de reprodutibilidade:** reexecutar o mesmo período, com o código e as versões fixados, sobre a camada bruta e comparar a contagem e a soma de verificação com a cópia, com diferença zero ([guidelines, seção 4.5](../design/engineering-guidelines.md#45-fixtures-e-reprodutibilidade-de-mês-fechado)). A camada bruta é guardada por pelo menos 5 anos ([security design, linha da camada bruta](../design/security-design.md#retencao-camada-bruta) e [seção 5.5](../design/security-design.md#55-donos-dos-prazos-copiados)), o que sustenta a reexecução.
 - **Consumo:** o mart de mês fechado lê a versão mais recente, pelo registro de versões.
 
 ## Consequências
@@ -48,7 +48,7 @@ Opção escolhida: "Opção 2", porque é a única que guarda o número fechado 
 
 - O dado fica duplicado entre a camada tratada e o mês fechado, o que o volume pequeno torna barato.
 - O Object Lock exige versionamento no bucket, e as versões protegidas acumulam armazenamento. No modo conformidade, uma cópia errada não pode ser removida antes do prazo.
-- O prazo de retenção da trava é decisão de design a fechar com a Controladoria e Compliance, e ele depende do prazo contábil que o security design deixa em aberto ([seção 9.2, ponto 2](../design/security-design.md#92-abertos)).
+- O prazo de retenção da trava é decisão de design a fechar com a Controladoria e Compliance, e ele depende do prazo contábil que o security design deixa em aberto ([ponto 2 da seção 9](../design/security-design.md#pontos-em-aberto)).
 - O teste de reprodutibilidade exige que a camada bruta e o código fixado continuem disponíveis pelo prazo, e isso vira regra de retenção e de arquivo do repositório.
 
 ## Custo mensal
