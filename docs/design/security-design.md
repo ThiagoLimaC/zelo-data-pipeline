@@ -43,7 +43,7 @@ A base legal é a Lei Geral de Proteção de Dados (LGPD, Lei nº 13.709/2018) [
 ## 2. Princípios
 
 1. **Minimização.** Durante a vida do contrato, guarda-se o mínimo de dado pessoal necessário. Encerrada essa vida, retém-se só o que uma obrigação legal ou regulatória exige. A premissa vem da [seção 12 do contexto de negócio](../intention/business-context.md#restricoes-negocio-inegociaveis) e do princípio da necessidade (LGPD, art. 6, III) [1].
-2. **Mascarar na borda de entrada**, depois da validação de contrato e antes da validação de qualidade, inclusive para o que vai à quarentena ([regra 6 das engineering guidelines](./engineering-guidelines.md#21-regras-gerais)). O payload bruto existe só em memória até o mascaramento, em todas as sources ([seção 4.3](#43-bureau), para o bureau).
+2. **Mascarar na borda de entrada**, depois da validação de contrato e antes da validação de qualidade, inclusive para o que vai à quarentena ([regra 6 das engineering guidelines](./engineering-guidelines.md#regra-dado-pessoal-mascarado-na-borda)). O payload bruto existe só em memória até o mascaramento, em todas as sources ([seção 4.3](#43-bureau), para o bureau).
 3. **Segregar o identificador direto.** O conjunto que se reproduz no mês fechado guarda só o identificador substituto. Os identificadores diretos ficam numa tabela de mapeamento de acesso restrito.
 4. **Reprodutibilidade de mês fechado sem dado pessoal em claro.** O mês fechado reproduz com valores e identificador substituto, não com nome ou CPF.
 5. **Acesso mínimo por papel.** Dado pessoal em claro só por acesso excepcional, com trilha.
@@ -92,7 +92,7 @@ O cálculo da rentabilidade por cliente, produto e safra é um tratamento do pr�
 
 ### 3.3 Dado sensível e dado excessivo
 
-O pipeline v1 não precisa de dado sensível. Se o onboarding capturar biometria ou selfie, o campo é sensível pelo art. 5, II [1] e não entra no pipeline 🧭. Se uma source enviar um campo sensível, o envio viola o contrato de dados, e a [regra 12 das guidelines](./engineering-guidelines.md#22-princípios-de-etl) manda abortar o lote. O campo não é gravado em nenhum destino.
+O pipeline v1 não precisa de dado sensível. Se o onboarding capturar biometria ou selfie, o campo é sensível pelo art. 5, II [1] e não entra no pipeline 🧭. Se uma source enviar um campo sensível, o envio viola o contrato de dados, e a [regra 12 das guidelines](./engineering-guidelines.md#regra-contrato-aborta-qualidade-quarentena) manda abortar o lote. O campo não é gravado em nenhum destino.
 
 No bureau, a Lei nº 12.414/2011 proíbe anotar informação excessiva e informação sensível (art. 3, §3) [3]. O score não pode usar dado sem vínculo com a análise de risco (art. 7-A) [3]. O score é decisão automatizada, e o art. 20 da LGPD trata da revisão dessas decisões. O art. 20 dá ao titular o direito de pedir a revisão de decisão tomada unicamente por tratamento automatizado, incluída a que define o perfil de crédito, e obriga o controlador a informar os critérios e os procedimentos, ressalvados os segredos comercial e industrial (§1) [1] 🔗. O texto vigente não exige que a revisão seja feita por pessoa natural 🔗. A ANPD tem a regulamentação do art. 20 na agenda regulatória, em andamento [12] 🔗.
 
@@ -143,17 +143,17 @@ O bureau é a source em que a minimização pesa mais ([contexto de negócio, se
 <a name="quarentena-registro-mascarado"></a>
 ### 4.4 Quarentena
 
-A quarentena guarda o registro já mascarado, a regra violada e a versão da regra. A ordem das etapas é contrato, mascaramento e qualidade. A violação de contrato aborta o lote. A violação de qualidade manda o registro para a quarentena, e o lote segue. Como o mascaramento vem antes da validação de qualidade, a quarentena nunca tem dado pessoal em claro. Isso torna coerentes a [regra 6](./engineering-guidelines.md#21-regras-gerais) e a [regra 12](./engineering-guidelines.md#22-princípios-de-etl) das guidelines 🧭.
+A quarentena guarda o registro já mascarado, a regra violada e a versão da regra. A ordem das etapas é contrato, mascaramento e qualidade. A violação de contrato aborta o lote. A violação de qualidade manda o registro para a quarentena, e o lote segue. Como o mascaramento vem antes da validação de qualidade, a quarentena nunca tem dado pessoal em claro. Isso torna coerentes a [regra 6](./engineering-guidelines.md#regra-dado-pessoal-mascarado-na-borda) e a [regra 12](./engineering-guidelines.md#regra-contrato-aborta-qualidade-quarentena) das guidelines 🧭.
 
 **Campo omitido.** Quando o defeito está no próprio campo de identificação, o valor é retirado do registro, e no lugar fica só o motivo da rejeição. O exemplo é o CPF malformado. O formato do CPF é validado no mascaramento, que é a única etapa a lê-lo em claro, e um valor malformado não gera um substituto confiável. O registro vai então para a quarentena com o CPF omitido e sem substituto, e o resto do registro segue mascarado como nos demais casos 🧭.
 
-**Evidência do defeito.** No lugar do valor omitido guarda-se também o HMAC dele, só como evidência de que o campo existia com defeito. O HMAC permite reconhecer que dois registros trouxeram o mesmo valor ruim sem guardar o valor. Ele nunca é identificador substituto, nunca serve de junção e nunca vai para log. É eliminado no fechamento do mês ou no reprocessamento, o que vier primeiro, e fica fora da soma de verificação do mês fechado ([seção 4.5 das guidelines](./engineering-guidelines.md#45-fixtures-e-reprodutibilidade-de-mês-fechado)). O mês fechado guarda só o campo omitido e o motivo. O teto em dias do HMAC é parâmetro de implementação ([seção 9, ponto 17](#pontos-em-aberto)) 🧭.
+**Evidência do defeito.** No lugar do valor omitido guarda-se também o HMAC dele, só como evidência de que o campo existia com defeito. O HMAC permite reconhecer que dois registros trouxeram o mesmo valor ruim sem guardar o valor. Ele nunca é identificador substituto, nunca serve de junção e nunca vai para log. É eliminado no fechamento do mês ou no reprocessamento, o que vier primeiro, e fica fora da soma de verificação do mês fechado ([seção 4.5 das guidelines](./engineering-guidelines.md#reprodutibilidade-mes-fechado)). O mês fechado guarda só o campo omitido e o motivo. O teto em dias do HMAC é parâmetro de implementação ([seção 9, ponto 17](#pontos-em-aberto)) 🧭.
 
 **Reprocessamento.** Depende do tipo de defeito. O registro com defeito de qualidade reprocessa a partir do próprio registro mascarado na quarentena. O registro com campo omitido não se reconstrói, porque o valor original não existe mais no pipeline: refaz-se a extração da source. No bureau, a consulta é paga de novo (K4) 🧭.
 
 **Exclusão por titular.** Como o valor é malformado, a tabela de mapeamento não tem linha para ele, e o alcance da exclusão por titular sobre esse caso é ponto em aberto ([seção 9, ponto 19](#pontos-em-aberto)).
 
-A quarentena continua entrando no que se reproduz no mês fechado ([seção 4.5 das guidelines](./engineering-guidelines.md#45-fixtures-e-reprodutibilidade-de-mês-fechado)). A eliminação por titular a alcança pela mesma tabela de mapeamento. A ordem das etapas é requisito para o design de alto nível (HLD), que a cumpre na [carga diária](./system-design-hld.md#51-carga-diária).
+A quarentena continua entrando no que se reproduz no mês fechado ([seção 4.5 das guidelines](./engineering-guidelines.md#reprodutibilidade-mes-fechado)). A eliminação por titular a alcança pela mesma tabela de mapeamento. A ordem das etapas é requisito para o design de alto nível (HLD), que a cumpre na [carga diária](./system-design-hld.md#51-carga-diária).
 
 <a name="anonimizacao-como-resultado"></a>
 ### 4.5 Anonimização como resultado
@@ -242,7 +242,7 @@ O art. 16 autoriza conservar o dado após o fim do tratamento nas hipóteses dos
 
 ### 6.3 Mês fechado
 
-O mês fechado reproduz com valores e identificador substituto. Eliminar um titular remove só o elo com o substituto, e os valores do mês permanecem. A soma e a contagem por unidade de consistência não mudam, e o teste de reprodutibilidade ([seção 4.5 das guidelines](./engineering-guidelines.md#45-fixtures-e-reprodutibilidade-de-mês-fechado)) continua válido. A correção de um registro da quarentena depois do fechamento segue como revisão nova do mês ([seção 2.3, item 7, das guidelines](./engineering-guidelines.md#23-limite-de-rejeitados-e-fechamento-mensal)) e não conflita com a exclusão.
+O mês fechado reproduz com valores e identificador substituto. Eliminar um titular remove só o elo com o substituto, e os valores do mês permanecem. A soma e a contagem por unidade de consistência não mudam, e o teste de reprodutibilidade ([seção 4.5 das guidelines](./engineering-guidelines.md#reprodutibilidade-mes-fechado)) continua válido. A correção de um registro da quarentena depois do fechamento segue como revisão nova do mês ([seção 2.3, item 7, das guidelines](./engineering-guidelines.md#limite-rejeitados-correcao-quarentena-mes-fechado)) e não conflita com a exclusão.
 
 ### 6.4 Quarentena e backup
 
@@ -308,17 +308,17 @@ A LGPD exige medidas de segurança aptas a proteger de acesso não autorizado (a
 
 ### 8.1 Segredos e credenciais
 
-1. Nenhum segredo entra no repositório. A varredura de segredo é gate de merge ([seção 5.2 das guidelines](./engineering-guidelines.md#52-gates)).
+1. Nenhum segredo entra no repositório. A varredura de segredo é gate de merge ([seção 5.2 das guidelines](./engineering-guidelines.md#gates)).
 2. As credenciais têm acesso mínimo e, quando possível, vida curta com rotação automática. Cada acesso a um segredo é registrado (quem, quando e de onde) [18] 🔗.
 3. A credencial chega à execução por injeção do ambiente, a partir de um gerenciador de segredos. A ferramenta é o AWS Secrets Manager ([ADR 0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md)). A injeção por variável de ambiente só é aceitável se a origem for esse gerenciador [20].
 4. Em caso de vazamento, revoga-se a credencial e remove-se o segredo do histórico do repositório e dos logs [18] 🔗.
 
 ### 8.2 Logs
 
-1. O log registra só metadados: instante, nome da etapa, id da execução, contagem e código de erro ([regra 16 das guidelines](./engineering-guidelines.md#22-princípios-de-etl)).
-2. O log nunca registra o valor de um campo pessoal, inclusive em mensagem de exceção e em amostra de linha com erro ([regra 17 das guidelines](./engineering-guidelines.md#22-princípios-de-etl)) [19] 🔗. Usa-se o identificador substituto, a contagem ou o código de erro. O HMAC da quarentena ([seção 4.4](#quarentena-registro-mascarado)) também não vai para o log.
+1. O log registra só metadados: instante, nome da etapa, id da execução, contagem e código de erro ([regra 16 das guidelines](./engineering-guidelines.md#regra-log-estruturado)).
+2. O log nunca registra o valor de um campo pessoal, inclusive em mensagem de exceção e em amostra de linha com erro ([regra 17 das guidelines](./engineering-guidelines.md#regra-log-sem-dado-pessoal)) [19] 🔗. Usa-se o identificador substituto, a contagem ou o código de erro. O HMAC da quarentena ([seção 4.4](#quarentena-registro-mascarado)) também não vai para o log.
 3. Um filtro de saneamento na camada de log, que mascara padrões como o de CPF, é rede de segurança. Ele falha diante de um formato novo e não substitui o item 2 desta lista 🧭.
-4. O teste de log sem dado pessoal bloqueia o merge ([seção 5.2 das guidelines](./engineering-guidelines.md#52-gates)).
+4. O teste de log sem dado pessoal bloqueia o merge ([seção 5.2 das guidelines](./engineering-guidelines.md#gates)).
 
 <a name="retencao-de-log"></a>
 ### 8.3 Retenção de log
@@ -327,7 +327,7 @@ A LGPD exige medidas de segurança aptas a proteger de acesso não autorizado (a
 - O log operacional não tem prazo fixado. A Resolução CMN nº 4.893/2021, com a redação da Resolução CMN nº 5.274/2025, exige que os mecanismos de rastreabilidade incluam trilhas de auditoria do processamento fim a fim, com geração de logs, a definição do tempo de retenção conforme o tipo de processamento e a retenção segura das trilhas (art. 3, §7, I a III). Ela não fixa número de anos para log [21] 🔗.
 - O art. 23, VIII, da mesma resolução fixa 5 anos para os dados, registros e informações dos mecanismos de acompanhamento e de controle do art. 21. Se o log for a evidência desses mecanismos, o prazo de 5 anos o alcança 🧭.
 - A Res. CMN 5.274 altera a 4.893, que segue em vigor, e fixou o prazo de adequação em 1º de março de 2026 [21] 🔗.
-- O prazo do log operacional fica para a issue de observabilidade, e a [regra 17 das guidelines](./engineering-guidelines.md#22-princípios-de-etl) já reduz o risco desse log ([seção 9](#pontos-em-aberto)).
+- O prazo do log operacional fica para a issue de observabilidade, e a [regra 17 das guidelines](./engineering-guidelines.md#regra-log-sem-dado-pessoal) já reduz o risco desse log ([seção 9](#pontos-em-aberto)).
 
 ### 8.4 Incidente de segurança
 

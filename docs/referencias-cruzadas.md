@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.3
-Atualizado em: 2026-10-19
+Versão: 1.4
+Atualizado em: 2026-10-20
 ---
 
 # Política de referências cruzadas
@@ -12,7 +12,7 @@ Atualizado em: 2026-10-19
 
 ## 1. O problema e as três partes da política
 
-Uma citação por número, como `seção 8.3` ou `restrição 4`, não quebra quando o alvo muda de lugar: ela continua apontando, só que para outra coisa. O gate de links ([seção 5.2 das engineering guidelines](./design/engineering-guidelines.md#52-gates)) confere link e âncora, mas não enxerga citação em texto solto.
+Uma citação por número, como `seção 8.3` ou `restrição 4`, não quebra quando o alvo muda de lugar: ela continua apontando, só que para outra coisa. O gate de links ([seção 5.2 das engineering guidelines](./design/engineering-guidelines.md#gates)) confere link e âncora, mas não enxerga citação em texto solto.
 
 O script `impacto` (seção 6) mostra o tamanho do problema. Antes da correção dos documentos existentes, a seção 8.3 do [contexto de negócio](./intention/business-context.md#calendario-entrega-esperado-sources) tinha 22 linhas que a citam: 1 com link e âncora, 6 com link sem âncora e 15 em texto solto.
 
@@ -58,7 +58,7 @@ Toda citação a outro documento é um link com âncora. O texto do link diz o q
 |---|---|
 | `seção 12, restrição 1` (texto solto) | `[um mês fechado é sempre reproduzível](./intention/business-context.md#restricao-mes-fechado-reproduzivel)` |
 | `[seção 8.3](./outro-documento.md)` (link sem âncora) | `[calendário de entrega esperado](./intention/business-context.md#calendario-entrega-esperado-sources)` |
-| `regra 17` (texto solto) | `[regra de log sem dado pessoal](./design/engineering-guidelines.md#regra-log-sem-dado-pessoal)`, depois que a regra ganhar ID |
+| `regra 17` (texto solto) | `[regra de log sem dado pessoal](./design/engineering-guidelines.md#regra-log-sem-dado-pessoal)` |
 
 Quando a leitura precisa do valor, ele vem ao lado do link, e o dono continua sendo o documento do link: "o teto base de ~R$ 301 mil por mês ([orçamento](./intention/business-context.md#orcamento-teto-plataforma))". Quando não precisa, fica só o link.
 
@@ -83,9 +83,9 @@ Mudar um fato é mudar o dono. Antes de mudar, rode o `impacto` (seção 6) para
 
 ## 5. Revisão por subagente
 
-A [seção 3.1 das engineering guidelines](./design/engineering-guidelines.md#31-as-três-camadas) lista cinco casos em que a revisão por subagente é obrigatória. Esta política acrescenta o sexto: **mudança em documento com referência cruzada**, isto é, que cita ou é citado por outro documento.
+A [seção 3.1 das engineering guidelines](./design/engineering-guidelines.md#revisao-tres-camadas) lista seis casos em que a revisão por subagente é obrigatória. O sexto é a **mudança em documento com referência cruzada**, isto é, que cita ou é citado por outro documento, e esta política detalha como provar a revisão desse caso.
 
-Instrução em texto é contexto, não imposição ([seção 5.4](./design/engineering-guidelines.md#54-imposição-determinística)). Como não há agente na CI, a prova vai no PR: o resultado do subagente, ou a frase "sem achados", é colado na seção de evidência do template do PR. O desenvolvedor lê esse resultado na leitura do diff, a terceira camada da seção 3.1.
+Instrução em texto é contexto, não imposição ([seção 5.4](./design/engineering-guidelines.md#imposicao-deterministica)). Como não há agente na CI, a prova vai no PR: o resultado do subagente, ou a frase "sem achados", é colado na seção de evidência do template do PR. O desenvolvedor lê esse resultado na leitura do diff, a terceira camada da seção 3.1.
 
 O subagente roda em contexto novo, que não viu a escrita, e reporta sem editar nem aprovar. A revisão é cega: ele não recebe a conversa da escrita, só a issue e, se existir, a pasta de handoff `issue-<N>-<slug>/` (as decisões e os casos de borda do PR). O pedido padrão limita o que ele procura, porque um revisor mandado achar lacunas quase sempre encontra alguma. Preencha `<N>`, `<owner>/<repo>`, `<branch>` e `<base>` (`main`, ou a branch da issue bloqueadora numa pilha):
 
