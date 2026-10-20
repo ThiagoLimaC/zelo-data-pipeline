@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.2
-Atualizado em: 2026-10-16
+Versão: 1.3
+Atualizado em: 2026-10-19
 ---
 
 # System design doc (HLD) do pipeline v1
@@ -78,7 +78,7 @@ Cada linha diz onde está o fato, sem copiar valor. O que o v1 não cobre e o qu
 | Capacidade | o volume dimensionado (P28) sustenta o gatilho de custo da [restrição 4](../intention/business-context.md#restricao-custo-previsivel-dentro-do-teto) e o horário do snapshot da [restrição 3](../intention/business-context.md#restricao-extracao-nao-degrada-core) | [contexto, seção 10](<../intention/business-context.md#trajetoria-crescimento>) |
 | Ambientes | fora do HLD do v1: quantos ambientes e como se separam fica em aberto 🧭 | sem dono escrito hoje; fecha no design de infraestrutura |
 | Entrada das sources 5, 7 e 8 | vale o calendário de entrega esperado; como o arquivo chega (onde cai e quem o grava) não está decidido 🧭 e fecha no design de infraestrutura | [contexto, seção 8.3](<../intention/business-context.md#calendario-entrega-esperado-sources>) |
-| Dado pessoal | categorias, identificador substituto e zona de acesso restrito do mapa; o mês fechado guarda o substituto, e a exclusão remove só o elo, o que resolve a tensão com o Object Lock | [security design, 3.1](<./security-design.md#31-categorias>), [4.1](<./security-design.md#41-identificador-substituto-e-tabela-de-mapeamento>) e [6.3](<./security-design.md#63-mês-fechado>) |
+| Dado pessoal | categorias, identificador substituto e zona de acesso restrito do mapa; o mês fechado guarda o substituto, e a exclusão remove só o elo, o que resolve a tensão com o Object Lock | [security design, 3.1](<./security-design.md#31-categorias>), [4.1](<./security-design.md#identificador-substituto-e-mapeamento>) e [6.3](<./security-design.md#63-mês-fechado>) |
 
 ## 3. Contêineres
 
@@ -92,8 +92,8 @@ A tabela dá, por elemento do diagrama, a responsabilidade, a ADR que o justific
 | --- | --- | --- | --- |
 | Função de extração | lê o lote das sources com dado pessoal (1, 3, 4 e 5, e a 7 e a 8 quando trazem identificação, conforme o [security design](./security-design.md#32-campos-pessoais-por-source)), valida o contrato, troca o CPF pelo identificador substituto e entrega só linha mascarada ao dlt, atrás da porta "ler um lote e gravar a partição" | [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md) | time |
 | dlt com fonte pronta | carrega a source 8, e a 7 sem identificação, pelo caminho padrão do dlt, atrás da mesma porta | [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md) | time (versão fixada) |
-| Mapa de identificadores | guarda a correspondência entre o CPF e o identificador substituto, em armazenamento de acesso restrito; o local fica em aberto 🧭 ([security design, seção 4.1](./security-design.md#41-identificador-substituto-e-tabela-de-mapeamento)) | [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md) | time 🧭 |
-| Camada bruta | Parquet já mascarado, particionado pela data de processamento, nunca reescrito, guardado por pelo menos 5 anos, lido pelo Redshift por tabelas externas catalogadas no Glue Data Catalog 🧭 | [0005](../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md) | gerenciado (S3) |
+| Mapa de identificadores | guarda a correspondência entre o CPF e o identificador substituto, em armazenamento de acesso restrito; o local fica em aberto 🧭 ([security design, seção 4.1](./security-design.md#identificador-substituto-e-mapeamento)) | [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md) | time 🧭 |
+| Camada bruta | Parquet já mascarado, particionado pela data de processamento, nunca reescrito, guardado por pelo menos 5 anos ([security design, camada bruta](./security-design.md#retencao-camada-bruta)), lido pelo Redshift por tabelas externas catalogadas no Glue Data Catalog 🧭 | [0005](../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md) | gerenciado (S3) |
 | Verificação de qualidade (Soda Core) | mede volume, frescor, validade e reconciliação atrás da porta "medir a qualidade", com o Great Expectations como segundo adaptador | [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | time (regras e versão) [6] |
 | Quarentena | tabela própria, só com inserção, com o registro mascarado, a regra violada e a versão da regra | [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | time (esquema e regras) |
 | Transformação (dbt Core) | transforma em SQL, com versão fixada, em tarefa em contêiner: snapshots SCD Type 2, marts e testes de estrutura | [0009](../decisions/0009-transformar-com-dbt-core-no-redshift.md) | time (projeto e versão fixada) [5] |
@@ -118,7 +118,7 @@ Ficam fora do diagrama, cada um no lugar indicado:
 Duas ressalvas sobre o desenho:
 
 - **Quarentena no Redshift:** a ADR 0012 define a tabela e não fixa onde ela mora. O diagrama a mostra como esquema do Redshift Serverless, por ser o único motor de dados do fluxo 🧭.
-- **Verificação de qualidade:** o diagrama mostra o que o Soda Core lê (a camada bruta) e para onde manda os reprovados (a quarentena). A ordem contrato, mascaramento e qualidade está no [security design, seção 4.4](./security-design.md#44-quarentena) e no fluxo 5.1, e o ponto exato em que o Soda Core roda no dia é leitura do desenho 🧭.
+- **Verificação de qualidade:** o diagrama mostra o que o Soda Core lê (a camada bruta) e para onde manda os reprovados (a quarentena). A ordem contrato, mascaramento e qualidade está no [security design, seção 4.4](./security-design.md#quarentena-registro-mascarado) e no fluxo 5.1, e o ponto exato em que o Soda Core roda no dia é leitura do desenho 🧭.
 
 ## 4. Implantação
 
@@ -135,7 +135,7 @@ Duas ressalvas sobre o desenho:
 
 ### 5.1 Carga diária
 
-Cobre a extração sem degradar o core e o frescor D-1. A ordem contrato, mascaramento e qualidade vem do [security design, seção 4.4](./security-design.md#44-quarentena): a violação de contrato aborta o lote, e a violação de qualidade manda o registro para a quarentena enquanto o lote segue.
+Cobre a extração sem degradar o core e o frescor D-1. A ordem contrato, mascaramento e qualidade vem do [security design, seção 4.4](./security-design.md#quarentena-registro-mascarado): a violação de contrato aborta o lote, e a violação de qualidade manda o registro para a quarentena enquanto o lote segue.
 
 ```mermaid
 sequenceDiagram
