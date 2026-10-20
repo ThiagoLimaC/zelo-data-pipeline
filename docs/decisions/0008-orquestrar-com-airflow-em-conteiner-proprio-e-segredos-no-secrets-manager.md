@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.1
-Atualizado em: 2026-10-13
+Versão: 1.2
+Atualizado em: 2026-10-20
 ---
 
 # 0008. Orquestrar com Airflow em contêiner próprio e guardar segredos no Secrets Manager
@@ -24,7 +24,7 @@ O pipeline tem tarefas com dependência entre si (extrair, transformar, testar, 
 
 **Orquestrador.**
 
-- **Opção 1: Airflow gerenciado (MWAA).** Menos operação. O ambiente pequeno custa cerca de US$ 358 por mês nos Estados Unidos (≈ R$ 1.970 🧮, preço de lista levantado na avaliação desta decisão), o que é ~2,1% do teto conservador de ~R$ 95 mil e ~0,7% do teto base. O preço de São Paulo não foi conferido e tende a ser maior.
+- **Opção 1: Airflow gerenciado (MWAA).** Menos operação. O ambiente pequeno custa cerca de US$ 358 por mês nos Estados Unidos (≈ R$ 1.970 🧮, preço de lista levantado na avaliação desta decisão), o que é ~2,1% do teto conservador de ~R$ 95 mil e ~0,7% do teto base (tetos da data desta decisão). O preço de São Paulo não foi conferido e tende a ser maior.
 - **Opção 2: Airflow em contêiner próprio (ECS ou EC2).** O time opera o scheduler, o API server, o processador de DAG e o banco de metadados. O custo é computação de contêiner e uma instância de banco, sem o adicional do serviço gerenciado.
 - **Opção 3: AWS Step Functions.** Sem servidor para operar e cobrança por transição (US$ 0,000025 nos Estados Unidos, com 4.000 transições grátis por mês). A definição é na linguagem ASL, que é específica da AWS, e os limites do fluxo padrão são de 1 ano por execução, 25.000 eventos de histórico, 256 KiB por entrada ou saída e 1 MB de definição, com histórico de 90 dias. A execução de uma tarefa em contêiner usa `ecs:runTask.sync`, e Retry, Catch e TimeoutSeconds cobrem repetição e tempo. Uma falha de topo não é tratável dentro do próprio fluxo, e eventos como `TIMED_OUT` saem pelo EventBridge. Não há SLA nativo.
 - **Opção 4: Dagster de código aberto.** Webserver, daemon (sem réplicas) e servidores de code location, com Postgres opcional. É um orquestrador por ativos, com um modelo diferente do de DAG por tarefa, e traz curva de aprendizado e componentes próprios.
@@ -43,7 +43,7 @@ O pipeline tem tarefas com dependência entre si (extrair, transformar, testar, 
 
 ## Decisão
 
-Opção escolhida: "Opção 2, Opção A e Opção X", porque o Step Functions prende a definição do fluxo à AWS e não tem alerta de atraso nativo, e o Airflow em contêiner é o menor formato que cumpre os fatos, com tarefas portáveis. **Ponto a reconfirmar:** o custo não exclui o MWAA (cerca de R$ 1.970 contra ~R$ 842 do plano de controle e do banco de metadados, uma diferença de ~R$ 1.130 por mês, ~0,4% do teto base, com o preço de São Paulo do MWAA ainda sem conferir), e o MWAA reduz a operação da [restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro). O que sustenta hoje a opção 2 é a portabilidade das tarefas e a verificação do preço; se a [restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro) pesar mais, a opção 1 volta à mesa sem mudar as tarefas em contêiner.
+Opção escolhida: "Opção 2, Opção A e Opção X", porque o Step Functions prende a definição do fluxo à AWS e não tem alerta de atraso nativo, e o Airflow em contêiner é o menor formato que cumpre os fatos, com tarefas portáveis. **Ponto a reconfirmar:** o custo não exclui o MWAA (cerca de R$ 1.970 contra ~R$ 842 do plano de controle e do banco de metadados, uma diferença de ~R$ 1.130 por mês, ~0,4% do teto base da data desta decisão, com o preço de São Paulo do MWAA ainda sem conferir), e o MWAA reduz a operação da [restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro). O que sustenta hoje a opção 2 é a portabilidade das tarefas e a verificação do preço; se a [restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro) pesar mais, a opção 1 volta à mesa sem mudar as tarefas em contêiner.
 
 - **Airflow:** versão estável 3.3.2 no momento da avaliação, em contêiner próprio na AWS (ECS com Fargate, ou EC2, a escolha fica na implementação). O time opera scheduler, API server, processador de DAG e banco de metadados.
 - **Tarefas portáveis:** cada etapa (extração com dlt, transformação com dbt, testes de qualidade) roda como tarefa em contêiner, com a data de processamento como parâmetro. O orquestrador agenda e repete, e não contém regra de negócio. Trocar o orquestrador é reescrever o agendamento, e não as etapas. É o desempate pela facilidade de troca, depois do filtro de custo e de operação.
@@ -69,7 +69,7 @@ Opção escolhida: "Opção 2, Opção A e Opção X", porque o Step Functions p
 
 ## Custo mensal
 
-Preços conferidos na tabela oficial da AWS para São Paulo: Fargate US$ 0,0696 por vCPU-hora e US$ 0,0076 por GB-hora (x86); Secrets Manager US$ 0,40 por segredo; RDS para PostgreSQL db.t4g.micro US$ 0,034 por hora e disco US$ 0,219 por GB por mês. Câmbio de R$ 5,50.
+Preços conferidos na tabela oficial da AWS para São Paulo: Fargate US$ 0,0696 por vCPU-hora e US$ 0,0076 por GB-hora (x86); Secrets Manager US$ 0,40 por segredo; RDS para PostgreSQL db.t4g.micro US$ 0,034 por hora e disco US$ 0,219 por GB por mês. Câmbio de R$ 5,50 (valor da data desta decisão; o vigente está na [linha do câmbio](../design/matriz-restricoes-e-custo.md#premissa-cambio) da matriz).
 
 | Linha | Premissa 🧮 | v1 |
 | --- | --- | --- |
@@ -79,7 +79,7 @@ Preços conferidos na tabela oficial da AWS para São Paulo: Fargate US$ 0,0696 
 | Secrets Manager | 10 segredos | R$ 22 |
 | **Total** | | **R$ 1.062** |
 
-No v1 são ~0,35% do teto base e ~1,1% do conservador. Usar processador ARM no Fargate (US$ 0,0557 por vCPU-hora e US$ 0,00612 por GB-hora, preço conferido) leva o plano de controle de R$ 681 a R$ 546, um corte de R$ 135 por mês, ao custo de imagens ARM. Para comparação, o MWAA pequeno custaria cerca de R$ 1.970 por mês só no preço dos Estados Unidos, maior que toda esta tabela.
+No v1 são ~0,35% do teto base e ~1,1% do conservador. Os tetos são os da data desta decisão, e os vigentes estão no [orçamento](../intention/business-context.md#orcamento-teto-plataforma). Usar processador ARM no Fargate (US$ 0,0557 por vCPU-hora e US$ 0,00612 por GB-hora, preço conferido) leva o plano de controle de R$ 681 a R$ 546, um corte de R$ 135 por mês, ao custo de imagens ARM. Para comparação, o MWAA pequeno custaria cerca de R$ 1.970 por mês só no preço dos Estados Unidos, maior que toda esta tabela.
 
 ## Mais informações
 
