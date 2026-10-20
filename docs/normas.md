@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.1
-Atualizado em: 2026-10-11
+Versão: 1.2
+Atualizado em: 2026-10-19
 ---
 
 # Normas citadas pelo projeto
@@ -22,9 +22,9 @@ Trata da classificação, da mensuração e da baixa de instrumentos financeiros
 | --- | --- | --- | --- |
 | Art. 40 | A perda esperada considera a probabilidade de o instrumento ser caracterizado como ativo com problema de recuperação de crédito e a expectativa de recuperação. O §1º pede critérios consistentes e passíveis de verificação. PD, LGD e EAD (probabilidade de inadimplência, perda em caso de inadimplência e exposição no momento da inadimplência) não aparecem no texto: são o jargão de mercado para esses componentes 🔗 | O pipeline entrega a carteira consolidada e não calcula o modelo de perda esperada | [PRD](./intention/prd.md), seção 1; [contexto de negócio, seção 4](./intention/business-context.md#4-a-dor) |
 | Art. 50 | Instituições dos Segmentos 4 e 5 (S4 e S5) usam metodologia simplificada de apuração da provisão. O §1º faculta ao S4, com autorização prévia do BCB, usar a metodologia completa 🔗 | A SCD do porte deste contexto tende ao S5 e à metodologia simplificada 🧭. O projeto não pressupõe qual metodologia a empresa adota | [contexto de negócio, seção 4](./intention/business-context.md#4-a-dor) e [seção 13](./intention/business-context.md#13-fontes) |
-| Art. 68, I | Guarda, por no mínimo 5 anos (ou mais, por determinação legal ou regulamentar), dos documentos que evidenciam os critérios de modelo de negócio, classificação, mensuração e registro contábil 🔗 | Retenção da trilha de critérios | [security design](./design/security-design.md), seção 5.2; [PRD](./intention/prd.md), seção 4 |
-| Art. 68, II | Informações e documentos de estágios, valor contábil, grupos homogêneos de risco, baixa e renegociação, e a metodologia e os resultados dos testes de aderência dos modelos de perda esperada (alínea f). O inciso não traz número de anos 🔗 | Retenção da metodologia | [security design](./design/security-design.md), seção 5.2; [PRD](./intention/prd.md), seção 4 |
-| Art. 68, III | Dados históricos, produzidos a partir da vigência, de no mínimo os últimos 5 anos: avaliação de risco do instrumento, provisão inicial e suas alterações (com metodologia e principais dados) e recuperações 🔗 | Histórico da provisão à disposição do BCB. Sustenta a [US3](./intention/user-stories.md) | [user stories](./intention/user-stories.md), US3; [security design](./design/security-design.md), seção 5.2 |
+| Art. 68, I | Guarda, por no mínimo 5 anos (ou mais, por determinação legal ou regulamentar), dos documentos que evidenciam os critérios de modelo de negócio, classificação, mensuração e registro contábil 🔗 | Retenção da trilha de critérios | [security design, seção 5.2](./design/security-design.md#prazos-por-classe-de-dado); [PRD](./intention/prd.md), seção 4 |
+| Art. 68, II | Informações e documentos de estágios, valor contábil, grupos homogêneos de risco, baixa e renegociação, e a metodologia e os resultados dos testes de aderência dos modelos de perda esperada (alínea f). O inciso não traz número de anos 🔗 | Retenção da metodologia | [security design, seção 5.2](./design/security-design.md#prazos-por-classe-de-dado); [PRD](./intention/prd.md), seção 4 |
+| Art. 68, III | Dados históricos, produzidos a partir da vigência, de no mínimo os últimos 5 anos: avaliação de risco do instrumento, provisão inicial e suas alterações (com metodologia e principais dados) e recuperações 🔗 | Histórico da provisão à disposição do BCB. Sustenta a [US3](./intention/user-stories.md) | [user stories](./intention/user-stories.md), US3; [security design, seção 5.2](./design/security-design.md#prazos-por-classe-de-dado) |
 | Art. 81 | Vigência em 1º/1/2025 para os demais dispositivos 🔗 | Data a partir da qual a trilha é exigida | [contexto de negócio, seção 13](./intention/business-context.md#13-fontes) |
 
 O projeto não implementa o modelo de provisão. O art. 68 só entra como requisito de guarda e de rastreabilidade do que o pipeline produz.
@@ -45,7 +45,7 @@ Trata da prevenção à lavagem de dinheiro e ao financiamento do terrorismo (PL
 
 | Dispositivo | O que o texto diz | Uso no projeto | Onde é citada |
 | --- | --- | --- | --- |
-| Art. 67 | Prazo de 10 anos: para as informações de conhecimento do cliente (KYC), a partir do 1º dia do ano seguinte ao término do relacionamento (inciso I); para o conhecimento de funcionários, parceiros e terceirizados, a partir do encerramento da relação contratual (inciso II); para os registros de operação, de pagamento e de recebimento (arts. 28 a 37), a partir do 1º dia do ano seguinte ao da operação (inciso III); e para o dossiê do art. 43, §2 (inciso IV) 🔗 | Os 10 anos cobrem o KYC e também os registros de operação, e não são prazo de guarda do contrato de crédito em si | [contexto de negócio, seção 12](./intention/business-context.md#restricoes-negocio-inegociaveis) e [seção 13](./intention/business-context.md#13-fontes); [security design](./design/security-design.md), seção 5.2; [glossário](./glossario.md) |
+| Art. 67 | Prazo de 10 anos: para as informações de conhecimento do cliente (KYC), a partir do 1º dia do ano seguinte ao término do relacionamento (inciso I); para o conhecimento de funcionários, parceiros e terceirizados, a partir do encerramento da relação contratual (inciso II); para os registros de operação, de pagamento e de recebimento (arts. 28 a 37), a partir do 1º dia do ano seguinte ao da operação (inciso III); e para o dossiê do art. 43, §2 (inciso IV) 🔗 | Os 10 anos cobrem o KYC e também os registros de operação, e não são prazo de guarda do contrato de crédito em si | [contexto de negócio, seção 12](./intention/business-context.md#restricoes-negocio-inegociaveis) e [seção 13](./intention/business-context.md#13-fontes); [security design, seção 5.2](./design/security-design.md#prazos-por-classe-de-dado); [glossário](./glossario.md) |
 
 ## Resolução CMN 4.893 (Res. CMN 4.893)
 
@@ -53,9 +53,9 @@ Dispõe sobre a política de segurança cibernética e sobre os requisitos para 
 
 | Dispositivo | O que o texto diz | Uso no projeto | Onde é citada |
 | --- | --- | --- | --- |
-| Art. 3º, §7º, I a III | Os mecanismos de rastreabilidade incluem trilhas de auditoria do processamento fim a fim, com geração de logs, definição do tempo de retenção conforme o tipo de processamento e retenção segura das trilhas. Não fixa número de anos para log 🔗 | Sustenta a retenção do log operacional | [security design](./design/security-design.md), seção 8.3 |
+| Art. 3º, §7º, I a III | Os mecanismos de rastreabilidade incluem trilhas de auditoria do processamento fim a fim, com geração de logs, definição do tempo de retenção conforme o tipo de processamento e retenção segura das trilhas. Não fixa número de anos para log 🔗 | Sustenta a retenção do log operacional | [security design, seção 8.3](./design/security-design.md#retencao-de-log) |
 | Arts. 15 a 17 | Tratam da contratação de serviço relevante de processamento, armazenamento e nuvem, inclusive prestado no exterior. Lidos em cópia não oficial, com a conferência no portal do BCB pendente 🧭 | Base da regra de que dado e processamento ficam no Brasil por padrão, e de que o exterior só entra por ADR com trilha regulatória | [ADR 0004](./decisions/0004-manter-dado-e-processamento-no-brasil-por-padrao.md) |
-| Arts. 1º, 20 e 23 | Lidos no texto oficial do BCB durante o security design 🔗 | Escopo da norma e dispositivos citados no security design | [security design](./design/security-design.md), seção 8.3 |
+| Arts. 1º, 20 e 23 | Lidos no texto oficial do BCB durante o security design 🔗 | Escopo da norma e dispositivos citados no security design | [security design, seção 8.3](./design/security-design.md#retencao-de-log) |
 
 Esta tabela não interpreta a norma para a empresa fictícia. A leitura dos arts. 15 a 17 não é parecer jurídico.
 
@@ -71,17 +71,17 @@ Regulamenta a transferência internacional de dados pessoais prevista no art. 33
 
 | Dispositivo | O que o texto diz | Uso no projeto | Onde é citada |
 | --- | --- | --- | --- |
-| Arts. 173, 174 e 195, parágrafo único | Os livros e documentos são conservados até que ocorra a prescrição dos créditos tributários a que se referem. Cada prazo (decadência no art. 173, prescrição no art. 174) é de 5 anos 🔗 | A guarda contábil e fiscal não tem número fixo: vai até a prescrição. Os 5 anos de cada prazo são referência, e não teto 🧭 | [contexto de negócio, seção 12](./intention/business-context.md#restricoes-negocio-inegociaveis) e [seção 13](./intention/business-context.md#13-fontes); [security design](./design/security-design.md), seção 5.2; [glossário](./glossario.md) |
-| Art. 174 (Lei Complementar nº 236/2026) | A Lei Complementar nº 236/2026 alterou só o art. 174, com novas hipóteses de interrupção da prescrição 🔗 | É o motivo de a prescrição poder se estender além de 5 anos. Nenhum outro artigo do CTN citado aqui foi alterado por ela | [security design](./design/security-design.md), seção 5.2 |
+| Arts. 173, 174 e 195, parágrafo único | Os livros e documentos são conservados até que ocorra a prescrição dos créditos tributários a que se referem. Cada prazo (decadência no art. 173, prescrição no art. 174) é de 5 anos 🔗 | A guarda contábil e fiscal não tem número fixo: vai até a prescrição. Os 5 anos de cada prazo são referência, e não teto 🧭 | [contexto de negócio, seção 12](./intention/business-context.md#restricoes-negocio-inegociaveis) e [seção 13](./intention/business-context.md#13-fontes); [security design, seção 5.2](./design/security-design.md#prazos-por-classe-de-dado); [glossário](./glossario.md) |
+| Art. 174 (Lei Complementar nº 236/2026) | A Lei Complementar nº 236/2026 alterou só o art. 174, com novas hipóteses de interrupção da prescrição 🔗 | É o motivo de a prescrição poder se estender além de 5 anos. Nenhum outro artigo do CTN citado aqui foi alterado por ela | [security design, seção 5.2](./design/security-design.md#prazos-por-classe-de-dado) |
 
 ## Lei Geral de Proteção de Dados (LGPD)
 
 | Dispositivo | O que o texto diz | Uso no projeto | Onde é citada |
 | --- | --- | --- | --- |
-| Art. 5º, XI | Anonimização: utilização de meios técnicos razoáveis e disponíveis no momento do tratamento, por meio dos quais um dado perde a possibilidade de associação, direta ou indireta, a um indivíduo 🔗 | Define o termo [Anonimização](./glossario.md) | [glossário](./glossario.md); o termo é usado no [security design](./design/security-design.md), seção 4.5 |
-| Art. 5º, XIII | Bloqueio: suspensão temporária de qualquer operação de tratamento, mediante guarda do dado pessoal ou do banco de dados 🔗 | Define o termo [Bloqueio](./glossario.md) | [glossário](./glossario.md); o termo é usado no [security design](./design/security-design.md), seção 6.2 |
-| Art. 13, §4º | Pseudonimização: tratamento por meio do qual um dado perde a possibilidade de associação, direta ou indireta, a um indivíduo, senão pelo uso de informação adicional mantida separadamente pelo controlador, em ambiente controlado e seguro 🔗 | Define o termo [Pseudonimização](./glossario.md) | [glossário](./glossario.md); o termo é usado no [security design](./design/security-design.md), seção 4.1 |
-| Arts. 15 e 16, I | O dado é eliminado ao fim do tratamento, e o art. 16, I permite conservá-lo para cumprir obrigação legal ou regulatória 🔗 | Sustenta a retenção por obrigação legal e o bloqueio | [contexto de negócio, seção 12](./intention/business-context.md#restricoes-negocio-inegociaveis) e [seção 13](./intention/business-context.md#13-fontes); [security design](./design/security-design.md), seção 6.1 |
+| Art. 5º, XI | Anonimização: utilização de meios técnicos razoáveis e disponíveis no momento do tratamento, por meio dos quais um dado perde a possibilidade de associação, direta ou indireta, a um indivíduo 🔗 | Define o termo [Anonimização](./glossario.md) | [glossário](./glossario.md); o termo é usado no [security design, seção 4.5](./design/security-design.md#anonimizacao-como-resultado) |
+| Art. 5º, XIII | Bloqueio: suspensão temporária de qualquer operação de tratamento, mediante guarda do dado pessoal ou do banco de dados 🔗 | Define o termo [Bloqueio](./glossario.md) | [glossário](./glossario.md); o termo é usado no [security design, seção 6.2](./design/security-design.md#62-fluxo) |
+| Art. 13, §4º | Pseudonimização: tratamento por meio do qual um dado perde a possibilidade de associação, direta ou indireta, a um indivíduo, senão pelo uso de informação adicional mantida separadamente pelo controlador, em ambiente controlado e seguro 🔗 | Define o termo [Pseudonimização](./glossario.md) | [glossário](./glossario.md); o termo é usado no [security design, seção 4.1](./design/security-design.md#identificador-substituto-e-mapeamento) |
+| Arts. 15 e 16, I | O dado é eliminado ao fim do tratamento, e o art. 16, I permite conservá-lo para cumprir obrigação legal ou regulatória 🔗 | Sustenta a retenção por obrigação legal e o bloqueio | [contexto de negócio, seção 12](./intention/business-context.md#restricoes-negocio-inegociaveis) e [seção 13](./intention/business-context.md#13-fontes); [security design, seção 6.1](./design/security-design.md#61-enquadramento-do-pedido) |
 | Art. 33 | Trata da transferência internacional de dados pessoais. Citado aqui pelo número, sem leitura do texto oficial na avaliação das ADRs 0004 a 0012 🧭 | Trilha regulatória de uma exceção de residência por ADR | [ADR 0004](./decisions/0004-manter-dado-e-processamento-no-brasil-por-padrao.md) |
 
 ## Textos consultados
@@ -90,7 +90,7 @@ Regulamenta a transferência internacional de dados pessoais prevista no art. 33
 | --- | --- | --- |
 | Res. CMN 4.966 | Portal do BCB, versão vigente atualizada em 29/8/2025 | 2026-10-02 e 2026-10-08 |
 | Res. CMN 5.050 | Portal do BCB, versão vigente atualizada em 6/11/2025 | 2026-10-09 |
-| Res. CMN 4.893 | Arts. 1º, 3º, 20 e 23 no texto oficial do BCB ([security design, seção 8.3](./design/security-design.md#83-retenção-de-log)); arts. 15 a 17 em cópia não oficial | ver security design; arts. 15 a 17 a conferir |
+| Res. CMN 4.893 | Arts. 1º, 3º, 20 e 23 no texto oficial do BCB ([security design, seção 8.3](./design/security-design.md#retencao-de-log)); arts. 15 a 17 em cópia não oficial | ver security design; arts. 15 a 17 a conferir |
 | Res. CD/ANPD 19/2024 | Resumo, sem o texto oficial | a conferir |
 | Circular BCB 3.978 | Texto consolidado do BCB, referência [4] do [security design](./design/security-design.md#10-referências) | ver security design |
 | CTN e LGPD | Textos do Planalto, referências do [security design](./design/security-design.md#10-referências) | ver security design |
