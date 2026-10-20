@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.2
-Atualizado em: 2026-10-15
+Versão: 1.3
+Atualizado em: 2026-10-19
 ---
 
 # 0012. Garantir qualidade com contrato ODCS, testes de dados e observabilidade em CloudWatch
@@ -83,7 +83,7 @@ Preços conferidos na tabela oficial da AWS para São Paulo: alarme padrão do C
 | Grafana de código aberto no Fargate | 0,5 vCPU e 1 GB, 730 h | R$ 170 |
 | **Total** | | **R$ 288** |
 
-No v1 são ~0,10% do teto base e ~0,3% do conservador. O processador ARM leva o Grafana de R$ 170 a R$ 136. O prazo de retenção do log operacional não é fixado aqui: fica para a issue de observabilidade ([security design, seção 9.2, ponto 13](../design/security-design.md#92-abertos)).
+No v1 são ~0,10% do teto base e ~0,3% do conservador. O processador ARM leva o Grafana de R$ 170 a R$ 136. O prazo de retenção do log operacional não é fixado aqui: fica para a issue de observabilidade ([security design, ponto 13 da seção 9](../design/security-design.md#pontos-em-aberto)).
 
 ## Mais informações
 
