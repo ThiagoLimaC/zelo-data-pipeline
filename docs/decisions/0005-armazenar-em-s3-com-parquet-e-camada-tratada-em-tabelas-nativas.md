@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.2
-Atualizado em: 2026-10-15
+Versão: 1.3
+Atualizado em: 2026-10-19
 ---
 
 # 0005. Armazenar em S3 com Parquet e a camada tratada em tabelas nativas do Redshift
@@ -35,7 +35,7 @@ O Delta Lake e o Hudi não foram comparados: o motor escolhido na [ADR 0010](./0
 
 Opção escolhida: "Opção 4", porque a [restrição 1](../intention/business-context.md#restricao-mes-fechado-reproduzivel) pede arquivo imutável nas camadas que alimentam o fechamento, e o fato de contrato e parcelas fecharem juntos pede transação entre tabelas, que a tabela nativa do motor dá e o Iceberg não dá. É também a opção de menor operação: some o registro de controle e a compactação do Iceberg.
 
-- **Camada bruta:** Parquet no S3, já mascarada (o payload só existe em memória até o mascaramento, [security design, seção 2](../design/security-design.md#2-princípios)), particionada pela data de processamento e nunca reescrita, guardada por pelo menos 5 anos (piso de guarda da trilha, [security design, seção 5.2](../design/security-design.md#52-prazos-por-classe-de-dado)).
+- **Camada bruta:** Parquet no S3, já mascarada (o payload só existe em memória até o mascaramento, [security design, seção 2](../design/security-design.md#2-princípios)), particionada pela data de processamento e nunca reescrita, guardada por pelo menos 5 anos (piso de guarda da trilha, [security design, linha da camada bruta](../design/security-design.md#retencao-camada-bruta) e [seção 5.5](../design/security-design.md#55-donos-dos-prazos-copiados)).
 - **Camada tratada:** tabelas nativas do Redshift Serverless, com SCD Type 2 para contratos e parcelas, por snapshot do dbt ([ADR 0009](./0009-transformar-com-dbt-core-no-redshift.md)).
 - **Leitura da bruta pelo motor:** o dbt e o Soda Core leem o Parquet por tabelas externas do Redshift sobre o S3, catalogadas no Glue Data Catalog, sem copiar a camada bruta para dentro do Redshift 🧭. A escolha mantém uma só cópia da bruta, imutável no S3, e troca a duplicação por um catálogo a operar.
 - **Mês fechado:** Parquet imutável e versionado. O mecanismo de imutabilidade e de versão é objeto de decisão própria ([ADR 0011](./0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)).
