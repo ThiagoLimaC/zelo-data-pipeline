@@ -40,7 +40,7 @@ Opção escolhida: "Opção 1", porque o contexto não exige frescor menor que u
 
 - Uma execução por dia: um alerta, um log e uma reexecução por mês fechado a testar, sem processo contínuo.
 - Não há cluster para dimensionar, patchear nem pagar parado.
-- O teste de reprodutibilidade de mês fechado reexecuta um batch determinístico, com a data de processamento como parâmetro ([guidelines, regra 1](../design/engineering-guidelines.md#21-regras-gerais)).
+- O teste de reprodutibilidade de mês fechado reexecuta um batch determinístico, com a data de processamento como parâmetro ([guidelines, regra 1](../design/engineering-guidelines.md#regra-determinismo-idempotencia)).
 
 ### Negativas
 
