@@ -12,7 +12,7 @@ Em vigor
 
 O v1 tem seis sources com comportamentos diferentes: o core transacional crítico (source 1), uma API de terceiros instável (3), uma API de bureau com custo por consulta e dado pessoal (4), arquivos semanais (5), planilha mensal (7) e financeiro e contábil (8). A ingestão precisa trazer cada uma sem degradar o core, sem deixar dado pessoal em claro e com o mínimo de código para o time sustentar. A lista de sources é a da data desta decisão, e a vigente está na [seção 7.1](../intention/business-context.md#71-universo-de-sources). A pergunta tem três partes: de onde se extrai a source 1, de que forma, e com que ferramenta.
 
-A source 1 pode ser um banco Postgres ou vários, um por microsserviço. O CPF só pode sair da source 1 e da source 4 já trocado pelo identificador substituto, e como a source real entrega o dado em claro, a troca acontece dentro do código de ingestão, na borda de entrada ([security design, seção 4.1](../design/security-design.md#41-identificador-substituto-e-tabela-de-mapeamento)).
+A source 1 pode ser um banco Postgres ou vários, um por microsserviço. O CPF só pode sair da source 1 e da source 4 já trocado pelo identificador substituto, e como a source real entrega o dado em claro, a troca acontece dentro do código de ingestão, na borda de entrada ([security design, seção 4.1](../design/security-design.md#identificador-substituto-e-mapeamento)).
 
 ## Forças da decisão
 
