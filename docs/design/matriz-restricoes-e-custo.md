@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.3
-Atualizado em: 2026-10-15
+Versão: 1.4
+Atualizado em: 2026-10-19
 ---
 
 # Custo da arquitetura do v1
@@ -35,11 +35,11 @@ Em R$ por mês, câmbio de R$ 5,50, no volume do v1. Cada linha vem do bloco "Cu
 
 | ADR | Linha | v1 |
 | --- | --- | --- |
-| [0005](../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md) | S3 (camada bruta de 5 anos) | 228 |
+| [0005](../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md) | S3 (camada bruta de [5 anos](./security-design.md#retencao-camada-bruta)) | 228 |
 | [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md) | réplica de leitura de um banco | 1.345 |
 | [0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md) | Airflow (plano de controle, banco de metadados, tarefas, segredos) | 1.062 |
 | [0010](../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md) | Redshift Serverless (4 RPU, 60 h por mês, 100 GB da camada tratada) | 812 |
-| [0011](../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md) | mês fechado, 5 anos e até 2 versões por mês | 8 |
+| [0011](../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md) | mês fechado, [5 anos](./security-design.md#55-donos-dos-prazos-copiados) e até 2 versões por mês | 8 |
 | [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | CloudWatch e Grafana | 288 |
 | 0007 e 0009 | sem linha própria (computação e leitura contadas acima) | 0 |
 | | **Total** | **3.743** |
