@@ -55,4 +55,4 @@ Atualizado em: 2026-10-09
 
 ## Verificação de links
 
-Um gate na CI confere os links internos e as âncoras dos documentos, sem acesso à rede ([engineering guidelines, seção 5.2](./design/engineering-guidelines.md#52-gates)). Para rodar localmente, use o [lychee](https://lychee.cli.rs/) com `--offline --include-fragments` sobre `docs/` e os `.md` da raiz.
+Um gate na CI confere os links internos e as âncoras dos documentos, sem acesso à rede ([engineering guidelines, seção 5.2](./design/engineering-guidelines.md#gates)). Para rodar localmente, use o [lychee](https://lychee.cli.rs/) com `--offline --include-fragments` sobre `docs/` e os `.md` da raiz.
