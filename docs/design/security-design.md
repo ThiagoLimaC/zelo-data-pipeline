@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.2
-Atualizado em: 2026-10-19
+Versão: 1.3
+Atualizado em: 2026-10-21
 ---
 
 # Security design doc: dado pessoal e LGPD
@@ -115,7 +115,7 @@ Duas ressalvas valem para o desenho:
 - O identificador só é irreversível depois da exclusão se nenhuma cópia da tabela de mapeamento ficar acessível, inclusive em backup ([seção 6.4](#64-quarentena-e-backup)).
 - A eliminação do identificador não basta para anonimizar o conjunto. Um quase-identificador ainda pode reidentificar o titular, e a anonimização exige teste ([seção 4.5](#anonimizacao-como-resultado)).
 
-A ANPD, no Estudo Preliminar de Anonimização e Pseudonimização (versão 1.0, dez/2023, submetido à consulta pública), trata a criptografia como técnica de pseudonimização e não como anonimização (seção 3.3, nota, p. 22) [12]. A confirmar no PDF: números de página e seção vêm de leitura por resumo. A mesma nota ressalva que algoritmos de processamento unidirecional podem atender aos requisitos de anonimização, desde que os dados cifrados sejam úteis. A escolha deste documento é coerente com a leitura geral, porque o identificador substituto é aleatório e vem de uma tabela de mapeamento, e não de cifra. A porta de gerar e resolver o identificador substituto é descrito aqui, e a ferramenta que o cumpre é decisão de ADR.
+A ANPD, no Estudo Preliminar de Anonimização e Pseudonimização (versão 1.0, dez/2023, submetido à consulta pública), trata a criptografia como técnica de pseudonimização e não como anonimização (nota do item 3.3, p. 22) [12]. A confirmar no PDF: números de página e seção vêm de leitura por resumo. A mesma nota ressalva que algoritmos de processamento unidirecional podem atender aos requisitos de anonimização, desde que os dados cifrados sejam úteis. A escolha deste documento é coerente com a leitura geral, porque o identificador substituto é aleatório e vem de uma tabela de mapeamento, e não de cifra. A porta de gerar e resolver o identificador substituto é descrito aqui, e a ferramenta que o cumpre é decisão de ADR.
 
 ### 4.2 Técnica por família de campo
 
@@ -158,7 +158,7 @@ A quarentena continua entrando no que se reproduz no mês fechado ([seção 4.5 
 <a name="anonimizacao-como-resultado"></a>
 ### 4.5 Anonimização como resultado
 
-Mascarar não é anonimizar. A anonimização é o resultado de um processo que exige teste de reidentificação, porque safras ou parceiros pequenos ainda reidentificam por combinação de quase-identificadores. O Instituto Nacional de Padrões e Tecnologia dos Estados Unidos (NIST) descreve técnicas e a governança de desidentificação [15], e o Estudo Preliminar da ANPD afirma que não há técnica de anonimização com eficácia plena (seção 3.2.2, item 61, p. 18) [12]. A confirmar no PDF. O método do teste e o limite de tamanho de grupo ficam para o design de testes (seção 9).
+Mascarar não é anonimizar. A anonimização é o resultado de um processo que exige teste de reidentificação, porque safras ou parceiros pequenos ainda reidentificam por combinação de quase-identificadores. O Instituto Nacional de Padrões e Tecnologia dos Estados Unidos (NIST) descreve técnicas e a governança de desidentificação [15], e o Estudo Preliminar da ANPD afirma que não há técnica de anonimização com eficácia plena (item 61 da p. 18) [12]. A confirmar no PDF. O método do teste e o limite de tamanho de grupo ficam para o design de testes (seção 9).
 
 ## 5. Política de retenção
 
