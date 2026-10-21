@@ -129,12 +129,12 @@ def documentos_do_gate(raiz):
     return sorted(p.replace(os.sep, "/") for p in achados)
 
 
-def _ler(raiz, caminho):
+def ler(raiz, caminho):
     with open(os.path.join(raiz, caminho), encoding="utf-8") as arquivo:
         return arquivo.read()
 
 
-def _destino_do_link(documento, destino):
+def destino_do_link(documento, destino):
     if "://" in destino or destino.startswith("mailto:"):
         return None
     if not destino:
@@ -142,12 +142,12 @@ def _destino_do_link(documento, destino):
     return posixpath.normpath(posixpath.join(posixpath.dirname(documento), destino))
 
 
-def _citacao_da_secao(linha, numero):
+def citacao_da_secao(linha, numero):
     padrao = rf"se[cç][aã]o\s+{re.escape(numero)}(?![\d]|\.\d)"
     return re.search(padrao, linha, re.IGNORECASE)
 
 
-def _citacoes_de_numero(linha):
+def citacoes_de_numero(linha):
     """Citações por número fora de link: pares (tipo, número)."""
     achadas = [
         ("restrição", numero)
@@ -167,9 +167,9 @@ SECAO_DO_TIPO = {"restrição": "12", "regra": None}
 
 
 @functools.lru_cache(maxsize=None)
-def _ancoras_da_citacao(raiz, arquivo, tipo):
+def ancoras_da_citacao(raiz, arquivo, tipo):
     """Âncoras das seções em que moram os itens citados por número."""
-    texto = _ler(raiz, arquivo)
+    texto = ler(raiz, arquivo)
     numeros = ("12",) if tipo == "restrição" else ("2.1", "2.2")
     ancoras = set()
     for numero in numeros:
@@ -177,15 +177,15 @@ def _ancoras_da_citacao(raiz, arquivo, tipo):
     return ancoras
 
 
-def _coberta_por_link(raiz, arquivo, tipo, numero, listados):
+def coberta_por_link(raiz, arquivo, tipo, numero, listados):
     """Um link listado na linha cobre a citação por número quando o texto dele
     a traz ou quando leva à seção em que o item mora."""
     secao = SECAO_DO_TIPO[tipo]
-    ancoras = _ancoras_da_citacao(raiz, arquivo, tipo)
+    ancoras = ancoras_da_citacao(raiz, arquivo, tipo)
     for texto, fragmento in listados:
-        if (tipo, numero) in _citacoes_de_numero(texto):
+        if (tipo, numero) in citacoes_de_numero(texto):
             return True
-        if _link_de_outra_secao(texto, secao):
+        if link_de_outra_secao(texto, secao):
             continue
         if not fragmento or fragmento in ancoras:
             return True
@@ -196,10 +196,10 @@ def _aceita_numero(raiz, arquivo, secao, ancora):
     """Diz se a citação por número (tipo, número) aponta para o alvo."""
     ancoras_dos_itens, regras = [], set()
     if arquivo == CONTEXTO and ancora:
-        itens = itens_da_secao(_ler(raiz, arquivo), "12")
+        itens = itens_da_secao(ler(raiz, arquivo), "12")
         ancoras_dos_itens = [ancoras for _, ancoras in itens]
     if arquivo == GUIDELINES and not ancora:
-        texto = _ler(raiz, arquivo)
+        texto = ler(raiz, arquivo)
         for parte in ("2.1", "2.2"):
             if secao in (None, parte):
                 regras.update(n for n, _ in itens_da_secao(texto, parte))
@@ -224,7 +224,7 @@ class AlvoInexistente(Exception):
 def _ancoras_do_alvo(raiz, arquivo, secao, ancora):
     """Âncoras que contam como citação do alvo; None = qualquer fragmento."""
     try:
-        texto = _ler(raiz, arquivo)
+        texto = ler(raiz, arquivo)
     except FileNotFoundError:
         raise AlvoInexistente(f"arquivo não encontrado: {arquivo}") from None
     if secao:
@@ -242,15 +242,15 @@ def _ancoras_do_alvo(raiz, arquivo, secao, ancora):
 def _citacao_textual(linha, arquivo, secao, ancora):
     """Citação fora de link: 'seção N' (alvo seção) ou o nome do arquivo."""
     if secao:
-        return _citacao_da_secao(CODIGO_INLINE.sub(" ", linha), secao)
+        return citacao_da_secao(CODIGO_INLINE.sub(" ", linha), secao)
     if ancora:
         return None
     return re.search(re.escape(posixpath.basename(arquivo)), linha)
 
 
-def _link_de_outra_secao(texto_do_link, secao):
+def link_de_outra_secao(texto_do_link, secao):
     outra = re.search(r"se[cç][aã]o\s+\d", texto_do_link, re.IGNORECASE)
-    return bool(secao and outra and not _citacao_da_secao(texto_do_link, secao))
+    return bool(secao and outra and not citacao_da_secao(texto_do_link, secao))
 
 
 def dependentes(raiz, arquivo, secao=None, ancora=None):
@@ -260,7 +260,7 @@ def dependentes(raiz, arquivo, secao=None, ancora=None):
     aceita = _aceita_numero(raiz, arquivo, secao, ancora)
     achados = []
     for documento in documentos_do_gate(raiz):
-        texto = _ler(raiz, documento)
+        texto = ler(raiz, documento)
         # Sem nome de documento, "seção N" num documento que tem a própria
         # seção N cita a dele, não a do alvo.
         tem_secao_propria = bool(secao) and documento != arquivo and (
@@ -270,7 +270,7 @@ def dependentes(raiz, arquivo, secao=None, ancora=None):
             citacao = _citacao_textual(linha, arquivo, secao, ancora)
             sem_codigo = CODIGO_INLINE.sub(" ", linha)
             numericas = [
-                (tipo, n) for tipo, n in _citacoes_de_numero(sem_codigo) if aceita(tipo, n)
+                (tipo, n) for tipo, n in citacoes_de_numero(sem_codigo) if aceita(tipo, n)
             ]
             ha_citacao = bool(citacao or numericas)
             link_ao_alvo = False
@@ -278,7 +278,7 @@ def dependentes(raiz, arquivo, secao=None, ancora=None):
             listados = []
             for link in LINK.finditer(linha):
                 caminho, _, fragmento = (link.group(2) or link.group(3)).partition("#")
-                destino = _destino_do_link(documento, caminho)
+                destino = destino_do_link(documento, caminho)
                 if destino is None:
                     continue
                 if destino != arquivo:
@@ -288,7 +288,7 @@ def dependentes(raiz, arquivo, secao=None, ancora=None):
                 if fragmento and (ancoras is None or fragmento in ancoras):
                     tipo = "link-com-ancora"
                 elif not fragmento and (ha_citacao or not (secao or ancora)):
-                    if _link_de_outra_secao(link.group(1), secao):
+                    if link_de_outra_secao(link.group(1), secao):
                         continue
                     tipo = "link-sem-ancora"
                 else:
@@ -304,7 +304,7 @@ def dependentes(raiz, arquivo, secao=None, ancora=None):
                     trecho += " (alvo implícito)"
                 achados.append(Dependente(documento, numero, "texto-solto", trecho))
             for tipo, n in numericas:
-                if _coberta_por_link(raiz, arquivo, tipo, n, listados):
+                if coberta_por_link(raiz, arquivo, tipo, n, listados):
                     continue
                 implicito = (
                     documento != arquivo
@@ -321,7 +321,7 @@ def dependentes_de_id(raiz, identificador):
     padrao = re.compile(rf"(?<!\w){re.escape(identificador)}(?!\w)")
     achados = []
     for documento in documentos_do_gate(raiz):
-        for numero, linha in linhas_fora_de_codigo(_ler(raiz, documento)):
+        for numero, linha in linhas_fora_de_codigo(ler(raiz, documento)):
             for citacao in padrao.finditer(linha):
                 achados.append(
                     Dependente(documento, numero, "texto-solto", citacao.group(0))
