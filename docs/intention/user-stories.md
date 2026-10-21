@@ -1,12 +1,12 @@
 ---
 Status: Em vigor
-Versão: 1.0
-Atualizado em: 2026-10-09
+Versão: 1.1
+Atualizado em: 2026-10-21
 ---
 
 # User stories do pipeline v1 (Zelo Crédito)
 
-> Em vigor como fonte de verdade da intenção do projeto. Fonte única de verdade desta granularidade (persona, critério de aceite, frescor). O PRD (Product Requirements Document, [`prd.md` seção 3](./prd.md)) agrupa estas user stories (US) em capacidades de negócio de nível mais alto. Contexto completo em `business-context.md`: [dor](./business-context.md#4-a-dor) e [indicadores](./business-context.md#5-indicadores).
+> Em vigor como fonte de verdade da intenção do projeto. Fonte única de verdade desta granularidade (persona, critério de aceite, frescor). O PRD (Product Requirements Document, [requisitos funcionais do PRD](./prd.md#3-requisitos-funcionais)) agrupa estas user stories (US) em capacidades de negócio de nível mais alto. Contexto completo em `business-context.md`: [dor](./business-context.md#4-a-dor) e [indicadores](./business-context.md#5-indicadores).
 
 ## 1. Como ler esta tabela
 

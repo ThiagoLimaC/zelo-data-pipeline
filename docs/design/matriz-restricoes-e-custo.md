@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.5
-Atualizado em: 2026-10-20
+Versão: 1.6
+Atualizado em: 2026-10-21
 ---
 
 # Custo da arquitetura do v1
@@ -77,7 +77,7 @@ O dimensionamento do design usa o volume do v1 (P28). O volume em linhas e GB po
 
 - **Preços não conferidos em São Paulo:** Glue Data Catalog, Snowflake, MWAA e o armazenamento gerenciado e o snapshot do Redshift Serverless (lidos por resumo da lista de preços). O Glue Data Catalog foi tratado como custo desprezível, sem fator, e o MWAA está só nos preços dos Estados Unidos.
 - **Linhas de custo não calculadas:** acesso à API do Airflow e ao Grafana (balanceador ou equivalente), saída de rede dos contêineres (NAT ou endpoints) e chaves de criptografia (KMS) podem somar ao v1, que usa 3,9% do teto conservador.
-- **Pontos de teste que não são de custo:** a transação entre contrato e parcelas, o prazo do Object Lock e os adaptadores de qualidade estão nas ADRs 0005, 0009, 0011 e 0012 e na seção 7 do [HLD](./system-design-hld.md).
+- **Pontos de teste que não são de custo:** a transação entre contrato e parcelas, o prazo do Object Lock e os adaptadores de qualidade estão nas ADRs 0005, 0009, 0011 e 0012 e nos [pontos em aberto do HLD](./system-design-hld.md#7-pontos-em-aberto).
 - **Capacidade da base do Redshift:** limite de 100 colunas por tabela e de 64 GB na base de 4 RPU, a verificar contra o esquema real de contratos e parcelas ([ADR 0010](../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md)). O armazenamento da camada tratada em 5 anos (~511 GB) não foi dimensionado e somaria cerca de R$ 120 por mês.
 - **Número de bancos da source 1:** a réplica soma uma linha por banco.
 - **Gateway do Power BI:** o conector para Redshift existe, e a necessidade de gateway no refresh agendado não foi verificada. Se o gateway for necessário, o host entra no custo ([ADR 0010](../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md) e [HLD](./system-design-hld.md)).

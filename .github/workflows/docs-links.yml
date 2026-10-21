@@ -19,3 +19,9 @@ jobs:
           lycheeVersion: v0.24.2
           args: --offline --include-fragments --no-progress 'docs/**/*.md' '*.md'
           fail: true
+  citacoes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Barrar citação numérica solta
+        run: python3 scripts/gate_citacoes.py

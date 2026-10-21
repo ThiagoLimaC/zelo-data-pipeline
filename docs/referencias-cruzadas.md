@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.4
-Atualizado em: 2026-10-20
+Versão: 1.5
+Atualizado em: 2026-10-21
 ---
 
 # Política de referências cruzadas
@@ -12,7 +12,7 @@ Atualizado em: 2026-10-20
 
 ## 1. O problema e as três partes da política
 
-Uma citação por número, como `seção 8.3` ou `restrição 4`, não quebra quando o alvo muda de lugar: ela continua apontando, só que para outra coisa. O gate de links ([seção 5.2 das engineering guidelines](./design/engineering-guidelines.md#gates)) confere link e âncora, mas não enxerga citação em texto solto.
+Uma citação por número, como `seção 8.3` ou `restrição 4`, não quebra quando o alvo muda de lugar: ela continua apontando, só que para outra coisa. O gate de links ([seção 5.2 das engineering guidelines](./design/engineering-guidelines.md#gates)) confere link e âncora, mas não enxerga citação em texto solto. O gate de citações ([seção 6](#6-medir-o-impacto-de-uma-mudança)) cobre essa lacuna para seção, regra e restrição.
 
 O script `impacto` (seção 6) mostra o tamanho do problema. Antes da correção dos documentos existentes, a seção 8.3 do [contexto de negócio](./intention/business-context.md#calendario-entrega-esperado-sources) tinha 22 linhas que a citam: 1 com link e âncora, 6 com link sem âncora e 15 em texto solto.
 
@@ -62,7 +62,9 @@ Toda citação a outro documento é um link com âncora. O texto do link diz o q
 
 Quando a leitura precisa do valor, ele vem ao lado do link, e o dono continua sendo o documento do link: "o teto base de ~R$ 301 mil por mês ([orçamento](./intention/business-context.md#orcamento-teto-plataforma))". Quando não precisa, fica só o link.
 
-Um link com âncora quebrado reprova o gate de links. Um texto solto não reprova nada, e é por isso que a política o proíbe.
+Um link com âncora quebrado reprova o gate de links. Uma citação solta de seção, regra ou restrição reprova o gate de citações ([seção 6](#6-medir-o-impacto-de-uma-mudança)). Outras formas de texto solto, como um item da bibliografia ou um ponto em aberto, não reprovam nada, e a política as proíbe do mesmo modo.
+
+**Citação externa.** A norma de terceiros vive em [`normas.md`](./normas.md), o dono do fato. Cite-a pelo nome e pelo dispositivo, com link para esse documento, como em "art. 68 da Res. CMN 4.966" apontando para a [tabela da resolução](./normas.md#resolução-4966-do-conselho-monetário-nacional-res-cmn-4966). O gate de citações não detecta "art.", então esse texto passa sem tratamento. Não escreva "seção N" de norma ou estudo de terceiros: o gate a lê como citação a outro documento e reprova. Reescreva-a como link para `normas.md` ou cite o dispositivo sem "seção N".
 
 ## 4. Dono do fato
 
@@ -85,7 +87,7 @@ Mudar um fato é mudar o dono. Antes de mudar, rode o `impacto` (seção 6) para
 
 A [seção 3.1 das engineering guidelines](./design/engineering-guidelines.md#revisao-tres-camadas) lista seis casos em que a revisão por subagente é obrigatória. O sexto é a **mudança em documento com referência cruzada**, isto é, que cita ou é citado por outro documento, e esta política detalha como provar a revisão desse caso.
 
-Instrução em texto é contexto, não imposição ([seção 5.4](./design/engineering-guidelines.md#imposicao-deterministica)). Como não há agente na CI, a prova vai no PR: o resultado do subagente, ou a frase "sem achados", é colado na seção de evidência do template do PR. O desenvolvedor lê esse resultado na leitura do diff, a terceira camada da seção 3.1.
+Instrução em texto é contexto, não imposição ([seção 5.4](./design/engineering-guidelines.md#imposicao-deterministica)). Como não há agente na CI, a prova vai no PR: o resultado do subagente, ou a frase "sem achados", é colado na seção de evidência do template do PR. O desenvolvedor lê esse resultado na leitura do diff, a terceira camada das [três camadas de revisão](./design/engineering-guidelines.md#revisao-tres-camadas).
 
 O subagente roda em contexto novo, que não viu a escrita, e reporta sem editar nem aprovar. A revisão é cega: ele não recebe a conversa da escrita, só a issue e, se existir, a pasta de handoff `issue-<N>-<slug>/` (as decisões e os casos de borda do PR). O pedido padrão limita o que ele procura, porque um revisor mandado achar lacunas quase sempre encontra alguma. Preencha `<N>`, `<owner>/<repo>`, `<branch>` e `<base>` (`main`, ou a branch da issue bloqueadora numa pilha):
 
@@ -163,6 +165,25 @@ O `texto-solto` marcado como "alvo implícito" é uma citação por número ("se
 
 Use o `impacto` em três momentos: antes de renomear, mover ou mudar um alvo citado; na autorrevisão do desenvolvedor; e no pedido ao subagente (seção 5).
 
+### O gate de citações
+
+O script `scripts/gate_citacoes.py` é o gate que bloqueia o merge. Ele roda no job `citacoes` do workflow `docs-links`, em paralelo ao gate de links, só com a biblioteca padrão e sem rede nem token. Reaproveita a detecção do `impacto`, então reconhece as mesmas citações.
+
+```bash
+python3 scripts/gate_citacoes.py
+```
+
+Ele lê `docs/**/*.md` e os `.md` da raiz, a mesma lista do gate de links, e ignora código inline e bloco cercado. Reprova:
+
+- `regra N` e `restrição N` (e `restrição de negócio #N`) sem um link com âncora, na mesma linha, para o documento em que o item mora;
+- `seção N` sem link, quando o próprio documento não tem a seção N;
+- `seção N` com link sem âncora para um documento que tem a seção N;
+- qualquer citação escrita no texto de um link sem âncora, mesmo que outro link da linha tenha âncora.
+
+Passa uma `seção N` sem link quando o próprio documento tem a seção N. Uma lista como `restrições 1, 4 e 5` gera uma falha por número. A saída tem uma linha `arquivo:linha: trecho` por falha e termina com código 1; sem falha, o código é 0. Para corrigir, cite por link com âncora (seção 3).
+
+O gate difere do `impacto` em três pontos: bloqueia em vez de aconselhar, varre toda citação em vez de listar os dependentes de um alvo, e roda na CI. Ele não substitui o `impacto`, que continua sendo a ferramenta para medir uma mudança, nem a revisão por subagente (seção 5). Duas lacunas ficam com o subagente: a citação por número ao próprio documento, que o gate aceita quando a seção existe (seção 7), e as formas que ele não detecta.
+
 Os testes do script rodam só com a biblioteca padrão, sem rede. Rode-os antes de mudar o `scripts/impacto.py`:
 
 ```bash
@@ -171,5 +192,8 @@ PYTHONPATH=scripts python3 -m unittest discover -s scripts/tests
 
 ## 7. Pontos em aberto
 
-- **Check de CI contra texto solto:** não foi adotado. Ele falharia nas citações soltas que já existem, então fica adiado até os documentos existentes serem corrigidos. Até lá, o `impacto` e a revisão por subagente cobrem essa lacuna.
+- **Item, ponto e Figura por número:** o gate de citações não os barra, porque a bibliografia e os pontos em aberto são citados pelo número (seção 2) e a Figura cita a legenda na mesma página. Revisar quando ganharem ID estável.
+- **Isenção de citação externa por arquivo:** a regra de citação externa (seção 3) não tem exceção. Adotar uma isenção por arquivo só se aparecer um caso real que o link para `normas.md` não resolva.
+- **Citação do próprio documento por número:** o gate aceita "seção N" sem link quando o documento tem a seção N, por exemplo uma citação de seção do contexto de negócio no [security design](./design/security-design.md) que coincide com uma seção do próprio security design. Reavaliar quando as seções tiverem ID.
+- **Escopo de arquivos do gate de citações:** `docs/**/*.md` e `.md` da raiz. Só cresce se surgir `.md` fora desses lugares.
 - **Dividir documentos grandes em pastas:** reduziria o número de dependentes por documento, mas não há fonte primária que prescreva isso. Fica sem decisão.

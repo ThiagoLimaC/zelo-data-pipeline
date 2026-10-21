@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.1
-Atualizado em: 2026-10-13
+Versão: 1.2
+Atualizado em: 2026-10-21
 ---
 
 # 0003. Admitir um padrão de arquitetura só quando um fato do contexto o exige
@@ -61,4 +61,4 @@ A regra: um padrão só entra no projeto se um fato do contexto de negócio o ex
 
 ## Mais informações
 
-O contexto de negócio deixou de ter a antiga seção 13, e este mapa vive só aqui. Os títulos seguintes foram renumerados (a antiga 14 virou 13, a 15 virou 14 e a 16 virou 15), e as referências a eles foram corrigidas na issue #19.
+O contexto de negócio deixou de ter a seção do mapa de padrões, e este mapa vive só aqui. Os títulos seguintes foram renumerados, e as referências a eles foram corrigidas.

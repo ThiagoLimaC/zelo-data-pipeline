@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.2
-Atualizado em: 2026-10-20
+Versão: 1.3
+Atualizado em: 2026-10-21
 ---
 
 # 0008. Orquestrar com Airflow em contêiner próprio e guardar segredos no Secrets Manager
@@ -37,7 +37,7 @@ O pipeline tem tarefas com dependência entre si (extrair, transformar, testar, 
 **Segredos.**
 
 - **Opção X: AWS Secrets Manager.** US$ 0,40 por segredo por mês e US$ 0,000005 por chamada de API em São Paulo (preço conferido), com rotação e registro de acesso.
-- **Opção Y: variável de ambiente sem gerenciador.** Excluída pelo security design (seção 8.1, item 3): só vale se a origem for um gerenciador de segredos.
+- **Opção Y: variável de ambiente sem gerenciador.** Excluída pelo [security design](../design/security-design.md#81-segredos-e-credenciais) (item 3 da seção de segredos e credenciais): só vale se a origem for um gerenciador de segredos.
 - **Opção Z: HashiCorp Vault.** Mais recursos que o necessário, e mais um serviço a operar contra a [restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro).
 - **Opção W: Parameter Store do Systems Manager.** O parâmetro padrão é gratuito (até 4 KB e 10.000 parâmetros), e o avançado custa US$ 0,05 por parâmetro por mês (até 8 KB e 100.000 parâmetros), com políticas de parâmetro; a chamada de API tem custo só no avançado e na vazão maior. Cabe como gerenciador de segredos do security design (valor cifrado). As páginas lidas não mencionam rotação gerenciada, que é recurso do Secrets Manager, e a diferença de registro de acesso por segredo não foi verificada. Para 10 segredos a diferença de custo é de R$ 22 por mês.
 
