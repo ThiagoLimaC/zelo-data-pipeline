@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.2
-Atualizado em: 2026-10-19
+Versão: 1.3
+Atualizado em: 2026-10-21
 ---
 
 # Normas citadas pelo projeto
@@ -20,10 +20,10 @@ Trata da classificação, da mensuração e da baixa de instrumentos financeiros
 
 | Dispositivo | O que o texto diz | Uso no projeto | Onde é citada |
 | --- | --- | --- | --- |
-| Art. 40 | A perda esperada considera a probabilidade de o instrumento ser caracterizado como ativo com problema de recuperação de crédito e a expectativa de recuperação. O §1º pede critérios consistentes e passíveis de verificação. PD, LGD e EAD (probabilidade de inadimplência, perda em caso de inadimplência e exposição no momento da inadimplência) não aparecem no texto: são o jargão de mercado para esses componentes 🔗 | O pipeline entrega a carteira consolidada e não calcula o modelo de perda esperada | [PRD](./intention/prd.md), seção 1; [contexto de negócio, seção 4](./intention/business-context.md#4-a-dor) |
+| Art. 40 | A perda esperada considera a probabilidade de o instrumento ser caracterizado como ativo com problema de recuperação de crédito e a expectativa de recuperação. O §1º pede critérios consistentes e passíveis de verificação. PD, LGD e EAD (probabilidade de inadimplência, perda em caso de inadimplência e exposição no momento da inadimplência) não aparecem no texto: são o jargão de mercado para esses componentes 🔗 | O pipeline entrega a carteira consolidada e não calcula o modelo de perda esperada | [PRD, propósito e escopo](./intention/prd.md#1-propósito-e-escopo-do-produto); [contexto de negócio, seção 4](./intention/business-context.md#4-a-dor) |
 | Art. 50 | Instituições dos Segmentos 4 e 5 (S4 e S5) usam metodologia simplificada de apuração da provisão. O §1º faculta ao S4, com autorização prévia do BCB, usar a metodologia completa 🔗 | A SCD do porte deste contexto tende ao S5 e à metodologia simplificada 🧭. O projeto não pressupõe qual metodologia a empresa adota | [contexto de negócio, seção 4](./intention/business-context.md#4-a-dor) e [seção 13](./intention/business-context.md#13-fontes) |
-| Art. 68, I | Guarda, por no mínimo 5 anos (ou mais, por determinação legal ou regulamentar), dos documentos que evidenciam os critérios de modelo de negócio, classificação, mensuração e registro contábil 🔗 | Retenção da trilha de critérios | [security design, seção 5.2](./design/security-design.md#prazos-por-classe-de-dado); [PRD](./intention/prd.md), seção 4 |
-| Art. 68, II | Informações e documentos de estágios, valor contábil, grupos homogêneos de risco, baixa e renegociação, e a metodologia e os resultados dos testes de aderência dos modelos de perda esperada (alínea f). O inciso não traz número de anos 🔗 | Retenção da metodologia | [security design, seção 5.2](./design/security-design.md#prazos-por-classe-de-dado); [PRD](./intention/prd.md), seção 4 |
+| Art. 68, I | Guarda, por no mínimo 5 anos (ou mais, por determinação legal ou regulamentar), dos documentos que evidenciam os critérios de modelo de negócio, classificação, mensuração e registro contábil 🔗 | Retenção da trilha de critérios | [security design, seção 5.2](./design/security-design.md#prazos-por-classe-de-dado); [PRD, requisitos não funcionais](./intention/prd.md#4-requisitos-não-funcionais) |
+| Art. 68, II | Informações e documentos de estágios, valor contábil, grupos homogêneos de risco, baixa e renegociação, e a metodologia e os resultados dos testes de aderência dos modelos de perda esperada (alínea f). O inciso não traz número de anos 🔗 | Retenção da metodologia | [security design, seção 5.2](./design/security-design.md#prazos-por-classe-de-dado); [PRD, requisitos não funcionais](./intention/prd.md#4-requisitos-não-funcionais) |
 | Art. 68, III | Dados históricos, produzidos a partir da vigência, de no mínimo os últimos 5 anos: avaliação de risco do instrumento, provisão inicial e suas alterações (com metodologia e principais dados) e recuperações 🔗 | Histórico da provisão à disposição do BCB. Sustenta a [US3](./intention/user-stories.md) | [user stories](./intention/user-stories.md), US3; [security design, seção 5.2](./design/security-design.md#prazos-por-classe-de-dado) |
 | Art. 81 | Vigência em 1º/1/2025 para os demais dispositivos 🔗 | Data a partir da qual a trilha é exigida | [contexto de negócio, seção 13](./intention/business-context.md#13-fontes) |
 
