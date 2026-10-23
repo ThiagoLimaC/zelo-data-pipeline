@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.0
-Atualizado em: 2026-10-12
+Versão: 1.1
+Atualizado em: 2026-10-23
 ---
 
 # PRD do pipeline v1 (Zelo Crédito)
@@ -56,6 +56,6 @@ Limites externos ao escopo funcional, que correspondem às outras duas restriç�
 
 Este documento não decide arquitetura nem ferramentas. Ele define o que o produto precisa fazer e com que qualidade, para que o próximo documento da cadeia (**High-Level Design**, ou HLD, seguido pelos **ADRs** (Architecture Decision Records) de decisões técnicas específicas) tenha requisitos estáveis para desenhar contra. A cadeia de dependência tem sempre a mesma direção:
 
-**Contexto de negócio (em vigor) → PRD (este documento) → HLD/ADRs (arquitetura) → TRD (Technical Requirements Document) ou especificação técnica (implementação, se fizer sentido)**
+**Contexto de negócio (em vigor) → PRD (este documento) → HLD/ADRs (arquitetura) → LLD (design detalhado de dados) → TRD (Technical Requirements Document) ou especificação técnica (implementação, se fizer sentido)**
 
 Cada documento depende do anterior, nunca o contrário: um PRD não justifica arquitetura, e um ADR não redefine escopo de produto.
