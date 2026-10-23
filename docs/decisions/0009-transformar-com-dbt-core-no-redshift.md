@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.2
-Atualizado em: 2026-10-15
+Versão: 1.3
+Atualizado em: 2026-10-23
 ---
 
 # 0009. Transformar com dbt Core no Redshift
@@ -21,7 +21,7 @@ A camada tratada guarda o histórico de contratos e de parcelas (SCD Type 2) e a
 
 ## Opções consideradas
 
-- **Opção 1: dbt Core 1.x com o adaptador `dbt-redshift`, com a versão fixada.** O dbt entrega a materialização de snapshots para o SCD Type 2 em tabela nativa, o grafo de dependência, os testes e a documentação. O adaptador é da dbt Labs. A documentação do dbt registra que `check_cols` é suportado no snapshot, que `contract: enforced` vale só para modelos (com `not_null` aplicada) e que o `autocommit` é o padrão desde o dbt-redshift 1.5. A combinação do snapshot com a tabela nativa precisa de teste antes de ser contada como certa.
+- **Opção 1: dbt Core 1.x com o adaptador `dbt-redshift`, com a versão fixada.** O dbt entrega o grafo de dependência, os testes, a documentação e a materialização de modelos em tabela nativa, onde o SCD Type 2 é um modelo derivado ([LLD](../design/low-level-design-lld.md#scd2-derivado)). O adaptador é da dbt Labs. A documentação do dbt registra que o histórico do snapshot vive só na tabela do snapshot e não se reconstrói a partir da fonte, que `check_cols` é suportado no snapshot, que `contract: enforced` vale só para modelos (com `not_null` aplicada) e que o `autocommit` é o padrão desde o dbt-redshift 1.5.
 - **Opção 2: SQLMesh.** Projeto sob a Linux Foundation desde 2026-03-25. Não tem reprocessamento parcial em SCD Type 2, que é a tabela que mais muda no contexto.
 - **Opção 3: SQL próprio, versionado no repositório e executado por código.** Controle total e nenhuma dependência de ferramenta. O time passa a manter o grafo de dependência, a ordem de execução, os testes e a documentação que o dbt já entrega.
 
@@ -32,7 +32,7 @@ O dbt Labs foi incorporada à Fivetran em 2026-06-01, e o dbt v2 (mecanismo Fusi
 Opção escolhida: "Opção 1", porque entrega o que a [restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro) pede (SQL para um time de BI, grafo de dependência, testes e documentação prontos) sem licença, com o adaptador do motor escolhido.
 
 - **Versão:** dbt Core 1.12 com versão fixada, num contêiner que a tarefa de transformação executa ([ADR 0008](./0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md)). A fixação cumpre a [regra 10 das guidelines](../design/engineering-guidelines.md#regra-dependencias-versao-fixada).
-- **SCD Type 2:** a camada tratada usa snapshots do dbt, em tabela nativa, sobre os snapshots diários da camada bruta. A estratégia de checagem de colunas é a candidata para o status retroativo, porque ela não depende de uma data de atualização que a renegociação possa deixar de mover. Isso é intenção de projeto a validar no teste do snapshot em tabela nativa.
+- **SCD Type 2:** o histórico de contratos e parcelas é um modelo do dbt, em tabela nativa, derivado dos snapshots diários da camada bruta, que fecha os intervalos pela diferença entre dias. A tabela é descartável e se reconstrói da bruta com o mesmo resultado, porque o snapshot do dbt guarda o histórico só na própria tabela e isso conflita com a reconstrução de um mês fechado. As colunas que abrem versão, o `processamento_origem` e a junção temporal estão no [LLD](../design/low-level-design-lld.md#modelo-temporal). O teste do snapshot do dbt com `check_cols` em tabela nativa continua, como comparação e plano de volta à opção descartada ([roteiro no LLD](../design/low-level-design-lld.md#roteiro-check-cols)).
 - **Unidade de consistência:** o contrato e as parcelas são construídos na mesma execução e fecham juntos por transação do motor 🧭. O dbt não abre uma transação que cubra dois modelos, e o `TRUNCATE` faz commit, então o mecanismo fica para a issue 8, com três candidatas a testar: procedimento armazenado, macro com `BEGIN` e `COMMIT` entre contrato e parcelas, e troca de esquema 🧭. Os testes de invariante entre as duas tabelas rodam sobre o par gravado.
 - **Troca barata:** o SQL e o grafo ficam no projeto dbt, e a regra de negócio não importa o adaptador. Mudar de motor é trocar de adaptador do dbt e rever o dialeto, e não reescrever o modelo.
 - **Contrato de dados:** os modelos publicados usam `contract: enforced` do dbt, e o formato do contrato é decidido na ADR de qualidade ([ADR 0012](./0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md)).
@@ -48,7 +48,8 @@ Opção escolhida: "Opção 1", porque entrega o que a [restrição 5](../intent
 
 ### Negativas
 
-- O `check_cols` é suportado no snapshot, e a combinação com a tabela nativa do `dbt-redshift` ainda depende de teste, pré-requisito do SCD Type 2.
+- O modelo derivado lê a camada bruta por tabela externa a cada derivação, e o custo e a viabilidade dessa leitura ainda não foram medidos. A releitura precisa ser incremental por partição ([LLD](../design/low-level-design-lld.md#pontos-em-aberto)).
+- O time mantém a lógica de fechar intervalos que o snapshot do dbt entregaria pronta, e o teste de `check_cols` em tabela nativa ainda está por rodar.
 - A atomicidade entre contrato e parcelas depende de um padrão de transação no dbt que as fontes lidas não descrevem.
 - A transição do dbt para a versão 2, o adaptador v1 só com correção e a incorporação da dbt Labs pela Fivetran trazem risco de licença e de caminho de atualização. A fixação da 1.x só adia o problema.
 - O dbt Core 1.12 é ativo só até 2027-07-15, e a atualização de versão é tarefa recorrente.
@@ -61,5 +62,6 @@ Sem licença: o dbt Core é de código aberto. A computação da tarefa de trans
 ## Mais informações
 
 - Fontes: documentação do dbt sobre snapshots, sobre as versões do dbt Core e sobre o `dbt-redshift` (sem link anexado nesta versão) e, para SQLMesh e para a transição do dbt, a pesquisa da avaliação original.
-- Gatilhos de revisão: o teste de snapshot em tabela nativa falhar (o SCD Type 2 passa a ser modelo incremental próprio); a licença ou o caminho de atualização do dbt mudar de forma que a fixação da 1.x deixe de ser sustentável; ou o motor de consulta mudar.
+- Gatilhos de revisão: o modelo derivado não reconstruir a camada bruta com o mesmo resultado no teste do LLD (o SCD Type 2 volta ao snapshot do dbt); a licença ou o caminho de atualização do dbt mudar de forma que a fixação da 1.x deixe de ser sustentável; ou o motor de consulta mudar.
 - Revisão de 2026-10-13 (issue #26): a versão anterior usava o adaptador do Athena, com `merge` e snapshot sobre Iceberg. Está no histórico do git.
+- Revisão de 2026-10-23 (escrita do LLD de dados): o SCD Type 2 deixa de ser o snapshot do dbt e passa a ser um modelo derivado dos snapshots diários da bruta. Está no histórico do git.
