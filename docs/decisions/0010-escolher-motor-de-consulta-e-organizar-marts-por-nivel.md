@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.3
-Atualizado em: 2026-10-20
+Versão: 1.4
+Atualizado em: 2026-10-23
 ---
 
 # 0010. Escolher o motor de consulta e organizar os marts por nível de acesso
@@ -93,7 +93,7 @@ Esta decisão só registra a escolha e os gatilhos. A medição real (uso, latê
 
 - O custo parado deixa de ser zero: há um componente que cobra por hora de uso e por armazenamento, e a linha do motor sobe de R$ 495 (Athena) para R$ 812 no v1.
 - Limite de capacidade conhecido: 100 colunas por tabela e 64 GB na base do Redshift Serverless dimensionada na [linha do uso do Redshift](../design/matriz-restricoes-e-custo.md#premissa-uso-redshift) da matriz, a verificar contra o esquema real de contratos e parcelas.
-- O snapshot e o merge ficam presos ao Redshift. A portabilidade depende de a camada bruta em Parquet estar íntegra e de o SQL do dbt ser reexecutável em outro dialeto.
+- O histórico e o merge ficam presos ao Redshift. A portabilidade depende de a camada bruta em Parquet estar íntegra e de o SQL do dbt ser reexecutável em outro dialeto.
 - Dois marts duplicam o dado derivado e exigem o teste de soma para não divergirem.
 - O refresh agendado do Power BI pode exigir um gateway com um host a operar, ainda não confirmado.
 
