@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="530" viewBox="0 0 1100 530" font-family="Helvetica, Arial, sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#666"/></marker></defs>
+<rect x="20" y="20" width="1060" height="470" rx="12" fill="#faf7ff" stroke="#8C4FFF" stroke-width="1.5"/>
+<text x="90" y="52" font-size="15" font-weight="bold" fill="#222">Redshift Serverless</text>
+<rect x="50" y="90" width="330" height="370" rx="12" fill="#f0f6fd" stroke="#6c8ebf" stroke-width="1.5"/>
+<text x="65" y="110" font-size="13" font-weight="bold" fill="#222">Camada tratada (dbt)</text>
+<rect x="450" y="90" width="600" height="370" rx="12" fill="#f3faf2" stroke="#82b366" stroke-width="1.5"/>
+<text x="465" y="110" font-size="13" font-weight="bold" fill="#222">Marts (esquemas N0 e N1)</text>
+<rect x="36" y="30" width="40" height="40" rx="4" fill="#8C4FFF"/>
+<g fill="none" stroke="#fff" stroke-width="2"><ellipse cx="56" cy="40" rx="10" ry="4"/><path d="M46 40V58A10 4 0 0 0 66 58V40"/><path d="M46 49A10 4 0 0 0 66 49"/></g>
+<path d="M340 290 L480 290" fill="none" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="370.35" y="267" width="79.3" height="18" rx="4" fill="#fff" fill-opacity="0.92"/><text x="410" y="280" text-anchor="middle" font-size="12" fill="#333">dbt: resume</text>
+<path d="M340 400 L410 400 L410 290" fill="none" stroke="#666" stroke-width="1.5"/>
+<path d="M680 290 L810 290" fill="none" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="711.65" y="267" width="66.69999999999999" height="18" rx="4" fill="#fff" fill-opacity="0.92"/><text x="745" y="280" text-anchor="middle" font-size="12" fill="#333">dbt: soma</text>
+<path d="M340 180 L915 180 L915 240" fill="none" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="581.45" y="171" width="117.1" height="18" rx="4" fill="#fff" fill-opacity="0.92"/><text x="640" y="184" text-anchor="middle" font-size="12" fill="#333">dbt: fato próprio</text>
+<path d="M580 340 L580 380" fill="none" stroke="#666" stroke-width="1.5" stroke-dasharray="6 4"/>
+<path d="M915 340 L915 380" fill="none" stroke="#666" stroke-width="1.5" stroke-dasharray="6 4"/>
+<path d="M90 154 A125.0 14 0 0 1 340 154 V206 A125.0 14 0 0 1 90 206 Z" fill="#dae8fc" stroke="#6c8ebf" stroke-width="1.5"/>
+<path d="M90 154 A125.0 14 0 0 0 340 154" fill="none" stroke="#6c8ebf" stroke-width="1.5"/>
+<text x="215.0" y="174.76" text-anchor="middle" font-size="14" font-weight="bold" fill="#222">Fato próprio</text>
+<text x="215.0" y="191.76" text-anchor="middle" font-size="12" font-style="italic" fill="#222">funding (source 7)</text>
+<text x="215.0" y="208.76" text-anchor="middle" font-size="12" font-style="italic" fill="#222">e contábil (source 8)</text>
+<path d="M90 264 A125.0 14 0 0 1 340 264 V316 A125.0 14 0 0 1 90 316 Z" fill="#dae8fc" stroke="#6c8ebf" stroke-width="1.5"/>
+<path d="M90 264 A125.0 14 0 0 0 340 264" fill="none" stroke="#6c8ebf" stroke-width="1.5"/>
+<text x="215.0" y="293.26" text-anchor="middle" font-size="14" font-weight="bold" fill="#222">int: fatos atômicos</text>
+<text x="215.0" y="310.26" text-anchor="middle" font-size="12" font-style="italic" fill="#222">pagamento e parcela</text>
+<path d="M90 374 A125.0 14 0 0 1 340 374 V426 A125.0 14 0 0 1 90 426 Z" fill="#dae8fc" stroke="#6c8ebf" stroke-width="1.5"/>
+<path d="M90 374 A125.0 14 0 0 0 340 374" fill="none" stroke="#6c8ebf" stroke-width="1.5"/>
+<text x="215.0" y="403.26" text-anchor="middle" font-size="14" font-weight="bold" fill="#222">int: histórico do contrato</text>
+<text x="215.0" y="420.26" text-anchor="middle" font-size="12" font-style="italic" fill="#222">versões, descartável</text>
+<path d="M480 254 A100.0 14 0 0 1 680 254 V326 A100.0 14 0 0 1 480 326 Z" fill="#d5e8d4" stroke="#82b366" stroke-width="1.5"/>
+<path d="M480 254 A100.0 14 0 0 0 680 254" fill="none" stroke="#82b366" stroke-width="1.5"/>
+<text x="580.0" y="284.76" text-anchor="middle" font-size="14" font-weight="bold" fill="#222">N1</text>
+<text x="580.0" y="301.76" text-anchor="middle" font-size="12" font-style="italic" fill="#222">um contrato em um</text>
+<text x="580.0" y="318.76" text-anchor="middle" font-size="12" font-style="italic" fill="#222">mês de referência</text>
+<path d="M810 254 A105.0 14 0 0 1 1020 254 V326 A105.0 14 0 0 1 810 326 Z" fill="#d5e8d4" stroke="#82b366" stroke-width="1.5"/>
+<path d="M810 254 A105.0 14 0 0 0 1020 254" fill="none" stroke="#82b366" stroke-width="1.5"/>
+<text x="915.0" y="284.76" text-anchor="middle" font-size="14" font-weight="bold" fill="#222">N0</text>
+<text x="915.0" y="301.76" text-anchor="middle" font-size="12" font-style="italic" fill="#222">um mês, safra, produto</text>
+<text x="915.0" y="318.76" text-anchor="middle" font-size="12" font-style="italic" fill="#222">e parceiro, por versão</text>
+<rect x="480" y="380" width="540" height="50" rx="10" fill="#f5f5f5" stroke="#666666" stroke-width="1.5"/>
+<text x="750.0" y="401.26" text-anchor="middle" font-size="14" font-weight="bold" fill="#222">Dimensões conformadas</text>
+<text x="750.0" y="418.26" text-anchor="middle" font-size="12" font-style="italic" fill="#222">produto e parceiro, com os mesmos nomes e domínios no N1 e no N0</text>
+<text x="20" y="512" font-size="12" fill="#444">Seta: transformação do dbt. Linha pontilhada: dimensão conformada.</text>
+</svg>

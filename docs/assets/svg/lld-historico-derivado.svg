@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1220" height="400" viewBox="0 0 1220 400" font-family="Helvetica, Arial, sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#666"/></marker></defs>
+<path d="M230 195.0 C460.0 195.0 460.0 52.0 690 52.0" fill="none" stroke="#666" stroke-width="1.5"/>
+<path d="M230 195.0 C460.0 195.0 460.0 142.0 690 142.0" fill="none" stroke="#666" stroke-width="1.5"/>
+<path d="M230 195.0 C280.0 195.0 280.0 268.0 330 268.0" fill="none" stroke="#666" stroke-width="1.5"/>
+<path d="M590 268.0 C640.0 268.0 640.0 342.0 690 342.0" fill="none" stroke="#666" stroke-width="1.5"/>
+<path d="M590 268.0 C640.0 268.0 640.0 232.0 690 232.0" fill="none" stroke="#666" stroke-width="1.5"/>
+<path d="M960 52.0 C1000.0 52.0 1000.0 160.0 1040 160.0" fill="none" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M960 142.0 C1000.0 142.0 1000.0 160.0 1040 160.0" fill="none" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M960 232.0 C1000.0 232.0 1000.0 160.0 1040 160.0" fill="none" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="20" y="150" width="210" height="90" rx="36" fill="#c9d69a" stroke="#8da04e" stroke-width="1.5"/>
+<text x="125.0" y="183.0" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">Chave natural</text>
+<text x="125.0" y="199.0" text-anchor="middle" font-size="12" font-style="italic" fill="#222">dia anterior ×</text>
+<text x="125.0" y="215.0" text-anchor="middle" font-size="12" font-style="italic" fill="#222">dia do processamento</text>
+<rect x="330" y="236" width="260" height="64" rx="32.0" fill="#e6e6f5" stroke="#9a9ad0" stroke-width="1.5"/>
+<text x="460.0" y="264.0" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">Alguma coluna que abre versão</text>
+<text x="460.0" y="280.0" text-anchor="middle" font-size="12" font-style="italic" fill="#222">mudou?</text>
+<rect x="690" y="20" width="270" height="64" rx="32.0" fill="#fad99a" stroke="#e0a040" stroke-width="1.5"/>
+<text x="825.0" y="48.0" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">Fecha a versão</text>
+<text x="825.0" y="64.0" text-anchor="middle" font-size="12" font-style="italic" fill="#222">a linha sumiu da source</text>
+<rect x="690" y="110" width="270" height="64" rx="32.0" fill="#fad99a" stroke="#e0a040" stroke-width="1.5"/>
+<text x="825.0" y="138.0" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">Abre a primeira versão</text>
+<text x="825.0" y="154.0" text-anchor="middle" font-size="12" font-style="italic" fill="#222">processamento_origem = dia</text>
+<rect x="690" y="200" width="270" height="64" rx="32.0" fill="#fad99a" stroke="#e0a040" stroke-width="1.5"/>
+<text x="825.0" y="228.0" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">Fecha a anterior e abre a nova</text>
+<text x="825.0" y="244.0" text-anchor="middle" font-size="12" font-style="italic" fill="#222">valid_to = início da nova</text>
+<rect x="690" y="310" width="270" height="64" rx="32.0" fill="#dfe8c4" stroke="#8da04e" stroke-width="1.5"/>
+<text x="825.0" y="338.0" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">Mantém</text>
+<text x="825.0" y="354.0" text-anchor="middle" font-size="12" font-style="italic" fill="#222">a versão corrente, sem gravar</text>
+<path d="M1040 124 A80.0 14 0 0 1 1200 124 V196 A80.0 14 0 0 1 1040 196 Z" fill="#dae8fc" stroke="#6c8ebf" stroke-width="1.5"/>
+<path d="M1040 124 A80.0 14 0 0 0 1200 124" fill="none" stroke="#6c8ebf" stroke-width="1.5"/>
+<text x="1120.0" y="154.0" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">Histórico no int</text>
+<text x="1120.0" y="170.0" text-anchor="middle" font-size="12" font-style="italic" fill="#222">tabela nativa,</text>
+<text x="1120.0" y="186.0" text-anchor="middle" font-size="12" font-style="italic" fill="#222">descartável</text>
+<rect x="397.3" y="113.5" width="125.39999999999999" height="20" rx="4" fill="#fff" fill-opacity="0.92"/>
+<text x="460.0" y="127.5" text-anchor="middle" font-size="12" fill="#333">só no dia anterior</text>
+<rect x="372.1" y="158.5" width="175.79999999999998" height="20" rx="4" fill="#fff" fill-opacity="0.92"/>
+<text x="460.0" y="172.5" text-anchor="middle" font-size="12" fill="#333">só no dia do processamento</text>
+<rect x="233.05" y="221.5" width="93.89999999999999" height="20" rx="4" fill="#fff" fill-opacity="0.92"/>
+<text x="280.0" y="235.5" text-anchor="middle" font-size="12" fill="#333">nos dois dias</text>
+<rect x="624.55" y="295.0" width="30.9" height="20" rx="4" fill="#fff" fill-opacity="0.92"/>
+<text x="640.0" y="309.0" text-anchor="middle" font-size="12" fill="#333">não</text>
+<rect x="624.55" y="240.0" width="30.9" height="20" rx="4" fill="#fff" fill-opacity="0.92"/>
+<text x="640.0" y="254.0" text-anchor="middle" font-size="12" fill="#333">sim</text>
+</svg>

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1150" height="350" viewBox="0 0 1150 350" font-family="Helvetica, Arial, sans-serif">
+<path d="M250 180.0 C360.0 180.0 360.0 62.0 470 62.0" fill="none" stroke="#666" stroke-width="1.5"/>
+<path d="M250 180.0 C360.0 180.0 360.0 228.0 470 228.0" fill="none" stroke="#666" stroke-width="1.5"/>
+<path d="M750 228.0 C805.0 228.0 805.0 162.0 860 162.0" fill="none" stroke="#666" stroke-width="1.5"/>
+<path d="M750 228.0 C805.0 228.0 805.0 282.0 860 282.0" fill="none" stroke="#666" stroke-width="1.5"/>
+<rect x="20" y="130" width="230" height="100" rx="36" fill="#c9d69a" stroke="#8da04e" stroke-width="1.5"/>
+<text x="135.0" y="160.0" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">Versão do histórico</text>
+<text x="135.0" y="176.0" text-anchor="middle" font-size="12" font-style="italic" fill="#222">avaliada contra a data</text>
+<text x="135.0" y="192.0" text-anchor="middle" font-size="12" font-style="italic" fill="#222">do evento e o corte</text>
+<text x="135.0" y="208.0" text-anchor="middle" font-size="12" font-style="italic" fill="#222">(no N1, último dia do mês)</text>
+<rect x="470" y="30" width="280" height="64" rx="32.0" fill="#eeeeee" stroke="#999999" stroke-width="1.5"/>
+<text x="610.0" y="58.0" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">Descarta a versão</text>
+<text x="610.0" y="74.0" text-anchor="middle" font-size="12" font-style="italic" fill="#222">ainda não era conhecida no corte</text>
+<rect x="470" y="196" width="280" height="64" rx="32.0" fill="#e6e6f5" stroke="#9a9ad0" stroke-width="1.5"/>
+<text x="610.0" y="224.0" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">A versão vale na data do evento?</text>
+<text x="610.0" y="240.0" text-anchor="middle" font-size="12" font-style="italic" fill="#222">valid_from ≤ evento &lt; valid_to</text>
+<rect x="860" y="130" width="270" height="64" rx="32.0" fill="#c9d69a" stroke="#8da04e" stroke-width="1.5"/>
+<text x="995.0" y="158.0" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">Versão escolhida</text>
+<text x="995.0" y="174.0" text-anchor="middle" font-size="12" font-style="italic" fill="#222">entra na junção temporal</text>
+<rect x="860" y="250" width="270" height="64" rx="32.0" fill="#eeeeee" stroke="#999999" stroke-width="1.5"/>
+<text x="995.0" y="278.0" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">Descarta a versão</text>
+<text x="995.0" y="294.0" text-anchor="middle" font-size="12" font-style="italic" fill="#222">não vale na data do evento</text>
+<rect x="265.8" y="111.0" width="188.4" height="20" rx="4" fill="#fff" fill-opacity="0.92"/>
+<text x="360.0" y="125.0" text-anchor="middle" font-size="12" fill="#333">processamento_origem &gt; corte</text>
+<rect x="265.8" y="194.0" width="188.4" height="20" rx="4" fill="#fff" fill-opacity="0.92"/>
+<text x="360.0" y="208.0" text-anchor="middle" font-size="12" fill="#333">processamento_origem ≤ corte</text>
+<rect x="789.55" y="185.0" width="30.9" height="20" rx="4" fill="#fff" fill-opacity="0.92"/>
+<text x="805.0" y="199.0" text-anchor="middle" font-size="12" fill="#333">sim</text>
+<rect x="789.55" y="245.0" width="30.9" height="20" rx="4" fill="#fff" fill-opacity="0.92"/>
+<text x="805.0" y="259.0" text-anchor="middle" font-size="12" fill="#333">não</text>
+</svg>
