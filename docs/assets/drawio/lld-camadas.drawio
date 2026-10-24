@@ -86,7 +86,7 @@
                 <mxCell id="e5" edge="1" parent="1" source="n1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#666666;strokeWidth=1.5;fontSize=12;labelBackgroundColor=default;" target="n0" value="">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
-                <mxCell id="e6" edge="1" parent="1" source="mt" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#666666;strokeWidth=1.5;fontSize=12;labelBackgroundColor=default;dashed=1;exitX=0.25;exitY=1;entryX=0.5;entryY=0;" target="mf" value="UNLOAD">
+                <mxCell id="e6" edge="1" parent="1" source="ct" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#666666;strokeWidth=1.5;fontSize=12;labelBackgroundColor=default;dashed=1;exitX=0.95;exitY=1;entryX=0.5;entryY=0;" target="mf" value="UNLOAD">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
                 <mxCell id="e7" edge="1" parent="1" source="mt" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#666666;strokeWidth=1.5;fontSize=12;labelBackgroundColor=default;exitX=0.85;exitY=1;entryX=0.5;entryY=0;" target="c" value="leitura por nível">
