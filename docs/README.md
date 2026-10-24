@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.4
-Atualizado em: 2026-10-18
+Versão: 1.5
+Atualizado em: 2026-10-23
 ---
 
 # Documentação do zelo-data-pipeline
@@ -28,6 +28,7 @@ As ADRs não são listadas aqui: a pasta [`decisions/`](./decisions/) é o índi
 - [`design/engineering-guidelines.md`](./design/engineering-guidelines.md): engineering guidelines, que definem como a inteligência artificial (IA) agêntica e o desenvolvedor trabalham nos cinco pilares (coding standards, code review, testing, CI/CD (integração e entrega contínuas) e gitflow), adaptados a engenharia de dados e sem exigir ferramenta específica. O [`CLAUDE.md`](../CLAUDE.md) da raiz resume as regras inegociáveis e aponta para as seções do documento.
 - [`design/security-design.md`](./design/security-design.md): security design doc, com a política de dado pessoal do pipeline v1: classificação por source, mascaramento, retenção, exclusão, acesso por papel, segredos e logs. Não escolhe ferramenta.
 - [`design/system-design-hld.md`](./design/system-design-hld.md): system design doc (HLD), com os diagramas de contexto, contêineres e implantação, os três fluxos (carga diária, fechamento mensal e alerta de atraso) e o mapa das cinco restrições inegociáveis aos mecanismos do design e às ADRs. Os diagramas de contexto e de fluxo são escritos em Mermaid, e os de contêineres e implantação, no draw.io (fonte em `assets/`).
+- [`design/low-level-design-lld.md`](./design/low-level-design-lld.md): low-level design (LLD) de dados, com as camadas e quem escreve em cada uma, o modelo temporal (eixos de tempo, histórico derivado dos snapshots diários, junção temporal e o roteiro do teste de `check_cols`) e o grão dos marts N0 e N1. Detalha o HLD e não repete as ADRs.
 - [`design/matriz-restricoes-e-custo.md`](./design/matriz-restricoes-e-custo.md): custo mensal consolidado contra os dois tetos, com as premissas de custo e o dimensionamento. O nome do arquivo ainda diz "matriz", e a renomeação fica para a issue 9.
 - [`normas.md`](./normas.md): tabela única das normas citadas pelo projeto (Res. CMN 4.966, 4.893 e 5.050, Res. CD/ANPD 19/2024, Circular BCB 3.978, CTN e LGPD), com o dispositivo de cada uso, o que o texto oficial diz e os documentos que o citam.
 - [`referencias-cruzadas.md`](./referencias-cruzadas.md): política de referências cruzadas, com o ID estável por âncora, a citação por link, o dono de cada fato, a revisão por subagente em documento com referência cruzada e o uso do script `impacto`.
