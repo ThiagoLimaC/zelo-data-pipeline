@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
 Versão: 1.5
-Atualizado em: 2026-10-23
+Atualizado em: 2026-10-27
 ---
 
 # System design doc (HLD) do pipeline v1
@@ -96,7 +96,7 @@ A tabela dá, por elemento do diagrama, a responsabilidade, a ADR que o justific
 | Camada bruta | Parquet já mascarado, particionado pela data de processamento, nunca reescrito, guardado por pelo menos 5 anos ([security design, camada bruta](./security-design.md#retencao-camada-bruta)), lido pelo Redshift por tabelas externas catalogadas no Glue Data Catalog 🧭 | [0005](../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md) | gerenciado (S3) |
 | Verificação de qualidade (Soda Core) | mede volume, frescor, validade e reconciliação atrás da porta "medir a qualidade", com o Great Expectations como segundo adaptador | [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | time (regras e versão) [6] |
 | Quarentena | tabela própria, só com inserção, com o registro mascarado, a regra violada e a versão da regra | [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | time (esquema e regras) |
-| Transformação (dbt Core) | transforma em SQL, com versão fixada, em tarefa em contêiner: histórico SCD Type 2 derivado dos snapshots diários da bruta ([LLD](./low-level-design-lld.md#scd2-derivado)), marts e testes de estrutura | [0009](../decisions/0009-transformar-com-dbt-core-no-redshift.md) | time (projeto e versão fixada) [5] |
+| Transformação (dbt Core) | transforma em SQL, com versão fixada, em tarefa em contêiner: histórico SCD Type 2 derivado dos snapshots diários da bruta ([LLD](./lld/camadas-modelo-marts.md#scd2-derivado)), marts e testes de estrutura | [0009](../decisions/0009-transformar-com-dbt-core-no-redshift.md) | time (projeto e versão fixada) [5] |
 | Redshift Serverless | camada tratada em tabelas nativas, com SCD Type 2 para contratos e parcelas, e os marts: um esquema por nível de acesso, N0 agregado e N1 por contrato com identificador substituto | [0005](../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md), [0010](../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md) | gerenciado |
 | Mês fechado | cópia em Parquet, por mês e versão, com Object Lock e o commit do código nos metadados | [0011](../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md) | gerenciado (S3) |
 | Airflow | agenda, repete e passa a data de processamento; scheduler, API server, processador de DAG e banco de metadados | [0007](../decisions/0007-processar-em-batch-diario-com-sql-serverless.md), [0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md) | time |
@@ -117,7 +117,7 @@ Ficam fora do diagrama, cada um no lugar indicado:
 
 Duas ressalvas sobre o desenho:
 
-- **Quarentena no Redshift:** a ADR 0012 define a tabela e não fixa onde ela mora. O [LLD](./low-level-design-lld.md#camadas) a fixa em esquema próprio do Redshift Serverless, por ser o único motor de dados do fluxo.
+- **Quarentena no Redshift:** a ADR 0012 define a tabela e não fixa onde ela mora. O [LLD](./lld/camadas-modelo-marts.md#camadas) a fixa em esquema próprio do Redshift Serverless, por ser o único motor de dados do fluxo.
 - **Verificação de qualidade:** o diagrama mostra o que o Soda Core lê (a camada bruta) e para onde manda os reprovados (a quarentena). A ordem contrato, mascaramento e qualidade está no [security design, seção 4.4](./security-design.md#quarentena-registro-mascarado) e no fluxo 5.1, e o ponto exato em que o Soda Core roda no dia é leitura do desenho 🧭.
 
 ## 4. Implantação
