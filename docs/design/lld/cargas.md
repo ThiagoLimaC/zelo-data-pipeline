@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.1
+Versão: 1.2
 Atualizado em: 2026-10-28
 ---
 
@@ -19,7 +19,7 @@ Atualizado em: 2026-10-28
 
 **Não-metas:**
 
-- Não define o contrato de dados nem o catálogo por coluna. Esses temas ficam para o documento de contratos do LLD. Onde a ficha precisa de uma coluna, ela a nomeia pelo papel (chave, coluna que abre versão, medida) e não pelo nome no esquema.
+- Não define o contrato de dados nem o catálogo por coluna: o dono é o [documento de contratos](./contratos.md). Onde a ficha precisa de uma coluna, ela a nomeia pelo papel (chave, coluna que abre versão, medida) e não pelo nome no esquema.
 - Não define a unidade de consistência nem o fechamento mensal. Esses temas ficam para a fatia de consistência.
 - Não escolhe ferramenta nem reabre ADR. As camadas e o modelo temporal estão em [camadas, modelo e marts](./camadas-modelo-marts.md).
 - Não copia valor de outro documento: aponta para o dono do fato.
@@ -99,6 +99,8 @@ A source 1 tem **dois bancos PostgreSQL**: crédito (contratos e parcelas) e pag
 
 **Conferido por:** `ddf`, em cada banco.
 
+**Contrato:** [banco de crédito](./contratos.md#contrato-source-1-credito) e [banco de pagamentos](./contratos.md#contrato-source-1-pagamentos).
+
 <a name="ficha-source-1-credito"></a>
 #### Banco de crédito (contratos e parcelas)
 
@@ -116,6 +118,7 @@ A source 1 tem **dois bancos PostgreSQL**: crédito (contratos e parcelas) e pag
 | a chave (banco, ID) nunca é nula | contrato |
 | a chave é única no lote, depois da deduplicação | qualidade (duplicata conflitante) |
 | o domínio do status é o do contrato | qualidade |
+| o CPF está presente | qualidade (o registro sem CPF vai para a quarentena) |
 | o formato do CPF, se a coluna vem, é válido | qualidade (mascaramento, [regra 12](../engineering-guidelines.md#regra-contrato-aborta-qualidade-quarentena)) |
 | a contagem de contratos e de parcelas do dia está na faixa esperada | qualidade |
 
@@ -150,6 +153,8 @@ A janela completa do mês corrente e do anterior evita um campo de atualização
 
 **Conferido por:** `outro meio` (API).
 
+**Contrato:** [source 3](./contratos.md#contrato-source-3).
+
 | Item | Ficha |
 | --- | --- |
 | Extração e janela | incremental por data de atualização, com folga de 1 dia. O volume é de ~14 mil propostas por dia (~420 mil por mês ÷ 30, [premissas de volume](../../intention/business-context.md#premissas-numeradas)) |
@@ -166,6 +171,7 @@ A API tem limite de chamadas e indisponibilidades. A extração respeita o limit
 | --- | --- |
 | a chave nunca é nula | contrato |
 | os campos opcionais podem faltar | não é violação ([seção 2.3](#mudanca-de-esquema)) |
+| o CPF do proponente está presente | qualidade (a proposta sem CPF vai para a quarentena) |
 | o domínio do estado da proposta é o do contrato | qualidade |
 | a contagem diária está na faixa esperada | qualidade |
 
@@ -175,6 +181,8 @@ A API tem limite de chamadas e indisponibilidades. A extração respeita o limit
 ### 3.3 Source 4: bureaus e bases externas
 
 **Conferido por:** `outro meio` (API com custo por consulta).
+
+**Contrato:** [source 4](./contratos.md#contrato-source-4).
 
 | Item | Ficha |
 | --- | --- |
@@ -194,6 +202,7 @@ A bruta guarda só o necessário: o payload existe em memória até o mascaramen
 | `id_consulta` nunca é nulo | contrato |
 | `id_consulta` é único no lote, depois da deduplicação | qualidade (duplicata conflitante) |
 | a versão do score é um valor conhecido | qualidade |
+| o CPF está presente | qualidade (a consulta sem CPF vai para a quarentena) |
 | o formato do CPF, se vem, é válido | qualidade |
 | a contagem diária está na faixa que corresponde a 400 a 600 mil consultas por mês | qualidade |
 
@@ -203,6 +212,8 @@ A bruta guarda só o necessário: o payload existe em memória até o mascaramen
 ### 3.4 Source 5: cobrança
 
 **Conferido por:** `outro meio` (arquivo).
+
+**Contrato:** [source 5](./contratos.md#contrato-source-5).
 
 | Item | Ficha |
 | --- | --- |
@@ -228,6 +239,8 @@ O arquivo é entregue por um terceiro, sem controle de horário. A chegada atras
 
 **Conferido por:** `outro meio` (planilha mensal do administrador do fundo).
 
+**Contrato:** [source 7](./contratos.md#contrato-source-7).
+
 | Item | Ficha |
 | --- | --- |
 | Extração e janela | planilha mensal, passando pela função de extração como as demais. Entrega manual e irregular |
@@ -237,7 +250,7 @@ O arquivo é entregue por um terceiro, sem controle de horário. A chegada atras
 | Atraso e dado tardio | estimada na prévia pelo último dado conhecido, marcado como estimado, e real no fechamento. A entrega esperada é até D+3 |
 | Rateio até o contrato | em aberto ([seção 5](#pontos-em-aberto)): o funding entra no N0 por fato próprio ([camadas, modelo e marts](./camadas-modelo-marts.md#dimensoes)) |
 
-A função de extração valida o contrato e mascara o CPF se vier, e o contrato pede só o identificador do contrato. A pergunta "a planilha identifica o cliente?" deixa de importar para o desenho. Uma mudança de formato entre meses é violação de contrato, e se resolve por aborto e por uma versão nova do contrato ([seção 2.3](#mudanca-de-esquema)).
+A função de extração valida o contrato, e o contrato pede só o identificador do contrato: ele não declara CPF, e uma coluna de CPF que chegue é descartada na borda ([seção 2.3](#mudanca-de-esquema)). Se um identificador vier dentro de uma coluna declarada, a função o mascara. A pergunta "a planilha identifica o cliente?" deixa de importar para o desenho. Uma mudança de formato entre meses é violação de contrato, e se resolve por aborto e por uma versão nova do contrato ([seção 2.3](#mudanca-de-esquema)).
 
 | Perfil conferível | Classe |
 | --- | --- |
@@ -251,6 +264,8 @@ A função de extração valida o contrato e mascara o CPF se vier, e o contrato
 ### 3.6 Source 8: financeiro e contábil
 
 **Conferido por:** `outro meio` (ERP e planilha).
+
+**Contrato:** [source 8](./contratos.md#contrato-source-8).
 
 | Item | Ficha |
 | --- | --- |
