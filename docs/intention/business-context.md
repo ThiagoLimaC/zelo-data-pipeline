@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.4
-Atualizado em: 2026-10-27
+Versão: 1.5
+Atualizado em: 2026-10-28
 ---
 
 # Contexto de negócio do pipeline v1
@@ -241,9 +241,9 @@ Os quatro fatos abaixo são copiados em outros documentos. Cada um tem um dono, 
 | Tetos mensais da plataforma (~R$ 301 mil no cenário base e ~R$ 95 mil no conservador) | [seção 9](#orcamento-teto-plataforma) | [restrição 4](#restricao-custo-previsivel-dentro-do-teto), [PRD](./prd.md) e [matriz de custo](../design/matriz-restricoes-e-custo.md) |
 | Prazos da prévia gerencial (D+1) e do mês fechado (D+5) | [seção 8.1](#previa-gerencial-e-mes-fechado) | [seção 15](#15-registro-das-decisões-chave), [user stories](./user-stories.md) e [HLD](../design/system-design-hld.md) |
 | Sources do v1 (1, 3, 4, 5, 7 e 8) | [seção 7.1](#71-universo-de-sources) | [seção 15](#15-registro-das-decisões-chave), [PRD](./prd.md) e [security design, seção 3.2](../design/security-design.md#32-campos-pessoais-por-source) |
-| Sources com dado pessoal | [security design, seção 3.2](../design/security-design.md#32-campos-pessoais-por-source) | [HLD](../design/system-design-hld.md) |
+| Sources com dado pessoal | [contratos de dados, dado pessoal e dono do fato](../design/lld/contratos.md#dado-pessoal-e-dono-do-fato) | [HLD](../design/system-design-hld.md) e [security design, seção 3.2](../design/security-design.md#32-campos-pessoais-por-source) |
 
-O contexto não decide quais sources têm dado pessoal: essa classificação é do security design, e o catálogo por coluna é dos contratos de dados.
+O contexto não decide quais sources têm dado pessoal: essa declaração é do contrato de cada source, com o catálogo por coluna. A taxonomia das famílias é do security design.
 
 <a name="trajetoria-crescimento"></a>
 ## 10. Trajetória de crescimento

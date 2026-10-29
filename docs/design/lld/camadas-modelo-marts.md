@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.1
-Atualizado em: 2026-10-27
+Versão: 1.2
+Atualizado em: 2026-10-28
 ---
 
 # Low-level design (LLD) de dados do pipeline v1
@@ -22,7 +22,7 @@ Atualizado em: 2026-10-27
 - Não escolhe ferramenta nem reabre ADR: motor, formato, orquestração e qualidade já estão decididos nas [ADRs 0005](../../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md), [0009](../../decisions/0009-transformar-com-dbt-core-no-redshift.md), [0010](../../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md), [0011](../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md) e [0012](../../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md).
 - Não copia valor de ADR, do security design nem da matriz de custo: aponta para o dono do fato.
 - Não define a ficha de cada source, a carga nem o dado tardio: esses temas estão em [cargas e defeitos por source](./cargas.md).
-- Não define o contrato de dados nem o catálogo por coluna. Esses temas ficam para o documento de contratos do LLD.
+- Não define o contrato de dados nem o catálogo por coluna: esses temas estão em [contratos por source](./contratos.md).
 - Não define a unidade de consistência (a atomicidade entre contrato e parcelas) nem o fechamento mensal. Esses temas ficam para a fatia de consistência.
 
 <a name="gatilho-de-divisao"></a>
