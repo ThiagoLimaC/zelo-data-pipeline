@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.7
-Atualizado em: 2026-10-27
+Versão: 1.8
+Atualizado em: 2026-10-29
 ---
 
 # Glossário do projeto
@@ -64,6 +64,10 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | Processamento de origem | coluna `processamento_origem`: a data de processamento da partição bruta em que uma versão apareceu pela primeira vez ([LLD](./design/lld/camadas-modelo-marts.md#eixos-de-tempo)) | data de carga |
 | Corte de conhecimento | data de processamento até a qual uma consulta considera a versão conhecida (`processamento_origem ≤ corte`); é parâmetro, a data de processamento na carga diária e a data de fechamento no mês fechado ([LLD](./design/lld/camadas-modelo-marts.md#join-temporal)) | as-of, data de corte (sem qualificar) |
 | Versão da publicação | rótulo de uma publicação de um mês de referência nos marts: a prévia gerencial e as versões numeradas do mês fechado (v1, v2 e seguintes, [ADR 0011](./decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)); entra na chave do N1 e do N0 ([LLD](./design/lld/camadas-modelo-marts.md#marts-e-grao)) | release, versão do mês (sem qualificar) |
+| Registro de versões | tabela que diz, para cada mês de referência, qual versão da publicação está publicada; é o ponto único de leitura do par contrato e parcelas, e uma versão pendente não aparece nele ([LLD](./design/lld/consistencia-mes-fechado.md#ponto-unico-de-leitura)) | catálogo de versões, tabela de releases |
+| Marca de aprovação | arquivo pequeno, com mês, versão e aprovador e sem dado pessoal, que a Controladoria grava no S3 para aprovar a conciliação; um sensor do Airflow o detecta e ele é o registro da aprovação nos metadados da versão ([LLD](./design/lld/consistencia-mes-fechado.md#marca-de-aprovacao)) | sinal de aprovação, flag de aprovação |
+| Revisão de mês fechado | versão nova de um mês já fechado, disparada pelo time de dados com um motivo de lista fechada e publicada só com a marca de aprovação; a versão anterior continua guardada ([LLD](./design/lld/consistencia-mes-fechado.md#revisao)) | reabertura, reprocesso do mês fechado |
+| Tabela de controle de sources | tabela com o estado (recebida, atrasada ou estimada) e a data esperada de cada source em cada mês de referência; alimenta a sinalização de fonte faltante na prévia e o fechamento ([LLD](./design/lld/consistencia-mes-fechado.md#fonte-faltante)) | tabela de status, painel de sources |
 | Chave de versão | chave por linha do histórico de uma entidade (uma por versão do contrato ou da parcela); não é o identificador substituto do cliente ([LLD](./design/lld/camadas-modelo-marts.md#scd2-derivado)) | chave substituta, surrogate key |
 | Redshift Serverless | warehouse gerenciado da AWS, cobrado por RPU-hora enquanto roda e por armazenamento, que é o motor da camada tratada e dos marts ([ADR 0010](./decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md)) | Redshift provisionado, cluster |
 | Tabela nativa | tabela guardada pelo próprio Redshift, em oposição à tabela Iceberg no S3; é onde vivem a camada tratada e os marts | tabela local, tabela interna |
