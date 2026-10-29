@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.6
-Atualizado em: 2026-10-28
+Versão: 1.7
+Atualizado em: 2026-10-29
 ---
 
 # 0012. Garantir qualidade com contrato ODCS, testes de dados e observabilidade em CloudWatch
@@ -50,7 +50,7 @@ Opção escolhida: "Opção 2, Opção A e Opção X", com a Opção 3 admitida 
 - **Divisão dos testes:** os testes do dbt cobrem a estrutura dos modelos (unicidade, não nulo, valores aceitos, relações). O Soda Core v4 cobre volume, frescor, validade e reconciliação. O Great Expectations Core entra como adaptador alternativo da mesma porta se o Soda falhar nos pontos em aberto abaixo, ou se o time quiser comparar os dois.
 - **Quarentena:** tabelas num esquema próprio do Redshift, que guardam o registro já mascarado, a regra violada e a versão da regra ([guidelines, regra 12](../design/engineering-guidelines.md#regra-contrato-aborta-qualidade-quarentena)). O Soda tem só a permissão de inserção no esquema. Um papel separado, usado só no fechamento do mês e no reprocessamento, elimina o HMAC do campo omitido ([security design, quarentena](../design/security-design.md#quarentena-registro-mascarado)). A inserção única vale por permissão, e não por imutabilidade física, porque o HMAC precisa ser eliminado. Nem o dbt nem o Soda fornecem isso.
 - **Contrato:** o ODCS v3 em YAML é a fonte única (subconjunto: estrutura, qualidade, nível de serviço e dono). Dele derivam a validação de borda (Pandera, licença MIT, sobre Polars, [ADR 0013](./0013-manipular-o-lote-da-extracao-em-polars.md); a coerção de tipo não está implementada para PyArrow) e o `contract: enforced` dos modelos do dbt (que vale para modelos, e não para sources, seeds ou snapshots, e só impõe `not_null`). O conversor do ODCS para os dois é código nosso. A versão do ODCS é fixada na implementação (o repositório indica a v3.1.0 e o site, a v3.2.0).
-- **Observabilidade:** logs, métricas e alarmes passam por uma porta, com o CloudWatch como adaptador. O alerta de atraso é uma verificação própria da data esperada de cada source (P26), e não o SLA do Airflow. A verificação grava o estado de cada source e do fechamento como métrica.
+- **Observabilidade:** logs, métricas e alarmes passam por uma porta, com o CloudWatch como adaptador. O alerta de atraso é uma verificação própria da data esperada de cada source (P26), e não o SLA do Airflow. A verificação grava o estado de cada source na tabela de controle de sources, e a métrica de cada source e do fechamento é gerada a partir dessa tabela ([LLD](../design/lld/consistencia-mes-fechado.md#fonte-faltante)).
 - **Painel:** Grafana de código aberto em contêiner em São Paulo, lendo o CloudWatch, com acesso por papel. A decisão não depende do Power BI, para que o painel de operação continue de pé quando o consumo ou o Redshift falharem.
 - **Desempate:** pela facilidade de troca, depois do filtro de custo e de operação. Os testes e o contrato ficam em YAML e SQL portáveis, e as portas isolam as ferramentas.
 
