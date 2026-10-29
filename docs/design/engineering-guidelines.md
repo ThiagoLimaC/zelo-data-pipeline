@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.6
-Atualizado em: 2026-10-27
+Versão: 1.7
+Atualizado em: 2026-10-29
 ---
 
 # Engineering guidelines
@@ -80,7 +80,7 @@ Esta seção fixa a forma da decisão sobre quanto de rejeição o pipeline tole
 4. <a name="limite-rejeitados-efeito-incremental-e-mensal"></a>**Carga incremental e fechamento mensal têm efeitos diferentes.** Na carga incremental, exceder o limite no nível de erro não aborta: os registros bons são publicados, os rejeitados vão para a quarentena e o time é alertado. Violação de contrato continua abortando o lote ([regra 12](#regra-contrato-aborta-qualidade-quarentena)). No fechamento mensal, exceder o limite no nível de erro aborta e o mês não fecha. O padrão Audit-Write-Audit-Publish (auditoria antes e depois da gravação, e só então a publicação) admite publicar com anotação dos problemas em vez de falhar [16].
 5. **Dado provisório.** O dado publicado por carga incremental é provisório até o fechamento do mês, e a tabela diz isso, para o consumidor medir a confiança. O livro pede que a publicação sem bloqueio anote os problemas, pelo mesmo motivo [16].
 6. **Exceção no fechamento.** Um aborto pode ser alarme falso [16]. 🧭 O desenvolvedor pode registrar uma exceção justificada e fechar o mês. A IA não concede a exceção.
-7. <a name="limite-rejeitados-correcao-quarentena-mes-fechado"></a>**Correção de quarentena em mês fechado.** Liberar um registro da quarentena depois do fechamento é replay, e o livro avisa que ele causa reprocessamento em cascata [16]. 🧭 O projeto trata a correção como revisão nova do mês, com rastro, e não como sobrescrita. O registro com defeito de qualidade se reprocessa a partir do próprio registro mascarado na quarentena. O registro com campo omitido não tem mais o valor original, e a correção refaz a extração da source ([security design doc, seção 4.4](./security-design.md#quarentena-registro-mascarado)). O limite de quantos meses para trás se aceita é decisão de design.
+7. <a name="limite-rejeitados-correcao-quarentena-mes-fechado"></a>**Correção de quarentena em mês fechado.** Liberar um registro da quarentena depois do fechamento é replay, e o livro avisa que ele causa reprocessamento em cascata [16]. 🧭 O projeto trata a correção como revisão nova do mês, com rastro, e não como sobrescrita. O registro com defeito de qualidade se reprocessa a partir do próprio registro mascarado na quarentena. O registro com campo omitido não tem mais o valor original, e a correção refaz a extração da source ([security design doc, seção 4.4](./security-design.md#quarentena-registro-mascarado)). O limite de quantos meses para trás se aceita é a retenção da camada bruta, e a revisão só segue se a reexecução do período reproduz a versão anterior com diferença zero ([LLD](./lld/consistencia-mes-fechado.md#limite-da-revisao)).
 8. **Registro em log.** O número de rejeitados e o limite aplicado entram no log da execução ([regra 16](#regra-log-estruturado)).
 
 ## 3. Code review
@@ -130,6 +130,8 @@ Unidade de consistência é o conjunto de tabelas ou partições que precisa fec
 
 Invariantes entre tabelas da mesma unidade são testadas em conjunto (por exemplo, a soma das parcelas fecha com o valor do contrato). Invariantes entre unidades diferentes são consistência eventual e não entram em teste de conjunto.
 
+O leitor externo de uma unidade por entidade lê pela versão publicada, no ponto único do registro de versões, e lê as tabelas da unidade na mesma query ou transação. O mecanismo de gravação da unidade está em [consistência e mês fechado](./lld/consistencia-mes-fechado.md#unidade-de-consistencia).
+
 <a name="tdd"></a>
 ### 4.3 TDD
 
@@ -170,7 +172,7 @@ O teste de reprodutibilidade de mês fechado 🧭 segue estes passos:
 
 1. Fixar o período, as versões de código e as versões das regras.
 2. Executar o mesmo período duas vezes e comparar a contagem e uma soma de verificação por unidade de consistência, com diferença zero.
-3. Definir de antemão o que é "igual": valores idênticos, com colunas de auditoria e ordenação tratadas explicitamente.
+3. Definir de antemão o que é "igual": todas as colunas do contrato, exceto as marcadas como auditoria no catálogo, com um hash por linha somado, de modo que a ordenação não entre no resultado ([LLD](./lld/consistencia-mes-fechado.md#igual-na-reproducao)).
 4. Incluir um caso com registro em quarentena e um caso de reprocesso depois de uma correção. No segundo, o resultado muda só onde deveria, e a diferença é explicável.
 
 ## 5. CI/CD

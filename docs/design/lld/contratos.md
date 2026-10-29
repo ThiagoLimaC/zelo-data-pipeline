@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.0
-Atualizado em: 2026-10-28
+Versão: 1.1
+Atualizado em: 2026-10-29
 ---
 
 # Low-level design (LLD) de contratos de dados por source
@@ -25,7 +25,7 @@ Atualizado em: 2026-10-28
 - Não escolhe formato nem ferramenta: o contrato é ODCS em YAML, e a validação de borda, o dbt e o Soda Core derivam dele ([ADR 0012](../../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md)).
 - Não repete a ficha de carga nem a regra de cada mudança de esquema: a extração, a chave natural, a deduplicação, o atraso e o tratamento da coluna nova estão em [cargas e defeitos por source](./cargas.md).
 - Não define a taxonomia das famílias de dado pessoal nem a técnica de mascaramento: o dono é o [security design](../security-design.md#32-campos-pessoais-por-source).
-- Não define a unidade de consistência nem o fechamento mensal. Esses temas ficam para a fatia de consistência.
+- Não define a unidade de consistência nem o fechamento mensal: esses temas estão em [consistência e mês fechado](./consistencia-mes-fechado.md).
 
 <a name="forma-do-contrato"></a>
 ## 2. Forma do contrato

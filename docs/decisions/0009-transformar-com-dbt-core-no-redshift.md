@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.3
-Atualizado em: 2026-10-27
+Versão: 1.4
+Atualizado em: 2026-10-29
 ---
 
 # 0009. Transformar com dbt Core no Redshift
@@ -33,7 +33,7 @@ Opção escolhida: "Opção 1", porque entrega o que a [restrição 5](../intent
 
 - **Versão:** dbt Core 1.12 com versão fixada, num contêiner que a tarefa de transformação executa ([ADR 0008](./0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md)). A fixação cumpre a [regra 10 das guidelines](../design/engineering-guidelines.md#regra-dependencias-versao-fixada).
 - **SCD Type 2:** o histórico de contratos e parcelas é um modelo do dbt, em tabela nativa, derivado dos snapshots diários da camada bruta, que fecha os intervalos pela diferença entre dias. A tabela é descartável e se reconstrói da bruta com o mesmo resultado, porque o snapshot do dbt guarda o histórico só na própria tabela e isso conflita com a reconstrução de um mês fechado. As colunas que abrem versão, o `processamento_origem` e a junção temporal estão no [LLD](../design/lld/camadas-modelo-marts.md#modelo-temporal). O teste do snapshot do dbt com `check_cols` em tabela nativa continua, como comparação e plano de volta à opção descartada ([roteiro no LLD](../design/lld/camadas-modelo-marts.md#roteiro-check-cols)).
-- **Unidade de consistência:** o contrato e as parcelas são construídos na mesma execução e fecham juntos por transação do motor 🧭. O dbt não abre uma transação que cubra dois modelos, e o `TRUNCATE` faz commit, então o mecanismo fica para a issue 8, com três candidatas a testar: procedimento armazenado, macro com `BEGIN` e `COMMIT` entre contrato e parcelas, e troca de esquema 🧭. Os testes de invariante entre as duas tabelas rodam sobre o par gravado.
+- **Unidade de consistência:** o contrato e as parcelas são construídos na mesma execução e fecham juntos por transação do motor 🧭. O dbt não abre uma transação que cubra dois modelos, e o `TRUNCATE` faz commit. O leitor externo passa por um ponto único, a versão publicada no registro de versões, o que vale com qualquer mecanismo de escrita. O mecanismo de gravação do par é **provisório**, com esta ordem de tentativa: procedimento armazenado, depois macro com `BEGIN` e `COMMIT` via `run-operation`, depois post-hook do modelo do contrato gravando as parcelas. A troca de esquema com `RENAME` foi descartada, e a escolha final é do teste no Redshift real ([LLD](../design/lld/consistencia-mes-fechado.md#gravacao-atomica)). Os testes de invariante entre as duas tabelas rodam sobre o par gravado.
 - **Troca barata:** o SQL e o grafo ficam no projeto dbt, e a regra de negócio não importa o adaptador. Mudar de motor é trocar de adaptador do dbt e rever o dialeto, e não reescrever o modelo.
 - **Contrato de dados:** os modelos publicados usam `contract: enforced` do dbt, e o formato do contrato é decidido na ADR de qualidade ([ADR 0012](./0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md)).
 
@@ -50,7 +50,7 @@ Opção escolhida: "Opção 1", porque entrega o que a [restrição 5](../intent
 
 - O modelo derivado lê a camada bruta por tabela externa a cada derivação, e o custo e a viabilidade dessa leitura ainda não foram medidos. A releitura precisa ser incremental por partição ([LLD](../design/lld/camadas-modelo-marts.md#pontos-em-aberto)).
 - O time mantém a lógica de fechar intervalos que o snapshot do dbt entregaria pronta, e o teste de `check_cols` em tabela nativa ainda está por rodar.
-- A atomicidade entre contrato e parcelas depende de um padrão de transação no dbt que as fontes lidas não descrevem.
+- A atomicidade entre contrato e parcelas depende de um padrão de transação no dbt que as fontes lidas não descrevem, e o mecanismo só se confirma no teste em ambiente real. Até lá, o ponto único de leitura protege o leitor ([LLD](../design/lld/consistencia-mes-fechado.md#ponto-unico-de-leitura)).
 - A transição do dbt para a versão 2, o adaptador v1 só com correção e a incorporação da dbt Labs pela Fivetran trazem risco de licença e de caminho de atualização. A fixação da 1.x só adia o problema.
 - O dbt Core 1.12 é ativo só até 2027-07-15, e a atualização de versão é tarefa recorrente.
 - Se o motor mudar, o adaptador muda e o dialeto precisa de revisão.

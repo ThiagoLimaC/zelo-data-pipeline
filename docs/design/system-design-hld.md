@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.7
-Atualizado em: 2026-10-28
+Versão: 1.8
+Atualizado em: 2026-10-29
 ---
 
 # System design doc (HLD) do pipeline v1
@@ -175,18 +175,19 @@ sequenceDiagram
   participant DBT as dbt Core
   participant RS as Redshift Serverless
   participant S3 as Mês fechado (S3)
-  CT->>AF: aprova a conciliação 🧭
+  CT->>AF: grava a marca de aprovação no S3, e o sensor a detecta
   AF->>DBT: constrói contrato e parcelas na mesma execução
   DBT->>RS: grava o par por unidade de consistência
   AF->>AF: aplica o limite de rejeitados do fechamento (guidelines 2.3)
   Note over AF: acima do limite aborta, salvo exceção justificada pelo desenvolvedor
-  AF->>RS: copia a camada tratada em Parquet 🧭
+  AF->>RS: elimina o HMAC da quarentena do mês
+  AF->>RS: copia a camada tratada e a quarentena em Parquet 🧭
   RS->>S3: grava a versão por mês, com Object Lock e metadados
   AF->>AF: reexecuta o período sobre a camada bruta
   AF->>S3: compara contagem e soma de verificação (diferença zero)
 ```
 
-A forma de copiar a camada tratada para o Parquet é inferência a testar 🧭. Ela, o modo de Object Lock (governança no v1) e a decisão da Controladoria sobre o modo conformidade estão na [ADR 0011](../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md).
+A marca de aprovação, o conteúdo da cópia e a revisão de um mês já fechado estão no [LLD de consistência e mês fechado](./lld/consistencia-mes-fechado.md). A forma de copiar a camada tratada para o Parquet é inferência a testar 🧭. Ela, o modo de Object Lock (governança no v1) e a decisão da Controladoria sobre o modo conformidade estão na [ADR 0011](../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md).
 
 ### 5.3 Alerta de atraso
 
@@ -202,11 +203,14 @@ sequenceDiagram
   participant TD as Time de dados e Controladoria
   AF->>VA: dispara a verificação diária por source
   VA->>VA: compara a entrega com a data esperada (sources 5, 7 e 8)
-  VA->>CW: grava o estado de cada source como métrica
+  VA->>VA: grava o estado na tabela de controle de sources
+  VA->>CW: gera a métrica de cada source a partir da tabela
   CW-->>TD: alarme até o fim do dia útil do atraso
   CW->>GF: expõe o estado de cada source e do fechamento
   TD->>GF: consulta o que falta para o mês fechar
 ```
+
+A tabela de controle de sources é a fonte de verdade do estado, e a prévia e o fechamento a leem ([LLD](./lld/consistencia-mes-fechado.md#fonte-faltante)).
 
 A exclusão por titular não tem fluxo neste documento: ela está na [seção 6 do security design](./security-design.md#6-direito-de-exclusão).
 
@@ -221,7 +225,9 @@ O que o desenho já faz quando algo falha, com o dono de cada mecanismo. Não h�
 | Mês fechado com Object Lock | perda ou troca do mês já fechado | [ADR 0011](../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md) |
 | Grafana lendo o CloudWatch | o painel de operação segue de pé se o Redshift ou o consumo falharem | [ADR 0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) |
 
-Em aberto, sem número neste documento 🧭: a matriz de falhas (o que acontece e quem age em cada falha), o backfill (reprocessar um intervalo fora do fechamento) e as metas de RPO e RTO.
+O backfill (reprocessar um intervalo fora do fechamento) usa o mesmo caminho do fechamento, com o período como parâmetro, e um período que toca mês fechado gera uma versão nova ([LLD](./lld/consistencia-mes-fechado.md#reexecucao-e-backfill)).
+
+Em aberto, sem número neste documento 🧭: a matriz de falhas (o que acontece e quem age em cada falha) e as metas de RPO e RTO.
 
 ## 6. Como o design atende as cinco restrições
 
@@ -229,7 +235,7 @@ Cada linha diz como a arquitetura cumpre a restrição, em que ADR está a decis
 
 | Restrição | Como a arquitetura cumpre | ADRs | Como se verifica |
 | --- | --- | --- | --- |
-| 1. Um mês fechado é sempre reproduzível | camada bruta imutável em Parquet e camada tratada em tabelas nativas do Redshift Serverless; batch diário determinístico com a data como parâmetro; dbt com versão fixada; mês fechado como cópia imutável e versionada, com trava de exclusão e o commit do código nos metadados; regras de qualidade e quarentena com versão; contrato e parcelas fecham juntos por unidade de consistência ([guidelines, seção 4.2](./engineering-guidelines.md#unidade-de-consistencia)), com o mecanismo ainda a desenhar na implementação | [0005](../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md), [0007](../decisions/0007-processar-em-batch-diario-com-sql-serverless.md), [0009](../decisions/0009-transformar-com-dbt-core-no-redshift.md), [0011](../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md), [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | reexecutar o período sobre a camada bruta e comparar contagem e soma de verificação por unidade de consistência, com diferença zero ([guidelines, seção 4.5](./engineering-guidelines.md#reprodutibilidade-mes-fechado)) |
+| 1. Um mês fechado é sempre reproduzível | camada bruta imutável em Parquet e camada tratada em tabelas nativas do Redshift Serverless; batch diário determinístico com a data como parâmetro; dbt com versão fixada; mês fechado como cópia imutável e versionada, com trava de exclusão e o commit do código nos metadados; regras de qualidade e quarentena com versão; contrato e parcelas fecham juntos por unidade de consistência ([guidelines, seção 4.2](./engineering-guidelines.md#unidade-de-consistencia)), com leitura pelo ponto único da versão publicada e o mecanismo de gravação provisório, a confirmar no teste em ambiente real ([LLD](./lld/consistencia-mes-fechado.md#unidade-de-consistencia)) | [0005](../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md), [0007](../decisions/0007-processar-em-batch-diario-com-sql-serverless.md), [0009](../decisions/0009-transformar-com-dbt-core-no-redshift.md), [0011](../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md), [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | reexecutar o período sobre a camada bruta e comparar contagem e soma de verificação por unidade de consistência, com diferença zero ([guidelines, seção 4.5](./engineering-guidelines.md#reprodutibilidade-mes-fechado)) |
 | 2. Dado pessoal de bureau é minimizado e mascarado | dado e processamento no Brasil; troca do CPF pelo identificador substituto dentro da função de extração, antes de o dlt receber a linha; camada bruta já mascarada; exclusão pela tabela de mapeamento; segredos no Secrets Manager; marts N0 e N1 por esquema; contrato que barra identificador direto no N1; validação de borda; log sem dado pessoal | [0004](../decisions/0004-manter-dado-e-processamento-no-brasil-por-padrao.md), [0005](../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md), [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md), [0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md), [0010](../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md), [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | teste de log sem dado pessoal (gate de merge); teste de que o N1 não tem coluna de identificador direto; teste de soma N0 igual a N1 ([security design, seção 7](./security-design.md#7-acesso-por-papel)) |
 | 3. A extração nunca degrada o core | extração só da réplica de leitura, nunca do primário; snapshot noturno; captura de mudança só por gatilho | [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md), [0007](../decisions/0007-processar-em-batch-diario-com-sql-serverless.md) | a extração da source 1 só aponta para a réplica, e o snapshot termina antes do horário comercial do core (gatilho da ADR 0006); restringir a credencial à réplica é proposta a confirmar na implementação 🧭 |
 | 4. O custo mensal cabe no teto | preço de São Paulo conferido onde há tabela oficial (réplica e banco de metadados são premissa 🧮); computação cobrada só enquanto roda (Redshift Serverless e Fargate por hora), com [gatilho de custo](../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md#gatilho-custo-120-horas) de 120 horas de uso do Redshift Serverless por mês; sem licença paga nas ferramentas; base do Redshift Serverless dimensionada na [linha do uso do Redshift](../design/matriz-restricoes-e-custo.md#premissa-uso-redshift) da [matriz de custo](./matriz-restricoes-e-custo.md) | [0004](../decisions/0004-manter-dado-e-processamento-no-brasil-por-padrao.md) a [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | tabela de custo consolidado na [matriz de custo](./matriz-restricoes-e-custo.md), conferida a cada mudança de premissa |
@@ -243,8 +249,8 @@ Só decisões de design. O que é detalhe de implementação fica fora deste doc
 
 - **Gateway do Power BI e rede do workgroup:** necessário ou não, e privado com gateway ou público com lista de permissão. Fecha no design de infraestrutura e no security design, com o teste do refresh agendado.
 - **Chegada dos arquivos das sources 5, 7 e 8:** onde o arquivo cai e quem o grava não está decidido 🧭. Fecha no design de infraestrutura.
-- **Falha e recuperação:** matriz de falhas, backfill e metas de RPO e RTO, sem número (seção 5.4).
-- **Gatilho da aprovação da conciliação:** a ADR 0011 diz que a versão 1 é publicada na aprovação da Controladoria, e não como a aprovação chega ao pipeline. O fluxo 5.2 a desenha como evento 🧭.
+- **Falha e recuperação:** matriz de falhas e metas de RPO e RTO, sem número (seção 5.4).
+- **Consistência e mês fechado:** o mecanismo de gravação atômica do par, o isolamento padrão do Redshift Serverless, a ferramenta com que a Controladoria grava a marca de aprovação e o prazo mínimo de uma revisão têm dono e gatilho nos [pontos em aberto do LLD](./lld/consistencia-mes-fechado.md#pontos-em-aberto).
 
 ## 8. Fontes
 

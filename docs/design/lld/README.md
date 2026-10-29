@@ -1,12 +1,12 @@
 ---
 Status: Em vigor
-Versão: 1.1
-Atualizado em: 2026-10-28
+Versão: 1.2
+Atualizado em: 2026-10-29
 ---
 
 # Low-level design (LLD) de dados do pipeline v1: índice
 
-> **Escopo:** reúne os documentos do LLD de dados, que detalham abaixo do [HLD](../system-design-hld.md) as camadas, o modelo temporal, o grão dos marts e as cargas e os contratos por source, e é o dono do critério para dividir o LLD em documentos por tema. Não repete o conteúdo dos documentos que lista.
+> **Escopo:** reúne os documentos do LLD de dados, que detalham abaixo do [HLD](../system-design-hld.md) as camadas, o modelo temporal, o grão dos marts, as cargas e os contratos por source, a consistência e o mês fechado, e é o dono do critério para dividir o LLD em documentos por tema. Não repete o conteúdo dos documentos que lista.
 
 <a name="indice"></a>
 ## 1. Índice
@@ -16,6 +16,7 @@ Atualizado em: 2026-10-28
 | [`camadas-modelo-marts.md`](./camadas-modelo-marts.md) | As camadas e quem escreve em cada uma, o modelo temporal (eixos de tempo, histórico derivado, junção temporal e roteiro do `check_cols`) e o grão dos marts N0 e N1. |
 | [`cargas.md`](./cargas.md) | A ficha de carga de cada source (extração, chave natural, grão, deduplicação e atraso), as regras de "igual", de mudança de esquema e de dado tardio, e a matriz que liga cada defeito a um mecanismo. |
 | [`contratos.md`](./contratos.md) | O contrato de dados de cada source, com o catálogo por coluna (tipo, obrigatoriedade, papel, família de dado pessoal e origem), o dono do fato de quais sources têm dado pessoal e a versão do contrato. |
+| [`consistencia-mes-fechado.md`](./consistencia-mes-fechado.md) | A unidade de consistência do par contrato e parcelas (ponto único de leitura e ordem de tentativa do mecanismo de gravação), a reexecução de período e o backfill, a cópia do mês fechado e a marca de aprovação, a revisão de mês fechado, o que é "igual" no teste de reprodutibilidade, a fonte faltante na prévia e o roteiro dos testes em ambiente real. |
 
 <a name="gatilho-de-divisao"></a>
 ## 2. Gatilho de divisão
