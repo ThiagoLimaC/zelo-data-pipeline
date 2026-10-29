@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.2
-Atualizado em: 2026-10-28
+Versão: 1.3
+Atualizado em: 2026-10-29
 ---
 
 # Low-level design (LLD) de dados do pipeline v1
@@ -23,7 +23,7 @@ Atualizado em: 2026-10-28
 - Não copia valor de ADR, do security design nem da matriz de custo: aponta para o dono do fato.
 - Não define a ficha de cada source, a carga nem o dado tardio: esses temas estão em [cargas e defeitos por source](./cargas.md).
 - Não define o contrato de dados nem o catálogo por coluna: esses temas estão em [contratos por source](./contratos.md).
-- Não define a unidade de consistência (a atomicidade entre contrato e parcelas) nem o fechamento mensal. Esses temas ficam para a fatia de consistência.
+- Não define a unidade de consistência (a atomicidade entre contrato e parcelas) nem o fechamento mensal: esses temas estão em [consistência e mês fechado](./consistencia-mes-fechado.md).
 
 <a name="gatilho-de-divisao"></a>
 ## 2. Gatilho de divisão
@@ -47,7 +47,7 @@ O dado passa por seis camadas, da entrada ao consumo, mais o mês fechado. A **c
 | `int` | histórico versionado (contrato e parcela) e fatos atômicos (pagamento, parcela) | o histórico é descartável e se reconstrói da bruta ([seção 4.2](#scd2-derivado)); o fato atômico segue a bruta | chave de versão no histórico; chave natural do evento no fato atômico | uma linha por versão no histórico; uma linha por pagamento ou por parcela no fato atômico | dbt | este documento, [ADR 0009](../../decisions/0009-transformar-com-dbt-core-no-redshift.md) |
 | N1 | medidas por contrato e mês, com identificador substituto do cliente | recalculado a cada carga no mês corrente (provisório); o mês fechado não muda | contrato, mês de referência e versão da publicação | um contrato em um mês de referência ([seção 5](#marts-e-grao)) | dbt | [ADR 0010](../../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md) |
 | N0 | medidas agregadas, sem dado pessoal, derivadas do N1 | igual ao N1 | mês de referência, safra, produto, parceiro e versão da publicação | uma combinação de mês, safra, produto e parceiro ([seção 5](#marts-e-grao)) | dbt | [ADR 0010](../../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md) |
-| Mês fechado | cópia em Parquet, por versão, a partir da camada tratada; quais tabelas entram está em aberto ([seção 6](#pontos-em-aberto)) | não: uma versão nova nasce de correção, nunca de sobrescrita | mês de referência e número da versão | o das tabelas publicadas do mês | `UNLOAD` | [ADR 0011](../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md) |
+| Mês fechado | cópia em Parquet, por versão, a partir da camada tratada: N1, N0, o par contrato e parcelas do `int` e a quarentena do mês ([consistência e mês fechado](./consistencia-mes-fechado.md#copia-do-mes-fechado)) | não: uma versão nova nasce de correção, nunca de sobrescrita | mês de referência e número da versão | o das tabelas publicadas do mês | `UNLOAD` | [ADR 0011](../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md) |
 
 **O `int` guarda o fato atômico.** O pagamento (fato de transação) e a parcela ficam no `int` no grão em que acontecem. O N1 é um resumo por mês e se reconstrói a partir deles, de modo que uma pergunta nova ou uma revisão de regra nunca depende de dado que o N1 já descartou.
 
@@ -224,10 +224,9 @@ O N1 só recebe medida atribuível ao contrato por mês. Um custo de grão mais 
 | Medição de custo e desempenho da camada tratada e dos marts (RPU-hora, latência, capacidade), que o LLD não faz | desenvolvedor | implementação, contra os gatilhos da [ADR 0010](../../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md) |
 | Migração para o bitemporal completo | Controladoria | a Controladoria pedir "o que sabíamos em tal data" |
 | Mudança retroativa e corte anterior: se o teste da [seção 4.5](#roteiro-check-cols) mostrar evento sem versão, o `valid_to` passa a ser calculado na consulta, entre as versões conhecidas no corte | desenvolvedor | resultado do teste da seção 4.5 |
-| Quais tabelas vão para o mês fechado (N1, N0, `int`), se as versões antigas do mês fechado permanecem no Redshift, e como o acesso por nível se aplica à cópia no S3, já que o N1 traz o identificador substituto e o N0 não | desenvolvedor, na [ADR 0011](../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md) | antes de implementar o `UNLOAD` |
 | Se o contrato cedido entra no denominador do K6 (hoje entra, com a marca de cessão 🧭) | Risco | revisão do N1 na implementação |
 
-O rateio dos custos de grão mais agregado, a lista de colunas que abrem versão e das medidas e a origem de `valid_from` por source são pontos em aberto de [cargas](./cargas.md#pontos-em-aberto).
+O acesso à cópia do mês fechado por nível e o destino das versões antigas estão nos [pontos em aberto de consistência e mês fechado](./consistencia-mes-fechado.md#pontos-em-aberto). O rateio dos custos de grão mais agregado, a lista de colunas que abrem versão e das medidas e a origem de `valid_from` por source são pontos em aberto de [cargas](./cargas.md#pontos-em-aberto).
 
 <a name="fontes"></a>
 ## 7. Fontes
