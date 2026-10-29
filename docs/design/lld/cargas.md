@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.2
-Atualizado em: 2026-10-28
+Versão: 1.3
+Atualizado em: 2026-10-29
 ---
 
 # Low-level design (LLD) de cargas e defeitos por source
@@ -20,7 +20,7 @@ Atualizado em: 2026-10-28
 **Não-metas:**
 
 - Não define o contrato de dados nem o catálogo por coluna: o dono é o [documento de contratos](./contratos.md). Onde a ficha precisa de uma coluna, ela a nomeia pelo papel (chave, coluna que abre versão, medida) e não pelo nome no esquema.
-- Não define a unidade de consistência nem o fechamento mensal. Esses temas ficam para a fatia de consistência.
+- Não define a unidade de consistência nem o fechamento mensal: esses temas estão em [consistência e mês fechado](./consistencia-mes-fechado.md).
 - Não escolhe ferramenta nem reabre ADR. As camadas e o modelo temporal estão em [camadas, modelo e marts](./camadas-modelo-marts.md).
 - Não copia valor de outro documento: aponta para o dono do fato.
 
@@ -81,7 +81,7 @@ Motivos:
 
 - o dado entra na partição do dia em que chegou, e a junção temporal escolhe a versão pela data do evento ([camadas, modelo e marts](./camadas-modelo-marts.md#join-temporal));
 - no mês corrente, o N1 e o N0 se recalculam e o dado é provisório;
-- no mês fechado, o dado tardio vira revisão, com versão nova do mês ([ADR 0011](../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)). O desenho da revisão fica para a fatia de consistência.
+- no mês fechado, o dado tardio vira revisão, com versão nova do mês ([ADR 0011](../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)). O desenho da revisão está em [consistência e mês fechado](./consistencia-mes-fechado.md#revisao).
 
 O atraso de cada source segue a regra da sua ficha: as sources 1, 3 e 4 pela janela de extração; a source 5 pelo último arquivo recebido, até D+1; as sources 7 e 8 estimadas na [prévia gerencial](../../intention/business-context.md#previa-gerencial-e-mes-fechado) e reais no fechamento. As datas esperadas de entrega estão no [calendário de entrega](../../intention/business-context.md#calendario-entrega-esperado-sources).
 
@@ -325,7 +325,7 @@ Cada defeito do [comportamento das sources](../../intention/business-context.md#
 | Lista de colunas do catálogo de cada source, com chaves, colunas de deduplicação e de auditoria, colunas que abrem versão e medidas | áreas donas das sources ([universo de sources](../../intention/business-context.md#71-universo-de-sources)) | esquema real da source |
 | Chave natural das sources 3, 5, 7 e 8, marcada 🧭 nas fichas | áreas donas das sources | esquema real da source |
 | Rateio dos custos de grão mais agregado (funding e contábil) até o contrato | desenvolvedor, com Tesouraria e Controladoria | esquema real das sources 7 e 8 |
-| Expandir o core de dois para três bancos. Contrato e parcela passariam a vir de snapshots em instantes diferentes, e a consistência entre eles é da fatia de consistência | Operações e Tecnologia | decisão de arquitetura do core |
+| Expandir o core de dois para três bancos. Contrato e parcela passariam a vir de snapshots em instantes diferentes, e a consistência entre eles, hoje garantida pelo [mecanismo de gravação do par](./consistencia-mes-fechado.md#gravacao-atomica), precisaria ser refeita | Operações e Tecnologia | decisão de arquitetura do core |
 | O ddf em execução no pipeline | desenvolvedor | modo não interativo no ddf e um fato do contexto que o peça ([ADR 0003](../../decisions/0003-admitir-padrao-de-arquitetura-so-com-fato-do-contexto.md)). A extração do core não pode ser degradada |
 | Gerador de dados conferido contra a ficha | desenvolvedor | planos de tópico, na pasta `plan` |
 | Melhorias do ddf: comparação entre extrações e adaptador MCP de entrada | desenvolvedor | conferir o bloco de comportamento no tempo |
