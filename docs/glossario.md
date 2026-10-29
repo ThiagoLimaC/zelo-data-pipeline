@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
 Versão: 1.6
-Atualizado em: 2026-10-23
+Atualizado em: 2026-10-27
 ---
 
 # Glossário do projeto
@@ -57,13 +57,13 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | Campo omitido | campo cujo valor foi retirado do registro enviado à quarentena, que guarda no lugar o motivo da rejeição e, até o fechamento do mês ou o reprocessamento, o HMAC do valor como evidência | campo redigido, campo tarjado |
 | Contêiner (C4) | parte do sistema que roda código ou guarda dado e precisa estar de pé para ele funcionar, como uma tarefa, um banco ou um bucket; é a unidade do diagrama de nível 2 do HLD. Não é o contêiner Docker, que o texto chama de "tarefa em contêiner" | container sem qualificar, componente |
 | Camada bruta | dado de cada source como chegou, já mascarado na borda de entrada, em Parquet imutável e nunca reescrito; é a entrada do teste de reprodutibilidade de mês fechado | raw, landing, bronze |
-| Camada tratada | tabelas nativas do Redshift Serverless com histórico (SCD Type 2) e a regra de negócio aplicada, de onde saem os marts e o mês fechado; divide-se em `stg` (views 1:1 sobre a camada bruta, só com tipagem e nomes) e `int` (histórico derivado e fatos atômicos), definidos no [LLD](./design/low-level-design-lld.md#camadas) | silver, curated |
-| Grão | o que uma linha de uma tabela de fato representa, como "um contrato em um mês de referência"; é definido antes das dimensões e das medidas ([LLD](./design/low-level-design-lld.md#marts-e-grao)) | granularidade (como sinônimo solto), nível de detalhe |
-| Tempo válido | intervalo semiaberto `[valid_from, valid_to)` em que uma versão de contrato ou de parcela vale no negócio ([LLD](./design/low-level-design-lld.md#eixos-de-tempo)) | período de vigência, data efetiva (sem qualificar) |
-| Processamento de origem | coluna `processamento_origem`: a data de processamento da partição bruta em que uma versão apareceu pela primeira vez ([LLD](./design/low-level-design-lld.md#eixos-de-tempo)) | data de carga |
-| Corte de conhecimento | data de processamento até a qual uma consulta considera a versão conhecida (`processamento_origem ≤ corte`); é parâmetro, a data de processamento na carga diária e a data de fechamento no mês fechado ([LLD](./design/low-level-design-lld.md#join-temporal)) | as-of, data de corte (sem qualificar) |
-| Versão da publicação | rótulo de uma publicação de um mês de referência nos marts: a prévia gerencial e as versões numeradas do mês fechado (v1, v2 e seguintes, [ADR 0011](./decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)); entra na chave do N1 e do N0 ([LLD](./design/low-level-design-lld.md#marts-e-grao)) | release, versão do mês (sem qualificar) |
-| Chave de versão | chave por linha do histórico de uma entidade (uma por versão do contrato ou da parcela); não é o identificador substituto do cliente ([LLD](./design/low-level-design-lld.md#scd2-derivado)) | chave substituta, surrogate key |
+| Camada tratada | tabelas nativas do Redshift Serverless com histórico (SCD Type 2) e a regra de negócio aplicada, de onde saem os marts e o mês fechado; divide-se em `stg` (views 1:1 sobre a camada bruta, só com tipagem e nomes) e `int` (histórico derivado e fatos atômicos), definidos no [LLD](./design/lld/camadas-modelo-marts.md#camadas) | silver, curated |
+| Grão | o que uma linha de uma tabela de fato representa, como "um contrato em um mês de referência"; é definido antes das dimensões e das medidas ([LLD](./design/lld/camadas-modelo-marts.md#marts-e-grao)) | granularidade (como sinônimo solto), nível de detalhe |
+| Tempo válido | intervalo semiaberto `[valid_from, valid_to)` em que uma versão de contrato ou de parcela vale no negócio ([LLD](./design/lld/camadas-modelo-marts.md#eixos-de-tempo)) | período de vigência, data efetiva (sem qualificar) |
+| Processamento de origem | coluna `processamento_origem`: a data de processamento da partição bruta em que uma versão apareceu pela primeira vez ([LLD](./design/lld/camadas-modelo-marts.md#eixos-de-tempo)) | data de carga |
+| Corte de conhecimento | data de processamento até a qual uma consulta considera a versão conhecida (`processamento_origem ≤ corte`); é parâmetro, a data de processamento na carga diária e a data de fechamento no mês fechado ([LLD](./design/lld/camadas-modelo-marts.md#join-temporal)) | as-of, data de corte (sem qualificar) |
+| Versão da publicação | rótulo de uma publicação de um mês de referência nos marts: a prévia gerencial e as versões numeradas do mês fechado (v1, v2 e seguintes, [ADR 0011](./decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)); entra na chave do N1 e do N0 ([LLD](./design/lld/camadas-modelo-marts.md#marts-e-grao)) | release, versão do mês (sem qualificar) |
+| Chave de versão | chave por linha do histórico de uma entidade (uma por versão do contrato ou da parcela); não é o identificador substituto do cliente ([LLD](./design/lld/camadas-modelo-marts.md#scd2-derivado)) | chave substituta, surrogate key |
 | Redshift Serverless | warehouse gerenciado da AWS, cobrado por RPU-hora enquanto roda e por armazenamento, que é o motor da camada tratada e dos marts ([ADR 0010](./decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md)) | Redshift provisionado, cluster |
 | Tabela nativa | tabela guardada pelo próprio Redshift, em oposição à tabela Iceberg no S3; é onde vivem a camada tratada e os marts | tabela local, tabela interna |
 | Mart | tabela de consumo derivada da camada tratada, com um esquema por nível de acesso (N0 ou N1) | data mart sem nível, cubo |
@@ -128,7 +128,7 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | PRD | Product Requirements Document | `docs/intention/prd.md` |
 | HLD | High-Level Design | documento de arquitetura que vem depois do PRD, em [`docs/design/system-design-hld.md`](./design/system-design-hld.md) |
 | C4 | modelo de diagramas de arquitetura em níveis (contexto, contêineres, componentes e código) | usado no HLD em três vistas: contexto (em Mermaid), contêineres e implantação (em draw.io). Os fluxos do HLD também são em Mermaid. Ver "Contêiner (C4)" |
-| LLD | Low-Level Design | documento que detalha dados e cargas abaixo do HLD: camadas, modelo temporal e grão dos marts, em [`docs/design/low-level-design-lld.md`](./design/low-level-design-lld.md) |
+| LLD | Low-Level Design | documento que detalha dados e cargas abaixo do HLD: camadas, modelo temporal e grão dos marts, em [`docs/design/lld/`](./design/lld/README.md) |
 | TRD | Technical Requirements Document | especificação técnica de implementação, se fizer sentido |
 | ADR | Architecture Decision Record | registro de decisão em `docs/decisions/` |
 
