@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.6
+Versão: 1.7
 Atualizado em: 2026-10-27
 ---
 
@@ -38,6 +38,7 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | Teste de código | verificação da lógica com entrada controlada, executada na CI | teste de software |
 | Nível de aviso, nível de erro | severidade de uma regra de qualidade: o aviso alerta o time, o erro bloqueia o fechamento mensal | warning, error |
 | Carga incremental | carga recorrente dentro do mês, cujo dado publicado é provisório até o fechamento mensal | carga delta |
+| Dado tardio | dado cuja data do evento é anterior à data de processamento da partição em que ele chegou; entra na partição do dia, e a junção temporal escolhe a versão pela data do evento ([LLD](./design/lld/cargas.md#dado-tardio)) | dado atrasado, late arriving |
 | Fixture | dado sintético fixo, gerado com semente fixa, que alimenta um teste | massa de teste |
 | Subagente | agente de IA com contexto novo, usado para revisar sem ter visto a produção do trabalho | revisor automático |
 | Referência cruzada | citação de um documento a outro, por link ou em texto solto; a política está em [referências cruzadas](./referencias-cruzadas.md) | referência entre documentos |
@@ -67,8 +68,8 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | Redshift Serverless | warehouse gerenciado da AWS, cobrado por RPU-hora enquanto roda e por armazenamento, que é o motor da camada tratada e dos marts ([ADR 0010](./decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md)) | Redshift provisionado, cluster |
 | Tabela nativa | tabela guardada pelo próprio Redshift, em oposição à tabela Iceberg no S3; é onde vivem a camada tratada e os marts | tabela local, tabela interna |
 | Mart | tabela de consumo derivada da camada tratada, com um esquema por nível de acesso (N0 ou N1) | data mart sem nível, cubo |
-| Snapshot diário | cópia completa de uma tabela da source num dia; o diff entre dois snapshots revela exclusão e mudança retroativa. Não é o snapshot do dbt nem o de backup do Redshift | dump, foto |
-| Réplica de leitura | cópia somente leitura do banco da source 1, de onde a extração lê para não competir com o core | espelho, standby |
+| Snapshot diário | cópia de uma tabela da source num dia, completa ou, nos pagamentos da source 1, só da janela ([LLD](./design/lld/cargas.md#ficha-source-1-pagamentos)); o diff entre dois snapshots revela exclusão e mudança retroativa. Não é o snapshot do dbt nem o de backup do Redshift | dump, foto |
+| Réplica de leitura | cópia somente leitura de um banco da source 1 (uma por banco), de onde a extração lê para não competir com o core | espelho, standby |
 | Gatilho | condição com número escrito antes da medição que reabre a decisão de uma ADR | threshold, limiar (quando for o de uma ADR) |
 | Teto base e teto conservador | tetos mensais de gasto da plataforma da [seção 9 do contexto de negócio](./intention/business-context.md#orcamento-teto-plataforma): o base dimensiona o design e o conservador testa a sensibilidade do mesmo design | orçamento, budget |
 
@@ -128,7 +129,7 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | PRD | Product Requirements Document | `docs/intention/prd.md` |
 | HLD | High-Level Design | documento de arquitetura que vem depois do PRD, em [`docs/design/system-design-hld.md`](./design/system-design-hld.md) |
 | C4 | modelo de diagramas de arquitetura em níveis (contexto, contêineres, componentes e código) | usado no HLD em três vistas: contexto (em Mermaid), contêineres e implantação (em draw.io). Os fluxos do HLD também são em Mermaid. Ver "Contêiner (C4)" |
-| LLD | Low-Level Design | documento que detalha dados e cargas abaixo do HLD: camadas, modelo temporal e grão dos marts, em [`docs/design/lld/`](./design/lld/README.md) |
+| LLD | Low-Level Design | documento que detalha dados e cargas abaixo do HLD: camadas, modelo temporal, grão dos marts, cargas por source e defeitos, em [`docs/design/lld/`](./design/lld/README.md) |
 | TRD | Technical Requirements Document | especificação técnica de implementação, se fizer sentido |
 | ADR | Architecture Decision Record | registro de decisão em `docs/decisions/` |
 
@@ -140,7 +141,7 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | US1 a US11 | user stories do v1 | [`docs/intention/user-stories.md`, seção 2](./intention/user-stories.md#2-user-stories-v1) |
 | B1 a B3 | user stories do backlog | [`docs/intention/user-stories.md`, seção 3](./intention/user-stories.md#3-backlog) |
 | CAP1 a CAP6 | capacidades de negócio do PRD, que agrupam user stories | [PRD, seção 3](./intention/prd.md#3-requisitos-funcionais) |
-| P1 a P30 | premissas numeradas (🧮) | [contexto de negócio, seção 3](./intention/business-context.md#premissas-numeradas) |
+| P1 a P31 | premissas numeradas (🧮) | [contexto de negócio, seção 3](./intention/business-context.md#premissas-numeradas) |
 | A1, A2 | pontos em aberto | [contexto de negócio, seção 14](./intention/business-context.md#14-pontos-em-aberto) |
 | Source 1 a 9 | universo de sources, seis delas no v1 | [contexto de negócio, seção 7.1](./intention/business-context.md#71-universo-de-sources) |
 | v1 | primeira versão do pipeline, estágio 0 da trajetória | [contexto de negócio, seção 10](./intention/business-context.md#trajetoria-crescimento) |

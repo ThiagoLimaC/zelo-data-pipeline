@@ -6,7 +6,7 @@ Atualizado em: 2026-10-27
 
 # Low-level design (LLD) de dados do pipeline v1: índice
 
-> **Escopo:** reúne os documentos do LLD de dados, que detalham abaixo do [HLD](../system-design-hld.md) as camadas, o modelo temporal e o grão dos marts, e é o dono do critério para dividir o LLD em documentos por tema. Não repete o conteúdo dos documentos que lista.
+> **Escopo:** reúne os documentos do LLD de dados, que detalham abaixo do [HLD](../system-design-hld.md) as camadas, o modelo temporal, o grão dos marts e as cargas por source, e é o dono do critério para dividir o LLD em documentos por tema. Não repete o conteúdo dos documentos que lista.
 
 <a name="indice"></a>
 ## 1. Índice
@@ -14,8 +14,9 @@ Atualizado em: 2026-10-27
 | Documento | Tema |
 |---|---|
 | [`camadas-modelo-marts.md`](./camadas-modelo-marts.md) | As camadas e quem escreve em cada uma, o modelo temporal (eixos de tempo, histórico derivado, junção temporal e roteiro do `check_cols`) e o grão dos marts N0 e N1. |
+| [`cargas.md`](./cargas.md) | A ficha de carga de cada source (extração, chave natural, grão, deduplicação e atraso), as regras de "igual", de mudança de esquema e de dado tardio, e a matriz que liga cada defeito a um mecanismo. |
 
-Os documentos de cargas e de contratos entram neste índice quando forem escritos.
+O documento de contratos entra neste índice quando for escrito.
 
 <a name="gatilho-de-divisao"></a>
 ## 2. Gatilho de divisão

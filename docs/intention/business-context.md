@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.3
-Atualizado em: 2026-10-19
+Versão: 1.4
+Atualizado em: 2026-10-27
 ---
 
 # Contexto de negócio do pipeline v1
@@ -69,9 +69,10 @@ O pipeline v1 consolida seis sources numa visão única, com qualidade, reprodut
 | P25 | Defasagem máxima do controle de consultas de bureau | 1 dia | consulta diária (source 4), com tolerância de um dia |
 | P26 | Datas esperadas de entrega das sources para o fechamento | source 5 até D+1; source 7 até D+3; source 8 até D+4 | premissa de projeto, para o mês fechado caber em D+5 (P23) com um dia útil para a conciliação |
 | P27 | Ticket originado médio por contrato | ~R$ 5 mil | derivado de P2 e P4: num contrato de 12 parcelas iguais, o saldo médio ao longo da vida fica entre 56% e 62% do valor originado (juros de 2% a 8,2% a.m.), então R$ 3.000 ÷ ~0,6 ≈ R$ 5 mil; cálculo próprio |
-| P28 | Volume bruto em 12 meses | 204,4 GB (v1) | derivado de P1, P7, P8, P10 e P11: linhas por ano e bytes por linha por entidade, na tabela da [seção 10](#trajetoria-crescimento). Os snapshots diários de contratos e de parcelas são cerca de 97% do volume. Os estágios 1 e 2 não têm volume definido (A1) |
+| P28 | Volume bruto em 12 meses | 269,0 GB (v1) | derivado de P1, P7, P8, P10 e P11: linhas por ano e bytes por linha por entidade, na tabela da [seção 10](#trajetoria-crescimento). Os snapshots diários de contratos, de parcelas e de pagamentos são cerca de 98% do volume. Os estágios 1 e 2 não têm volume definido (A1) |
 | P29 | Usuários nominais do consumo analítico (BI e planilha) | 12 no v1 | premissa de projeto: 4 do Time de dados (teto da faixa de 2 a 4, [seção 2](#2-empresa-fictícia)) + 8 dos demais papéis da [seção 6](#6-stakeholders-fictícios) (CFO 1, Risco 2, Controladoria 2, Parcerias 1, Compliance e DPO 1, Cobrança 1). |
 | P30 | Fração dos usuários ativos ao mesmo tempo no pico | 25% (3 usuários no v1) | premissa de projeto: o pico é a abertura do painel na prévia gerencial (D+1), e o uso é por consulta pontual, não contínuo. É premissa de negócio, escrita antes da escolha de motor e de ferramenta de consumo |
+| P31 | <a name="premissa-bancos-source-1"></a>Bancos da source 1 | 2 | premissa de projeto: um banco de crédito (contratos e parcelas) e um banco de pagamentos. A extração lê uma réplica de cada um, e a chave natural leva o banco. Expandir para 3 bancos é ponto em aberto |
 
 Premissa de cenário: as áreas fornecedoras (Cobrança, Tesouraria e Controladoria) cumprem o calendário de entrega da [seção 8.3](#calendario-entrega-esperado-sources), e o descumprimento aparece no K7.
 
@@ -261,16 +262,16 @@ O contexto não decide quais sources têm dado pessoal: essa classificação é 
 | --- | --- | --- | --- | --- |
 | Contratos (1) | snapshot diário completo | 547,5 mi (1.500.000 × 365) | 120 | 65,7 |
 | Parcelas em aberto (1) | snapshot diário completo | 3.285 mi (9.000.000 × 365) | 40 | 131,4 |
-| Pagamentos (1) | incremental | 18 mi (P11 × 12) | 60 | 1,08 |
+| Pagamentos (1) | snapshot diário da janela (mês corrente e anterior, limite superior) | 1.095 mi (3.000.000 × 365, com P11 × 2 meses) | 60 | 65,7 |
 | Propostas (3) | incremental | 5 mi (P7 × 12) | 150 | 0,76 |
 | Consultas de bureau (4) | incremental | 6 mi (500 mil por mês, ponto médio de P8, × 12) | 100 | 0,60 |
 | Cobrança (5) | arquivo semanal | 7,8 mi (~650 mil linhas por mês, premissa) | 100 | 0,78 |
 | Funding e cessão (7) | arquivo mensal | 5,4 mi (~450 mil linhas por mês, premissa) | 80 | 0,43 |
 | Financeiro e contábil (8) | arquivo mensal | 36 mi (~3 mi de lançamentos por mês, premissa) | 100 | 3,6 |
-| **Total bruto** | | | | **204,4** |
+| **Total bruto** | | | | **269,0** |
 | Mês fechado (cópia imutável) | uma por mês | 18 mi (1,5 mi de contratos × 12 meses) | 200 | 3,6 |
 
-Os snapshots de contratos e de parcelas somam cerca de 97% do volume bruto. A largura por linha é premissa de dimensionamento, a ser conferida com dado real na implementação. Os estágios 1 e 2 seguem sem multiplicador ([seção 14](#14-pontos-em-aberto)).
+Os snapshots de contratos, de parcelas e de pagamentos somam cerca de 98% do volume bruto (262,8 de 269,0 GB). Os pagamentos usam o limite superior da janela de dois meses (🧮): fora dos dias entre o fim do mês e o fechamento do anterior, a janela é só o mês corrente. A largura por linha é premissa de dimensionamento, a ser conferida com dado real na implementação. Os estágios 1 e 2 seguem sem multiplicador ([seção 14](#14-pontos-em-aberto)).
 
 ## 11. User stories
 

@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.5
+Versão: 1.6
 Atualizado em: 2026-10-27
 ---
 
@@ -10,7 +10,7 @@ Atualizado em: 2026-10-27
 
 O pipeline precisa guardar o dado que chega das sources, o dado tratado com histórico e o mês fechado, e o time só pode sustentar poucos componentes. A pergunta é: onde e em que formato cada camada fica, de modo que o mês fechado seja reproduzível, o histórico de contrato e parcela seja consultável e o custo e a operação caibam no time?
 
-O volume dimensiona a decisão: ~204 GB brutos em 12 meses no v1 (P28, [contexto de negócio, seção 10](../intention/business-context.md#trajetoria-crescimento)), dos quais os snapshots diários de contratos e parcelas são cerca de 97%.
+O volume dimensiona a decisão: ~269 GB brutos em 12 meses no v1 (P28, [contexto de negócio, seção 10](../intention/business-context.md#trajetoria-crescimento)), dos quais os snapshots diários de contratos, parcelas e pagamentos são cerca de 98%.
 
 ## Forças da decisão
 
@@ -64,9 +64,9 @@ Preço conferido na tabela oficial da AWS para São Paulo: S3 Standard US$ 0,040
 
 | | Premissa de volume 🧮 | v1 |
 | --- | --- | --- |
-| Armazenamento da camada bruta | 5 anos (piso de guarda da trilha), 1.022 GB | **R$ 228** |
+| Armazenamento da camada bruta | 5 anos (piso de guarda da trilha), 1.345 GB | **R$ 300** |
 
-O v1 usa ~0,08% do teto base (~R$ 301 mil) e ~0,2% do conservador (~R$ 95 mil). Os tetos são os da data desta decisão, e os vigentes estão no [orçamento](../intention/business-context.md#orcamento-teto-plataforma). O armazenamento da camada tratada no Redshift (100 GB em 12 meses) está na linha do motor, na [ADR 0010](./0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md). As requisições e o Glue Data Catalog ficam fora da linha por serem desprezíveis na premissa, e a medição os confirma.
+O v1 usa ~0,1% do teto base (~R$ 301 mil) e ~0,3% do conservador (~R$ 95 mil). Os tetos são os da data desta decisão, e os vigentes estão no [orçamento](../intention/business-context.md#orcamento-teto-plataforma). O armazenamento da camada tratada no Redshift (100 GB em 12 meses) está na linha do motor, na [ADR 0010](./0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md). As requisições e o Glue Data Catalog ficam fora da linha por serem desprezíveis na premissa, e a medição os confirma.
 
 ## Mais informações
 

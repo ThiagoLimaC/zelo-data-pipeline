@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.2
-Atualizado em: 2026-10-20
+Versão: 1.3
+Atualizado em: 2026-10-27
 ---
 
 # 0007. Processar em batch diário, com SQL serverless
@@ -16,7 +16,7 @@ O pipeline precisa decidir com que cadência o dado é processado e com que tipo
 - Frescor de minutos só aparece no estágio 2, com fraude em conta e cartão (🧭), e é o argumento de negócio para um v2 de tempo real.
 - A extração nunca degrada o core ([restrição 3](../intention/business-context.md#restricao-extracao-nao-degrada-core), [seção 12](../intention/business-context.md#restricoes-negocio-inegociaveis)). Uma captura contínua do core é um componente a mais sobre um sistema que a restrição protege ([ADR 0006](./0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md)).
 - Operável por um engenheiro de dados mais o time atual ([restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro)) e custo dentro do teto ([restrição 4](../intention/business-context.md#restricao-custo-previsivel-dentro-do-teto)): um cluster ou um job contínuo soma operação e custo fixo.
-- O volume: ~204 GB brutos em 12 meses no v1 (P28, [seção 10](../intention/business-context.md#trajetoria-crescimento)). A camada tratada lida por execução é uma fração disso.
+- O volume: ~269 GB brutos em 12 meses no v1 (P28, [seção 10](../intention/business-context.md#trajetoria-crescimento)). A camada tratada lida por execução é uma fração disso.
 - A regra da [ADR 0003](./0003-admitir-padrao-de-arquitetura-so-com-fato-do-contexto.md): um padrão só entra se um fato do contexto o exige. Nenhum fato exige streaming nem processamento distribuído no v1.
 
 ## Opções consideradas

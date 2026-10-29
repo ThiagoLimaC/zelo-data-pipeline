@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.0
+Versão: 1.1
 Atualizado em: 2026-10-27
 ---
 
@@ -21,10 +21,9 @@ Atualizado em: 2026-10-27
 
 - Não escolhe ferramenta nem reabre ADR: motor, formato, orquestração e qualidade já estão decididos nas [ADRs 0005](../../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md), [0009](../../decisions/0009-transformar-com-dbt-core-no-redshift.md), [0010](../../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md), [0011](../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md) e [0012](../../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md).
 - Não copia valor de ADR, do security design nem da matriz de custo: aponta para o dono do fato.
-- Não define a ficha de cada source, a carga, o dado tardio nem o rateio de custos entre grãos. Esses temas ficam para a fatia de cargas.
+- Não define a ficha de cada source, a carga nem o dado tardio: esses temas estão em [cargas e defeitos por source](./cargas.md).
+- Não define o contrato de dados nem o catálogo por coluna. Esses temas ficam para o documento de contratos do LLD.
 - Não define a unidade de consistência (a atomicidade entre contrato e parcelas) nem o fechamento mensal. Esses temas ficam para a fatia de consistência.
-
-<!-- remover na 8b/8c: os dois últimos itens das não-metas apontam para as fatias de cargas (8b) e de consistência (8c). Quando cada fatia entrar, o LLD passa a cobrir o tema, e o item correspondente sai desta lista. -->
 
 <a name="gatilho-de-divisao"></a>
 ## 2. Gatilho de divisão
@@ -42,8 +41,8 @@ O dado passa por seis camadas, da entrada ao consumo, mais o mês fechado. A **c
 
 | Camada | Guarda | Muda? | Chave | Grão | Quem escreve | Decisão |
 | --- | --- | --- | --- | --- | --- | --- |
-| Bruta | dado de cada source como chegou, já mascarado, em Parquet | não: a partição nunca é reescrita | source, tabela e data de processamento da partição | um snapshot diário completo da tabela da source, por partição | função de extração e dlt | [ADR 0005](../../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md), [ADR 0006](../../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md) |
-| Quarentena | registro rejeitado por violação de qualidade, já mascarado, com a regra violada e a versão da regra | só recebe inserção | registro rejeitado, regra violada e data de processamento | um registro rejeitado por regra violada | Soda Core, em esquema próprio do Redshift, com permissão por esquema | [ADR 0012](../../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) |
+| Bruta | dado de cada source como chegou, já mascarado, em Parquet | não: a partição nunca é reescrita | source, banco (na source 1), tabela e data de processamento da partição | um snapshot diário da tabela da source, por partição: completo, ou da janela, nos pagamentos ([cargas](./cargas.md#ficha-source-1-pagamentos)) | função de extração e dlt | [ADR 0005](../../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md), [ADR 0006](../../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md) |
+| Quarentena | registro rejeitado por violação de qualidade, já mascarado, com a regra violada e a versão da regra | só recebe inserção | registro rejeitado, regra violada e data de processamento | um registro rejeitado por regra violada | Soda Core, em esquema próprio do Redshift, com permissão só de inserção; um papel separado elimina o HMAC no fechamento | [ADR 0012](../../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) |
 | `stg` | view 1:1 sobre a tabela externa da bruta, só com tipagem e nomes | não guarda estado: reflete a bruta | a da bruta | o da bruta | dbt | este documento |
 | `int` | histórico versionado (contrato e parcela) e fatos atômicos (pagamento, parcela) | o histórico é descartável e se reconstrói da bruta ([seção 4.2](#scd2-derivado)); o fato atômico segue a bruta | chave de versão no histórico; chave natural do evento no fato atômico | uma linha por versão no histórico; uma linha por pagamento ou por parcela no fato atômico | dbt | este documento, [ADR 0009](../../decisions/0009-transformar-com-dbt-core-no-redshift.md) |
 | N1 | medidas por contrato e mês, com identificador substituto do cliente | recalculado a cada carga no mês corrente (provisório); o mês fechado não muda | contrato, mês de referência e versão da publicação | um contrato em um mês de referência ([seção 5](#marts-e-grao)) | dbt | [ADR 0010](../../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md) |
@@ -87,11 +86,11 @@ O motivo da escolha: o snapshot do dbt guarda o histórico só na própria tabel
 | Contrato | status, produto, parceiro de originação, condições renegociadas | saldo devedor, valor atualizado |
 | Parcela | situação, vencimento, valor devido | dias em atraso |
 
-A lista exata sai do esquema de cada source e não está fechada: a fatia de cargas a preenche ([seção 6](#pontos-em-aberto)).
+A lista exata sai do esquema de cada source e não está fechada: está nos [pontos em aberto de cargas](./cargas.md#pontos-em-aberto).
 
 **Chave de versão.** Cada versão tem uma **chave de versão**, a chave por linha do histórico. Ela não é o **identificador substituto** do cliente, que é o valor aleatório ligado ao CPF por razão de proteção de dado pessoal ([glossário](../../glossario.md)). O histórico é sempre ligado à chave natural da source pelo identificador do contrato ou da parcela.
 
-**Origem de `valid_from`.** Quando a source informa a data de início de vigência da versão, `valid_from` usa essa data. Quando não informa, usa a data de processamento em que a versão apareceu, e as duas colunas coincidem. A escolha por source fica na ficha de cada source ([seção 6](#pontos-em-aberto)).
+**Origem de `valid_from`.** Quando a source informa a data de início de vigência da versão, `valid_from` usa essa data. Quando não informa, usa a data de processamento em que a versão apareceu, e as duas colunas coincidem. A escolha por source fica na [ficha de cada source](./cargas.md#fichas).
 
 <a name="historico-da-parcela"></a>
 ### 4.3 Histórico da parcela
@@ -107,6 +106,7 @@ Uma regra só vale para a prévia gerencial, a carga diária e o mês fechado: a
 
 ```sql
 -- versão válida na data do evento, conhecida até o corte
+-- id_natural é (banco, ID) na source 1 e a chave natural da ficha nas demais
 select e.*, v.chave_de_versao
 from evento e
 join historico v
@@ -197,7 +197,7 @@ O denominador do K6 é a população do N1. Um contrato tem linha em um mês de 
 
 ### 5.3 Medidas e aditividade
 
-As medidas abaixo são candidatas, e a lista final sai do esquema das sources ([seção 6](#pontos-em-aberto)). A aditividade decide como cada medida se soma ([Kimball Group, aditividade](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/additive-semi-additive-non-additive-fact/)).
+As medidas abaixo são candidatas, e a lista final sai do esquema das sources ([cargas, pontos em aberto](./cargas.md#pontos-em-aberto)). A aditividade decide como cada medida se soma ([Kimball Group, aditividade](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/additive-semi-additive-non-additive-fact/)).
 
 | Medida | Aditividade | Onde | Observação |
 | --- | --- | --- | --- |
@@ -213,7 +213,7 @@ O teste "a soma do N0 é igual à soma do N1" ([ADR 0010](../../decisions/0010-e
 
 ### 5.4 Custo de outro grão
 
-O N1 só recebe medida atribuível ao contrato por mês. Um custo de grão mais agregado, como o funding da source 7 por fundo e o contábil da source 8 por conta, não se mistura na mesma tabela: entra no N0 por fato próprio, com as dimensões conformadas ([seção 5.2](#dimensoes)). O rateio desses custos até o contrato é decisão da fatia de cargas, na ficha de cada source ([seção 6](#pontos-em-aberto)).
+O N1 só recebe medida atribuível ao contrato por mês. Um custo de grão mais agregado, como o funding da source 7 por fundo e o contábil da source 8 por conta, não se mistura na mesma tabela: entra no N0 por fato próprio, com as dimensões conformadas ([seção 5.2](#dimensoes)). O rateio desses custos até o contrato está em aberto, na ficha das [sources 7](./cargas.md#ficha-source-7) e [8](./cargas.md#ficha-source-8).
 
 <a name="pontos-em-aberto"></a>
 ## 6. Pontos em aberto
@@ -223,11 +223,11 @@ O N1 só recebe medida atribuível ao contrato por mês. Um custo de grão mais 
 | Custo e viabilidade de reler a bruta por tabela externa a cada derivação do `int` (registro de partições, suporte do dbt a source externa no Redshift, preço por volume em São Paulo). Como os snapshots diários são quase todo o volume da bruta (premissa de volume do contexto de negócio), a releitura precisa ser incremental por partição. | desenvolvedor | teste no ambiente real, antes da implementação do `int` |
 | Medição de custo e desempenho da camada tratada e dos marts (RPU-hora, latência, capacidade), que o LLD não faz | desenvolvedor | implementação, contra os gatilhos da [ADR 0010](../../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md) |
 | Migração para o bitemporal completo | Controladoria | a Controladoria pedir "o que sabíamos em tal data" |
-| Rateio dos custos de grão mais agregado até o contrato por mês | fatia de cargas | ficha das sources 7 e 8 |
-| Lista exata das colunas que abrem versão e das medidas, com a aditividade e a origem de `valid_from` por source | fatia de cargas | ficha de cada source |
 | Mudança retroativa e corte anterior: se o teste da [seção 4.5](#roteiro-check-cols) mostrar evento sem versão, o `valid_to` passa a ser calculado na consulta, entre as versões conhecidas no corte | desenvolvedor | resultado do teste da seção 4.5 |
 | Quais tabelas vão para o mês fechado (N1, N0, `int`), se as versões antigas do mês fechado permanecem no Redshift, e como o acesso por nível se aplica à cópia no S3, já que o N1 traz o identificador substituto e o N0 não | desenvolvedor, na [ADR 0011](../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md) | antes de implementar o `UNLOAD` |
 | Se o contrato cedido entra no denominador do K6 (hoje entra, com a marca de cessão 🧭) | Risco | revisão do N1 na implementação |
+
+O rateio dos custos de grão mais agregado, a lista de colunas que abrem versão e das medidas e a origem de `valid_from` por source são pontos em aberto de [cargas](./cargas.md#pontos-em-aberto).
 
 <a name="fontes"></a>
 ## 7. Fontes

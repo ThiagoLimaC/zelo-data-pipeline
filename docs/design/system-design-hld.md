@@ -1,12 +1,12 @@
 ---
 Status: Em vigor
-Versão: 1.5
-Atualizado em: 2026-10-27
+Versão: 1.7
+Atualizado em: 2026-10-28
 ---
 
 # System design doc (HLD) do pipeline v1
 
-> **Escopo:** mostra como as peças escolhidas nas ADRs 0004 a 0012 se encaixam, das sources ao consumo, e como o desenho atende as cinco restrições inegociáveis do [contexto de negócio, seção 12](../intention/business-context.md#restricoes-negocio-inegociaveis). É um documento de explicação e não substitui as ADRs: cada decisão está na ADR citada, e este documento mostra como as peças se encaixam e o que segue em aberto. O custo mensal está na [matriz de custo](./matriz-restricoes-e-custo.md), e a política de dado pessoal, no [security design](./security-design.md). A terminologia segue o [glossário](../glossario.md).
+> **Escopo:** mostra como as peças escolhidas nas ADRs 0004 a 0013 se encaixam, das sources ao consumo, e como o desenho atende as cinco restrições inegociáveis do [contexto de negócio, seção 12](../intention/business-context.md#restricoes-negocio-inegociaveis). É um documento de explicação e não substitui as ADRs: cada decisão está na ADR citada, e este documento mostra como as peças se encaixam e o que segue em aberto. O custo mensal está na [matriz de custo](./matriz-restricoes-e-custo.md), e a política de dado pessoal, no [security design](./security-design.md). A terminologia segue o [glossário](../glossario.md).
 
 ## 1. Como ler este documento
 
@@ -82,7 +82,7 @@ Cada linha diz onde está o fato, sem copiar valor. O que o v1 não cobre e o qu
 
 ## 3. Contêineres
 
-![Diagrama de contêineres: três sistemas externos (sources 1, 3, 4 e 5; sources 7 e 8; Power BI e Excel) e, dentro da plataforma, o Airflow, a função de extração, o dlt, o mapa de identificadores, a camada bruta, a verificação de qualidade, a quarentena, a transformação com dbt, o Redshift Serverless, o mês fechado, o CloudWatch e o Grafana](../assets/svg/hld-conteineres.svg)
+![Diagrama de contêineres: três sistemas externos (sources 1, 3, 4 e 5; sources 7 e 8; Power BI e Excel) e, dentro da plataforma, o Airflow, a função de extração (em Polars, com o dlt que só grava a partição), o mapa de identificadores, a camada bruta, a verificação de qualidade, a quarentena, a transformação com dbt, o Redshift Serverless, o mês fechado, o CloudWatch e o Grafana](../assets/svg/hld-conteineres.svg)
 
 *Figura 2. Contêineres do v1: só o que roda ou guarda dado, com a tecnologia entre colchetes. Seta cheia é o caminho do dado, tracejada azul é o Airflow disparando a tarefa e tracejada verde é a verificação de qualidade. Região, ECS ou EC2, banco de metadados do Airflow e Glue Data Catalog estão na Figura 3. Fonte editável: [`hld-conteineres.drawio`](../assets/drawio/hld-conteineres.drawio).*
 
@@ -90,8 +90,7 @@ A tabela dá, por elemento do diagrama, a responsabilidade, a ADR que o justific
 
 | Elemento | Responsabilidade | ADR | Operado pelo time |
 | --- | --- | --- | --- |
-| Função de extração | lê o lote das sources com dado pessoal (1, 3, 4 e 5, e a 7 e a 8 quando trazem identificação, conforme o [security design](./security-design.md#32-campos-pessoais-por-source)), valida o contrato, troca o CPF pelo identificador substituto e entrega só linha mascarada ao dlt, atrás da porta "ler um lote e gravar a partição" | [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md) | time |
-| dlt com fonte pronta | carrega a source 8, e a 7 sem identificação, pelo caminho padrão do dlt, atrás da mesma porta | [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md) | time (versão fixada) |
+| Função de extração | lê o lote de todas as sources do v1 (1, 3, 4, 5, 7 e 8), valida o contrato, descarta em memória a coluna não declarada, troca o CPF pelo identificador substituto, quando ele vem ([security design](./security-design.md#32-campos-pessoais-por-source)), e entrega só linha mascarada ao dlt, atrás da porta "ler um lote e gravar a partição"; manipula o lote em Polars | [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md), [0013](../decisions/0013-manipular-o-lote-da-extracao-em-polars.md) | time |
 | Mapa de identificadores | guarda a correspondência entre o CPF e o identificador substituto, em armazenamento de acesso restrito; o local fica em aberto 🧭 ([security design, seção 4.1](./security-design.md#identificador-substituto-e-mapeamento)) | [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md) | time 🧭 |
 | Camada bruta | Parquet já mascarado, particionado pela data de processamento, nunca reescrito, guardado por pelo menos 5 anos ([security design, camada bruta](./security-design.md#retencao-camada-bruta)), lido pelo Redshift por tabelas externas catalogadas no Glue Data Catalog 🧭 | [0005](../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md) | gerenciado (S3) |
 | Verificação de qualidade (Soda Core) | mede volume, frescor, validade e reconciliação atrás da porta "medir a qualidade", com o Great Expectations como segundo adaptador | [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | time (regras e versão) [6] |
@@ -117,12 +116,12 @@ Ficam fora do diagrama, cada um no lugar indicado:
 
 Duas ressalvas sobre o desenho:
 
-- **Quarentena no Redshift:** a ADR 0012 define a tabela e não fixa onde ela mora. O [LLD](./lld/camadas-modelo-marts.md#camadas) a fixa em esquema próprio do Redshift Serverless, por ser o único motor de dados do fluxo.
+- **Quarentena no Redshift:** a ADR 0012 fixa a tabela em um esquema próprio do Redshift Serverless, por ser o único motor de dados do fluxo. O [LLD](./lld/camadas-modelo-marts.md#camadas) mostra a camada.
 - **Verificação de qualidade:** o diagrama mostra o que o Soda Core lê (a camada bruta) e para onde manda os reprovados (a quarentena). A ordem contrato, mascaramento e qualidade está no [security design, seção 4.4](./security-design.md#quarentena-registro-mascarado) e no fluxo 5.1, e o ponto exato em que o Soda Core roda no dia é leitura do desenho 🧭.
 
 ## 4. Implantação
 
-![Diagrama de implantação: core de empréstimos com banco primário e réplica de leitura, AWS Cloud com computação em contêineres (Airflow, tarefas e o banco de metadados do Airflow), dados (S3, Redshift Serverless e Glue Data Catalog) e serviços gerenciados, e o Power BI do cliente com o gateway a confirmar, além dos sistemas externos das sources 3 e 4 (APIs, chamada de API) e das sources 5, 7 e 8 (arquivos, com a chegada a decidir)](../assets/svg/hld-implantacao.svg)
+![Diagrama de implantação: core de empréstimos com os bancos primários e uma réplica de leitura por banco, AWS Cloud com computação em contêineres (Airflow, tarefas e o banco de metadados do Airflow), dados (S3, Redshift Serverless e Glue Data Catalog) e serviços gerenciados, e o Power BI do cliente com o gateway a confirmar, além dos sistemas externos das sources 3 e 4 (APIs, chamada de API) e das sources 5, 7 e 8 (arquivos, com a chegada a decidir)](../assets/svg/hld-implantacao.svg)
 
 *Figura 3. Implantação do v1, com o banco de metadados do Airflow e o Glue Data Catalog. As sources 3 e 4 entram por chamada de API, e a chegada dos arquivos das sources 5, 7 e 8 está a decidir 🧭. Fonte editável: [`hld-implantacao.drawio`](../assets/drawio/hld-implantacao.drawio), com a versão em Mermaid em [`hld-implantacao.mmd`](../assets/mmd/hld-implantacao.mmd).*
 
@@ -141,7 +140,7 @@ Cobre a extração sem degradar o core e o frescor D-1. A ordem contrato, mascar
 sequenceDiagram
   autonumber
   participant AF as Airflow
-  participant EX as Função de extração (sources com dado pessoal)
+  participant EX as Função de extração
   participant RP as Réplica de leitura
   participant S3 as Camada bruta (S3)
   participant QA as Soda Core
@@ -245,7 +244,6 @@ Só decisões de design. O que é detalhe de implementação fica fora deste doc
 - **Gateway do Power BI e rede do workgroup:** necessário ou não, e privado com gateway ou público com lista de permissão. Fecha no design de infraestrutura e no security design, com o teste do refresh agendado.
 - **Chegada dos arquivos das sources 5, 7 e 8:** onde o arquivo cai e quem o grava não está decidido 🧭. Fecha no design de infraestrutura.
 - **Falha e recuperação:** matriz de falhas, backfill e metas de RPO e RTO, sem número (seção 5.4).
-- **Source 8 e dado pessoal:** a source 8 usa a fonte pronta do dlt enquanto o lançamento contábil não identificar o cliente ([ADR 0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md)). Conferir no contrato de dados da source 8 e, se identificar, passar à função de extração 🧭.
 - **Gatilho da aprovação da conciliação:** a ADR 0011 diz que a versão 1 é publicada na aprovação da Controladoria, e não como a aprovação chega ao pipeline. O fluxo 5.2 a desenha como evento 🧭.
 
 ## 8. Fontes
