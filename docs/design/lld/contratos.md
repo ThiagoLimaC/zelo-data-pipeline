@@ -75,6 +75,10 @@ Resumo das famílias por source, que decorre dos catálogos da [seção 4](#cata
 
 Cada tabela segue a [forma da seção 2](#forma-do-contrato). A chave de cada source é a da ficha de carga, e a coluna `banco` da source 1 é acrescentada pela função de extração, porque a réplica de cada banco não a traz.
 
+![Visão dimensional dos marts: o fato N1 (um contrato em um mês de referência) tem como dimensões próprias o contrato e o cliente. O fato N0 (um mês, safra, produto e parceiro, por versão) soma o N1 e recebe o fato próprio de funding e contábil. Mês de referência, safra, produto e parceiro são dimensões conformadas, desenhadas uma vez e ligadas ao N1 e ao N0.](../../assets/svg/lld-estrela-dos-marts.svg)
+
+*Visão dimensional dos marts. A coluna do catálogo cuja origem é "dimensão conformada" alimenta uma das quatro dimensões em rosa. Fonte editável: [`lld-estrela-dos-marts.drawio`](../../assets/drawio/lld-estrela-dos-marts.drawio).*
+
 <a name="contrato-source-1"></a>
 ### 4.1 Source 1: core de empréstimos
 
