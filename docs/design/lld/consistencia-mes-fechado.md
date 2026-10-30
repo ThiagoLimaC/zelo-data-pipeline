@@ -183,7 +183,6 @@ A IA escreve os testes, e o desenvolvedor os roda no ambiente real, com dado sin
 | Como a Controladoria grava a marca de aprovação no S3. Plano de volta: linha de aprovação no registro de versões | Controladoria | definir a ferramenta de escrita |
 | Acesso da Controladoria ao prefixo do N1, e se as versões antigas do mês fechado permanecem no Redshift ou só no S3 | Controladoria e desenvolvedor | antes de implementar o `UNLOAD` |
 | `UNLOAD` com Object Lock, `UNLOAD` dentro de bloco de transação e a forma de copiar a camada tratada para o Parquet (inferência da ADR 0011) | desenvolvedor | teste 5 da seção 8 |
-| Colunas fora do critério de igual das sources 5, 7 e 8, que sustentam a regra "igual" | áreas donas das sources | dicionário das sources 5, 7 e 8 ([contratos](./contratos.md#pontos-em-aberto)) |
 
 Os pontos herdados seguem nos documentos donos: o roteiro do `check_cols` e o custo de reler a bruta em [camadas, modelo e marts](./camadas-modelo-marts.md#pontos-em-aberto), e a marca `tardio` em [cargas](./cargas.md#pontos-em-aberto).
 
