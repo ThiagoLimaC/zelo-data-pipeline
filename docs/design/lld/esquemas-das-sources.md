@@ -6,7 +6,7 @@ Atualizado em: 2026-10-30
 
 # Low-level design (LLD) do dicionário de dados das sources
 
-> **Escopo:** descreve, para cada source do v1, as tabelas e as colunas que a source entrega, com tipo, chave, nulabilidade, `papel_de_negocio` e `regras_de_negocio`. É o dono do fato "coluna da source": nome, tipo, nulabilidade e significado de negócio. O [catálogo de contratos](./contratos.md#catalogo-por-source) aponta para este documento e guarda só o que o pipeline exige de cada coluna. Esta versão cobre as sources 1, 3 e 4. As sources 5, 7 e 8 ficam para uma versão seguinte e, até lá, seguem como proposta (🧭) no catálogo. A terminologia segue o [glossário](../../glossario.md).
+> **Escopo:** descreve, para cada source do v1, as tabelas e as colunas que a source entrega, com tipo, chave, nulabilidade, `papel_de_negocio` e `regras_de_negocio`. É o dono do fato "coluna da source": nome, tipo, nulabilidade e significado de negócio. O [catálogo de contratos](./contratos.md#catalogo-por-source) aponta para este documento e guarda só o que o pipeline exige de cada coluna. Cobre as seis sources do v1. A terminologia segue o [glossário](../../glossario.md).
 >
 > **Convenção:** as sources são fictícias, e este dicionário é autoral: o realismo vem da descrição de cada coluna e da modelagem do LLD, e não de uma medição. Nenhuma linha foi confrontada com uma source externa.
 
@@ -16,7 +16,7 @@ Atualizado em: 2026-10-30
 **Entra neste documento:**
 
 - a forma do dicionário e as duas linhas fixas de cada tabela ([seção 2](#forma-do-dicionario));
-- as tabelas da source 1 ([seção 3](#dicionario-source-1)), da source 3 ([seção 4](#dicionario-source-3)) e da source 4 ([seção 5](#dicionario-source-4));
+- as tabelas da source 1 ([seção 3](#dicionario-source-1)), da source 3 ([seção 4](#dicionario-source-3)), da source 4 ([seção 5](#dicionario-source-4)), da source 5 ([seção 6](#dicionario-source-5)), da source 7 ([seção 7](#dicionario-source-7)) e da source 8 ([seção 8](#dicionario-source-8));
 - todas as colunas que a source entrega, inclusive as que o pipeline não usa e as que são descartadas na borda.
 
 **Não-metas:**
@@ -55,7 +55,7 @@ A deduplicação não tem linha própria. A regra é comum e mora em [cargas, cr
 
 **Nulabilidade e obrigatoriedade são fatos distintos.** A nulabilidade é do dicionário: diz se o valor pode ser nulo. A obrigatoriedade é do [catálogo](./contratos.md#forma-do-contrato): diz se a coluna pode faltar no lote sem abortá-lo.
 
-**Nome da coluna.** O estilo segue a natureza da source: `snake_case` no banco do core e na API do bureau, `camelCase` na API dos parceiros. O nome `updated_at` fica como a source o entrega. O catálogo continua descrevendo a coluna pelo papel, e por isso o casamento entre catálogo e dicionário se confere pela subseção, que o catálogo aponta ([seção 6](#pontos-em-aberto)).
+**Nome da coluna.** O estilo segue a natureza da source: `snake_case` no banco do core e na API do bureau, `camelCase` na API dos parceiros e cabeçalho legível, com espaços e acento, no arquivo da source 5 e nas planilhas das sources 7 e 8. O nome `updated_at` fica como a source o entrega. O catálogo continua descrevendo a coluna pelo papel, e por isso o casamento entre catálogo e dicionário se confere pela subseção, que o catálogo aponta. O nome descritivo não é chave, e o risco de um desencontro é aceito: o revisor de cada mudança no catálogo ou no dicionário confere as linhas.
 
 **Dado pessoal descartado.** O contato, o endereço, o CEP e a renda existem na source e por isso entram no dicionário, sem valor, com a regra "descartada na borda". O destino delas está em [contratos, dado pessoal e dono do fato](./contratos.md#dado-pessoal-e-dono-do-fato).
 
@@ -199,23 +199,119 @@ O bureau cobra cada consulta, e cada consulta vira uma linha. O catálogo corres
 | `versao_score` | texto | não | não | versão do modelo de score que respondeu | domínio: as versões publicadas pelo bureau |
 | `custo_consulta` | número | não | não | valor cobrado pelo bureau pela consulta | maior ou igual a zero, em reais |
 | `id_contrato_ou_proposta` | texto | não | sim | contrato ou proposta que motivou a consulta | nulo quando a consulta não chegou a uma proposta |
-| `score` | inteiro | não | sim | valor do score devolvido | fora do catálogo hoje, e por isso descartada na borda. Entra por versão nova do contrato quando um indicador usar o score ([seção 6](#pontos-em-aberto)) |
+| `score` | inteiro | não | sim | valor do score devolvido | fora do catálogo hoje, e por isso descartada na borda. Entra por versão nova do contrato quando um indicador usar o score ([seção 9](#pontos-em-aberto)) |
 | `renda_estimada` | número | não | sim | renda mensal estimada pelo bureau | descartada na borda |
 | `endereco_consultado` | texto | não | sim | endereço do cliente consultado | descartada na borda |
 | `cep_consultado` | texto | não | sim | CEP do cliente consultado | descartada na borda |
 
+<a name="dicionario-source-5"></a>
+## 6. Source 5: cobrança
+
+A assessoria de cobrança entrega um arquivo semanal, e o arquivo traz dois tipos de registro, o acordo e o acionamento. O catálogo correspondente está em [contratos, source 5](./contratos.md#contrato-source-5), e a carga em [cargas, ficha da source 5](./cargas.md#ficha-source-5).
+
+<a name="dicionario-source-5-registros"></a>
+### 6.1 Registros de cobrança
+
+| Linha | Ficha |
+| --- | --- |
+| `papel_de_negocio` | um fato da cobrança de um contrato em atraso: um acordo fechado com o cliente ou um acionamento feito pela assessoria. Uma linha por registro, com o custo de cobrança atribuído |
+| `regras_de_negocio` | o arquivo traz os dois tipos juntos, e o tipo está na coluna `Tipo do registro`. O acordo pode substituir o contrato original. Vale o último arquivo recebido, com a data de referência dele |
+| Chave natural | `Id do registro` |
+| Fora do critério de igual | nenhuma |
+
+| Coluna | Tipo | Chave | Nulável | `papel_de_negocio` | `regras_de_negocio` |
+| --- | --- | --- | --- | --- | --- |
+| `Id do registro` | texto | sim | não | identificador do acordo ou do acionamento no arquivo da assessoria | único no arquivo. A ausência aborta o lote |
+| `Tipo do registro` | texto | não | não | tipo do fato registrado | domínio: `acordo`, `acionamento` |
+| `Id do contrato` | texto | não | não | contrato em atraso ao qual o registro se refere | aponta para `id_contrato` da source 1. O formato é verificado, e o identificador fora do formato vai para a quarentena |
+| `Data de referência` | data | não | não | data a que o arquivo se refere | a defasagem máxima é de 10 dias corridos. Repete-se nas linhas do mesmo arquivo |
+| `Situação do acordo` | texto | não | sim | situação do acordo fechado com o cliente | domínio: `vigente`, `quitado`, `quebrado`, `cancelado`. Nulo no acionamento |
+| `Valor do acordo` | número | não | sim | valor total negociado no acordo | maior que zero, em reais. Nulo no acionamento |
+| `Custo de cobrança` | número | não | não | custo que a assessoria cobra pelo registro | maior ou igual a zero, em reais |
+| `Data do registro` | data | não | não | data em que o acordo foi fechado ou o acionamento foi feito | data do evento, sem hora |
+| `Canal do acionamento` | texto | não | sim | meio pelo qual a assessoria contatou o cliente | domínio: `telefone`, `sms`, `email`, `carta`. Nulo no acordo |
+| `Assessoria` | texto | não | não | assessoria que gerou o registro | código da assessoria contratada |
+| `Telefone de contato` | texto | não | sim | telefone usado no acionamento | descartada na borda |
+| `E-mail de contato` | texto | não | sim | e-mail usado no acionamento | descartada na borda |
+| `Endereço de correspondência` | texto | não | sim | endereço para o qual a carta de cobrança foi enviada | descartada na borda |
+| `CEP de correspondência` | texto | não | sim | CEP do endereço de correspondência | descartada na borda |
+
+<a name="dicionario-source-7"></a>
+## 7. Source 7: funding e cessão
+
+O administrador do fundo entrega uma planilha mensal com dois grãos: o custo de funding de cada fundo no mês e a lista dos contratos cedidos. Cada grão é uma tabela. O catálogo correspondente está em [contratos, source 7](./contratos.md#contrato-source-7), e a carga em [cargas, ficha da source 7](./cargas.md#ficha-source-7).
+
+<a name="dicionario-source-7-funding"></a>
+### 7.1 Funding
+
+| Linha | Ficha |
+| --- | --- |
+| `papel_de_negocio` | o custo de captar recursos de um fundo em um mês: uma linha por fundo e mês, de grão mais agregado que o contrato |
+| `regras_de_negocio` | o dado é estimado na prévia gerencial e real no fechamento. A entrega é manual e irregular |
+| Chave natural | (`Fundo`, `Mês de referência`) |
+| Fora do critério de igual | nenhuma |
+
+| Coluna | Tipo | Chave | Nulável | `papel_de_negocio` | `regras_de_negocio` |
+| --- | --- | --- | --- | --- | --- |
+| `Fundo` | texto | sim (1) | não | fundo que financia a carteira | código do fundo, do cadastro do administrador |
+| `Mês de referência` | data | sim (2) | não | mês a que o custo se refere | primeiro dia do mês |
+| `Custo de funding` | número | não | não | custo de funding do fundo no mês | maior ou igual a zero, em reais |
+| `Taxa de funding` | número | não | sim | taxa de remuneração do fundo no mês | percentual ao mês, maior ou igual a zero |
+| `Saldo captado` | número | não | sim | saldo do fundo na carteira da Zelo no fim do mês | maior ou igual a zero, em reais |
+
+<a name="dicionario-source-7-cessao"></a>
+### 7.2 Cessão
+
+| Linha | Ficha |
+| --- | --- |
+| `papel_de_negocio` | o crédito que a Zelo cedeu a um fundo: uma linha por contrato cedido |
+| `regras_de_negocio` | o contrato cedido continua sendo cobrado pela Zelo e por isso aparece também na source 1. Premissa: um contrato cedido não está em mais de um fundo no mesmo mês, e a cessão parcial fica fora |
+| Chave natural | `Id do contrato cedido` |
+| Fora do critério de igual | nenhuma |
+
+| Coluna | Tipo | Chave | Nulável | `papel_de_negocio` | `regras_de_negocio` |
+| --- | --- | --- | --- | --- | --- |
+| `Id do contrato cedido` | texto | sim | não | contrato cedido ao fundo | aponta para `id_contrato` da source 1. A ausência aborta o lote |
+| `Fundo` | texto | não | não | fundo que recebeu o crédito | atributo da cessão. Mesmo código do cadastro da tabela de funding |
+| `Data da cessão` | data | não | sim | data em que o crédito foi cedido | nula quando o administrador não a informa |
+| `Valor da cessão` | número | não | sim | valor pelo qual o crédito foi cedido | maior que zero, em reais |
+| `CPF do cliente` | texto | não | sim | CPF do titular do contrato cedido | descartada na borda: o contrato da source 7 não declara CPF ([contratos, dado pessoal e dono do fato](./contratos.md#dado-pessoal-e-dono-do-fato)) |
+
+<a name="dicionario-source-8"></a>
+## 8. Source 8: financeiro e contábil
+
+O ERP e a planilha da Controladoria entregam o fechamento mensal. O catálogo correspondente está em [contratos, source 8](./contratos.md#contrato-source-8), e a carga em [cargas, ficha da source 8](./cargas.md#ficha-source-8).
+
+<a name="dicionario-source-8-lancamentos"></a>
+### 8.1 Lançamentos
+
+| Linha | Ficha |
+| --- | --- |
+| `papel_de_negocio` | um lançamento contábil de uma conta em um mês: uma linha por lançamento, de grão mais agregado que o contrato |
+| `regras_de_negocio` | o dado só é estável depois da conciliação. Os lançamentos são ajustados depois do fechamento, e o plano de contas pode mudar |
+| Chave natural | (`Conta contábil`, `Id do lançamento`, `Mês de referência`) |
+| Fora do critério de igual | `Data de conciliação` |
+
+| Coluna | Tipo | Chave | Nulável | `papel_de_negocio` | `regras_de_negocio` |
+| --- | --- | --- | --- | --- | --- |
+| `Conta contábil` | texto | sim (1) | não | conta do plano de contas em que o lançamento foi feito | pertence ao plano de contas do contrato. Conta fora do plano vai para a quarentena |
+| `Id do lançamento` | texto | sim (2) | não | identificador do lançamento no ERP | único dentro da conta e do mês |
+| `Mês de referência` | data | sim (3) | não | mês contábil do lançamento | primeiro dia do mês |
+| `Valor do lançamento` | número | não | não | valor lançado | em reais, positivo ou negativo, porque o estorno e o ajuste têm sinal contrário |
+| `Id do contrato` | texto | não | sim | contrato ao qual o lançamento se refere | aponta para `id_contrato` da source 1. Nulo quando o lançamento é de grão mais agregado |
+| `Data de conciliação` | data | não | sim | data em que a Controladoria conciliou o lançamento | nula até a conciliação. Muda sem mudar o fato do lançamento, e por isso não entra no critério de "igual" |
+| `Descrição` | texto | não | sim | texto livre do lançamento no ERP | não entra no catálogo, e por isso é descartada na borda |
+
 <a name="pontos-em-aberto"></a>
-## 6. Pontos em aberto
+## 9. Pontos em aberto
 
 | Ponto | Dono | Gatilho |
 | --- | --- | --- |
-| Casamento entre o catálogo e o dicionário: o catálogo descreve a coluna pelo papel, e o nome da source mora só aqui. O revisor confere as linhas pela subseção que o catálogo aponta | desenvolvedor | revisão de cada mudança no catálogo ou no dicionário |
 | Valor do score da source 4 (`score`): em qual indicador entra e qual score se atribui ao contrato quando há versões diferentes | Risco | indicador que use o score ([cargas](./cargas.md#pontos-em-aberto)) |
 | Região derivada do endereço ou do CEP, que seria coluna derivada e por isso não pertence a este dicionário | Risco | análise que exija recorte geográfico ([contratos](./contratos.md#pontos-em-aberto)) |
 | Marcas `consulta_repetida` e `tardio`, que são derivadas e ficam fora deste dicionário | Risco | indicador que as peça ([cargas](./cargas.md#pontos-em-aberto)) |
-| Cessão parcial, um contrato em mais de um fundo no mesmo mês: fica fora por premissa, e a chave da cessão na source 7 depende disso | desenvolvedor | esquema da source 7, na versão seguinte deste dicionário |
 
 <a name="fontes"></a>
-## 7. Fontes
+## 10. Fontes
 
 1. ddf, [curadoria](https://thiagolimac.github.io/ddf/guia/curadoria/): o arquivo de curadoria de uma tabela tem `papel_de_negocio` e `regras_de_negocio`, no nível da tabela e no de cada coluna. A página não define campo de tipo, chave nem nulabilidade, que o ddf lê do banco. Lida em 2026-10-30.

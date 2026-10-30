@@ -213,13 +213,13 @@ A bruta guarda só o necessário: o payload existe em memória até o mascaramen
 
 **Conferido por:** `outro meio` (arquivo).
 
-**Contrato:** [source 5](./contratos.md#contrato-source-5).
+**Contrato:** [source 5](./contratos.md#contrato-source-5). **Dicionário:** [registros de cobrança](./esquemas-das-sources.md#dicionario-source-5-registros).
 
 | Item | Ficha |
 | --- | --- |
 | Extração e janela | arquivo semanal da assessoria. Vale o último arquivo recebido, com a data de referência dele. A defasagem máxima é de 10 dias corridos |
-| Chave natural | identificador do registro do arquivo (acordo ou acionamento) 🧭, a confirmar no contrato real |
-| Grão | um acordo ou um acionamento por arquivo 🧭 |
+| Chave natural | `Id do registro`, como no [dicionário](./esquemas-das-sources.md#dicionario-source-5-registros) |
+| Grão | um acordo ou um acionamento por arquivo |
 | Deduplicação | critério da [seção 2.2](#igual-e-deduplicacao), dentro do lote |
 | Atraso e dado tardio | o último arquivo vale até D+1. O arquivo que chega depois entra na partição do dia da chegada, e a junção temporal escolhe a versão pela data de referência |
 
@@ -239,12 +239,12 @@ O arquivo é entregue por um terceiro, sem controle de horário. A chegada atras
 
 **Conferido por:** `outro meio` (planilha mensal do administrador do fundo).
 
-**Contrato:** [source 7](./contratos.md#contrato-source-7).
+**Contrato:** [source 7](./contratos.md#contrato-source-7). **Dicionário:** [funding](./esquemas-das-sources.md#dicionario-source-7-funding) e [cessão](./esquemas-das-sources.md#dicionario-source-7-cessao).
 
 | Item | Ficha |
 | --- | --- |
 | Extração e janela | planilha mensal, passando pela função de extração como as demais. Entrega manual e irregular |
-| Chave natural | (fundo, mês de referência) para o funding, e o contrato cedido para a cessão 🧭 |
+| Chave natural | (`Fundo`, `Mês de referência`) para o funding, e `Id do contrato cedido` para a cessão, como no [dicionário](./esquemas-das-sources.md#dicionario-source-7-funding). A cessão parte da premissa de que um contrato cedido não está em mais de um fundo no mesmo mês |
 | Grão | funding por fundo e mês, de grão mais agregado que o contrato; e um contrato cedido |
 | Deduplicação | critério da [seção 2.2](#igual-e-deduplicacao), dentro do lote |
 | Atraso e dado tardio | estimada na prévia pelo último dado conhecido, marcado como estimado, e real no fechamento. A entrega esperada é até D+3 |
@@ -265,12 +265,12 @@ A função de extração valida o contrato, e o contrato pede só o identificado
 
 **Conferido por:** `outro meio` (ERP e planilha).
 
-**Contrato:** [source 8](./contratos.md#contrato-source-8).
+**Contrato:** [source 8](./contratos.md#contrato-source-8). **Dicionário:** [lançamentos](./esquemas-das-sources.md#dicionario-source-8-lancamentos).
 
 | Item | Ficha |
 | --- | --- |
 | Extração e janela | fechamento mensal, passando pela função de extração. O dado só é estável depois da conciliação |
-| Chave natural | (conta contábil, lançamento, mês de referência) 🧭, a confirmar no contrato real |
+| Chave natural | (`Conta contábil`, `Id do lançamento`, `Mês de referência`), como no [dicionário](./esquemas-das-sources.md#dicionario-source-8-lancamentos) |
 | Grão | um lançamento por conta e mês, de grão mais agregado que o contrato |
 | Deduplicação | critério da [seção 2.2](#igual-e-deduplicacao), dentro do lote |
 | Atraso e dado tardio | estimada na prévia pelo último dado conhecido e real no fechamento. A entrega esperada é até D+4 |
@@ -322,9 +322,8 @@ Cada defeito do [comportamento das sources](../../intention/business-context.md#
 | Qual score de bureau se atribui ao contrato quando há versões diferentes | Risco | indicador que use o score |
 | A repetição de uma chamada ao bureau após uma falha: se o bureau cobra a tentativa que falhou | Risco | contrato comercial do bureau |
 | Marca `tardio` por registro | Risco | indicador que peça a medida |
-| Lista de colunas, chave natural e colunas fora do critério de igual das sources 5, 7 e 8 | áreas donas das sources ([universo de sources](../../intention/business-context.md#71-universo-de-sources)) | dicionário das sources 5, 7 e 8 |
 | Colunas que abrem versão e medidas de cada source, que o dicionário não decide | áreas donas das sources | decisão do modelo dimensional |
-| Rateio dos custos de grão mais agregado (funding e contábil) até o contrato | desenvolvedor, com Tesouraria e Controladoria | dicionário das sources 7 e 8 |
+| Rateio dos custos de grão mais agregado (funding e contábil) até o contrato | desenvolvedor, com Tesouraria e Controladoria | decisão do modelo dimensional |
 | Expandir o core de dois para três bancos. Contrato e parcela passariam a vir de snapshots em instantes diferentes, e a consistência entre eles, hoje garantida pelo [mecanismo de gravação do par](./consistencia-mes-fechado.md#gravacao-atomica), precisaria ser refeita | Operações e Tecnologia | decisão de arquitetura do core |
 | O ddf em execução no pipeline | desenvolvedor | modo não interativo no ddf e um fato do contexto que o peça ([ADR 0003](../../decisions/0003-admitir-padrao-de-arquitetura-so-com-fato-do-contexto.md)). A extração do core não pode ser degradada |
 | Gerador de dados conferido contra a ficha | desenvolvedor | planos de tópico, na pasta `plan` |
