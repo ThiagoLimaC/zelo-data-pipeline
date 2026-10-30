@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.8
-Atualizado em: 2026-10-29
+Versão: 1.9
+Atualizado em: 2026-10-30
 ---
 
 # System design doc (HLD) do pipeline v1
@@ -131,6 +131,10 @@ Duas ressalvas sobre o desenho:
 - **Gateway do Power BI (a confirmar 🧭):** o conector do Power BI para Amazon Redshift existe e aceita os modos Importação e DirectQuery [4]. A documentação oficial lida não afirma se o gateway é obrigatório para o refresh agendado. O desenho traceja o caminho privado com gateway como hipótese. Uma alternativa em análise (hipótese do desenho 🧭, sem fonte oficial lida) é o workgroup público com lista de permissão dos IPs do Power BI Service. A escolha é de segurança de rede e fecha no design de infraestrutura e no security design, com o teste do refresh agendado.
 
 ## 5. Fluxos
+
+![Fluxo da Zelo: as seis sources (originação, decisão de crédito, concessão, cessão a fundos, cobrança e contabilidade) passam pela borda de extração, que valida o contrato, mascara o CPF e descarta coluna não declarada. Da borda, o dado segue para a camada bruta, a camada tratada, os marts N1 e N0, a prévia gerencial (D+1, com as sources 7 e 8 estimadas) e o mês fechado (até D+5, com as fontes reais). O registro rejeitado da camada tratada vai para a quarentena, e a prévia e o mês fechado alimentam as decisões](../assets/svg/hld-fluxo-zelo.svg)
+
+*Figura 4. Fluxo do v1 das sources ao número fechado. Azul é a etapa do negócio, laranja é o externo (fundo), roxo é a borda, verde é o dado e as saídas, amarelo é o consumo e vermelho é a quarentena. Fonte editável: [`hld-fluxo-zelo.drawio`](../assets/drawio/hld-fluxo-zelo.drawio).*
 
 ### 5.1 Carga diária
 
