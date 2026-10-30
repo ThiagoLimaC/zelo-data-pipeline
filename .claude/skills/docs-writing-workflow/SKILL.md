@@ -150,60 +150,60 @@ Ordem fixa para CADA pergunta:
 4. Depois da última opção: `➡️ **<letra>.**` com a recomendação e o porquê, em 1 ou 2 frases.
 
 ##### Desenho "Citadas na pergunta"
-- Um SVG por pergunta, com o cabeçalho "Citadas na pergunta" (texto simples, classe `th`).
-- Uma caixa azul arredondada (`c-blue`, rx=12) por trecho que a pergunta cita. A caixa traz o texto LITERAL do arquivo, sem parafrasear. Para linha de tabela markdown, a linha inteira com os pipes `|`. Cortar com "…" só se passar de 4 linhas.
+- Um bloco de código em texto simples (ASCII puro, sem imagem, SVG nem ferramenta de desenho) por pergunta, com a primeira linha `Citadas na pergunta`.
+- Uma caixa `+---+` e `|` por trecho que a pergunta cita. Na borda de cima, o nome do arquivo e o ID do trecho. Dentro, o texto LITERAL do arquivo, sem parafrasear. Para linha de tabela markdown, a linha inteira com os pipes `|`. Cortar com "…" só se passar de 4 linhas.
 - Vale também nas perguntas técnicas: o trecho citado pode ser de uma ADR, de um documento, de uma configuração ou de código, com a mesma regra do texto literal.
 - O texto vem do arquivo do repositório, lido nesta sessão (pasta conectada, 1.11). Nunca de memória nem de resumo anterior. Se não leu o arquivo, leia antes de desenhar.
-- Linhas de no máximo ~80 caracteres (fonte 12px, classe `ts`), uma `<text>` por linha. Altura da caixa = 18px por linha + 18px de folga.
+- Linhas de texto de no máximo ~74 caracteres, para a caixa caber em 80 colunas. A borda direita `|` fica alinhada.
 - Só cite o que a pergunta realmente menciona. Se a pergunta não aponta para trecho de arquivo, não desenhe.
-- Uma cor só. Sem legenda. Sem setas nem ligações entre as caixas. Sem texto explicativo dentro do desenho.
+- Sem legenda, sem ligações entre as caixas e sem texto explicativo dentro do desenho.
+
+Molde:
+
+```text
+Citadas na pergunta
++-- contratos.md, forma do contrato ------------------------------------+
+| Cada source tem um contrato, e cada contrato traz o catálogo por       |
+| coluna.                                                                |
++------------------------------------------------------------------------+
+```
 
 ##### Desenho de mudança (um por opção, na pergunta documental)
-- Um SVG por opção. Caixa vermelha (`c-red`) à esquerda com o título "<ID> hoje" e o texto atual resumido; seta; caixa verde (`c-green`) à direita, mais larga, com o título "<ID> passa a" e como o texto fica nessa opção.
+- Um bloco de código ASCII por opção. Caixa "<ID> hoje" à esquerda com o texto atual resumido, `--->`, caixa "<ID> passa a" à direita, mais larga, com como o texto fica nessa opção.
 - O ID é o mesmo nas duas caixas (K8 e K8). Se a opção muda dois itens, dois pares, no máximo.
-- No máximo 3 linhas: ~30 caracteres na vermelha e ~58 na verde. Sem legenda nem caption.
-- Vermelho e verde só aparecem aqui. Azul só aparece nas citadas.
+- No máximo 3 linhas por caixa: ~26 caracteres na da esquerda e ~40 na da direita. Sem legenda nem caption.
+
+Molde:
+
+```text
++-- K8 hoje ------------+       +-- K8 passa a -------------------------+
+| texto atual resumido  | --->  | como o texto fica nessa opção         |
+|                       |       |                                       |
++-----------------------+       +---------------------------------------+
+```
 
 ##### Desenho de arquitetura (um por opção, na pergunta técnica)
-- Um SVG por opção, no lugar do desenho de mudança. Nunca os dois na mesma opção. Mostra como o sistema fica se a opção for escolhida: componentes (fontes, jobs, tabelas, serviços, camadas) em caixas e o fluxo entre eles com setas, da esquerda para a direita.
-- Cores: `c-gray` para o que já existe ou não muda; `c-teal` para o que a opção introduz ou muda. Sem vermelho, verde nem azul, que têm outro papel. Sem legenda: o que a opção introduz já está dito no texto dela.
-- Os nomes nas caixas são os reais do projeto, tirados dos documentos lidos nesta sessão, com até ~24 caracteres. Nada de "Serviço A" ou nome inventado.
-- No máximo ~6 caixas e ~7 setas. As opções da mesma pergunta usam o mesmo layout (mesmas posições para os mesmos componentes), de modo que só mude o que a opção muda e o desenvolvedor compare batendo o olho.
+- Um bloco de código ASCII por opção, no lugar do desenho de mudança. Nunca os dois na mesma opção. Mostra como o sistema fica se a opção for escolhida: componentes (fontes, jobs, tabelas, serviços, camadas) entre colchetes e o fluxo entre eles com `--->`, da esquerda para a direita.
+- O `*` antes do nome marca o que a opção introduz ou muda. O que já existe ou não muda fica sem marca. Sem legenda: o que a opção introduz já está dito no texto dela.
+- Os nomes são os reais do projeto, tirados dos documentos lidos nesta sessão, com até ~24 caracteres. Nada de "Serviço A" ou nome inventado.
+- No máximo ~6 componentes e ~7 setas, em até duas linhas. As opções da mesma pergunta usam o mesmo layout (mesma ordem e posição para os mesmos componentes), de modo que só mude o que a opção muda e o desenvolvedor compare batendo o olho.
 - Sem texto explicativo, cabeçalho nem caption dentro do desenho.
 
-##### Mecânica (app / claude.ai com show_widget)
-- Carregue o módulo `diagram` do read_me uma vez, antes do primeiro desenho.
-- Texto escrito entre chamadas de ferramenta é resumido para o desenvolvedor. Para o texto aparecer entre os desenhos, use: SendUserMessage (pergunta ou opção) → show_widget (desenho) → SendUserMessage (próxima opção) → show_widget … A mensagem com a recomendação fecha a pergunta, e a vez passa ao usuário.
-- Cada show_widget com título snake_case único (por exemplo `q10_citadas_k8_us10`, `q10_opcao_a_ancora_no_corte`, `q11_opcao_b_arquitetura_cdc`).
-- Todo SVG: largura de viewBox 680, caixas de 640 (citadas) ou 210 + 390 (mudança), `role="img"`, `<title>` e `<desc>`. Nos desenhos de mudança e de arquitetura, inclua este marcador:
+Molde:
 
-```html
-<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+```text
+[ componente_existente ] ---> [ *componente_novo ] ---> [ destino ]
 ```
 
-- Molde da caixa de citada:
-
-```html
-<g class="c-blue"><rect x="20" y="30" width="640" height="66" rx="12"/><text class="ts" x="34" y="46" dominant-baseline="central">linha 1</text><text class="ts" x="34" y="64" dominant-baseline="central">linha 2</text></g>
-```
-
-- Molde do desenho de mudança (viewBox 0 0 680 112):
-
-```html
-<g class="c-red"><rect x="20" y="10" width="210" height="92" rx="12"/><text class="th" x="34" y="30">K8 hoje</text><text class="ts" x="34" y="54">…</text></g><line x1="236" y1="56" x2="264" y2="56" class="arr" marker-end="url(#arrow)"/><g class="c-green"><rect x="270" y="10" width="390" height="92" rx="12"/><text class="th" x="284" y="30">K8 passa a</text><text class="ts" x="284" y="52">…</text></g>
-```
-
-- Molde do desenho de arquitetura (viewBox 0 0 680 110, dois componentes ligados; repita o par para os demais):
-
-```html
-<g class="c-gray"><rect x="20" y="30" width="170" height="48" rx="10"/><text class="ts" x="105" y="54" text-anchor="middle" dominant-baseline="central">componente_existente</text></g><line x1="196" y1="54" x2="244" y2="54" class="arr" marker-end="url(#arrow)"/><g class="c-teal"><rect x="250" y="30" width="170" height="48" rx="10"/><text class="ts" x="335" y="54" text-anchor="middle" dominant-baseline="central">componente_novo</text></g>
-```
-
-- Sem show_widget (terminal ou VS Code): caixas de texto em bloco de código, com `┌─┐│└─┘` para as citadas e `[ hoje ] ──▶ [ passa a ]` para as mudanças. Para arquitetura, o fluxo em uma linha, `[ componente ] ──▶ [ componente ]`, com `*` antes do nome do que a opção introduz ou muda.
+##### Mecânica (só ASCII)
+- A entrevista usa só texto e blocos de código ASCII. Não use `show_widget`, `read_me`, SVG, imagem nem outra ferramenta de desenho, e não carregue essas ferramentas.
+- A pergunta inteira vai em uma mensagem, na ordem fixa acima: título e corpo, bloco das citadas, cada opção seguida do seu bloco, e a recomendação por último.
+- Um bloco por citação e um por opção, cada um logo abaixo do texto que ilustra. Os blocos têm no máximo 80 colunas.
 
 ##### O que NÃO fazer (erros da sessão que originou esta regra)
-- Legenda com várias cores e significados. Cansa e anula o "bati o olho".
+- Legenda com vários símbolos e significados. Cansa e anula o "bati o olho".
 - Grafo em zigue-zague com círculos e ligações, estilo session-graph.
+- Imagem, SVG ou `show_widget` no lugar do bloco ASCII.
 - Parafrasear o documento nas caixas em vez de copiar o texto.
 - Repetir o texto completo da pergunta em outra mensagem só para encaixar o desenho.
 - Pôr todos os desenhos no fim da pergunta. Cada desenho fica logo abaixo do que ele ilustra.
@@ -315,12 +315,10 @@ Mesmas perguntas e mesmo dimensionamento de 1.1. Para ler a issue:
 A verificação de bloqueios e a sugestão de branch seguem 1.2.
 
 ### 2.2 Ferramentas diferidas
-Ferramentas como `show_widget`, `read_me` e as de plan mode podem aparecer como diferidas e só funcionam depois de carregadas com `ToolSearch`. Carregue de uma vez todas as que o fluxo vai usar, por exemplo `select:mcp__visualize__read_me,mcp__visualize__show_widget`.
+Ferramentas como as de plan mode e a de título da sessão podem aparecer como diferidas e só funcionam depois de carregadas com `ToolSearch`. Carregue de uma vez todas as que o fluxo vai usar. As de desenho (`show_widget`, `read_me`) não entram: a entrevista é só ASCII (1.3).
 
 ### 2.3 Etapa 2 (entrevista)
-O conteúdo da Etapa 2 não muda: skill `grilling`, perguntas sobre as decisões em aberto, dimensionamento prévio e uma pergunta por vez, como em 1.3. O formato depende da ferramenta de desenho:
-- **Com `show_widget`:** o formato visual de 1.3, com a mesma mecânica (módulo `diagram` do `read_me` uma vez, `SendUserMessage` e `show_widget` alternados), incluindo o desenho de arquitetura nas perguntas técnicas. O texto das caixas vem de arquivo lido com `Read` nesta sessão.
-- **Sem `show_widget`** (ferramenta ausente ou com falha): sem desenhos. Este fallback substitui o último item da mecânica de 1.3 (caixas de texto em bloco de código). Cada pergunta segue a ordem: `❓ **Qn** - **<título>**:` com corpo curto; os trechos citados em bloco de citação (`>`), literais, copiados do arquivo lido nesta sessão, cada um com o nome do arquivo e o ID; as opções com letra e nome em negrito, 1 ou 2 frases cada, e, nas perguntas técnicas, o fluxo da opção em uma linha de bloco de código (`[ componente ] ──▶ [ componente ]`, com `*` no que a opção introduz); `➡️ **<letra>.**` com a recomendação. Espere a resposta antes da pergunta seguinte e diga no início quantas perguntas espera fazer.
+O conteúdo da Etapa 2 não muda: skill `grilling`, perguntas sobre as decisões em aberto, dimensionamento prévio e uma pergunta por vez, como em 1.3. O formato é o de 1.3, só em ASCII: blocos de código com as citadas, o desenho de mudança nas perguntas documentais e o de arquitetura nas técnicas. O texto das caixas vem de arquivo lido com `Read` nesta sessão. Espere a resposta antes da pergunta seguinte e diga no início quantas perguntas espera fazer.
 
 ### 2.4 Plan mode
 No lugar de simular o plan mode (1.4), entre nele de verdade quando as ferramentas `EnterPlanMode` e `ExitPlanMode` estiverem disponíveis. O plano tem o mesmo conteúdo de 1.4 (seções, ordem, decisões que ficam em aberto e, em documento público, tipo Diátaxis e glossário), e a saída do plan mode só acontece com a aprovação do usuário. Sem essas ferramentas, simule como em 1.4.
