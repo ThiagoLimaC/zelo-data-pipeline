@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.8
-Atualizado em: 2026-10-29
+Versão: 1.9
+Atualizado em: 2026-10-30
 ---
 
 # Glossário do projeto
@@ -34,6 +34,10 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | Dado provisório | dado publicado por carga incremental de um mês que ainda não fechou; pode mudar até o fechamento | dado preliminar, dado parcial |
 | Fechamento mensal | etapa do pipeline que fecha o mês e aborta se o limite de rejeitados no nível de erro for excedido; não é o fechamento gerencial do negócio | encerramento do mês |
 | Contrato de dados | acordo entre produtor e consumidor sobre estrutura, semântica e responsável pelo dado; não é o contrato de crédito firmado com o cliente nem a Porta | interface de dados |
+| Dicionário de dados da source | descrição autoral das tabelas e colunas que cada source do v1 entrega, com tipo, chave, nulabilidade, `papel_de_negocio` e `regras_de_negocio`; é o dono do fato "coluna da source" ([LLD](./design/lld/esquemas-das-sources.md)). Os artefatos que o ddf gera de um banco são "artefatos do ddf" | esquema real, dicionário (sozinho, para os artefatos do ddf) |
+| Catálogo | lista, por source, das colunas que o pipeline exige, com obrigatoriedade, papel, família de dado pessoal e origem; é o dono do fato "quais colunas têm dado pessoal" ([LLD](./design/lld/contratos.md#forma-do-contrato)). Não descreve a source inteira, e isso é do dicionário | dicionário (para o catálogo) |
+| Fora do critério de igual | coluna da source que o critério de "igual" ignora, porque varia sem mudar o fato (por exemplo, a data de atualização). Está listada no dicionário, em uma linha fixa de cada tabela ([engineering guidelines](./design/engineering-guidelines.md#criterio-de-igual)) | coluna de auditoria |
+| Auditoria | coluna que o pipeline acrescenta à linha (por exemplo, `processamento_origem`), no sentido da modelagem dimensional. Não é coluna da source | auditoria (para coluna da source) |
 | Teste de dados | asserção sobre o dado produzido, executada a cada carga sobre dado real | teste de qualidade |
 | Teste de código | verificação da lógica com entrada controlada, executada na CI | teste de software |
 | Nível de aviso, nível de erro | severidade de uma regra de qualidade: o aviso alerta o time, o erro bloqueia o fechamento mensal | warning, error |
