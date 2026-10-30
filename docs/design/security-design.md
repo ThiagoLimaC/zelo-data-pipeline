@@ -22,7 +22,7 @@ A base legal é a Lei Geral de Proteção de Dados (LGPD, Lei nº 13.709/2018) [
 
 - a classificação dos campos pessoais das sources 1, 3, 4, 5, 7 e 8 do v1, por família de campo;
 - a técnica de mascaramento e o identificador substituto;
-- a regra do dicionário de dados versionado;
+- a regra dos artefatos do ddf versionados;
 - a política de retenção, por classe de dado;
 - o fluxo de exclusão, com a guarda regulatória;
 - os níveis de acesso por papel;
@@ -67,7 +67,7 @@ Esta taxonomia é convenção interna do projeto e não enquadra juridicamente n
 
 ### 3.2 Campos pessoais por source
 
-O repositório ainda não tem esquema real, e o contexto de negócio descreve cada source só pelo comportamento. Por isso este documento classifica por **família de campo**, e não por coluna. As famílias e a lista que cada source provavelmente traz são projeção 🧭. O catálogo por coluna, com a família de cada coluna, e o dono do fato de quais sources e colunas têm dado pessoal são dos [contratos de dados](./lld/contratos.md#dado-pessoal-e-dono-do-fato). Este documento continua dono da taxonomia (as famílias, as categorias e a base legal proposta) e da técnica de mascaramento.
+O contexto de negócio descreve cada source só pelo comportamento, e o [dicionário de dados das sources](./lld/esquemas-das-sources.md) descreve as colunas. Por isso este documento classifica por **família de campo**, e não por coluna. As famílias e a lista que cada source provavelmente traz são projeção 🧭. O catálogo por coluna, com a família de cada coluna, e o dono do fato de quais sources e colunas têm dado pessoal são dos [contratos de dados](./lld/contratos.md#dado-pessoal-e-dono-do-fato). Este documento continua dono da taxonomia (as famílias, as categorias e a base legal proposta) e da técnica de mascaramento.
 
 | Família de campo | Campos típicos | Categoria |
 | --- | --- | --- |
@@ -97,10 +97,10 @@ O pipeline v1 não precisa de dado sensível. Se o onboarding capturar biometria
 
 No bureau, a Lei nº 12.414/2011 proíbe anotar informação excessiva e informação sensível (art. 3, §3) [3]. O score não pode usar dado sem vínculo com a análise de risco (art. 7-A) [3]. O score é decisão automatizada, e o art. 20 da LGPD trata da revisão dessas decisões. O art. 20 dá ao titular o direito de pedir a revisão de decisão tomada unicamente por tratamento automatizado, incluída a que define o perfil de crédito, e obriga o controlador a informar os critérios e os procedimentos, ressalvados os segredos comercial e industrial (§1) [1] 🔗. O texto vigente não exige que a revisão seja feita por pessoa natural 🔗. A ANPD tem a regulamentação do art. 20 na agenda regulatória, em andamento [12] 🔗.
 
-<a name="dicionario-de-dados-e-dado-pessoal"></a>
-### 3.4 Dicionário de dados e dado pessoal
+<a name="artefatos-do-ddf-e-dado-pessoal"></a>
+### 3.4 Artefatos do ddf e dado pessoal
 
-O dicionário de dados é o conjunto de artefatos que o [ddf](https://github.com/ThiagoLimaC/ddf) gera ao ler um banco relacional (hoje, os dois PostgreSQL da source 1): a documentação em Markdown por tabela, o contexto em JSON e o projeto de testes do dbt. Esta seção fixa o critério para guardar esses artefatos no repositório. Ela trata do artefato, e não de quem o gera: o que a IA pode fazer durante o desenvolvimento está nos [limites da IA](./engineering-guidelines.md#limites-da-ia).
+Os artefatos do ddf são o conjunto de arquivos que o [ddf](https://github.com/ThiagoLimaC/ddf) gera ao ler um banco relacional (hoje, os dois PostgreSQL da source 1): a documentação em Markdown por tabela, o contexto em JSON e o projeto de testes do dbt. Esta seção fixa o critério para guardar esses artefatos no repositório. Ela trata do artefato, e não de quem o gera: o que a IA pode fazer durante o desenvolvimento está nos [limites da IA](./engineering-guidelines.md#limites-da-ia).
 
 **Por que o critério existe.** O ddf mede, por coluna, o tipo, o percentual de nulo e de único, o mínimo, o máximo, o formato detectado e os valores frequentes, e grava o resultado literalmente nos artefatos. Um artefato gerado de uma base com dado pessoal real contém esse dado em claro (um CPF frequente, um intervalo de datas de nascimento), e o repositório não tem retenção, acesso por papel nem exclusão por titular ([seções 5 a 7](#5-política-de-retenção)) 🧭.
 
@@ -368,7 +368,7 @@ Os pontos estão em duas tabelas: os decididos pelo projeto, alguns ainda a vali
 | 3 | Divergência com o contexto de negócio | a [seção 12 do contexto](../intention/business-context.md#restricoes-negocio-inegociaveis) trata os 10 anos como prazo de KYC e de PLD-FT, e a [seção 13](../intention/business-context.md#13-fontes) acrescenta o conhecimento de funcionários e parceiros. O art. 67 da Circular BCB nº 3.978/2020 cobre também os registros de operação (inciso III). O contexto marca o prazo de 5 anos do CTN como pesquisado (🔗). O texto oficial do CTN, lido em 02/10/2026, não fixa 5 anos para a guarda (art. 195, parágrafo único), e a frase do contexto estava imprecisa. A frase foi ajustada no contexto (seção 12 e nota de fontes), que também ganhou o alcance exato dos 10 anos, com remissão a este documento. A marca 🔗 do CTN no contexto foi mantida, porque agora há fonte oficial lida |
 | 4 | Valor de corte dos registros de pagamento e transferência | **confirmado em 02/10/2026.** Não há valor de corte: o art. 28 exige registrar todas as operações, e os arts. 29 e 30 não trazem valor mínimo. O valor de R$ 2.000 do art. 33 se refere a recursos em espécie e só acrescenta ao registro o nome e o CPF do portador dos recursos [4] 🔗 |
 | 9 | Execução da exclusão e aprovação do acesso excepcional | decidido 🧭 ([seção 7.2](#72-matriz-de-papéis)): o engenheiro de dados executa o N2, que é o N3 com finalidade fixa, e a Controladoria aprova cada pedido de N2 e de N3. A validar com Compliance |
-| 14 | Lista de campos necessários do bureau e catálogo por coluna | decidido 🧭 ([contratos de dados](./lld/contratos.md#catalogo-por-source)): cada source tem um catálogo com a família de cada coluna, e o da source 4 é a lista fechada do que fica do bureau. As colunas são proposta até o esquema real ([ponto em aberto dos contratos](./lld/contratos.md#pontos-em-aberto)) |
+| 14 | Lista de campos necessários do bureau e catálogo por coluna | decidido 🧭 ([contratos de dados](./lld/contratos.md#catalogo-por-source)): cada source tem um catálogo com a família de cada coluna, e o da source 4 é a lista fechada do que fica do bureau. As colunas da source 4 estão no [dicionário](./lld/esquemas-das-sources.md#dicionario-source-4-consultas), e as das sources 5, 7 e 8 são proposta até o dicionário as cobrir ([ponto em aberto dos contratos](./lld/contratos.md#pontos-em-aberto)) |
 | 20 | Uso analítico do dado pseudonimizado de titular com pedido parcialmente retido | decidido 🧭 ([seção 6.2](#62-fluxo), passo 4): o substituto sai das análises novas e permanece só onde a obrigação exige. A validar com Compliance |
 | 21 | Contato do devedor | decidido 🧭 (seções [4.1](#identificador-substituto-e-mapeamento) e [4.2](#42-técnica-por-família-de-campo)): descartado na borda de entrada e mantido só nos sistemas de origem. A tabela de mapeamento guarda só nome e CPF |
 | 22 | Uso do HMAC | decidido 🧭 ([seção 4.4](#quarentena-registro-mascarado)): só como evidência de campo omitido na quarentena, eliminado no fechamento do mês ou no reprocessamento. Nunca é identificador, junção nem log. Segue descartado como identificador substituto ([seção 4.1](#identificador-substituto-e-mapeamento)) |
