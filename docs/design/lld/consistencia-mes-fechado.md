@@ -133,11 +133,11 @@ O limite de tempo da revisão é a **retenção da bruta** do [security design](
 
 O teste compara a reexecução com a cópia por **contagem de linhas** e por **soma de verificação**, ambas por unidade de consistência ([guidelines, seção 4.5](../engineering-guidelines.md#reprodutibilidade-mes-fechado)). O que entra na soma:
 
-- **Todas as colunas do contrato, exceto as marcadas como auditoria no catálogo** ([contratos](./contratos.md#forma-do-contrato)). É a mesma regra de "igual" da duplicata ([cargas, critério de igual](./cargas.md#igual-e-deduplicacao)): um critério só.
+- **Todas as colunas do contrato, exceto as listadas como fora do critério de igual no dicionário** ([dicionário](./esquemas-das-sources.md#forma-do-dicionario)). É a mesma regra de "igual" da duplicata ([cargas, critério de igual](./cargas.md#igual-e-deduplicacao)): um critério só.
 - **Quarentena.** O "igual" é o registro mascarado, a regra violada e a versão da regra, sem o HMAC, que já foi eliminado antes da cópia e fica fora da soma ([security design](../security-design.md#quarentena-registro-mascarado)).
 - **Um hash por linha, somado.** A soma não depende da ordem das linhas, então a ordenação não entra no resultado. O formato do hash é detalhe de implementação.
 
-**Descartadas:** só chaves e medidas, porque um atributo descritivo mudaria sem ser visto; linha completa com auditoria, porque exigiria auditoria determinística e daria falso alarme.
+**Descartadas:** só chaves e medidas, porque um atributo descritivo mudaria sem ser visto; linha completa com as colunas fora do critério de igual, porque exigiria que elas fossem determinísticas e daria falso alarme.
 
 <a name="fonte-faltante"></a>
 ## 7. Fonte faltante na prévia
@@ -183,7 +183,7 @@ A IA escreve os testes, e o desenvolvedor os roda no ambiente real, com dado sin
 | Como a Controladoria grava a marca de aprovação no S3. Plano de volta: linha de aprovação no registro de versões | Controladoria | definir a ferramenta de escrita |
 | Acesso da Controladoria ao prefixo do N1, e se as versões antigas do mês fechado permanecem no Redshift ou só no S3 | Controladoria e desenvolvedor | antes de implementar o `UNLOAD` |
 | `UNLOAD` com Object Lock, `UNLOAD` dentro de bloco de transação e a forma de copiar a camada tratada para o Parquet (inferência da ADR 0011) | desenvolvedor | teste 5 da seção 8 |
-| Colunas de auditoria confirmadas com o esquema real, que sustentam a regra "igual" | áreas donas das sources | esquema real da source ([contratos](./contratos.md#pontos-em-aberto)) |
+| Colunas fora do critério de igual das sources 5, 7 e 8, que sustentam a regra "igual" | áreas donas das sources | dicionário das sources 5, 7 e 8 ([contratos](./contratos.md#pontos-em-aberto)) |
 
 Os pontos herdados seguem nos documentos donos: o roteiro do `check_cols` e o custo de reler a bruta em [camadas, modelo e marts](./camadas-modelo-marts.md#pontos-em-aberto), e a marca `tardio` em [cargas](./cargas.md#pontos-em-aberto).
 
