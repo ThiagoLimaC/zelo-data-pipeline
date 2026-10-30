@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.3
-Atualizado em: 2026-10-29
+Versão: 1.4
+Atualizado em: 2026-10-30
 ---
 
 # Low-level design (LLD) de cargas e defeitos por source
@@ -19,7 +19,7 @@ Atualizado em: 2026-10-29
 
 **Não-metas:**
 
-- Não define o contrato de dados nem o catálogo por coluna: o dono é o [documento de contratos](./contratos.md). Onde a ficha precisa de uma coluna, ela a nomeia pelo papel (chave, coluna que abre versão, medida) e não pelo nome no esquema.
+- Não define o contrato de dados nem o catálogo por coluna: o dono é o [documento de contratos](./contratos.md). Também não define o nome, o tipo nem a nulabilidade da coluna: o dono é o [dicionário de dados das sources](./esquemas-das-sources.md). Onde a ficha precisa de uma coluna, ela a nomeia pelo papel (chave, coluna que abre versão, medida) e não pelo nome na source.
 - Não define a unidade de consistência nem o fechamento mensal: esses temas estão em [consistência e mês fechado](./consistencia-mes-fechado.md).
 - Não escolhe ferramenta nem reabre ADR. As camadas e o modelo temporal estão em [camadas, modelo e marts](./camadas-modelo-marts.md).
 - Não copia valor de outro documento: aponta para o dono do fato.
@@ -35,7 +35,7 @@ Cada source tem uma ficha: uma tabela de carga (extração e janela, chave natur
 - **Perfil conferível.** Lista o que se espera medir no dado: nulo, único, formato, domínio e volume. Cada item traz a classe da [regra 12](../engineering-guidelines.md#regra-contrato-aborta-qualidade-quarentena): contrato (aborta o lote) ou qualidade (vai para a quarentena).
 - **Comportamento no tempo.** Diz se a source reescreve o passado, se a data de atualização é confiável, de onde vem `valid_from` e qual é o volume por dia.
 
-O perfil lista só as colunas que o pipeline exige (chaves, colunas de deduplicação, colunas que abrem versão, medidas do N1 e do N0, classificação de dado pessoal). A lista confirma-se com o esquema real ([seção 5](#pontos-em-aberto)).
+O perfil lista só as colunas que o pipeline exige (chaves, colunas de deduplicação, colunas que abrem versão, medidas do N1 e do N0, classificação de dado pessoal). O nome, o tipo e a nulabilidade de cada coluna estão no [dicionário](./esquemas-das-sources.md#forma-do-dicionario).
 
 O campo **conferido por** diz como o perfil é conferido:
 
@@ -49,7 +49,7 @@ Um perfil medido em amostra não é contrato: o contrato é decisão, e a amostr
 
 O dono do critério é a [regra 12 das engineering guidelines](../engineering-guidelines.md#regra-contrato-aborta-qualidade-quarentena). Esta seção só o aplica às cargas:
 
-- **Igual** é a mesma chave natural e todas as colunas do contrato idênticas, exceto as marcadas como auditoria no catálogo. Uma coluna de negócio que varia sem mudar o fato é marcada como auditoria no contrato da source, com a exceção registrada na ficha.
+- **Igual** é a mesma chave natural e todas as colunas do contrato idênticas, exceto as listadas como fora do critério de igual no [dicionário](./esquemas-das-sources.md#forma-do-dicionario). Uma coluna de negócio que varia sem mudar o fato entra nessa linha do dicionário da tabela, com a exceção registrada na ficha.
 - **Vale só dentro de um lote.** Entre dias, a mesma chave com conteúdo diferente é uma versão nova do histórico ([camadas, modelo e marts](./camadas-modelo-marts.md#scd2-derivado)) ou, na source 3, uma atualização da proposta.
 - **Duplicata exata** (igual) é deduplicada no `int` e registrada em log, com a chave e a contagem, sem dado pessoal ([regra 17](../engineering-guidelines.md#regra-log-sem-dado-pessoal)).
 - **Duplicata conflitante** (mesma chave, conteúdo diferente no mesmo lote) vai para a quarentena pelo Soda Core, a partir da camada bruta, sob o limite de rejeitados ([guidelines, limite de rejeitados](../engineering-guidelines.md#limite-rejeitados-e-fechamento-mensal)).
@@ -99,7 +99,7 @@ A source 1 tem **dois bancos PostgreSQL**: crédito (contratos e parcelas) e pag
 
 **Conferido por:** `ddf`, em cada banco.
 
-**Contrato:** [banco de crédito](./contratos.md#contrato-source-1-credito) e [banco de pagamentos](./contratos.md#contrato-source-1-pagamentos).
+**Contrato:** [banco de crédito](./contratos.md#contrato-source-1-credito) e [banco de pagamentos](./contratos.md#contrato-source-1-pagamentos). **Dicionário:** [contratos](./esquemas-das-sources.md#dicionario-source-1-contratos), [parcelas](./esquemas-das-sources.md#dicionario-source-1-parcelas) e [pagamentos](./esquemas-das-sources.md#dicionario-source-1-pagamentos).
 
 <a name="ficha-source-1-credito"></a>
 #### Banco de crédito (contratos e parcelas)
@@ -107,7 +107,7 @@ A source 1 tem **dois bancos PostgreSQL**: crédito (contratos e parcelas) e pag
 | Item | Ficha |
 | --- | --- |
 | Extração e janela | snapshot noturno completo de contratos e de parcelas em aberto, da réplica ([ADR 0006](../../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md)) |
-| Chave natural | (banco, ID do contrato) e (banco, ID da parcela) |
+| Chave natural | (banco, ID do contrato) e (banco, ID da parcela), como no [dicionário](./esquemas-das-sources.md#dicionario-source-1-contratos) |
 | Grão | um contrato ou uma parcela por snapshot |
 | Deduplicação | critério da [seção 2.2](#igual-e-deduplicacao), dentro do lote |
 | Atraso e dado tardio | pela janela de extração: o snapshot do dia traz o estado do banco naquele dia, e uma mudança do passado aparece no snapshot em que o banco a refletiu |
@@ -130,7 +130,7 @@ A source 1 tem **dois bancos PostgreSQL**: crédito (contratos e parcelas) e pag
 | Item | Ficha |
 | --- | --- |
 | Extração e janela | snapshot completo dos pagamentos do mês corrente e do mês anterior, lido toda noite da réplica, até o fechamento do mês anterior |
-| Chave natural | (banco, ID do pagamento) |
+| Chave natural | (banco, ID do pagamento), como no [dicionário](./esquemas-das-sources.md#dicionario-source-1-pagamentos) |
 | Grão | um pagamento por snapshot |
 | Deduplicação | critério da [seção 2.2](#igual-e-deduplicacao), dentro do lote |
 | Atraso e dado tardio | pela janela: o estorno e a baixa duplicada aparecem como diferença entre dois snapshots dentro da janela. A janela é o ciclo do fechamento (D+5). Um estorno depois do fechamento vira revisão |
@@ -153,12 +153,12 @@ A janela completa do mês corrente e do anterior evita um campo de atualização
 
 **Conferido por:** `outro meio` (API).
 
-**Contrato:** [source 3](./contratos.md#contrato-source-3).
+**Contrato:** [source 3](./contratos.md#contrato-source-3). **Dicionário:** [propostas](./esquemas-das-sources.md#dicionario-source-3-propostas).
 
 | Item | Ficha |
 | --- | --- |
 | Extração e janela | incremental por data de atualização, com folga de 1 dia. O volume é de ~14 mil propostas por dia (~420 mil por mês ÷ 30, [premissas de volume](../../intention/business-context.md#premissas-numeradas)) |
-| Chave natural | (parceiro, ID da proposta) 🧭, a confirmar no contrato real |
+| Chave natural | (parceiro, ID da proposta), como no [dicionário](./esquemas-das-sources.md#dicionario-source-3-propostas) |
 | Grão | uma proposta |
 | Deduplicação | o reenvio da mesma proposta é duplicata: igual dentro do lote é deduplicada ([seção 2.2](#igual-e-deduplicacao)). Entre dias, conteúdo diferente é uma atualização da proposta |
 | Atraso e dado tardio | pela janela de extração: a folga de 1 dia recolhe o que chegou depois da última leitura |
@@ -182,12 +182,12 @@ A API tem limite de chamadas e indisponibilidades. A extração respeita o limit
 
 **Conferido por:** `outro meio` (API com custo por consulta).
 
-**Contrato:** [source 4](./contratos.md#contrato-source-4).
+**Contrato:** [source 4](./contratos.md#contrato-source-4). **Dicionário:** [consultas](./esquemas-das-sources.md#dicionario-source-4-consultas).
 
 | Item | Ficha |
 | --- | --- |
 | Extração e janela | consulta diária, com defasagem máxima de 1 dia ([contexto de negócio](../../intention/business-context.md#premissas-numeradas)). A folga da janela de extração é de 1 dia 🧭 |
-| Chave natural | `id_consulta`, campo obrigatório do contrato |
+| Chave natural | `id_consulta`, campo obrigatório do contrato e chave do [dicionário](./esquemas-das-sources.md#dicionario-source-4-consultas) |
 | Grão | uma consulta paga |
 | Deduplicação | critério da [seção 2.2](#igual-e-deduplicacao), dentro do lote |
 | Marca derivada | `consulta_repetida`, no `int`: mesmo cliente, mesmo bureau e mesmo produto dentro de uma janela |
@@ -322,9 +322,9 @@ Cada defeito do [comportamento das sources](../../intention/business-context.md#
 | Qual score de bureau se atribui ao contrato quando há versões diferentes | Risco | indicador que use o score |
 | A repetição de uma chamada ao bureau após uma falha: se o bureau cobra a tentativa que falhou | Risco | contrato comercial do bureau |
 | Marca `tardio` por registro | Risco | indicador que peça a medida |
-| Lista de colunas do catálogo de cada source, com chaves, colunas de deduplicação e de auditoria, colunas que abrem versão e medidas | áreas donas das sources ([universo de sources](../../intention/business-context.md#71-universo-de-sources)) | esquema real da source |
-| Chave natural das sources 3, 5, 7 e 8, marcada 🧭 nas fichas | áreas donas das sources | esquema real da source |
-| Rateio dos custos de grão mais agregado (funding e contábil) até o contrato | desenvolvedor, com Tesouraria e Controladoria | esquema real das sources 7 e 8 |
+| Lista de colunas, chave natural e colunas fora do critério de igual das sources 5, 7 e 8 | áreas donas das sources ([universo de sources](../../intention/business-context.md#71-universo-de-sources)) | dicionário das sources 5, 7 e 8 |
+| Colunas que abrem versão e medidas de cada source, que o dicionário não decide | áreas donas das sources | decisão do modelo dimensional |
+| Rateio dos custos de grão mais agregado (funding e contábil) até o contrato | desenvolvedor, com Tesouraria e Controladoria | dicionário das sources 7 e 8 |
 | Expandir o core de dois para três bancos. Contrato e parcela passariam a vir de snapshots em instantes diferentes, e a consistência entre eles, hoje garantida pelo [mecanismo de gravação do par](./consistencia-mes-fechado.md#gravacao-atomica), precisaria ser refeita | Operações e Tecnologia | decisão de arquitetura do core |
 | O ddf em execução no pipeline | desenvolvedor | modo não interativo no ddf e um fato do contexto que o peça ([ADR 0003](../../decisions/0003-admitir-padrao-de-arquitetura-so-com-fato-do-contexto.md)). A extração do core não pode ser degradada |
 | Gerador de dados conferido contra a ficha | desenvolvedor | planos de tópico, na pasta `plan` |
