@@ -8,7 +8,7 @@ Atualizado em: 2026-10-30
 
 > **Escopo:** define, para cada source do v1, o contrato de dados: as colunas que o pipeline exige, com obrigatoriedade, papel, família de dado pessoal e origem rastreável. É o dono do fato de quais sources e colunas carregam dado pessoal. O nome, o tipo e a nulabilidade de cada coluna são do [dicionário de dados das sources](./esquemas-das-sources.md), que este catálogo aponta sem copiar. Detalha o que a [ADR 0012](../../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) decidiu quanto ao formato e não o reabre. A terminologia segue o [glossário](../../glossario.md).
 >
-> **Convenção:** 🧭 marca posição do projeto que o dicionário de dados ainda não decidiu. As colunas, as chaves e os tipos das sources 1, 3 e 4 estão decididos no dicionário e não levam a marca. As sources 5, 7 e 8 seguem como proposta com a marca 🧭 até o dicionário cobri-las, e o que depende de decisão de outra área também a leva (a confirmação é o ponto em aberto da [seção 6](#pontos-em-aberto)).
+> **Convenção:** 🧭 marca posição do projeto que o dicionário de dados ainda não decidiu. As colunas, as chaves e os tipos das seis sources estão decididos no dicionário e não levam a marca. O que o dicionário não decide, como o rateio, a marca de cessão e a região derivada, fica nos pontos em aberto da [seção 6](#pontos-em-aberto).
 
 <a name="escopo-e-nao-metas"></a>
 ## 1. Escopo e não-metas
@@ -72,7 +72,7 @@ Resumo das famílias por source, que decorre dos catálogos da [seção 4](#cata
 <a name="catalogo-por-source"></a>
 ## 4. Catálogo por source
 
-Cada tabela segue a [forma da seção 2](#forma-do-contrato). A chave de cada source é a da ficha de carga, e a coluna `banco` da source 1 é acrescentada pela função de extração, porque a réplica de cada banco não a traz. As tabelas das sources 5, 7 e 8 ainda trazem a coluna Tipo e a marca 🧭, até o dicionário cobri-las.
+Cada tabela segue a [forma da seção 2](#forma-do-contrato). A chave de cada source é a da ficha de carga, e a coluna `banco` da source 1 é acrescentada pela função de extração, porque a réplica de cada banco não a traz.
 
 ![Visão dimensional dos marts: o fato N1 (um contrato em um mês de referência) tem como dimensões próprias o contrato e o cliente. O fato N0 (um mês, safra, produto e parceiro, por versão) soma o N1 e recebe o fato próprio de funding e contábil. Mês de referência, safra, produto e parceiro são dimensões conformadas, desenhadas uma vez e ligadas ao N1 e ao N0.](../../assets/svg/lld-estrela-dos-marts.svg)
 
@@ -154,45 +154,45 @@ Conferido por `outro meio` (API com custo por consulta). Perfil e comportamento 
 <a name="contrato-source-5"></a>
 ### 4.4 Source 5: cobrança
 
-Conferido por `outro meio` (arquivo). Perfil e comportamento no tempo: [ficha da source 5](./cargas.md#ficha-source-5). O contrato não declara CPF, e o arquivo liga ao cliente pelo identificador do contrato, que a source 1 resolve.
+Conferido por `outro meio` (arquivo). Perfil e comportamento no tempo: [ficha da source 5](./cargas.md#ficha-source-5). O nome, o tipo e a nulabilidade das colunas estão no [dicionário de registros de cobrança](./esquemas-das-sources.md#dicionario-source-5-registros). O contrato não declara CPF, e o arquivo liga ao cliente pelo identificador do contrato, que a source 1 resolve.
 
-| Coluna | Tipo | Obrigatória | Papel | Família | Origem |
-| --- | --- | --- | --- | --- | --- |
-| identificador do registro | texto | sim | chave 🧭 | cobrança e acordo | chave natural |
-| tipo do registro | texto | sim | domínio | cobrança e acordo | acordo ou acionamento 🧭 |
-| identificador do contrato | texto | sim | ligação, formato verificado | contrato, parcela e pagamento | ligação com o contrato ([matriz](./cargas.md#matriz-de-defeitos)) |
-| data de referência | data | sim | origem de `valid_from` | cobrança e acordo | defasagem de até 10 dias |
-| situação do acordo | texto | não | abre versão, domínio | cobrança e acordo | acordo que substitui o contrato original |
-| valor do acordo | número | não | medida | cobrança e acordo | rentabilidade do contrato renegociado |
-| custo de cobrança | número | sim | medida | cobrança e acordo | custo de cobrança atribuído, K5 |
+| Coluna | Obrigatória | Papel | Família | Origem |
+| --- | --- | --- | --- | --- |
+| identificador do registro | sim | chave | cobrança e acordo | chave natural |
+| tipo do registro | sim | domínio | cobrança e acordo | acordo ou acionamento |
+| identificador do contrato | sim | ligação, formato verificado | contrato, parcela e pagamento | ligação com o contrato ([matriz](./cargas.md#matriz-de-defeitos)) |
+| data de referência | sim | origem de `valid_from` | cobrança e acordo | defasagem de até 10 dias |
+| situação do acordo | não | abre versão, domínio | cobrança e acordo | acordo que substitui o contrato original |
+| valor do acordo | não | medida | cobrança e acordo | rentabilidade do contrato renegociado |
+| custo de cobrança | sim | medida | cobrança e acordo | custo de cobrança atribuído, K5 |
 
 <a name="contrato-source-7"></a>
 ### 4.5 Source 7: funding e cessão
 
-Conferido por `outro meio` (planilha mensal). Perfil e comportamento no tempo: [ficha da source 7](./cargas.md#ficha-source-7). O contrato pede só o identificador do contrato cedido.
+Conferido por `outro meio` (planilha mensal). Perfil e comportamento no tempo: [ficha da source 7](./cargas.md#ficha-source-7). O nome, o tipo e a nulabilidade das colunas estão no dicionário, em [funding](./esquemas-das-sources.md#dicionario-source-7-funding) e em [cessão](./esquemas-das-sources.md#dicionario-source-7-cessao). O contrato pede só o identificador do contrato cedido.
 
-| Coluna | Tipo | Obrigatória | Papel | Família | Origem |
-| --- | --- | --- | --- | --- | --- |
-| fundo | texto | sim, no funding | chave (1) do funding 🧭 | cessão e funding | chave natural |
-| mês de referência | data | sim, no funding | chave (2) do funding 🧭 | cessão e funding | N0, mês de referência |
-| custo de funding | número | sim, no funding | medida | cessão e funding | fato próprio do N0 |
-| identificador do contrato cedido | texto | sim, na cessão | chave da cessão 🧭, ligação | cessão e funding | liga a source 7 à source 1, marca de cessão |
-| data da cessão | data | não | origem de `valid_from` | cessão e funding | marca de cessão do N1 |
+| Coluna | Obrigatória | Papel | Família | Origem |
+| --- | --- | --- | --- | --- |
+| fundo | sim | chave (1) do funding, atributo da cessão | cessão e funding | chave natural do funding |
+| mês de referência | sim, no funding | chave (2) do funding | cessão e funding | N0, mês de referência |
+| custo de funding | sim, no funding | medida | cessão e funding | fato próprio do N0 |
+| identificador do contrato cedido | sim, na cessão | chave da cessão, ligação | cessão e funding | liga a source 7 à source 1, marca de cessão |
+| data da cessão | não | origem de `valid_from` | cessão e funding | marca de cessão do N1 |
 
 A source 7 tem dois grãos ([ficha](./cargas.md#ficha-source-7)), e a obrigatoriedade vale por grão: uma linha de funding não precisa trazer o contrato cedido, e uma linha de cessão não precisa trazer o custo de funding.
 
 <a name="contrato-source-8"></a>
 ### 4.6 Source 8: financeiro e contábil
 
-Conferido por `outro meio` (ERP e planilha). Perfil e comportamento no tempo: [ficha da source 8](./cargas.md#ficha-source-8). O contrato pede só o identificador do contrato.
+Conferido por `outro meio` (ERP e planilha). Perfil e comportamento no tempo: [ficha da source 8](./cargas.md#ficha-source-8). O nome, o tipo e a nulabilidade das colunas estão no [dicionário de lançamentos](./esquemas-das-sources.md#dicionario-source-8-lancamentos). O contrato pede só o identificador do contrato.
 
-| Coluna | Tipo | Obrigatória | Papel | Família | Origem |
-| --- | --- | --- | --- | --- | --- |
-| conta contábil | texto | sim | chave (1) 🧭, domínio | lançamento contábil | plano de contas ([matriz](./cargas.md#matriz-de-defeitos)) |
-| lançamento | texto | sim | chave (2) 🧭 | lançamento contábil | chave natural |
-| mês de referência | data | sim | chave (3) 🧭 | lançamento contábil | N0, mês de referência |
-| valor do lançamento | número | sim | medida | lançamento contábil | fato próprio do N0 |
-| identificador do contrato | texto | não | ligação | lançamento contábil | rateio até o contrato, em aberto. Opcional porque o lançamento é de grão mais agregado que o contrato |
+| Coluna | Obrigatória | Papel | Família | Origem |
+| --- | --- | --- | --- | --- |
+| conta contábil | sim | chave (1), domínio | lançamento contábil | plano de contas ([matriz](./cargas.md#matriz-de-defeitos)) |
+| lançamento | sim | chave (2) | lançamento contábil | chave natural |
+| mês de referência | sim | chave (3) | lançamento contábil | N0, mês de referência |
+| valor do lançamento | sim | medida | lançamento contábil | fato próprio do N0 |
+| identificador do contrato | não | ligação | lançamento contábil | rateio até o contrato, em aberto. Opcional porque o lançamento é de grão mais agregado que o contrato |
 
 <a name="versao-do-contrato"></a>
 ## 5. Versão do contrato
@@ -204,12 +204,10 @@ O contrato tem o campo `version` do ODCS. O padrão não define compatibilidade 
 
 | Ponto | Dono | Gatilho |
 | --- | --- | --- |
-| Colunas, tipos e obrigatoriedade do catálogo das sources 5, 7 e 8, que seguem como proposta até o dicionário as cobrir | áreas donas das sources ([universo de sources](../../intention/business-context.md#71-universo-de-sources)) | dicionário das sources 5, 7 e 8 |
 | Lista exata das colunas que abrem versão e das medidas, além das candidatas de [camadas, modelo e marts](./camadas-modelo-marts.md#scd2-derivado) | áreas donas das sources | decisão do modelo dimensional |
-| Colunas fora do critério de igual nas sources 5, 7 e 8: confirmar quais colunas de negócio variam sem mudar o fato | áreas donas das sources | dicionário das sources 5, 7 e 8 e primeira carga |
 | Entrada do valor do score no catálogo da source 4, que hoje guarda só a versão do score e o custo. O valor volta por versão nova do contrato | Risco | indicador que use o score ([cargas](./cargas.md#pontos-em-aberto)) |
 | Região derivada do endereço ou do CEP: em qual source ela nasce, com que granularidade (estado, cidade ou faixa de CEP) e se vira dimensão conformada do N1 e do N0. Entra como quase-identificador, e o CEP continua fora | Risco | análise que exija recorte geográfico |
-| Rateio dos custos de grão mais agregado (funding e contábil) até o contrato, que o identificador opcional do contrato na source 8 só viabiliza quando vem | Controladoria | dicionário da source 8 ([cargas](./cargas.md#pontos-em-aberto)) |
+| Rateio dos custos de grão mais agregado (funding e contábil) até o contrato, que o identificador opcional do contrato na source 8 só viabiliza quando vem | Controladoria | decisão do modelo dimensional ([cargas](./cargas.md#pontos-em-aberto)) |
 
 <a name="fontes"></a>
 ## 7. Fontes
