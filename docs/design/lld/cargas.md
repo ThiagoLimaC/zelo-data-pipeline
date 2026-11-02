@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.4
+Versão: 1.5
 Atualizado em: 2026-10-30
 ---
 
@@ -175,7 +175,7 @@ A API tem limite de chamadas e indisponibilidades. A extração respeita o limit
 | o domínio do estado da proposta é o do contrato | qualidade |
 | a contagem diária está na faixa esperada | qualidade |
 
-**Comportamento no tempo.** A source não reescreve o passado de forma conhecida, mas a proposta muda de estado com o tempo, e a data de atualização é o que mostra a mudança. O prazo até o estado final da proposta não está no repositório.
+**Comportamento no tempo.** A source não reescreve o passado de forma conhecida, mas a proposta muda de estado com o tempo, e a data de atualização é o que mostra a mudança. A origem de `valid_from` da proposta é a data de atualização, que a source informa. O prazo até o estado final da proposta não está no repositório.
 
 <a name="ficha-source-4"></a>
 ### 3.3 Source 4: bureaus e bases externas
@@ -322,7 +322,7 @@ Cada defeito do [comportamento das sources](../../intention/business-context.md#
 | Qual score de bureau se atribui ao contrato quando há versões diferentes | Risco | indicador que use o score |
 | A repetição de uma chamada ao bureau após uma falha: se o bureau cobra a tentativa que falhou | Risco | contrato comercial do bureau |
 | Marca `tardio` por registro | Risco | indicador que peça a medida |
-| Colunas que abrem versão e medidas de cada source, que o dicionário não decide | áreas donas das sources | decisão do modelo dimensional |
+| Medidas de cada source, que o dicionário não decide | áreas donas das sources | decisão do modelo dimensional |
 | Rateio dos custos de grão mais agregado (funding e contábil) até o contrato | desenvolvedor, com Tesouraria e Controladoria | decisão do modelo dimensional |
 | Expandir o core de dois para três bancos. Contrato e parcela passariam a vir de snapshots em instantes diferentes, e a consistência entre eles, hoje garantida pelo [mecanismo de gravação do par](./consistencia-mes-fechado.md#gravacao-atomica), precisaria ser refeita | Operações e Tecnologia | decisão de arquitetura do core |
 | O ddf em execução no pipeline | desenvolvedor | modo não interativo no ddf e um fato do contexto que o peça ([ADR 0003](../../decisions/0003-admitir-padrao-de-arquitetura-so-com-fato-do-contexto.md)). A extração do core não pode ser degradada |
