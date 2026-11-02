@@ -1,14 +1,14 @@
 ---
 Status: Em vigor
-Versão: 1.3
-Atualizado em: 2026-10-30
+Versão: 1.4
+Atualizado em: 2026-11-02
 ---
 
 # Low-level design (LLD) de contratos de dados por source
 
 > **Escopo:** define, para cada source do v1, o contrato de dados: as colunas que o pipeline exige, com obrigatoriedade, papel, família de dado pessoal e origem rastreável. É o dono do fato de quais sources e colunas carregam dado pessoal. O nome, o tipo e a nulabilidade de cada coluna são do [dicionário de dados das sources](./esquemas-das-sources.md), que este catálogo aponta sem copiar. Detalha o que a [ADR 0012](../../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) decidiu quanto ao formato e não o reabre. A terminologia segue o [glossário](../../glossario.md).
 >
-> **Convenção:** 🧭 marca posição do projeto que o dicionário de dados ainda não decidiu. As colunas, as chaves e os tipos das seis sources estão decididos no dicionário e não levam a marca. O que o dicionário não decide, como o rateio, a marca de cessão e a região derivada, fica nos pontos em aberto da [seção 6](#pontos-em-aberto).
+> **Convenção:** 🧭 marca posição do projeto que o dicionário de dados ainda não decidiu. As colunas, as chaves e os tipos das seis sources estão decididos no dicionário e não levam a marca. O que o dicionário não decide, como a região derivada, fica nos pontos em aberto da [seção 6](#pontos-em-aberto).
 
 <a name="escopo-e-nao-metas"></a>
 ## 1. Escopo e não-metas
@@ -30,7 +30,7 @@ Atualizado em: 2026-10-30
 <a name="forma-do-contrato"></a>
 ## 2. Forma do contrato
 
-Cada source tem um contrato, e cada contrato traz o catálogo por coluna. O catálogo lista **só as colunas que o pipeline exige**: as chaves, as colunas de deduplicação, as que abrem versão ([modelo dimensional](./modelo-dimensional.md#colunas-que-abrem-versao)), as medidas do N1 e do N0 ([medidas e aditividade](./camadas-modelo-marts.md#marts-e-grao)) e a classificação de dado pessoal. Uma coluna que nenhum desses papéis pede não entra no catálogo, e por isso, se a source a enviar, ela é descartada na borda ([mudança de esquema](./cargas.md#mudanca-de-esquema)). Essa é a minimização aplicada ao contrato.
+Cada source tem um contrato, e cada contrato traz o catálogo por coluna. O catálogo lista **só as colunas que o pipeline exige**: as chaves, as colunas de deduplicação, as que abrem versão ([modelo dimensional](./modelo-dimensional/modelo-dimensional-intermediate.md#colunas-que-abrem-versao)), as medidas do N1 e do N0 ([modelo dimensional, medidas](./modelo-dimensional/modelo-dimensional-marts.md#medidas)) e a classificação de dado pessoal. Uma coluna que nenhum desses papéis pede não entra no catálogo, e por isso, se a source a enviar, ela é descartada na borda ([mudança de esquema](./cargas.md#mudanca-de-esquema)). Essa é a minimização aplicada ao contrato.
 
 Cada coluna do catálogo declara:
 
@@ -73,10 +73,6 @@ Resumo das famílias por source, que decorre dos catálogos da [seção 4](#cata
 ## 4. Catálogo por source
 
 Cada tabela segue a [forma da seção 2](#forma-do-contrato). A chave de cada source é a da ficha de carga, e a coluna `banco` da source 1 é acrescentada pela função de extração, porque a réplica de cada banco não a traz.
-
-![Visão dimensional dos marts: o fato N1 (um contrato em um mês de referência) tem como dimensões próprias o contrato e o cliente. O fato N0 (um mês, safra, produto e parceiro, por versão) soma o N1 e recebe o fato próprio de funding e contábil. Mês de referência, safra, produto e parceiro são dimensões conformadas, desenhadas uma vez e ligadas ao N1 e ao N0.](../../assets/svg/lld-estrela-dos-marts.svg)
-
-*Visão dimensional dos marts. A coluna do catálogo cuja origem é "dimensão conformada" alimenta uma das quatro dimensões em rosa. Fonte editável: [`lld-estrela-dos-marts.drawio`](../../assets/drawio/lld-estrela-dos-marts.drawio).*
 
 <a name="contrato-source-1"></a>
 ### 4.1 Source 1: core de empréstimos
@@ -179,7 +175,7 @@ Conferido por `outro meio` (planilha mensal). Perfil e comportamento no tempo: [
 | mês de referência | sim, no funding | chave (2) do funding | cessão e funding | N0, mês de referência |
 | custo de funding | sim, no funding | medida | cessão e funding | fato próprio do N0 |
 | identificador do contrato cedido | sim, na cessão | chave da cessão, ligação | cessão e funding | liga a source 7 à source 1, marca de cessão |
-| data da cessão | não | origem de `valid_from` | cessão e funding | marca de cessão do N1 |
+| data da cessão | não | data de início da cessão | cessão e funding | marca de cessão do N1 |
 
 A source 7 tem dois grãos ([ficha](./cargas.md#ficha-source-7)), e a obrigatoriedade vale por grão: uma linha de funding não precisa trazer o contrato cedido, e uma linha de cessão não precisa trazer o custo de funding.
 
@@ -194,7 +190,7 @@ Conferido por `outro meio` (ERP e planilha). Perfil e comportamento no tempo: [f
 | lançamento | sim | chave (2) | lançamento contábil | chave natural |
 | mês de referência | sim | chave (3) | lançamento contábil | N0, mês de referência |
 | valor do lançamento | sim | medida | lançamento contábil | fato próprio do N0 |
-| identificador do contrato | não | ligação | lançamento contábil | rateio até o contrato, em aberto. Opcional porque o lançamento é de grão mais agregado que o contrato |
+| identificador do contrato | não | ligação | lançamento contábil | direto à combinação do contrato, se ele está no N1 do mês, ou rateio por exposição ([modelo dimensional](./modelo-dimensional/modelo-dimensional-marts.md#rateio)). Opcional porque o lançamento é de grão mais agregado que o contrato |
 
 <a name="versao-do-contrato"></a>
 ## 5. Versão do contrato
@@ -206,10 +202,8 @@ O contrato tem o campo `version` do ODCS. O padrão não define compatibilidade 
 
 | Ponto | Dono | Gatilho |
 | --- | --- | --- |
-| Lista exata das medidas, além das candidatas de [camadas, modelo e marts](./camadas-modelo-marts.md#marts-e-grao) | áreas donas das sources | decisão do modelo dimensional |
 | Entrada do valor do score no catálogo da source 4, que hoje guarda só a versão do score e o custo. O valor volta por versão nova do contrato | Risco | indicador que use o score ([cargas](./cargas.md#pontos-em-aberto)) |
 | Região derivada do endereço ou do CEP: em qual source ela nasce, com que granularidade (estado, cidade ou faixa de CEP) e se vira dimensão conformada do N1 e do N0. Entra como quase-identificador, e o CEP continua fora | Risco | análise que exija recorte geográfico |
-| Rateio dos custos de grão mais agregado (funding e contábil) até o contrato, que o identificador opcional do contrato na source 8 só viabiliza quando vem | Controladoria | decisão do modelo dimensional ([cargas](./cargas.md#pontos-em-aberto)) |
 
 <a name="fontes"></a>
 ## 7. Fontes

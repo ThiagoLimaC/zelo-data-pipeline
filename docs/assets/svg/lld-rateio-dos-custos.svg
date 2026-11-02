@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600" viewBox="0 0 1200 600" font-family="Helvetica, Arial, sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#666"/></marker></defs>
+<rect width="1200" height="600" fill="#fff"/>
+<text x="20" y="26" font-size="16" font-weight="bold" fill="#222">Rateio dos custos de grão mais agregado no N0</text>
+<path d="M250 99 L330 102" fill="none" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M620 102 L720 92" fill="none" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M845 124 L845 170" fill="none" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M970 202 L1110 202 L1110 164" fill="none" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M250 264 L290 264 L290 254 L330 254" fill="none" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M475 283 L475 325" fill="none" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M330 254 L300 254 L300 462 L330 462" fill="none" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M620 462 L670 462 L670 92 L720 92" fill="none" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M620 357 L1110 357 L1110 164" fill="none" stroke="#666" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#a)"/>
+<path d="M250 482 L280 482 L280 560 L1000 560 L1000 472 L1040 472" fill="none" stroke="#666" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#a)"/>
+<path d="M970 202 L1000 202 L1000 380 L1110 380 L1110 430" fill="none" stroke="#666" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#a)"/>
+<rect x="20" y="70" width="230" height="58" rx="8" fill="#ffe6cc" stroke="#d79b00" stroke-width="1.5"/>
+<text x="30" y="90" font-size="13" font-weight="bold" fill="#222">fp_funding</text>
+<text x="30" y="108" font-size="11.5" fill="#333">custo_funding por fundo e mês</text>
+<rect x="20" y="235" width="230" height="58" rx="8" fill="#ffe6cc" stroke="#d79b00" stroke-width="1.5"/>
+<text x="30" y="255" font-size="13" font-weight="bold" fill="#222">fp_lancamento</text>
+<text x="30" y="273" font-size="11.5" fill="#333">valor_lancamento do mês</text>
+<rect x="20" y="440" width="230" height="84" rx="8" fill="#f5f5f5" stroke="#999999" stroke-width="1.5"/>
+<text x="30" y="460" font-size="13" font-weight="bold" fill="#222">Custo sem contrato</text>
+<text x="30" y="478" font-size="11.5" fill="#333">proposta sem contrato</text>
+<text x="30" y="494" font-size="11.5" fill="#333">consulta sem contrato</text>
+<text x="30" y="510" font-size="11.5" fill="#333">cobrança de contrato fora do N1</text>
+<rect x="330" y="60" width="290" height="84" rx="8" fill="#fff2cc" stroke="#d6b656" stroke-width="1.5"/>
+<text x="340" y="80" font-size="13" font-weight="bold" fill="#222">Base do funding</text>
+<text x="340" y="98" font-size="11.5" fill="#333">só os contratos cedidos ao fundo</text>
+<text x="340" y="114" font-size="11.5" fill="#333">(cedido e fundo, no N1 do mês)</text>
+<text x="340" y="130" font-size="11.5" fill="#333">com exposicao_media maior que zero</text>
+<rect x="330" y="225" width="290" height="58" rx="8" fill="#fff2cc" stroke="#d6b656" stroke-width="1.5"/>
+<text x="340" y="245" font-size="13" font-weight="bold" fill="#222">O lançamento tem contrato no N1?</text>
+<text x="340" y="263" font-size="11.5" fill="#333">id_contrato presente e no N1 do mês</text>
+<rect x="330" y="325" width="290" height="64" rx="8" fill="#fff2cc" stroke="#d6b656" stroke-width="1.5"/>
+<text x="340" y="345" font-size="13" font-weight="bold" fill="#222">Direto ao contrato</text>
+<text x="340" y="363" font-size="11.5" fill="#333">safra, produto e parceiro do contrato</text>
+<text x="340" y="379" font-size="11.5" fill="#333">sem rateio</text>
+<rect x="330" y="430" width="290" height="64" rx="8" fill="#fff2cc" stroke="#d6b656" stroke-width="1.5"/>
+<text x="340" y="450" font-size="13" font-weight="bold" fill="#222">Base do contábil</text>
+<text x="340" y="468" font-size="11.5" fill="#333">todos os contratos do N1 do mês,</text>
+<text x="340" y="484" font-size="11.5" fill="#333">cedidos ou não</text>
+<rect x="720" y="60" width="250" height="64" rx="8" fill="#fff2cc" stroke="#d6b656" stroke-width="1.5"/>
+<text x="730" y="80" font-size="13" font-weight="bold" fill="#222">Peso por exposição</text>
+<text x="730" y="98" font-size="11.5" fill="#333">exposicao_media do contrato</text>
+<text x="730" y="114" font-size="11.5" fill="#333">sobre a soma da base</text>
+<rect x="720" y="170" width="250" height="64" rx="8" fill="#fff2cc" stroke="#d6b656" stroke-width="1.5"/>
+<text x="730" y="190" font-size="13" font-weight="bold" fill="#222">Arredondamento</text>
+<text x="730" y="208" font-size="11.5" fill="#333">centavos: piso e maior resto</text>
+<text x="730" y="224" font-size="11.5" fill="#333">empate pela ordem da chave</text>
+<rect x="1040" y="60" width="140" height="104" rx="8" fill="#dae8fc" stroke="#6c8ebf" stroke-width="1.5"/>
+<text x="1050" y="80" font-size="13" font-weight="bold" fill="#222">n0</text>
+<text x="1050" y="98" font-size="11.5" fill="#333">funding_rateado</text>
+<text x="1050" y="114" font-size="11.5" fill="#333">contabil_rateado</text>
+<text x="1050" y="130" font-size="11.5" fill="#333">por safra, produto</text>
+<text x="1050" y="146" font-size="11.5" fill="#333">e parceiro</text>
+<rect x="1040" y="430" width="140" height="84" rx="8" fill="#dae8fc" stroke="#6c8ebf" stroke-width="1.5"/>
+<text x="1050" y="450" font-size="13" font-weight="bold" fill="#222">n0, linha 0, 0, 0</text>
+<text x="1050" y="468" font-size="11.5" fill="#333">custo_*_nao_atribuido</text>
+<text x="1050" y="484" font-size="11.5" fill="#333">sobra sem exposição</text>
+<text x="1050" y="500" font-size="11.5" fill="#333">em *_rateado</text>
+<text x="475" y="299" font-size="11" text-anchor="middle" fill="#444" stroke="#fff" stroke-width="3" paint-order="stroke">sim</text>
+<text x="300" y="353" font-size="11" text-anchor="middle" fill="#444" stroke="#fff" stroke-width="3" paint-order="stroke">não</text>
+<text x="865" y="352" font-size="11" text-anchor="middle" fill="#444" stroke="#fff" stroke-width="3" paint-order="stroke">direto</text>
+<text x="1000" y="286" font-size="11" text-anchor="middle" fill="#444" stroke="#fff" stroke-width="3" paint-order="stroke">sem exposição</text>
+</svg>

@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.10
-Atualizado em: 2026-10-30
+Versão: 1.11
+Atualizado em: 2026-11-02
 ---
 
 # Glossário do projeto
@@ -73,8 +73,15 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | Revisão de mês fechado | versão nova de um mês já fechado, disparada pelo time de dados com um motivo de lista fechada e publicada só com a marca de aprovação; a versão anterior continua guardada ([LLD](./design/lld/consistencia-mes-fechado.md#revisao)) | reabertura, reprocesso do mês fechado |
 | Tabela de controle de sources | tabela com o estado (recebida, atrasada ou estimada) e a data esperada de cada source em cada mês de referência; alimenta a sinalização de fonte faltante na prévia e o fechamento ([LLD](./design/lld/consistencia-mes-fechado.md#fonte-faltante)) | tabela de status, painel de sources |
 | Chave de versão | chave por linha do histórico de uma entidade (uma por versão do contrato, da parcela, do acordo ou da proposta); não é o identificador substituto do cliente ([LLD](./design/lld/camadas-modelo-marts.md#scd2-derivado)) | chave substituta, surrogate key |
-| Chave da dimensão | chave inteira e sem significado de negócio de uma linha de dimensão (por exemplo, `chave_produto`); o fato guarda só essa chave ([LLD](./design/lld/modelo-dimensional.md#dimensoes)) | surrogate key de dimensão |
-| Membro "não informado" | linha de chave 0 de uma dimensão, que recebe o fato sem valor para ela, em vez de uma chave nula ([LLD](./design/lld/modelo-dimensional.md#dimensoes)) | membro desconhecido, chave nula |
+| Chave da dimensão | chave inteira e sem significado de negócio de uma linha de dimensão (por exemplo, `chave_produto`); o fato guarda só essa chave ([LLD](./design/lld/modelo-dimensional/modelo-dimensional-marts.md#dimensoes)) | surrogate key de dimensão |
+| Membro "não informado" | linha de chave 0 de uma dimensão, que recebe o fato sem valor para ela, em vez de uma chave nula ([LLD](./design/lld/modelo-dimensional/modelo-dimensional-marts.md#dimensoes)) | membro desconhecido, chave nula |
+| Exposição média | saldo médio do contrato no mês: a soma dos saldos devedores diários sobre os dias corridos do mês; é o peso do rateio ([LLD](./design/lld/modelo-dimensional/modelo-dimensional-marts.md#rateio)) | saldo médio, exposição do mês |
+| Fato próprio | tabela que a source 7 ou a 8 entrega em grão mais agregado que o contrato (funding por fundo e mês, contrato cedido, lançamento por conta e mês); fica ao lado do `int`, sem histórico versionado, não chega ao N1 como medida e o N0 o recebe por rateio. Difere do fato atômico, que tem o grão do evento e alimenta o N1 ([LLD](./design/lld/modelo-dimensional/modelo-dimensional-intermediate.md#fatos-proprios)) | fato agregado |
+| Rateio | partilha de um custo de grão mais agregado entre as combinações de safra, produto e parceiro do N0, por exposição média, com total fechado em centavos ([LLD](./design/lld/modelo-dimensional/modelo-dimensional-marts.md#rateio)) | alocação, apropriação |
+| Fato atômico | tabela do `int` com uma linha por evento, no grão em que ele acontece (saldo diário, pagamento, parcela, consulta, registro de cobrança); não tem chave de versão; o pagamento e a parcela guardam a chave da versão do histórico que valia na data do evento ([LLD](./design/lld/modelo-dimensional/modelo-dimensional-intermediate.md#int-fatos)) | fato transacional, fato de evento |
+| Dimensão conformada | dimensão com os mesmos nomes e domínios em mais de um mart, desenhada uma vez e ligada ao N1 e ao N0 (produto, parceiro, safra e mês de referência) ([LLD](./design/lld/modelo-dimensional/modelo-dimensional-marts.md#dimensoes); [Kimball Group](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/conformed-dimension/)) | dimensão compartilhada |
+| Dimensão degenerada | identificador ou atributo que fica no fato e não tem tabela de dimensão própria (por exemplo, `fundo` no N1); as cinco dimensões do modelo não são degeneradas, cada uma é uma tabela ([LLD](./design/lld/modelo-dimensional/modelo-dimensional-marts.md#dimensoes)) | dimensão sem tabela |
+| Custo não atribuído | custo que não chegou a um contrato do N1 do mês e fica na linha "não informado" do N0 ([LLD](./design/lld/modelo-dimensional/modelo-dimensional-marts.md#n0-tabela)) | custo órfão, custo sem dono |
 | Redshift Serverless | warehouse gerenciado da AWS, cobrado por RPU-hora enquanto roda e por armazenamento, que é o motor da camada tratada e dos marts ([ADR 0010](./decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md)) | Redshift provisionado, cluster |
 | Tabela nativa | tabela guardada pelo próprio Redshift, em oposição à tabela Iceberg no S3; é onde vivem a camada tratada e os marts | tabela local, tabela interna |
 | Mart | tabela de consumo derivada da camada tratada, com um esquema por nível de acesso (N0 ou N1) | data mart sem nível, cubo |

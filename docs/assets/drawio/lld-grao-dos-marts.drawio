@@ -48,7 +48,7 @@
                 <mxCell id="e2" edge="1" parent="1" source="n1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#666666;strokeWidth=1.5;fontSize=12;labelBackgroundColor=default;" target="n0" value="dbt: soma">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
-                <mxCell id="e3" edge="1" parent="1" source="fp" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#666666;strokeWidth=1.5;fontSize=12;labelBackgroundColor=default;exitX=1;exitY=0.5;entryX=0.5;entryY=0;" target="n0" value="dbt: fato próprio">
+                <mxCell id="e3" edge="1" parent="1" source="fp" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#666666;strokeWidth=1.5;fontSize=12;labelBackgroundColor=default;exitX=1;exitY=0.5;entryX=0.5;entryY=0;" target="n0" value="dbt: rateio">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
                 <mxCell id="e4" edge="1" parent="1" source="dim" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#666666;strokeWidth=1.5;fontSize=12;labelBackgroundColor=default;dashed=1;endArrow=none;" target="n1" value="">
