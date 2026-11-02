@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="800" viewBox="0 0 860 800" font-family="Helvetica, Arial, sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#666"/></marker></defs>
+<rect width="860" height="800" fill="#fff"/>
+<text x="20" y="26" font-size="16" font-weight="bold" fill="#222">Modelo lógico do int: as stg que formam cada tabela</text>
+<path d="M320 130 L520 90" fill="none" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M320 130 L520 170" fill="none" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M320 290 L520 250" fill="none" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M320 290 L520 330" fill="none" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M320 410 L520 410" fill="none" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M320 490 L520 490" fill="none" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M320 570 L520 570" fill="none" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M320 690 L520 650" fill="none" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M320 690 L520 730" fill="none" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="520" y="60" width="300" height="60" rx="8" fill="#dae8fc" stroke="#6c8ebf" stroke-width="1.5"/>
+<text x="530" y="82" font-size="13" font-weight="bold" fill="#222">int_hist_contrato</text>
+<text x="530" y="107" font-size="11.5" fill="#333">uma versão de contrato</text>
+<rect x="520" y="140" width="300" height="60" rx="8" fill="#d5e8d4" stroke="#82b366" stroke-width="1.5"/>
+<text x="530" y="162" font-size="13" font-weight="bold" fill="#222">int_fato_saldo_diario</text>
+<text x="530" y="187" font-size="11.5" fill="#333">um contrato em um dia</text>
+<rect x="520" y="220" width="300" height="60" rx="8" fill="#dae8fc" stroke="#6c8ebf" stroke-width="1.5"/>
+<text x="530" y="242" font-size="13" font-weight="bold" fill="#222">int_hist_parcela</text>
+<text x="530" y="267" font-size="11.5" fill="#333">uma versão de parcela</text>
+<rect x="520" y="300" width="300" height="60" rx="8" fill="#d5e8d4" stroke="#82b366" stroke-width="1.5"/>
+<text x="530" y="322" font-size="13" font-weight="bold" fill="#222">int_fato_parcela</text>
+<text x="530" y="347" font-size="11.5" fill="#333">uma parcela</text>
+<rect x="520" y="380" width="300" height="60" rx="8" fill="#d5e8d4" stroke="#82b366" stroke-width="1.5"/>
+<text x="530" y="402" font-size="13" font-weight="bold" fill="#222">int_fato_pagamento</text>
+<text x="530" y="427" font-size="11.5" fill="#333">um pagamento</text>
+<rect x="520" y="460" width="300" height="60" rx="8" fill="#dae8fc" stroke="#6c8ebf" stroke-width="1.5"/>
+<text x="530" y="482" font-size="13" font-weight="bold" fill="#222">int_hist_proposta</text>
+<text x="530" y="507" font-size="11.5" fill="#333">uma versão de proposta</text>
+<rect x="520" y="540" width="300" height="60" rx="8" fill="#d5e8d4" stroke="#82b366" stroke-width="1.5"/>
+<text x="530" y="562" font-size="13" font-weight="bold" fill="#222">int_fato_consulta</text>
+<text x="530" y="587" font-size="11.5" fill="#333">uma consulta paga</text>
+<rect x="520" y="620" width="300" height="60" rx="8" fill="#dae8fc" stroke="#6c8ebf" stroke-width="1.5"/>
+<text x="530" y="642" font-size="13" font-weight="bold" fill="#222">int_hist_acordo</text>
+<text x="530" y="667" font-size="11.5" fill="#333">uma versão de acordo</text>
+<rect x="520" y="700" width="300" height="60" rx="8" fill="#d5e8d4" stroke="#82b366" stroke-width="1.5"/>
+<text x="530" y="722" font-size="13" font-weight="bold" fill="#222">int_fato_registro_cobranca</text>
+<text x="530" y="747" font-size="11.5" fill="#333">um acordo ou um acionamento</text>
+<rect x="20" y="100" width="300" height="60" rx="8" fill="#f5f5f5" stroke="#999999" stroke-width="1.5"/>
+<text x="30" y="122" font-size="13" font-weight="bold" fill="#222">stg_contratos</text>
+<text x="30" y="147" font-size="11.5" fill="#333">source 1, banco de crédito</text>
+<rect x="20" y="260" width="300" height="60" rx="8" fill="#f5f5f5" stroke="#999999" stroke-width="1.5"/>
+<text x="30" y="282" font-size="13" font-weight="bold" fill="#222">stg_parcelas</text>
+<text x="30" y="307" font-size="11.5" fill="#333">source 1, banco de crédito</text>
+<rect x="20" y="380" width="300" height="60" rx="8" fill="#f5f5f5" stroke="#999999" stroke-width="1.5"/>
+<text x="30" y="402" font-size="13" font-weight="bold" fill="#222">stg_pagamentos</text>
+<text x="30" y="427" font-size="11.5" fill="#333">source 1, banco de pagamentos</text>
+<rect x="20" y="460" width="300" height="60" rx="8" fill="#f5f5f5" stroke="#999999" stroke-width="1.5"/>
+<text x="30" y="482" font-size="13" font-weight="bold" fill="#222">stg_propostas</text>
+<text x="30" y="507" font-size="11.5" fill="#333">source 3, parceiros</text>
+<rect x="20" y="540" width="300" height="60" rx="8" fill="#f5f5f5" stroke="#999999" stroke-width="1.5"/>
+<text x="30" y="562" font-size="13" font-weight="bold" fill="#222">stg_consultas</text>
+<text x="30" y="587" font-size="11.5" fill="#333">source 4, bureaus</text>
+<rect x="20" y="660" width="300" height="60" rx="8" fill="#f5f5f5" stroke="#999999" stroke-width="1.5"/>
+<text x="30" y="682" font-size="13" font-weight="bold" fill="#222">stg_registros_cobranca</text>
+<text x="30" y="707" font-size="11.5" fill="#333">source 5, cobrança</text>
+<text x="20" y="786" font-size="11.5" fill="#444">Cinza: stg (view 1:1 sobre a bruta). Azul: histórico. Verde: fato atômico. Seta: a stg lê a bruta e alimenta a tabela do int.</text>
+</svg>

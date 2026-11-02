@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.2
+Versão: 1.3
 Atualizado em: 2026-10-30
 ---
 
@@ -30,7 +30,7 @@ Atualizado em: 2026-10-30
 <a name="forma-do-contrato"></a>
 ## 2. Forma do contrato
 
-Cada source tem um contrato, e cada contrato traz o catálogo por coluna. O catálogo lista **só as colunas que o pipeline exige**: as chaves, as colunas de deduplicação, as que abrem versão ([camadas, modelo e marts](./camadas-modelo-marts.md#scd2-derivado)), as medidas do N1 e do N0 ([medidas e aditividade](./camadas-modelo-marts.md#marts-e-grao)) e a classificação de dado pessoal. Uma coluna que nenhum desses papéis pede não entra no catálogo, e por isso, se a source a enviar, ela é descartada na borda ([mudança de esquema](./cargas.md#mudanca-de-esquema)). Essa é a minimização aplicada ao contrato.
+Cada source tem um contrato, e cada contrato traz o catálogo por coluna. O catálogo lista **só as colunas que o pipeline exige**: as chaves, as colunas de deduplicação, as que abrem versão ([modelo dimensional](./modelo-dimensional.md#colunas-que-abrem-versao)), as medidas do N1 e do N0 ([medidas e aditividade](./camadas-modelo-marts.md#marts-e-grao)) e a classificação de dado pessoal. Uma coluna que nenhum desses papéis pede não entra no catálogo, e por isso, se a source a enviar, ela é descartada na borda ([mudança de esquema](./cargas.md#mudanca-de-esquema)). Essa é a minimização aplicada ao contrato.
 
 Cada coluna do catálogo declara:
 
@@ -97,6 +97,7 @@ Conferido por `ddf`, em cada banco ([cargas, ficha da source 1](./cargas.md#fich
 | produto | sim | abre versão | contrato, parcela e pagamento | dimensão conformada, K3 |
 | parceiro de originação | não | abre versão | contrato, parcela e pagamento | dimensão conformada, K3 |
 | condições renegociadas | não | abre versão | contrato, parcela e pagamento | histórico do contrato |
+| número de parcelas contratado | sim | abre versão | contrato, parcela e pagamento | histórico do contrato: a renegociação pode alterá-lo |
 | data de origem do contrato | sim | atributo | contrato, parcela e pagamento | safra, K3 |
 | saldo devedor | sim | medida, não abre versão | contrato, parcela e pagamento | saldo e exposição, N1 e N0 |
 | valor atualizado | não | medida, não abre versão | contrato, parcela e pagamento | saldo e exposição, N1 e N0 |
@@ -128,11 +129,11 @@ Conferido por `outro meio` (API). Perfil e comportamento no tempo: [ficha da sou
 | --- | --- | --- | --- | --- |
 | parceiro | sim | chave (1) | contrato, parcela e pagamento | chave natural |
 | identificador da proposta | sim | chave (2) | contrato, parcela e pagamento | chave natural |
-| estado da proposta | sim | domínio | contrato, parcela e pagamento | atualização da proposta |
-| data de atualização | sim | atributo, filtro da extração | contrato, parcela e pagamento | extração incremental ([ficha](./cargas.md#ficha-source-3)) |
+| estado da proposta | sim | abre versão, domínio | contrato, parcela e pagamento | histórico da proposta |
+| data de atualização | sim | origem de `valid_from`, atributo, filtro da extração | contrato, parcela e pagamento | extração incremental ([ficha](./cargas.md#ficha-source-3)) e histórico da proposta |
 | CPF do proponente | não | ligação com o cliente | identificação | identificador substituto. Sem ele, o registro vai para a quarentena por qualidade |
 | produto | não | atributo | contrato, parcela e pagamento | dimensão conformada, K3 |
-| custo de aquisição | sim | medida | contrato, parcela e pagamento | custo de aquisição atribuído, K3 |
+| custo de aquisição | sim | abre versão, medida | contrato, parcela e pagamento | custo de aquisição atribuído, K3, e histórico da proposta |
 | identificador do contrato originado | não | ligação | contrato, parcela e pagamento | liga a proposta ao contrato da source 1. Opcional porque a proposta pode não virar contrato |
 
 <a name="contrato-source-4"></a>
@@ -164,6 +165,7 @@ Conferido por `outro meio` (arquivo). Perfil e comportamento no tempo: [ficha da
 | data de referência | sim | origem de `valid_from` | cobrança e acordo | defasagem de até 10 dias |
 | situação do acordo | não | abre versão, domínio | cobrança e acordo | acordo que substitui o contrato original |
 | valor do acordo | não | medida | cobrança e acordo | rentabilidade do contrato renegociado |
+| data do registro | sim | atributo | cobrança e acordo | mês do custo de cobrança |
 | custo de cobrança | sim | medida | cobrança e acordo | custo de cobrança atribuído, K5 |
 
 <a name="contrato-source-7"></a>
@@ -204,7 +206,7 @@ O contrato tem o campo `version` do ODCS. O padrão não define compatibilidade 
 
 | Ponto | Dono | Gatilho |
 | --- | --- | --- |
-| Lista exata das colunas que abrem versão e das medidas, além das candidatas de [camadas, modelo e marts](./camadas-modelo-marts.md#scd2-derivado) | áreas donas das sources | decisão do modelo dimensional |
+| Lista exata das medidas, além das candidatas de [camadas, modelo e marts](./camadas-modelo-marts.md#marts-e-grao) | áreas donas das sources | decisão do modelo dimensional |
 | Entrada do valor do score no catálogo da source 4, que hoje guarda só a versão do score e o custo. O valor volta por versão nova do contrato | Risco | indicador que use o score ([cargas](./cargas.md#pontos-em-aberto)) |
 | Região derivada do endereço ou do CEP: em qual source ela nasce, com que granularidade (estado, cidade ou faixa de CEP) e se vira dimensão conformada do N1 e do N0. Entra como quase-identificador, e o CEP continua fora | Risco | análise que exija recorte geográfico |
 | Rateio dos custos de grão mais agregado (funding e contábil) até o contrato, que o identificador opcional do contrato na source 8 só viabiliza quando vem | Controladoria | decisão do modelo dimensional ([cargas](./cargas.md#pontos-em-aberto)) |

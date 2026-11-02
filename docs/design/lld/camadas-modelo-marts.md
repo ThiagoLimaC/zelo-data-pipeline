@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.3
-Atualizado em: 2026-10-29
+Versão: 1.4
+Atualizado em: 2026-10-30
 ---
 
 # Low-level design (LLD) de dados do pipeline v1
@@ -44,12 +44,12 @@ O dado passa por seis camadas, da entrada ao consumo, mais o mês fechado. A **c
 | Bruta | dado de cada source como chegou, já mascarado, em Parquet | não: a partição nunca é reescrita | source, banco (na source 1), tabela e data de processamento da partição | um snapshot diário da tabela da source, por partição: completo, ou da janela, nos pagamentos ([cargas](./cargas.md#ficha-source-1-pagamentos)) | função de extração e dlt | [ADR 0005](../../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md), [ADR 0006](../../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md) |
 | Quarentena | registro rejeitado por violação de qualidade, já mascarado, com a regra violada e a versão da regra | só recebe inserção | registro rejeitado, regra violada e data de processamento | um registro rejeitado por regra violada | Soda Core, em esquema próprio do Redshift, com permissão só de inserção; um papel separado elimina o HMAC no fechamento | [ADR 0012](../../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) |
 | `stg` | view 1:1 sobre a tabela externa da bruta, só com tipagem e nomes | não guarda estado: reflete a bruta | a da bruta | o da bruta | dbt | este documento |
-| `int` | histórico versionado (contrato e parcela) e fatos atômicos (pagamento, parcela) | o histórico é descartável e se reconstrói da bruta ([seção 4.2](#scd2-derivado)); o fato atômico segue a bruta | chave de versão no histórico; chave natural do evento no fato atômico | uma linha por versão no histórico; uma linha por pagamento ou por parcela no fato atômico | dbt | este documento, [ADR 0009](../../decisions/0009-transformar-com-dbt-core-no-redshift.md) |
+| `int` | quatro históricos versionados (contrato, parcela, acordo e proposta) e cinco fatos atômicos (saldo diário, pagamento, parcela, consulta e registro de cobrança) | o histórico é descartável e se reconstrói da bruta ([seção 4.2](#scd2-derivado)); o fato atômico segue a bruta | chave de versão no histórico; chave natural do evento no fato atômico | uma linha por versão no histórico; uma linha por evento no fato atômico | dbt | este documento, as tabelas em [modelo dimensional](./modelo-dimensional.md#int), [ADR 0009](../../decisions/0009-transformar-com-dbt-core-no-redshift.md) |
 | N1 | medidas por contrato e mês, com identificador substituto do cliente | recalculado a cada carga no mês corrente (provisório); o mês fechado não muda | contrato, mês de referência e versão da publicação | um contrato em um mês de referência ([seção 5](#marts-e-grao)) | dbt | [ADR 0010](../../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md) |
 | N0 | medidas agregadas, sem dado pessoal, derivadas do N1 | igual ao N1 | mês de referência, safra, produto, parceiro e versão da publicação | uma combinação de mês, safra, produto e parceiro ([seção 5](#marts-e-grao)) | dbt | [ADR 0010](../../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md) |
 | Mês fechado | cópia em Parquet, por versão, a partir da camada tratada: N1, N0, o par contrato e parcelas do `int` e a quarentena do mês ([consistência e mês fechado](./consistencia-mes-fechado.md#copia-do-mes-fechado)) | não: uma versão nova nasce de correção, nunca de sobrescrita | mês de referência e número da versão | o das tabelas publicadas do mês | `UNLOAD` | [ADR 0011](../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md) |
 
-**O `int` guarda o fato atômico.** O pagamento (fato de transação) e a parcela ficam no `int` no grão em que acontecem. O N1 é um resumo por mês e se reconstrói a partir deles, de modo que uma pergunta nova ou uma revisão de regra nunca depende de dado que o N1 já descartou.
+**O `int` guarda o fato atômico.** O saldo diário, o pagamento, a parcela, a consulta e o registro de cobrança ficam no `int` no grão em que acontecem. O N1 é um resumo por mês e se reconstrói a partir deles, de modo que uma pergunta nova ou uma revisão de regra nunca depende de dado que o N1 já descartou.
 
 **Quem não escreve.** O dbt não escreve na bruta, na quarentena nem no mês fechado. O Soda Core não escreve em `stg`, `int` nem nos marts. A fronteira de cada escritor segue a regra de que a regra de negócio é lógica pura, com leitura e escrita nas bordas ([engineering guidelines, regra 2](../engineering-guidelines.md#regra-transformacao-separada-de-es)).
 
@@ -61,7 +61,7 @@ O dado passa por seis camadas, da entrada ao consumo, mais o mês fechado. A **c
 <a name="eixos-de-tempo"></a>
 ### 4.1 Eixos de tempo
 
-Toda versão de contrato ou de parcela tem dois eixos de tempo:
+Toda versão de contrato, de parcela, de acordo ou de proposta tem dois eixos de tempo:
 
 - **Tempo válido:** o intervalo semiaberto `[valid_from, valid_to)` em que a versão vale no negócio. A linha corrente usa a sentinela `9999-12-31` em `valid_to`, e não `NULL`, para que a junção temporal não precise tratar nulo.
 - **Processamento de origem:** a coluna `processamento_origem`, a data de processamento da partição bruta em que a versão apareceu pela primeira vez. É o rastro que a user story de reconstrução do mês fechado (US3, em [user stories](../../intention/user-stories.md)) pede para as sources 1 e 8, que reescrevem o passado ([contexto de negócio, comportamento das sources](../../intention/business-context.md#72-comportamento-das-sources-do-v1-)).
@@ -71,7 +71,7 @@ Não há bitemporal completo. O gatilho para migrar é a Controladoria passar a 
 <a name="scd2-derivado"></a>
 ### 4.2 Histórico derivado dos snapshots diários
 
-O histórico (SCD Type 2) de contratos e parcelas é um modelo do `int`, derivado dos snapshots diários da camada bruta, que é imutável e tem prazo de guarda definido no [security design](../security-design.md#retencao-camada-bruta). O modelo compara cada dia com o anterior, por chave natural, e fecha os intervalos pela diferença entre os dois, como na figura abaixo, que mostra quais casos gravam no histórico do `int`. A tabela do histórico é descartável: se for apagada, o mesmo modelo a reconstrói da bruta e dá o mesmo resultado.
+O histórico (SCD Type 2) de contratos, parcelas, acordos e propostas é um modelo do `int`, derivado dos snapshots diários da camada bruta, que é imutável e tem prazo de guarda definido no [security design](../security-design.md#retencao-camada-bruta). O modelo compara cada dia com o anterior, por chave natural, e fecha os intervalos pela diferença entre os dois, como na figura abaixo, que mostra quais casos gravam no histórico do `int`. A tabela do histórico é descartável: se for apagada, o mesmo modelo a reconstrói da bruta e dá o mesmo resultado.
 
 O motivo da escolha: o snapshot do dbt guarda o histórico só na própria tabela, e a documentação do dbt não prevê reconstruí-lo a partir da fonte. Isso conflita com a reconstrução de um mês fechado (US3). A [ADR 0009](../../decisions/0009-transformar-com-dbt-core-no-redshift.md) registra a decisão.
 
@@ -81,12 +81,7 @@ O motivo da escolha: o snapshot do dbt guarda o histórico só na própria tabel
 
 **Colunas que abrem versão.** Só a mudança de uma coluna descritiva abre uma versão nova (as candidatas a Tipo 2, o mesmo papel do `check_cols`). Uma medida que varia todo dia, como o saldo e o valor atualizado, fica fora: ela vai para o fato, e não para a dimensão. Sem essa separação, o modelo gera uma versão por contrato por dia.
 
-| Entidade | Abrem versão (candidatas 🧭) | Não abrem versão |
-| --- | --- | --- |
-| Contrato | status, produto, parceiro de originação, condições renegociadas | saldo devedor, valor atualizado |
-| Parcela | situação, vencimento, valor devido | dias em atraso |
-
-A lista exata sai do esquema de cada source e não está fechada: está nos [pontos em aberto de cargas](./cargas.md#pontos-em-aberto).
+As colunas de cada entidade que abrem versão estão no [modelo dimensional](./modelo-dimensional.md#colunas-que-abrem-versao), que é o dono da lista. O `check_cols` do [roteiro do teste](#roteiro-check-cols) usa essa mesma lista.
 
 **Chave de versão.** Cada versão tem uma **chave de versão**, a chave por linha do histórico. Ela não é o **identificador substituto** do cliente, que é o valor aleatório ligado ao CPF por razão de proteção de dado pessoal ([glossário](../../glossario.md)). O histórico é sempre ligado à chave natural da source pelo identificador do contrato ou da parcela.
 
@@ -119,7 +114,7 @@ join historico v
 - **O corte é parâmetro** ([regra 1](../engineering-guidelines.md#regra-determinismo-idempotencia)): a data de processamento na carga diária e a data de fechamento no mês fechado. Reexecutar com o mesmo corte dá o mesmo número.
 - **Uma revisão é uma execução com corte posterior**, gravada como versão nova do mês, sem sobrescrever a anterior ([ADR 0011](../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md), [guidelines, seção 2.3, item 7](../engineering-guidelines.md#limite-rejeitados-correcao-quarentena-mes-fechado)).
 - **O corte de conhecimento é decisão deste projeto.** Ele se apoia no desenho bitemporal descrito por Fowler ([Bitemporal History](https://martinfowler.com/articles/bitemporal-history.html)). O Kimball Group cobre a data efetiva da versão, e não o corte, e por isso não é a base dessa parte.
-- **Data que escolhe a versão.** Os fluxos atômicos do `int` (pagamento, parcela) usam a versão da data do próprio evento. No N1, a versão dos atributos da linha é a vigente no último dia do mês de referência e, no mês corrente, na data de processamento. Cada linha do N1 carrega, então, uma só versão por atributo.
+- **Data que escolhe a versão.** Os fatos atômicos do `int` que se ligam a um histórico (o pagamento, que guarda a versão do contrato, e a parcela, que guarda a versão da parcela) usam a versão da data do próprio evento. Os demais (saldo diário, consulta e registro de cobrança) não guardam chave de versão, como mostra o [modelo dimensional](./modelo-dimensional.md#int-fatos). No N1, a versão dos atributos da linha é a vigente no último dia do mês de referência e, no mês corrente, na data de processamento. Cada linha do N1 carrega, então, uma só versão por atributo.
 
 ![Árvore de decisão da junção temporal: a versão do histórico é avaliada contra a data do evento e o corte. Se processamento_origem é maior que o corte, a versão é descartada por ainda não ser conhecida. Se é menor ou igual, a versão só é escolhida quando valid_from é menor ou igual ao evento e o evento é menor que valid_to; caso contrário, é descartada.](../../assets/svg/lld-juncao-temporal.svg)
 
@@ -171,7 +166,7 @@ O **grão** de uma tabela de fato é o que uma linha representa, definido antes 
 
 O mês corrente é provisório e recalculado a cada carga. O mês fechado é uma versão de publicação, e o N1 e o N0 compartilham a mesma versão, para o teste de soma valer. A versão entra na chave dos dois marts, então a prévia e o mês fechado do mesmo mês convivem no Redshift, e todo consumo filtra a versão.
 
-![Grão dos marts no Redshift Serverless: na camada tratada, o fato próprio (funding da source 7 e contábil da source 8), os fatos atômicos do int (pagamento e parcela) e o histórico do contrato. Nos marts, o N1 (um contrato em um mês de referência) resume os fatos atômicos e o histórico por contrato e mês, e o N0 (um mês, safra, produto e parceiro, por versão) soma o N1 e recebe o fato próprio. Produto e parceiro são dimensões conformadas entre o N1 e o N0.](../../assets/svg/lld-grao-dos-marts.svg)
+![Grão dos marts no Redshift Serverless: na camada tratada, o fato próprio (funding da source 7 e contábil da source 8), os fatos atômicos do int (saldo, pagamento, parcela, consulta e cobrança) e os históricos (contrato, parcela, acordo e proposta). Nos marts, o N1 (um contrato em um mês de referência) resume os fatos atômicos e o histórico por contrato e mês, e o N0 (um mês, safra, produto e parceiro, por versão) soma o N1 e recebe o fato próprio. Produto e parceiro são dimensões conformadas entre o N1 e o N0.](../../assets/svg/lld-grao-dos-marts.svg)
 
 *Grão dos marts. Seta é a transformação do dbt, e a linha pontilhada é a dimensão conformada. Fonte editável: [`lld-grao-dos-marts.drawio`](../../assets/drawio/lld-grao-dos-marts.drawio).*
 
@@ -188,11 +183,11 @@ O denominador do K6 é a população do N1. Um contrato tem linha em um mês de 
 
 | Dimensão | Onde vive | Observação |
 | --- | --- | --- |
-| Contrato | `int` (histórico, Tipo 2) | uma linha por versão; as colunas que abrem versão estão na [seção 4.2](#scd2-derivado) |
+| Contrato | `int` (histórico, Tipo 2) | uma linha por versão; as colunas que abrem versão estão no [modelo dimensional](./modelo-dimensional.md#colunas-que-abrem-versao) |
 | Cliente | só no N1 | identificador substituto; o N0 não tem cliente |
 | Produto | N1 e N0 | conformada: mesmos nomes e domínios nos dois marts ([Kimball Group, dimensão conformada](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/conformed-dimension/)) |
 | Parceiro | N1 e N0 | conformada, como o produto |
-| Safra | N1 e N0 | atributo derivado do mês de origem do contrato |
+| Safra | N1 e N0 | atributo derivado do mês de origem do contrato, em tabela própria ([modelo dimensional](./modelo-dimensional.md#dim-safra)) |
 | Mês de referência | N1 e N0 | dimensão de data |
 
 ### 5.3 Medidas e aditividade
@@ -226,7 +221,7 @@ O N1 só recebe medida atribuível ao contrato por mês. Um custo de grão mais 
 | Mudança retroativa e corte anterior: se o teste da [seção 4.5](#roteiro-check-cols) mostrar evento sem versão, o `valid_to` passa a ser calculado na consulta, entre as versões conhecidas no corte | desenvolvedor | resultado do teste da seção 4.5 |
 | Se o contrato cedido entra no denominador do K6 (hoje entra, com a marca de cessão 🧭) | Risco | revisão do N1 na implementação |
 
-O acesso à cópia do mês fechado por nível e o destino das versões antigas estão nos [pontos em aberto de consistência e mês fechado](./consistencia-mes-fechado.md#pontos-em-aberto). O rateio dos custos de grão mais agregado, a lista de colunas que abrem versão e das medidas e a origem de `valid_from` por source são pontos em aberto de [cargas](./cargas.md#pontos-em-aberto).
+O acesso à cópia do mês fechado por nível e o destino das versões antigas estão nos [pontos em aberto de consistência e mês fechado](./consistencia-mes-fechado.md#pontos-em-aberto). O rateio dos custos de grão mais agregado, a lista das medidas e a origem de `valid_from` por source são pontos em aberto de [cargas](./cargas.md#pontos-em-aberto).
 
 <a name="fontes"></a>
 ## 7. Fontes
