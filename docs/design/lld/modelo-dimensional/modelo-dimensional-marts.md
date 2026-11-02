@@ -6,7 +6,7 @@ Atualizado em: 2026-11-02
 
 # Low-level design (LLD) do modelo dimensional dos marts: dimensões, N1, N0, medidas e rateio
 
-> **Escopo:** define, no nível lógico, as dimensões, os marts N1 e N0, a lista final das medidas com a aditividade de cada uma e o rateio dos custos de grão mais agregado. Cada tabela traz grão, chaves, colunas, tipos, `papel_de_negocio`, `regras_de_negocio`, `origem` e, nas medidas, `aditividade`. É o dono da lista final das medidas e das dimensões. O `int`, os fatos próprios e a lista das colunas que abrem versão estão no [modelo dimensional do `int`](./modelo-dimensional-intermediate.md), que também define a [forma da ficha e da tabela de colunas](./modelo-dimensional-intermediate.md#forma-do-modelo). A matriz de rastreabilidade dos indicadores entra em versão seguinte deste documento. 🧭 marca premissa deste documento, listada nos [pontos em aberto](#pontos-em-aberto). A terminologia segue o [glossário](../../../glossario.md).
+> **Escopo:** define, no nível lógico, as dimensões, os marts N1 e N0, a lista final das medidas com a aditividade de cada uma e o rateio dos custos de grão mais agregado. Cada tabela traz grão, chaves, colunas, tipos, `papel_de_negocio`, `regras_de_negocio`, `origem` e, nas medidas, `aditividade`. É o dono da lista final das medidas e das dimensões. O `int`, os fatos próprios e a lista das colunas que abrem versão estão no [modelo dimensional do `int`](./modelo-dimensional-intermediate.md), que também define a [forma da ficha e da tabela de colunas](./modelo-dimensional-intermediate.md#forma-do-modelo). A matriz de rastreabilidade de K2 a K6 liga cada indicador à coluna do N0 e do `int` de que nasce. 🧭 marca premissa deste documento, listada nos [pontos em aberto](#pontos-em-aberto). A terminologia segue o [glossário](../../../glossario.md).
 
 <a name="escopo-e-nao-metas"></a>
 ## 1. Escopo e não-metas
@@ -16,7 +16,8 @@ Atualizado em: 2026-11-02
 - as cinco dimensões ([seção 2](#dimensoes));
 - o N1 ([seção 3](#n1)) e o N0 ([seção 4](#n0)), que recebe os [fatos próprios](./modelo-dimensional-intermediate.md#fatos-proprios) de funding, cessão e lançamento;
 - a lista final das medidas e a aditividade de cada uma ([seção 5](#medidas));
-- o rateio do funding e do contábil e o destino do custo sem contrato ([seção 6](#rateio)).
+- o rateio do funding e do contábil e o destino do custo sem contrato ([seção 6](#rateio));
+- a matriz de rastreabilidade de K2 a K6, com as fórmulas em colunas que existem ([seção 7](#matriz)).
 
 **Não-metas:**
 
@@ -269,8 +270,70 @@ O contábil rateado é medida à parte, e não entra no K3. O K2 compara o resul
 
 **Invariantes.** Para cada mês e versão, a soma de `funding_rateado` no N0 é igual à soma de `custo_funding` de `fp_funding`, e a de `contabil_rateado` é igual à soma de `valor_lancamento` de `fp_lancamento`. Para as medidas que existem nos dois marts, o N0 é igual ao N1, e o custo não atribuído se soma à parte.
 
+<a name="matriz"></a>
+## 7. Matriz de rastreabilidade de K2 a K6
+
+![Rastreabilidade de K2 a K6: à esquerda os cinco indicadores, no meio as colunas do N0 de que cada um nasce e à direita a coluna do int ou do fato próprio de que cada coluna do N0 nasce. K2 usa a receita, os custos, o funding, o contábil e os custos não atribuídos. K3 usa a rentabilidade atribuída, o funding e os custos não atribuídos. K4 usa o custo de consulta, o custo de consulta não atribuído e os contratos originados no mês. K5 usa o custo de cobrança, o custo de cobrança não atribuído e o valor pago em cobrança. K6 usa os contratos com rentabilidade e os contratos na população.](../../../assets/svg/lld-rastreabilidade-k2-k6.svg)
+
+*Do indicador à coluna do `int`. A linha colorida liga o indicador às colunas do N0 que ele usa, e a seta cinza liga cada coluna do N0 à coluna do `int` ou do fato próprio de que nasce. O N1 tem as mesmas colunas, menos as de rateio e as não atribuídas. Fonte editável: [`lld-rastreabilidade-k2-k6.drawio`](../../../assets/drawio/lld-rastreabilidade-k2-k6.drawio).*
+
+Os indicadores vêm do [contexto de negócio](../../../intention/business-context.md#5-indicadores) e as histórias, das [user stories](../../../intention/user-stories.md#2-user-stories-v1). Cada fórmula usa só colunas das seções 3 e 4, e o percentual não é aditivo: o N0 guarda o numerador e o denominador, a soma é feita sobre o recorte pedido e a divisão vem por último ([camadas, medidas e aditividade](../camadas-modelo-marts.md#medidas-e-aditividade)). Σ é a soma da coluna do N0 sobre o recorte, e as colunas citadas sem tabela são do N0.
+
+<a name="matriz-resumo"></a>
+### 7.1 Tabela-resumo
+
+| Indicador | Histórias | Fórmula | Grão | Aditividade | Origem no `int` |
+| --- | --- | --- | --- | --- | --- |
+| K2: divergência entre gerencial e contábil | US2, US3 | \|gerencial − contábil\| ÷ \|contábil\|, com gerencial igual a Σ `receita_juros_mes` − Σ (`custo_aquisicao` + `custo_consulta` + `custo_cobranca` + `funding_rateado`) − as três `custo_*_nao_atribuido`, e contábil igual a Σ `receita_juros_mes` − Σ `contabil_rateado` 🧭 | mês, na versão do mês fechado | razão: não aditiva. Os termos são aditivos | `int_fato_saldo_diario.receita_juros_mes`, `int_hist_proposta.custo_aquisicao`, `int_fato_consulta.custo_consulta`, `int_fato_registro_cobranca.custo_cobranca`, `fp_funding.custo_funding`, `fp_lancamento.valor_lancamento` |
+| K3: rentabilidade líquida por safra e por parceiro | US5 | Σ `rentabilidade_atribuida` − Σ `funding_rateado` − as três `custo_*_nao_atribuido` | mês, safra e parceiro (produto opcional) | aditiva: soma entre combinações e entre meses | os mesmos de `receita_juros_mes` e dos três custos, mais `fp_funding.custo_funding` |
+| K4: custo de consulta por contrato aprovado | US6 | (Σ `custo_consulta` + `custo_consulta_nao_atribuido`) ÷ Σ `contratos_originados_no_mes` | mês | razão: não aditiva. Numerador aditivo e denominador contagem | `int_fato_consulta.custo_consulta`, `int_hist_contrato.data_origem` |
+| K5: custo de cobrança por real recuperado | US9 | (Σ `custo_cobranca` + `custo_cobranca_nao_atribuido`) ÷ Σ `valor_pago_em_cobranca` | mês | razão: não aditiva. Os dois termos são aditivos | `int_fato_registro_cobranca.custo_cobranca`, `int_fato_pagamento.valor_pago` |
+| K6: carteira com rentabilidade atribuída | US4 | Σ `contratos_com_rentabilidade` ÷ Σ `contratos_na_populacao` | mês, com recorte por safra, produto e parceiro | razão: não aditiva. Os dois termos são contagens aditivas | `int_hist_contrato`, pelos contratos da população, e `int_fato_saldo_diario.receita_juros_mes`, de que nasce a rentabilidade atribuída |
+
+O K3 não tem subseção porque a fórmula é uma soma e uma subtração de medidas aditivas, sem ressalva própria. O funding e os custos não atribuídos entram nele no N0, e o contábil não entra ([seção 6](#rateio)).
+
+<a name="matriz-k2"></a>
+### 7.2 K2
+
+- **Numerador.** A diferença absoluta entre o resultado gerencial e o contábil do mês. O gerencial é a receita de juros menos os custos atribuídos, o funding rateado e os três custos não atribuídos. O contábil é a mesma receita menos `contabil_rateado`, a única medida que usa o lançamento da source 8.
+- **Denominador.** O resultado contábil, em valor absoluto.
+- **Ressalvas.**
+  - `contabil_rateado` é medida à parte: entra só no K2 e fica fora do K3, porque o contábil dentro da rentabilidade tiraria o sentido da comparação.
+  - O contábil soma o que a source 8 informa: não há plano de contas por natureza, e por isso o rateio não separa as contas de custo.
+  - A medida vale no mês fechado, em que o funding e o contábil são dado real. Na prévia, `rateio_estimado` marca o que vem do último dado conhecido.
+  - A fórmula (denominador e uso da mesma receita nos dois lados) é premissa deste documento 🧭, a confirmar com a Controladoria.
+
+<a name="matriz-k4"></a>
+### 7.3 K4
+
+- **Numerador.** Todo o custo de consulta do mês, ligado ou não a um contrato: a soma de `custo_consulta` do N1 e `custo_consulta_nao_atribuido`, que está na linha 0, 0, 0 do N0.
+- **Denominador.** Os contratos originados no mês, `contratos_originados_no_mes`. A origem é `int_hist_contrato.data_origem`, e o contrato aprovado é o que virou contrato.
+- **Ressalvas.**
+  - O recorte por produto e por parceiro não recebe o custo de consulta sem ligação, que fica na linha "não informado". O K4 por produto ou parceiro é, por isso, só a parte ligada.
+  - A consulta ligada entra no mês de `data_origem` do contrato, e a sem ligação entra no mês de `data_consulta`. O K4 mensal mistura, então, mês de origem e mês do evento.
+  - A consulta repetida conta no custo, porque a marca `consulta_repetida` só a torna visível para a US6 e não a tira da soma.
+
+<a name="matriz-k5"></a>
+### 7.4 K5
+
+- **Numerador.** Todo o custo de cobrança do mês: a soma de `custo_cobranca` do N1, no mês de `data_registro`, e `custo_cobranca_nao_atribuido`, dos contratos fora do N1 do mês.
+- **Denominador.** `valor_pago_em_cobranca`: o `valor_pago` confirmado no mês, dos contratos com registro de cobrança (acordo ou acionamento) no mês.
+- **Ressalvas.**
+  - O "real recuperado" inclui o pagamento que ocorreria sem a cobrança, e por isso o denominador fica maior do que o efeito da cobrança, e o K5 parece melhor do que é. A base é premissa a confirmar com Cobrança 🧭.
+  - Só o pagamento com situação `confirmado` conta, e o estornado fica fora.
+  - O valor dos acordos fechados e dos acordos quitados não é a base, e por isso `valor_acordo` não entra na fórmula.
+
+<a name="matriz-k6"></a>
+### 7.5 K6
+
+- **Numerador.** `contratos_com_rentabilidade`: o contrato com `rentabilidade_atribuida` não nula, ou seja, com `receita_juros_mes` conhecida.
+- **Denominador.** `contratos_na_populacao`: todo contrato da população do mês, tenha ou não movimento.
+- **Ressalvas.**
+  - O contrato cedido mantém a linha no N1 e, por isso, está no denominador. Se ele deve sair do denominador é decisão de Risco, em aberto nos [pontos em aberto de camadas, modelo e marts](../camadas-modelo-marts.md#pontos-em-aberto).
+  - A rentabilidade atribuída é a do N1, sem funding nem contábil, e por isso o K6 mede a cobertura da atribuição e não a rentabilidade líquida.
+
 <a name="pontos-em-aberto"></a>
-## 7. Pontos em aberto
+## 8. Pontos em aberto
 
 | Ponto | Dono | Gatilho |
 | --- | --- | --- |
@@ -283,9 +346,10 @@ O contábil rateado é medida à parte, e não entra no K3. O K2 compara o resul
 | Custos não atribuídos em três colunas, por tipo, e não em uma só: leitura do projeto, que o K4 e o teste de soma pedem | desenvolvedor | revisão do N0 na implementação |
 | Mês e custo da proposta sem contrato: o mês de sua primeira versão e o custo da última versão conhecida | desenvolvedor | indicador de aquisição que o peça |
 | Exposição média do mês corrente: dias corridos até a data de processamento | desenvolvedor | revisão do N1 na implementação |
+| Fórmula do K2: denominador (resultado contábil) e uso da mesma receita nos dois lados, premissa da [matriz](#matriz-k2) | Controladoria | primeiro fechamento com o K2 medido |
 
 <a name="fontes"></a>
-## 8. Fontes
+## 9. Fontes
 
 1. Kimball Group, técnicas de modelagem dimensional: [Tipo 1](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/type-1/) (o atributo novo sobrescreve o antigo e a dimensão guarda o valor mais recente) e [chave substituta](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/surrogate-key/) (inteiro simples e sem significado de negócio, com chave especial para o caso "não sei"), lidas em 2026-10-30. Além delas, [aditividade](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/additive-semi-additive-non-additive-fact/) e [periodic snapshot](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/periodic-snapshot-fact-table/). A de aditividade foi lida em 2026-10-23, e a de periodic snapshot em 2026-10-30; os livros não foram lidos.
 2. Kimball Group, [fatos alocados](http://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/allocated-fact): o fato de grão mais agregado se aloca ao grão da linha por regra de negócio, para ser fatiado por todas as dimensões. Lida em 2026-11-02. A regra de alocação deste documento é do negócio e do projeto, e a página não a define.
