@@ -1,0 +1,73 @@
+<mxfile host="65bd71144e">
+    <diagram id="lld-dimensoes-conformadas" name="Dimensões do modelo e as colunas do int que as alimentam">
+        <mxGraphModel dx="903" dy="780" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="900" pageHeight="640" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="t" parent="1" style="text;html=1;fontSize=16;fontStyle=1;align=left;" value="Dimensões do modelo e as colunas do int que as alimentam" vertex="1">
+                    <mxGeometry height="26" width="800" x="20" y="8" as="geometry"/>
+                </mxCell>
+                <mxCell id="e0" edge="1" parent="1" source="sc" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=none;html=1;strokeWidth=1.5;exitX=1;exitY=0.196;entryX=0;entryY=0.500;strokeColor=#6c8ebf;fontSize=11;labelBackgroundColor=#ffffff;" target="dsa" value="data_origem">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="e1" edge="1" parent="1" source="sc" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=none;html=1;strokeWidth=1.5;exitX=1;exitY=0.500;entryX=0;entryY=0.402;strokeColor=#6c8ebf;fontSize=11;labelBackgroundColor=#ffffff;" target="dpa" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="e2" edge="1" parent="1" source="sc" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=none;html=1;strokeWidth=1.5;exitX=1;exitY=0.652;entryX=0;entryY=0.304;strokeColor=#6c8ebf;fontSize=11;labelBackgroundColor=#ffffff;" target="dpr" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="e3" edge="1" parent="1" source="sc" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=none;html=1;strokeWidth=1.5;exitX=1;exitY=0.902;entryX=0;entryY=0.196;strokeColor=#6c8ebf;fontSize=11;labelBackgroundColor=#ffffff;" target="dcl" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="e4" edge="1" parent="1" source="sp" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=none;html=1;strokeWidth=1.5;exitX=1;exitY=0.395;entryX=0;entryY=0.696;strokeColor=#6c8ebf;fontSize=11;labelBackgroundColor=#ffffff;" target="dpa" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="e5" edge="1" parent="1" source="sp" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=none;html=1;strokeWidth=1.5;exitX=1;exitY=0.605;entryX=0;entryY=0.500;strokeColor=#6c8ebf;fontSize=11;labelBackgroundColor=#ffffff;" target="dpr" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="e6" edge="1" parent="1" source="sp" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=none;html=1;strokeWidth=1.5;exitX=1;exitY=0.803;entryX=0;entryY=0.402;strokeColor=#6c8ebf;fontSize=11;labelBackgroundColor=#ffffff;" target="dcl" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="e7" edge="1" parent="1" source="sq" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=none;html=1;strokeWidth=1.5;exitX=1;exitY=0.300;entryX=0;entryY=0.804;strokeColor=#82b366;fontSize=11;labelBackgroundColor=#ffffff;" target="dpr" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="e8" edge="1" parent="1" source="sq" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=none;html=1;strokeWidth=1.5;exitX=1;exitY=0.700;entryX=0;entryY=0.696;strokeColor=#82b366;fontSize=11;labelBackgroundColor=#ffffff;" target="dcl" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="e9" edge="1" parent="1" source="sf" style="edgeStyle=orthogonalEdgeStyle;curved=1;endArrow=none;html=1;strokeWidth=1.5;exitX=1;exitY=0.500;entryX=0;entryY=0.500;strokeColor=#999999;fontSize=11;labelBackgroundColor=#ffffff;" target="dme" value="mês do evento">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="sc" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fontSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;spacingLeft=10;verticalAlign=top;spacingTop=4;" value="&lt;b&gt;int_hist_contrato&lt;/b&gt;&lt;br&gt;chave_produto, chave_parceiro,&lt;br&gt;chave_cliente&lt;br&gt;data_origem (mês define a safra)" vertex="1">
+                    <mxGeometry height="92" width="300" x="20" y="120" as="geometry"/>
+                </mxCell>
+                <mxCell id="sp" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fontSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;spacingLeft=10;verticalAlign=top;spacingTop=4;" value="&lt;b&gt;int_hist_proposta&lt;/b&gt;&lt;br&gt;chave_produto, id_parceiro,&lt;br&gt;chave_cliente" vertex="1">
+                    <mxGeometry height="76" width="300" x="20" y="240" as="geometry"/>
+                </mxCell>
+                <mxCell id="sq" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fontSize=12;fillColor=#d5e8d4;strokeColor=#82b366;align=left;spacingLeft=10;verticalAlign=top;spacingTop=4;" value="&lt;b&gt;int_fato_consulta&lt;/b&gt;&lt;br&gt;chave_produto, chave_cliente" vertex="1">
+                    <mxGeometry height="60" width="300" x="20" y="340" as="geometry"/>
+                </mxCell>
+                <mxCell id="sf" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fontSize=12;fillColor=#f5f5f5;strokeColor=#999999;align=left;spacingLeft=10;verticalAlign=top;spacingTop=4;dashed=1;" value="&lt;b&gt;datas dos fatos do int&lt;/b&gt;&lt;br&gt;data do evento de cada fato&lt;br&gt;(pagamento, vencimento, consulta, registro)" vertex="1">
+                    <mxGeometry height="76" width="300" x="20" y="430" as="geometry"/>
+                </mxCell>
+                <mxCell id="dsa" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffcce6;strokeColor=#d6409f;align=left;spacingLeft=10;verticalAlign=top;spacingTop=4;" value="&lt;b&gt;dim_safra&lt;/b&gt;&lt;br&gt;chave da dimensão: chave_safra&lt;br&gt;natural: mes_origem (primeiro dia do mês)&lt;br&gt;atributos: ano, mes&lt;br&gt;0: não informado (custo sem contrato)" vertex="1">
+                    <mxGeometry height="108" width="340" x="520" y="55" as="geometry"/>
+                </mxCell>
+                <mxCell id="dpa" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffcce6;strokeColor=#d6409f;align=left;spacingLeft=10;verticalAlign=top;spacingTop=4;" value="&lt;b&gt;dim_parceiro&lt;/b&gt;&lt;br&gt;chave da dimensão: chave_parceiro&lt;br&gt;natural: id_parceiro&lt;br&gt;0: não informado (contrato do app próprio)" vertex="1">
+                    <mxGeometry height="92" width="340" x="520" y="175" as="geometry"/>
+                </mxCell>
+                <mxCell id="dpr" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffcce6;strokeColor=#d6409f;align=left;spacingLeft=10;verticalAlign=top;spacingTop=4;" value="&lt;b&gt;dim_produto&lt;/b&gt;&lt;br&gt;chave da dimensão: chave_produto&lt;br&gt;natural: codigo_produto&lt;br&gt;0: não informado" vertex="1">
+                    <mxGeometry height="92" width="340" x="520" y="275" as="geometry"/>
+                </mxCell>
+                <mxCell id="dcl" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffcce6;strokeColor=#d6409f;align=left;spacingLeft=10;verticalAlign=top;spacingTop=4;" value="&lt;b&gt;dim_cliente (só no N1)&lt;/b&gt;&lt;br&gt;chave da dimensão: chave_cliente&lt;br&gt;natural: id_cliente (identificador substituto)&lt;br&gt;0: não informado" vertex="1">
+                    <mxGeometry height="92" width="340" x="520" y="375" as="geometry"/>
+                </mxCell>
+                <mxCell id="dme" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffcce6;strokeColor=#d6409f;align=left;spacingLeft=10;verticalAlign=top;spacingTop=4;" value="&lt;b&gt;dim_mes_referencia&lt;/b&gt;&lt;br&gt;chave da dimensão: chave_mes&lt;br&gt;natural: mes_referencia (primeiro dia do mês)&lt;br&gt;atributos: ano, mes" vertex="1">
+                    <mxGeometry height="92" width="340" x="520" y="475" as="geometry"/>
+                </mxCell>
+                <mxCell id="n" parent="1" style="text;html=1;fontSize=11;align=left;" value="Tipo 1, chave da dimensão inteira, membro 0 &#39;não informado&#39;. Produto, parceiro, safra e mês são conformadas entre o N1 e o N0." vertex="1">
+                    <mxGeometry height="20" width="860" x="20" y="612" as="geometry"/>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+</mxfile>
