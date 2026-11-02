@@ -23,7 +23,7 @@ Atualizado em: 2026-10-30
 
 - Não lista coluna derivada pelo pipeline, como a marca `consulta_repetida` ou a marca `tardio`. Essas marcas são do catálogo e dos pontos em aberto.
 - Não declara família de dado pessoal nem o papel analítico da coluna (chave, ligação, medida, abre versão). Esses fatos são do [catálogo de contratos](./contratos.md#forma-do-contrato).
-- Não diz quais colunas abrem versão nem quais são medidas: isso é decisão do modelo ([modelo dimensional](./modelo-dimensional.md#colunas-que-abrem-versao)).
+- Não diz quais colunas abrem versão nem quais são medidas: isso é decisão do modelo ([modelo dimensional](./modelo-dimensional/modelo-dimensional-intermediate.md#colunas-que-abrem-versao)).
 - Não repete a regra comum de deduplicação, que está em [cargas, critério de igual](./cargas.md#igual-e-deduplicacao).
 
 <a name="forma-do-dicionario"></a>
