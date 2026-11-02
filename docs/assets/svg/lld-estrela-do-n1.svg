@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="560" viewBox="0 0 1180 560" font-family="Helvetica, Arial, sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#666"/></marker></defs>
+<rect width="1180" height="560" fill="#fff"/>
+<text x="20" y="26" font-size="16" font-weight="bold" fill="#222">Estrela do N1: n1_contrato_mes e as tabelas de que as medidas nascem</text>
+<path d="M330 192 L220 97" fill="none" stroke="#d6409f" stroke-width="1.5"/>
+<path d="M330 192 L220 167" fill="none" stroke="#d6409f" stroke-width="1.5"/>
+<path d="M330 192 L220 237" fill="none" stroke="#d6409f" stroke-width="1.5"/>
+<path d="M330 192 L220 307" fill="none" stroke="#d6409f" stroke-width="1.5"/>
+<path d="M330 192 L220 377" fill="none" stroke="#d6409f" stroke-width="1.5"/>
+<path d="M830 89 L710 192" fill="none" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M830 159 L710 192" fill="none" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M830 229 L710 192" fill="none" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M830 299 L710 192" fill="none" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M830 369 L710 192" fill="none" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M830 439 L710 192" fill="none" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M830 509 L710 192" fill="none" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="20" y="70" width="200" height="54" rx="8" fill="#ffcce6" stroke="#d6409f" stroke-width="1.5" stroke-dasharray="2 3"/>
+<text x="30" y="90" font-size="13" font-weight="bold" fill="#222">dim_cliente</text>
+<text x="30" y="108" font-size="11" font-style="italic" fill="#333">chave_cliente, só no N1</text>
+<rect x="20" y="140" width="200" height="54" rx="8" fill="#ffcce6" stroke="#d6409f" stroke-width="1.5" stroke-dasharray="2 3"/>
+<text x="30" y="160" font-size="13" font-weight="bold" fill="#222">dim_produto</text>
+<text x="30" y="178" font-size="11" font-style="italic" fill="#333">chave_produto</text>
+<rect x="20" y="210" width="200" height="54" rx="8" fill="#ffcce6" stroke="#d6409f" stroke-width="1.5" stroke-dasharray="2 3"/>
+<text x="30" y="230" font-size="13" font-weight="bold" fill="#222">dim_parceiro</text>
+<text x="30" y="248" font-size="11" font-style="italic" fill="#333">chave_parceiro</text>
+<rect x="20" y="280" width="200" height="54" rx="8" fill="#ffcce6" stroke="#d6409f" stroke-width="1.5" stroke-dasharray="2 3"/>
+<text x="30" y="300" font-size="13" font-weight="bold" fill="#222">dim_safra</text>
+<text x="30" y="318" font-size="11" font-style="italic" fill="#333">chave_safra</text>
+<rect x="20" y="350" width="200" height="54" rx="8" fill="#ffcce6" stroke="#d6409f" stroke-width="1.5" stroke-dasharray="2 3"/>
+<text x="30" y="370" font-size="13" font-weight="bold" fill="#222">dim_mes_referencia</text>
+<text x="30" y="388" font-size="11" font-style="italic" fill="#333">chave_mes</text>
+<rect x="330" y="60" width="380" height="264" rx="8" fill="#dae8fc" stroke="#6c8ebf" stroke-width="1.5"/>
+<text x="340" y="80" font-size="13" font-weight="bold" fill="#222">n1_contrato_mes</text>
+<text x="340" y="98" font-size="11" font-style="italic" fill="#333">um contrato em um mês de referência, por versão da publicação</text>
+<text x="340" y="114" font-size="11.5" fill="#333">chaves: banco, id_contrato, chave_mes, versao_publicacao</text>
+<text x="340" y="130" font-size="11.5" fill="#333">dimensões: chave_cliente, chave_produto, chave_parceiro, chave_safra</text>
+<text x="340" y="146" font-size="11.5" fill="#333">versão e estado: chave_de_versao_contrato, status</text>
+<text x="340" y="162" font-size="11.5" fill="#333">marca de cessão: cedido, fundo</text>
+<text x="340" y="178" font-size="11.5" fill="#333"></text>
+<text x="340" y="194" font-size="11.5" fill="#333">aditivas: receita_juros_mes, custo_aquisicao,</text>
+<text x="340" y="210" font-size="11.5" fill="#333">   custo_consulta, custo_cobranca,</text>
+<text x="340" y="226" font-size="11.5" fill="#333">   valor_pago_em_cobranca, rentabilidade_atribuida</text>
+<text x="340" y="242" font-size="11.5" fill="#333">semiaditivas: saldo_devedor, valor_atualizado,</text>
+<text x="340" y="258" font-size="11.5" fill="#333">   exposicao_media</text>
+<text x="340" y="274" font-size="11.5" fill="#333">contagens: contratos_na_populacao,</text>
+<text x="340" y="290" font-size="11.5" fill="#333">   contratos_com_rentabilidade,</text>
+<text x="340" y="306" font-size="11.5" fill="#333">   contratos_originados_no_mes</text>
+<rect x="830" y="60" width="330" height="58" rx="8" fill="#dae8fc" stroke="#6c8ebf" stroke-width="1.5"/>
+<text x="840" y="80" font-size="13" font-weight="bold" fill="#222">int_hist_contrato</text>
+<text x="840" y="98" font-size="11.5" fill="#333">atributos, chaves e data_origem</text>
+<rect x="830" y="130" width="330" height="58" rx="8" fill="#d5e8d4" stroke="#82b366" stroke-width="1.5"/>
+<text x="840" y="150" font-size="13" font-weight="bold" fill="#222">int_fato_saldo_diario</text>
+<text x="840" y="168" font-size="11.5" fill="#333">saldo, valor atualizado, receita e exposição</text>
+<rect x="830" y="200" width="330" height="58" rx="8" fill="#dae8fc" stroke="#6c8ebf" stroke-width="1.5"/>
+<text x="840" y="220" font-size="13" font-weight="bold" fill="#222">int_hist_proposta</text>
+<text x="840" y="238" font-size="11.5" fill="#333">custo_aquisicao</text>
+<rect x="830" y="270" width="330" height="58" rx="8" fill="#d5e8d4" stroke="#82b366" stroke-width="1.5"/>
+<text x="840" y="290" font-size="13" font-weight="bold" fill="#222">int_fato_consulta</text>
+<text x="840" y="308" font-size="11.5" fill="#333">custo_consulta</text>
+<rect x="830" y="340" width="330" height="58" rx="8" fill="#d5e8d4" stroke="#82b366" stroke-width="1.5"/>
+<text x="840" y="360" font-size="13" font-weight="bold" fill="#222">int_fato_registro_cobranca</text>
+<text x="840" y="378" font-size="11.5" fill="#333">custo_cobranca</text>
+<rect x="830" y="410" width="330" height="58" rx="8" fill="#d5e8d4" stroke="#82b366" stroke-width="1.5"/>
+<text x="840" y="430" font-size="13" font-weight="bold" fill="#222">int_fato_pagamento</text>
+<text x="840" y="448" font-size="11.5" fill="#333">valor_pago dos contratos em cobrança</text>
+<rect x="830" y="480" width="330" height="58" rx="8" fill="#ffe6cc" stroke="#d79b00" stroke-width="1.5"/>
+<text x="840" y="500" font-size="13" font-weight="bold" fill="#222">fp_cessao</text>
+<text x="840" y="518" font-size="11.5" fill="#333">cedido e fundo</text>
+<text x="20" y="56" font-size="12" font-weight="bold" fill="#222">Dimensões</text>
+<text x="830" y="56" font-size="12" font-weight="bold" fill="#222">Origem das medidas</text>
+</svg>
