@@ -1,12 +1,12 @@
 ---
 Status: Em vigor
-Versão: 1.4
-Atualizado em: 2026-10-30
+Versão: 1.5
+Atualizado em: 2026-11-02
 ---
 
 # Low-level design (LLD) de dados do pipeline v1: índice
 
-> **Escopo:** reúne os documentos do LLD de dados, que detalham abaixo do [HLD](../system-design-hld.md) as camadas, o modelo temporal, o grão dos marts, as cargas, o dicionário de dados e os contratos por source, a consistência e o mês fechado, o modelo dimensional, e é o dono do critério para dividir o LLD em documentos por tema. Não repete o conteúdo dos documentos que lista.
+> **Escopo:** reúne os documentos do LLD de dados, que detalham abaixo do [HLD](../system-design-hld.md) as camadas, o modelo temporal, o grão dos marts, as cargas, o dicionário de dados e os contratos por source, a consistência e o mês fechado, o modelo dimensional dos marts e do `int` e o rateio, e é o dono do critério para dividir o LLD em documentos por tema. Não repete o conteúdo dos documentos que lista.
 
 <a name="indice"></a>
 ## 1. Índice
@@ -17,7 +17,8 @@ Atualizado em: 2026-10-30
 | [`cargas.md`](./cargas.md) | A ficha de carga de cada source (extração, chave natural, grão, deduplicação e atraso), as regras de "igual", de mudança de esquema e de dado tardio, e a matriz que liga cada defeito a um mecanismo. |
 | [`esquemas-das-sources.md`](./esquemas-das-sources.md) | O dicionário de dados das sources do v1: as tabelas e as colunas que cada source entrega, com tipo, chave, nulabilidade, papel de negócio e regras de negócio, e as colunas de cada tabela que o critério de "igual" ignora. É o dono do fato "coluna da source". |
 | [`contratos.md`](./contratos.md) | O contrato de dados de cada source, com o catálogo por coluna (obrigatoriedade, papel, família de dado pessoal e origem), o dono do fato de quais sources têm dado pessoal e a versão do contrato. |
-| [`modelo-dimensional.md`](./modelo-dimensional.md) | O modelo dimensional lógico: as dimensões, os históricos e os fatos atômicos do `int`, com grão, chaves, colunas, origem e aditividade, e a lista das colunas que abrem versão. É o dono do fato "coluna de tabela do modelo". |
+| [`modelo-dimensional/modelo-dimensional-intermediate.md`](./modelo-dimensional/modelo-dimensional-intermediate.md) | O modelo dimensional lógico do `int` e dos fatos próprios de funding, cessão e lançamento: os históricos, os fatos atômicos e os fatos próprios, com grão, chaves, colunas, origem e aditividade, a forma da ficha e a lista das colunas que abrem versão. É o dono do fato "coluna de tabela do `int`". |
+| [`modelo-dimensional/modelo-dimensional-marts.md`](./modelo-dimensional/modelo-dimensional-marts.md) | O modelo dimensional lógico dos marts: as dimensões, o N1 e o N0, a lista final das medidas com a aditividade e o rateio dos custos de grão mais agregado. É o dono do fato "coluna de dimensão, de N1 e de N0" e da lista final das medidas. |
 | [`consistencia-mes-fechado.md`](./consistencia-mes-fechado.md) | A unidade de consistência do par contrato e parcelas (ponto único de leitura e ordem de tentativa do mecanismo de gravação), a reexecução de período e o backfill, a cópia do mês fechado e a marca de aprovação, a revisão de mês fechado, o que é "igual" no teste de reprodutibilidade, a fonte faltante na prévia e o roteiro dos testes em ambiente real. |
 
 <a name="gatilho-de-divisao"></a>
