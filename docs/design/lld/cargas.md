@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.5
-Atualizado em: 2026-10-30
+Versão: 1.6
+Atualizado em: 2026-11-02
 ---
 
 # Low-level design (LLD) de cargas e defeitos por source
@@ -248,7 +248,7 @@ O arquivo é entregue por um terceiro, sem controle de horário. A chegada atras
 | Grão | funding por fundo e mês, de grão mais agregado que o contrato; e um contrato cedido |
 | Deduplicação | critério da [seção 2.2](#igual-e-deduplicacao), dentro do lote |
 | Atraso e dado tardio | estimada na prévia pelo último dado conhecido, marcado como estimado, e real no fechamento. A entrega esperada é até D+3 |
-| Rateio até o contrato | em aberto ([seção 5](#pontos-em-aberto)): o funding entra no N0 por fato próprio ([camadas, modelo e marts](./camadas-modelo-marts.md#dimensoes)) |
+| Rateio | o funding entra no N0 por fato próprio e é rateado só entre os contratos cedidos ao fundo, por exposição média ([modelo dimensional, rateio](./modelo-dimensional/modelo-dimensional-marts.md#rateio)) |
 
 A função de extração valida o contrato, e o contrato pede só o identificador do contrato: ele não declara CPF, e uma coluna de CPF que chegue é descartada na borda ([seção 2.3](#mudanca-de-esquema)). Se um identificador vier dentro de uma coluna declarada, a função o mascara. A pergunta "a planilha identifica o cliente?" deixa de importar para o desenho. Uma mudança de formato entre meses é violação de contrato, e se resolve por aborto e por uma versão nova do contrato ([seção 2.3](#mudanca-de-esquema)).
 
@@ -258,7 +258,7 @@ A função de extração valida o contrato, e o contrato pede só o identificado
 | o valor do funding está na faixa esperada | qualidade |
 | o mês de referência é o esperado | qualidade |
 
-**Comportamento no tempo.** O contrato cedido continua sendo cobrado, e por isso aparece na source 1 e na source 7. A marca de cessão do N1 está em [camadas, modelo e marts](./camadas-modelo-marts.md#pontos-em-aberto).
+**Comportamento no tempo.** O contrato cedido continua sendo cobrado, e por isso aparece na source 1 e na source 7. A marca de cessão do N1 é a coluna `cedido`, e a data de início da cessão está em [`fp_cessao`](./modelo-dimensional/modelo-dimensional-intermediate.md#fp-cessao).
 
 <a name="ficha-source-8"></a>
 ### 3.6 Source 8: financeiro e contábil
@@ -274,7 +274,7 @@ A função de extração valida o contrato, e o contrato pede só o identificado
 | Grão | um lançamento por conta e mês, de grão mais agregado que o contrato |
 | Deduplicação | critério da [seção 2.2](#igual-e-deduplicacao), dentro do lote |
 | Atraso e dado tardio | estimada na prévia pelo último dado conhecido e real no fechamento. A entrega esperada é até D+4 |
-| Rateio até o contrato | em aberto ([seção 5](#pontos-em-aberto)) |
+| Rateio | o lançamento com contrato no N1 do mês vai direto à combinação do contrato, e os demais são rateados por exposição ([modelo dimensional, rateio](./modelo-dimensional/modelo-dimensional-marts.md#rateio)) |
 
 A função de extração vale também aqui. O contrato pede só o identificador do contrato, e a pergunta "a source 8 identifica o cliente?" deixa de importar.
 
@@ -308,7 +308,7 @@ Cada defeito do [comportamento das sources](../../intention/business-context.md#
 | 5 | acordo que substitui o contrato original | `int` | o acordo é um registro próprio, ligado ao contrato pelo identificador, e a mudança de situação do contrato abre versão no histórico | versão nova no histórico | acordo sobre contrato existente |
 | 7 | formato que muda entre meses | borda | a mudança é violação de contrato: aborta o lote e exige uma versão nova do contrato ([seção 2.3](#mudanca-de-esquema)) | aborto com todas as violações | planilha de um mês com colunas trocadas |
 | 7 | atraso | `int` e N0 | a prévia usa o último dado conhecido, marcado como estimado, e o fechamento só aceita o dado real ([seção 2.4](#dado-tardio)) | marca de estimado e alerta de entrega | planilha ausente na prévia |
-| 7 | contrato cedido que continua sendo cobrado | `int` e N1 | o identificador do contrato liga a source 7 à source 1, e a marca de cessão mantém o contrato no N1 ([camadas, modelo e marts](./camadas-modelo-marts.md#marts-e-grao)) | marca de cessão | contrato cedido ainda presente na source 1 |
+| 7 | contrato cedido que continua sendo cobrado | `int` e N1 | o identificador do contrato liga a source 7 à source 1, e a marca de cessão mantém o contrato no N1 ([modelo dimensional, N1](./modelo-dimensional/modelo-dimensional-marts.md#n1-contrato-mes)) | marca de cessão | contrato cedido ainda presente na source 1 |
 | 8 | lançamentos ajustados depois do fechamento | mês fechado | o ajuste vira revisão, com versão nova do mês, sem sobrescrever a anterior ([ADR 0011](../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)) | versão nova do mês | lançamento alterado depois do fechamento |
 | 8 | plano de contas alterado | borda e quarentena | conta fora do plano do contrato vai para a quarentena. Coluna trocada aborta e exige versão nova do contrato | registro na quarentena ou aborto | lançamento com conta fora do plano |
 
@@ -322,8 +322,6 @@ Cada defeito do [comportamento das sources](../../intention/business-context.md#
 | Qual score de bureau se atribui ao contrato quando há versões diferentes | Risco | indicador que use o score |
 | A repetição de uma chamada ao bureau após uma falha: se o bureau cobra a tentativa que falhou | Risco | contrato comercial do bureau |
 | Marca `tardio` por registro | Risco | indicador que peça a medida |
-| Medidas de cada source, que o dicionário não decide | áreas donas das sources | decisão do modelo dimensional |
-| Rateio dos custos de grão mais agregado (funding e contábil) até o contrato | desenvolvedor, com Tesouraria e Controladoria | decisão do modelo dimensional |
 | Expandir o core de dois para três bancos. Contrato e parcela passariam a vir de snapshots em instantes diferentes, e a consistência entre eles, hoje garantida pelo [mecanismo de gravação do par](./consistencia-mes-fechado.md#gravacao-atomica), precisaria ser refeita | Operações e Tecnologia | decisão de arquitetura do core |
 | O ddf em execução no pipeline | desenvolvedor | modo não interativo no ddf e um fato do contexto que o peça ([ADR 0003](../../decisions/0003-admitir-padrao-de-arquitetura-so-com-fato-do-contexto.md)). A extração do core não pode ser degradada |
 | Gerador de dados conferido contra a ficha | desenvolvedor | planos de tópico, na pasta `plan` |
