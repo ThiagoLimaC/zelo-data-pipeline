@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.11
+Versão: 1.12
 Atualizado em: 2026-11-02
 ---
 
@@ -33,16 +33,16 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | Adaptador | implementação de uma porta com uma ferramenta concreta, escolhida por ADR | Adapter |
 | Dado provisório | dado publicado por carga incremental de um mês que ainda não fechou; pode mudar até o fechamento | dado preliminar, dado parcial |
 | Fechamento mensal | etapa do pipeline que fecha o mês e aborta se o limite de rejeitados no nível de erro for excedido; não é o fechamento gerencial do negócio | encerramento do mês |
-| Contrato de dados | acordo entre produtor e consumidor sobre estrutura, semântica e responsável pelo dado; não é o contrato de crédito firmado com o cliente nem a Porta | interface de dados |
-| Dicionário de dados da source | descrição autoral das tabelas e colunas que cada source do v1 entrega, com tipo, chave, nulabilidade, `papel_de_negocio` e `regras_de_negocio`; é o dono do fato "coluna da source" ([LLD](./design/lld/esquemas-das-sources.md)). Os artefatos que o ddf gera de um banco são "artefatos do ddf" | esquema real, dicionário (sozinho, para os artefatos do ddf) |
-| Catálogo | lista, por source, das colunas que o pipeline exige, com obrigatoriedade, papel, família de dado pessoal e origem; é o dono do fato "quais colunas têm dado pessoal" ([LLD](./design/lld/contratos.md#forma-do-contrato)). Não descreve a source inteira, e isso é do dicionário | dicionário (para o catálogo) |
+| Contrato de dados | acordo entre produtor e consumidor sobre estrutura, semântica e responsável pelo dado; não é o contrato de crédito firmado com o cliente nem a Porta. O contrato de dados de cada source do v1 lista as colunas que o pipeline exige, com obrigatoriedade, papel e origem, pelo nome real da coluna; é o dono do fato "quais colunas têm dado pessoal" ([LLD](./design/lld/sources/contrato-por-source.md#forma-do-contrato)). Não descreve a source inteira, e isso é do dicionário. Apoia o ODCS e o catálogo de dados futuro | interface de dados, catálogo (para o contrato por source) |
+| Dicionário de dados da source | descrição autoral das tabelas e colunas que cada source do v1 entrega, com tipo, chave, nulabilidade, `papel_de_negocio` e `regras_de_negocio`; é o dono do fato "coluna da source" ([LLD](./design/lld/sources/dicionario-das-sources.md)). Os artefatos que o ddf gera de um banco são "artefatos do ddf" | esquema real, dicionário (sozinho, para os artefatos do ddf) |
+| Catálogo de dados | termo futuro, ainda sem documento: descreve o que já foi modelado e testado, e só surge depois que o modelo dimensional for testável. Nasce do contrato de dados de cada source, que é atualizado quando chega coluna nova ou muda uma existente | catálogo (sozinho), dicionário (para o catálogo de dados) |
 | Fora do critério de igual | coluna da source que o critério de "igual" ignora, porque varia sem mudar o fato (por exemplo, a data de atualização). Está listada no dicionário, em uma linha fixa de cada tabela ([engineering guidelines](./design/engineering-guidelines.md#criterio-de-igual)) | coluna de auditoria |
 | Auditoria | coluna que o pipeline acrescenta à linha (por exemplo, `processamento_origem`), no sentido da modelagem dimensional. Não é coluna da source | auditoria (para coluna da source) |
 | Teste de dados | asserção sobre o dado produzido, executada a cada carga sobre dado real | teste de qualidade |
 | Teste de código | verificação da lógica com entrada controlada, executada na CI | teste de software |
 | Nível de aviso, nível de erro | severidade de uma regra de qualidade: o aviso alerta o time, o erro bloqueia o fechamento mensal | warning, error |
 | Carga incremental | carga recorrente dentro do mês, cujo dado publicado é provisório até o fechamento mensal | carga delta |
-| Dado tardio | dado cuja data do evento é anterior à data de processamento da partição em que ele chegou; entra na partição do dia, e a junção temporal escolhe a versão pela data do evento ([LLD](./design/lld/cargas.md#dado-tardio)) | dado atrasado, late arriving |
+| Dado tardio | dado cuja data do evento é anterior à data de processamento da partição em que ele chegou; entra na partição do dia, e a junção temporal escolhe a versão pela data do evento ([LLD](./design/lld/sources/cargas.md#dado-tardio)) | dado atrasado, late arriving |
 | Fixture | dado sintético fixo, gerado com semente fixa, que alimenta um teste | massa de teste |
 | Subagente | agente de IA com contexto novo, usado para revisar sem ter visto a produção do trabalho | revisor automático |
 | Referência cruzada | citação de um documento a outro, por link ou em texto solto; a política está em [referências cruzadas](./referencias-cruzadas.md) | referência entre documentos |
@@ -85,7 +85,7 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | Redshift Serverless | warehouse gerenciado da AWS, cobrado por RPU-hora enquanto roda e por armazenamento, que é o motor da camada tratada e dos marts ([ADR 0010](./decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md)) | Redshift provisionado, cluster |
 | Tabela nativa | tabela guardada pelo próprio Redshift, em oposição à tabela Iceberg no S3; é onde vivem a camada tratada e os marts | tabela local, tabela interna |
 | Mart | tabela de consumo derivada da camada tratada, com um esquema por nível de acesso (N0 ou N1) | data mart sem nível, cubo |
-| Snapshot diário | cópia de uma tabela da source num dia, completa ou, nos pagamentos da source 1, só da janela ([LLD](./design/lld/cargas.md#ficha-source-1-pagamentos)); o diff entre dois snapshots revela exclusão e mudança retroativa. Não é o snapshot do dbt nem o de backup do Redshift | dump, foto |
+| Snapshot diário | cópia de uma tabela da source num dia, completa ou, nos pagamentos da source 1, só da janela ([LLD](./design/lld/sources/cargas.md#ficha-source-1-pagamentos)); o diff entre dois snapshots revela exclusão e mudança retroativa. Não é o snapshot do dbt nem o de backup do Redshift | dump, foto |
 | Réplica de leitura | cópia somente leitura de um banco da source 1 (uma por banco), de onde a extração lê para não competir com o core | espelho, standby |
 | Gatilho | condição com número escrito antes da medição que reabre a decisão de uma ADR | threshold, limiar (quando for o de uma ADR) |
 | Teto base e teto conservador | tetos mensais de gasto da plataforma da [seção 9 do contexto de negócio](./intention/business-context.md#orcamento-teto-plataforma): o base dimensiona o design e o conservador testa a sensibilidade do mesmo design | orçamento, budget |
