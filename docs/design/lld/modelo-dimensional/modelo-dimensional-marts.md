@@ -24,14 +24,14 @@ Atualizado em: 2026-11-02
 - Não é físico. Distribuição, ordenação, materialização e teste do dbt não entram ([camadas, modelo e marts](../camadas-modelo-marts.md#camadas)).
 - Não repete o grão e a população do N1, nem a regra de aditividade: o dono é [camadas, modelo e marts](../camadas-modelo-marts.md#marts-e-grao).
 - Não repete as colunas do `int`: o dono é o [modelo dimensional do `int`](./modelo-dimensional-intermediate.md). Cada coluna daqui aponta a coluna do `int` ou da source de que nasce.
-- Não repete o nome, o tipo e a nulabilidade das colunas da source: o dono é o [dicionário de dados das sources](../esquemas-das-sources.md#forma-do-dicionario).
+- Não repete o nome, o tipo e a nulabilidade das colunas da source: o dono é o [dicionário de dados das sources](../sources/dicionario-das-sources.md#forma-do-dicionario).
 
 <a name="dimensoes"></a>
 ## 2. Dimensões
 
 ![Dimensões do modelo: produto, parceiro, safra, mês de referência e cliente. Cada dimensão mostra a chave da dimensão, a chave natural ou o atributo e as colunas do int que a alimentam. Produto recebe os códigos de produto do contrato, da proposta e da consulta, parceiro recebe o parceiro do contrato e da proposta, e safra recebe o mês da data de origem do contrato. O cliente só existe no N1.](../../../assets/svg/lld-dimensoes-conformadas.svg)
 
-*Dimensões e as colunas do `int` que as alimentam. A linha, na cor da tabela do `int`, liga-a à dimensão que ela alimenta, no mesmo modelo de ligação do [desenho dimensional dos marts](../contratos.md#catalogo-por-source). Produto, parceiro, safra e mês de referência são conformadas entre o N1 e o N0, e o cliente existe só no N1. Fonte editável: [`lld-dimensoes-conformadas.drawio`](../../../assets/drawio/lld-dimensoes-conformadas.drawio).*
+*Dimensões e as colunas do `int` que as alimentam. A linha, na cor da tabela do `int`, liga-a à dimensão que ela alimenta, no mesmo modelo de ligação do [desenho dimensional dos marts](../sources/contrato-por-source.md#contrato-por-source-colunas). Produto, parceiro, safra e mês de referência são conformadas entre o N1 e o N0, e o cliente existe só no N1. Fonte editável: [`lld-dimensoes-conformadas.drawio`](../../../assets/drawio/lld-dimensoes-conformadas.drawio).*
 
 As cinco dimensões seguem o mesmo padrão, com uma exceção no membro "não informado":
 
@@ -55,7 +55,7 @@ As cinco dimensões seguem o mesmo padrão, com uma exceção no membro "não in
 | Coluna | Tipo | Chave | `papel_de_negocio` | `regras_de_negocio` | `source` | `origem` |
 | --- | --- | --- | --- | --- | --- | --- |
 | `chave_produto` | inteiro | dimensão | chave da dimensão | 0 é o membro "não informado" | — | gerada |
-| `codigo_produto` | texto | natural (1) | código do produto de crédito | um valor por produto. Os três códigos de origem se unificam aqui | 1, 3, 4 | `produto` do [contrato](../esquemas-das-sources.md#dicionario-source-1-contratos), `productCode` da [proposta](../esquemas-das-sources.md#dicionario-source-3-propostas), `produto_consultado` da [consulta](../esquemas-das-sources.md#dicionario-source-4-consultas) |
+| `codigo_produto` | texto | natural (1) | código do produto de crédito | um valor por produto. Os três códigos de origem se unificam aqui | 1, 3, 4 | `produto` do [contrato](../sources/dicionario-das-sources.md#dicionario-source-1-contratos), `productCode` da [proposta](../sources/dicionario-das-sources.md#dicionario-source-3-propostas), `produto_consultado` da [consulta](../sources/dicionario-das-sources.md#dicionario-source-4-consultas) |
 
 <a name="dim-parceiro"></a>
 ### 2.2 `dim_parceiro`
@@ -71,7 +71,7 @@ As cinco dimensões seguem o mesmo padrão, com uma exceção no membro "não in
 | Coluna | Tipo | Chave | `papel_de_negocio` | `regras_de_negocio` | `source` | `origem` |
 | --- | --- | --- | --- | --- | --- | --- |
 | `chave_parceiro` | inteiro | dimensão | chave da dimensão | 0 é o membro "não informado" | — | gerada |
-| `id_parceiro` | texto | natural (1) | código do parceiro | um valor por parceiro | 1, 3 | `id_parceiro` do [contrato](../esquemas-das-sources.md#dicionario-source-1-contratos), `partnerId` da [proposta](../esquemas-das-sources.md#dicionario-source-3-propostas) |
+| `id_parceiro` | texto | natural (1) | código do parceiro | um valor por parceiro | 1, 3 | `id_parceiro` do [contrato](../sources/dicionario-das-sources.md#dicionario-source-1-contratos), `partnerId` da [proposta](../sources/dicionario-das-sources.md#dicionario-source-3-propostas) |
 
 <a name="dim-safra"></a>
 ### 2.3 `dim_safra`
@@ -87,7 +87,7 @@ As cinco dimensões seguem o mesmo padrão, com uma exceção no membro "não in
 | Coluna | Tipo | Chave | `papel_de_negocio` | `regras_de_negocio` | `source` | `origem` |
 | --- | --- | --- | --- | --- | --- | --- |
 | `chave_safra` | inteiro | dimensão | chave da dimensão | 0 é o membro "não informado" | — | gerada |
-| `mes_origem` | data | natural (1) | primeiro dia do mês de origem | um valor por mês | 1 | derivada: `data_origem` do [contrato](../esquemas-das-sources.md#dicionario-source-1-contratos), truncada ao mês |
+| `mes_origem` | data | natural (1) | primeiro dia do mês de origem | um valor por mês | 1 | derivada: `data_origem` do [contrato](../sources/dicionario-das-sources.md#dicionario-source-1-contratos), truncada ao mês |
 | `ano` | inteiro | não | ano da safra | | 1 | derivada de `mes_origem` |
 | `mes` | inteiro | não | mês da safra, de 1 a 12 | | 1 | derivada de `mes_origem` |
 
@@ -115,7 +115,7 @@ As cinco dimensões seguem o mesmo padrão, com uma exceção no membro "não in
 | Linha | Ficha |
 | --- | --- |
 | `papel_de_negocio` | o titular do contrato, da proposta ou da consulta, sem identificação, para contar e ligar o que é do mesmo cliente |
-| `regras_de_negocio` | existe só no N1: o N0 não tem cliente. Guarda apenas o identificador substituto. O CPF é trocado pelo identificador substituto na borda e não entra no modelo ([contratos, dado pessoal](../contratos.md#dado-pessoal-e-dono-do-fato)) |
+| `regras_de_negocio` | existe só no N1: o N0 não tem cliente. Guarda apenas o identificador substituto. O CPF é trocado pelo identificador substituto na borda e não entra no modelo ([contrato por source, dado pessoal](../sources/contrato-por-source.md#dado-pessoal-e-dono-do-fato)) |
 | Grão | um cliente |
 | Chave natural | `id_cliente` |
 | Chave da dimensão | `chave_cliente` |
@@ -123,14 +123,14 @@ As cinco dimensões seguem o mesmo padrão, com uma exceção no membro "não in
 | Coluna | Tipo | Chave | `papel_de_negocio` | `regras_de_negocio` | `source` | `origem` |
 | --- | --- | --- | --- | --- | --- | --- |
 | `chave_cliente` | inteiro | dimensão | chave da dimensão | 0 é o membro "não informado" | — | gerada |
-| `id_cliente` | texto | natural (1) | identificador substituto do titular | valor aleatório, sem relação matemática com o CPF | 1, 3, 4 | `cpf_cliente` do [contrato](../esquemas-das-sources.md#dicionario-source-1-contratos), `applicantCpf` da [proposta](../esquemas-das-sources.md#dicionario-source-3-propostas), `cpf_consultado` da [consulta](../esquemas-das-sources.md#dicionario-source-4-consultas), trocados pelo substituto na borda |
+| `id_cliente` | texto | natural (1) | identificador substituto do titular | valor aleatório, sem relação matemática com o CPF | 1, 3, 4 | `cpf_cliente` do [contrato](../sources/dicionario-das-sources.md#dicionario-source-1-contratos), `applicantCpf` da [proposta](../sources/dicionario-das-sources.md#dicionario-source-3-propostas), `cpf_consultado` da [consulta](../sources/dicionario-das-sources.md#dicionario-source-4-consultas), trocados pelo substituto na borda |
 
 <a name="n1"></a>
 ## 3. O N1
 
 ![Estrela do N1: a tabela n1_contrato_mes, de grão um contrato em um mês de referência por versão da publicação, com as chaves das cinco dimensões (produto, parceiro, safra, mês de referência e cliente), a marca de cessão e as medidas aditivas, semiaditivas e as contagens. As medidas nascem do saldo diário, do pagamento, da consulta, da proposta e do registro de cobrança do int.](../../../assets/svg/lld-estrela-do-n1.svg)
 
-*Estrela do N1. Cada dimensão liga-se pela chave que o N1 guarda. As medidas à direita nascem das tabelas do `int` indicadas. A visão geral dos marts está em [contratos, catálogo por source](../contratos.md#catalogo-por-source). Fonte editável: [`lld-estrela-do-n1.drawio`](../../../assets/drawio/lld-estrela-do-n1.drawio).*
+*Estrela do N1. Cada dimensão liga-se pela chave que o N1 guarda. As medidas à direita nascem das tabelas do `int` indicadas. A visão geral dos marts está em [contrato por source](../sources/contrato-por-source.md#contrato-por-source-colunas). Fonte editável: [`lld-estrela-do-n1.drawio`](../../../assets/drawio/lld-estrela-do-n1.drawio).*
 
 <a name="n1-contrato-mes"></a>
 ### 3.1 `n1_contrato_mes`

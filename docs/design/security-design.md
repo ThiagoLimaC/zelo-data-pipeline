@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.4
-Atualizado em: 2026-10-28
+Versão: 1.5
+Atualizado em: 2026-11-02
 ---
 
 # Security design doc: dado pessoal e LGPD
@@ -67,7 +67,7 @@ Esta taxonomia é convenção interna do projeto e não enquadra juridicamente n
 
 ### 3.2 Campos pessoais por source
 
-O contexto de negócio descreve cada source só pelo comportamento, e o [dicionário de dados das sources](./lld/esquemas-das-sources.md) descreve as colunas. Por isso este documento classifica por **família de campo**, e não por coluna. As famílias e a lista que cada source provavelmente traz são projeção 🧭. O catálogo por coluna, com a família de cada coluna, e o dono do fato de quais sources e colunas têm dado pessoal são dos [contratos de dados](./lld/contratos.md#dado-pessoal-e-dono-do-fato). Este documento continua dono da taxonomia (as famílias, as categorias e a base legal proposta) e da técnica de mascaramento.
+O contexto de negócio descreve cada source só pelo comportamento, e o [dicionário de dados das sources](./lld/sources/dicionario-das-sources.md) descreve as colunas. Por isso este documento classifica por **família de campo**, e não por coluna. As famílias e a lista que cada source provavelmente traz são projeção 🧭. O dono do fato de quais colunas têm dado pessoal é o [contrato por source](./lld/sources/contrato-por-source.md#dado-pessoal-e-dono-do-fato), que declara só os CPFs das sources 1, 3 e 4. Este documento continua dono da taxonomia (as famílias, as categorias e a base legal proposta) e da técnica de mascaramento.
 
 | Família de campo | Campos típicos | Categoria |
 | --- | --- | --- |
@@ -114,9 +114,9 @@ Os artefatos do ddf são o conjunto de arquivos que o [ddf](https://github.com/T
 | nome de tabela e de coluna, tipo, chaves e relacionamentos | sim, é estrutura e não dado |
 | percentual de nulo e de único, total de linhas | sim |
 | mínimo e máximo | sim, exceto em coluna de data de nascimento e de renda, que são quase-identificadores |
-| valores frequentes e formato detectado | só em coluna de domínio: o conjunto fechado de valores declarado no [contrato](./lld/contratos.md#dado-pessoal-e-dono-do-fato), como o status. Nas demais colunas são omitidos |
+| valores frequentes e formato detectado | só em coluna de domínio: o conjunto fechado de valores declarado no [contrato por source](./lld/sources/contrato-por-source.md#dado-pessoal-e-dono-do-fato), como o status. Nas demais colunas são omitidos |
 
-**O formato detectado serve de sinal, e não de classificação.** Ele sugere a família de uma coluna nova, e quem declara a família é o contrato. Um perfil medido em amostra confere o contrato, e não o define.
+**O formato detectado serve de sinal, e não de classificação.** Ele sugere a família de uma coluna nova, e quem declara se a coluna tem dado pessoal é o contrato. Um perfil medido em amostra confere o contrato, e não o define.
 
 ## 4. Mascaramento
 
@@ -297,7 +297,7 @@ A matriz cobre os sete papéis da seção 6 do contexto de negócio e a identida
 | Diretoria de Crédito e Risco | N1 | não | ajusta limite e política por safra e produto (US4, US6) |
 | Controladoria | N1 | não prevista para si. Aprova o N3 dos demais papéis | a conciliação e a reconstrução de mês fechado usam valores e identificador substituto (US2, US3) |
 | Parcerias | N0 | não | rentabilidade por parceiro e por mês (US5) |
-| Compliance e DPO | N0, mais catálogo, política e trilha de acesso | não | audita a trilha e não acessa o dado em claro, para preservar a independência do encarregado 🧭 |
+| Compliance e DPO | N0, mais dicionário, política e trilha de acesso | não | audita a trilha e não acessa o dado em claro, para preservar a independência do encarregado 🧭 |
 | Cobrança | N1 | não | custo de cobrança por real recuperado (US9). O contato do devedor não entra no pipeline e fica nos sistemas de cobrança |
 | Time de dados | N1 | sim, para incidente e depuração, com aprovação da Controladoria por pedido. O N2, para a exclusão, segue a mesma aprovação | opera o pipeline e, em incidente, pode precisar do dado em claro |
 | Identidade de serviço da ingestão | fora de N0 a N3 | não | só resolve o CPF para o identificador substituto e cria linha na tabela de mapeamento, na borda de entrada. Não lê em lote nem exporta. Cada uso entra na trilha ([seção 7.4](#74-trilha)) 🧭 |
@@ -368,7 +368,7 @@ Os pontos estão em duas tabelas: os decididos pelo projeto, alguns ainda a vali
 | 3 | Divergência com o contexto de negócio | a [seção 12 do contexto](../intention/business-context.md#restricoes-negocio-inegociaveis) trata os 10 anos como prazo de KYC e de PLD-FT, e a [seção 13](../intention/business-context.md#13-fontes) acrescenta o conhecimento de funcionários e parceiros. O art. 67 da Circular BCB nº 3.978/2020 cobre também os registros de operação (inciso III). O contexto marca o prazo de 5 anos do CTN como pesquisado (🔗). O texto oficial do CTN, lido em 02/10/2026, não fixa 5 anos para a guarda (art. 195, parágrafo único), e a frase do contexto estava imprecisa. A frase foi ajustada no contexto (seção 12 e nota de fontes), que também ganhou o alcance exato dos 10 anos, com remissão a este documento. A marca 🔗 do CTN no contexto foi mantida, porque agora há fonte oficial lida |
 | 4 | Valor de corte dos registros de pagamento e transferência | **confirmado em 02/10/2026.** Não há valor de corte: o art. 28 exige registrar todas as operações, e os arts. 29 e 30 não trazem valor mínimo. O valor de R$ 2.000 do art. 33 se refere a recursos em espécie e só acrescenta ao registro o nome e o CPF do portador dos recursos [4] 🔗 |
 | 9 | Execução da exclusão e aprovação do acesso excepcional | decidido 🧭 ([seção 7.2](#72-matriz-de-papéis)): o engenheiro de dados executa o N2, que é o N3 com finalidade fixa, e a Controladoria aprova cada pedido de N2 e de N3. A validar com Compliance |
-| 14 | Lista de campos necessários do bureau e catálogo por coluna | decidido 🧭 ([contratos de dados](./lld/contratos.md#catalogo-por-source)): cada source tem um catálogo com a família de cada coluna, e o da source 4 é a lista fechada do que fica do bureau. As colunas de cada source estão no [dicionário](./lld/esquemas-das-sources.md#forma-do-dicionario), e a da source 4 é a lista fechada do que fica do bureau ([dicionário de consultas](./lld/esquemas-das-sources.md#dicionario-source-4-consultas)) |
+| 14 | Lista de campos necessários do bureau e contrato por coluna | decidido 🧭 ([contrato por source](./lld/sources/contrato-por-source.md#contrato-por-source-colunas)): cada source tem um contrato com as colunas que o pipeline exige, e o da source 4 é a lista fechada do que fica do bureau. As colunas de cada source estão no [dicionário](./lld/sources/dicionario-das-sources.md#forma-do-dicionario), e a da source 4 é a lista fechada do que fica do bureau ([dicionário de consultas](./lld/sources/dicionario-das-sources.md#dicionario-source-4-consultas)) |
 | 20 | Uso analítico do dado pseudonimizado de titular com pedido parcialmente retido | decidido 🧭 ([seção 6.2](#62-fluxo), passo 4): o substituto sai das análises novas e permanece só onde a obrigação exige. A validar com Compliance |
 | 21 | Contato do devedor | decidido 🧭 (seções [4.1](#identificador-substituto-e-mapeamento) e [4.2](#42-técnica-por-família-de-campo)): descartado na borda de entrada e mantido só nos sistemas de origem. A tabela de mapeamento guarda só nome e CPF |
 | 22 | Uso do HMAC | decidido 🧭 ([seção 4.4](#quarentena-registro-mascarado)): só como evidência de campo omitido na quarentena, eliminado no fechamento do mês ou no reprocessamento. Nunca é identificador, junção nem log. Segue descartado como identificador substituto ([seção 4.1](#identificador-substituto-e-mapeamento)) |

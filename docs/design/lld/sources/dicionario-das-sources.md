@@ -1,12 +1,12 @@
 ---
 Status: Em vigor
-Versão: 1.0
-Atualizado em: 2026-10-30
+Versão: 1.1
+Atualizado em: 2026-11-02
 ---
 
 # Low-level design (LLD) do dicionário de dados das sources
 
-> **Escopo:** descreve, para cada source do v1, as tabelas e as colunas que a source entrega, com tipo, chave, nulabilidade, `papel_de_negocio` e `regras_de_negocio`. É o dono do fato "coluna da source": nome, tipo, nulabilidade e significado de negócio. O [catálogo de contratos](./contratos.md#catalogo-por-source) aponta para este documento e guarda só o que o pipeline exige de cada coluna. Cobre as seis sources do v1. A terminologia segue o [glossário](../../glossario.md).
+> **Escopo:** descreve, para cada source do v1, as tabelas e as colunas que a source entrega, com tipo, chave, nulabilidade, `papel_de_negocio` e `regras_de_negocio`. É o dono do fato "coluna da source": nome, tipo, nulabilidade e significado de negócio. O [contrato por source](./contrato-por-source.md#contrato-por-source-colunas) aponta para este documento e guarda só o que o pipeline exige de cada coluna. Cobre as seis sources do v1. A terminologia segue o [glossário](../../../glossario.md).
 >
 > **Convenção:** as sources são fictícias, e este dicionário é autoral: o realismo vem da descrição de cada coluna e da modelagem do LLD, e não de uma medição. Nenhuma linha foi confrontada com uma source externa.
 
@@ -21,9 +21,9 @@ Atualizado em: 2026-10-30
 
 **Não-metas:**
 
-- Não lista coluna derivada pelo pipeline, como a marca `consulta_repetida` ou a marca `tardio`. Essas marcas são do catálogo e dos pontos em aberto.
-- Não declara família de dado pessoal nem o papel analítico da coluna (chave, ligação, medida, abre versão). Esses fatos são do [catálogo de contratos](./contratos.md#forma-do-contrato).
-- Não diz quais colunas abrem versão nem quais são medidas: isso é decisão do modelo ([modelo dimensional](./modelo-dimensional/modelo-dimensional-intermediate.md#colunas-que-abrem-versao)).
+- Não lista coluna derivada pelo pipeline, como a marca `consulta_repetida` ou a marca `tardio`. Essas marcas são do contrato por source e dos pontos em aberto.
+- Não declara dado pessoal nem o papel analítico da coluna (chave, ligação, medida, abre versão). Esses fatos são do [contrato por source](./contrato-por-source.md#forma-do-contrato).
+- Não diz quais colunas abrem versão nem quais são medidas: isso é decisão do modelo ([modelo dimensional](../modelo-dimensional/modelo-dimensional-intermediate.md#colunas-que-abrem-versao)).
 - Não repete a regra comum de deduplicação, que está em [cargas, critério de igual](./cargas.md#igual-e-deduplicacao).
 
 <a name="forma-do-dicionario"></a>
@@ -53,11 +53,11 @@ A deduplicação não tem linha própria. A regra é comum e mora em [cargas, cr
 | `papel_de_negocio` | o que a coluna representa para o negócio |
 | `regras_de_negocio` | as regras do valor, incluindo o domínio quando a coluna tem um |
 
-**Nulabilidade e obrigatoriedade são fatos distintos.** A nulabilidade é do dicionário: diz se o valor pode ser nulo. A obrigatoriedade é do [catálogo](./contratos.md#forma-do-contrato): diz se a coluna pode faltar no lote sem abortá-lo.
+**Nulabilidade e obrigatoriedade são fatos distintos.** A nulabilidade é do dicionário: diz se o valor pode ser nulo. A obrigatoriedade é do [contrato por source](./contrato-por-source.md#forma-do-contrato): diz se a coluna pode faltar no lote sem abortá-lo.
 
-**Nome da coluna.** O estilo segue a natureza da source: `snake_case` no banco do core e na API do bureau, `camelCase` na API dos parceiros e cabeçalho legível, com espaços e acento, no arquivo da source 5 e nas planilhas das sources 7 e 8. O nome `updated_at` fica como a source o entrega. O catálogo continua descrevendo a coluna pelo papel, e por isso o casamento entre catálogo e dicionário se confere pela subseção, que o catálogo aponta. O nome descritivo não é chave, e o risco de um desencontro é aceito: o revisor de cada mudança no catálogo ou no dicionário confere as linhas.
+**Nome da coluna.** O estilo segue a natureza da source: `snake_case` no banco do core e na API do bureau, `camelCase` na API dos parceiros e cabeçalho legível, com espaços e acento, no arquivo da source 5 e nas planilhas das sources 7 e 8. O nome `updated_at` fica como a source o entrega. O contrato por source usa o mesmo nome, e por isso o casamento entre contrato e dicionário se confere coluna a coluna. O revisor de cada mudança no contrato ou no dicionário confere as linhas.
 
-**Dado pessoal descartado.** O contato, o endereço, o CEP e a renda existem na source e por isso entram no dicionário, sem valor, com a regra "descartada na borda". O destino delas está em [contratos, dado pessoal e dono do fato](./contratos.md#dado-pessoal-e-dono-do-fato).
+**Dado pessoal descartado.** O contato, o endereço, o CEP e a renda existem na source e por isso entram no dicionário, sem valor, com a regra "descartada na borda". O destino delas está em [contrato por source, dado pessoal e dono do fato](./contrato-por-source.md#dado-pessoal-e-dono-do-fato).
 
 **Auditoria.** A palavra tem aqui só o sentido da modelagem dimensional: coluna que o pipeline acrescenta à linha, como `processamento_origem`. Coluna da source que o critério de "igual" ignora é "fora do critério de igual" e aparece na linha fixa da ficha.
 
@@ -66,7 +66,7 @@ A deduplicação não tem linha própria. A regra é comum e mora em [cargas, cr
 <a name="dicionario-source-1"></a>
 ## 3. Source 1: core de empréstimos
 
-O core tem dois bancos PostgreSQL. O banco de crédito tem as tabelas de contratos e de parcelas. O banco de pagamentos tem a tabela de pagamentos. O catálogo correspondente está em [contratos, source 1](./contratos.md#contrato-source-1).
+O core tem dois bancos PostgreSQL. O banco de crédito tem as tabelas de contratos e de parcelas. O banco de pagamentos tem a tabela de pagamentos. O contrato correspondente está em [contrato por source, source 1](./contrato-por-source.md#contrato-source-1).
 
 <a name="dicionario-source-1-contratos"></a>
 ### 3.1 Contratos (banco de crédito)
@@ -81,7 +81,7 @@ O core tem dois bancos PostgreSQL. O banco de crédito tem as tabelas de contrat
 | Coluna | Tipo | Chave | Nulável | `papel_de_negocio` | `regras_de_negocio` |
 | --- | --- | --- | --- | --- | --- |
 | `id_contrato` | texto | sim | não | identificador do contrato | único dentro do banco. Não muda na renegociação |
-| `cpf_cliente` | texto | não | sim | CPF do titular do contrato | 11 dígitos. Nulo quando o cadastro está incompleto. O tratamento do CPF está em [contratos, dado pessoal e dono do fato](./contratos.md#dado-pessoal-e-dono-do-fato) |
+| `cpf_cliente` | texto | não | sim | CPF do titular do contrato | 11 dígitos. Nulo quando o cadastro está incompleto. O tratamento do CPF está em [contrato por source, dado pessoal e dono do fato](./contrato-por-source.md#dado-pessoal-e-dono-do-fato) |
 | `status` | texto | não | não | situação do contrato no ciclo de vida | domínio: `ativo`, `em_atraso`, `quitado`, `renegociado`, `baixado` |
 | `produto` | texto | não | não | produto de crédito contratado | código do produto, do cadastro de produtos da Zelo |
 | `id_parceiro` | texto | não | sim | parceiro que originou o contrato | nulo quando a origem é o app próprio |
@@ -143,7 +143,7 @@ O core tem dois bancos PostgreSQL. O banco de crédito tem as tabelas de contrat
 <a name="dicionario-source-3"></a>
 ## 4. Source 3: parceiros de originação
 
-A API de cada parceiro devolve as propostas no mesmo formato. O catálogo correspondente está em [contratos, source 3](./contratos.md#contrato-source-3), e a carga em [cargas, ficha da source 3](./cargas.md#ficha-source-3).
+A API de cada parceiro devolve as propostas no mesmo formato. O contrato correspondente está em [contrato por source, source 3](./contrato-por-source.md#contrato-source-3), e a carga em [cargas, ficha da source 3](./cargas.md#ficha-source-3).
 
 <a name="dicionario-source-3-propostas"></a>
 ### 4.1 Propostas
@@ -162,7 +162,7 @@ A API de cada parceiro devolve as propostas no mesmo formato. O catálogo corres
 | `proposalStatus` | texto | não | não | estado da proposta | domínio: `em_analise`, `aprovada`, `recusada`, `contratada`, `cancelada` |
 | `updatedAt` | data e hora | não | não | momento da última alteração da proposta | muda a cada alteração da proposta. Não entra no critério de "igual" |
 | `createdAt` | data e hora | não | não | momento em que o parceiro criou a proposta | não muda depois da criação |
-| `applicantCpf` | texto | não | sim | CPF do proponente | 11 dígitos. O tratamento do CPF está em [contratos, dado pessoal e dono do fato](./contratos.md#dado-pessoal-e-dono-do-fato) |
+| `applicantCpf` | texto | não | sim | CPF do proponente | 11 dígitos. O tratamento do CPF está em [contrato por source, dado pessoal e dono do fato](./contrato-por-source.md#dado-pessoal-e-dono-do-fato) |
 | `productCode` | texto | não | sim | produto solicitado | código do produto, do cadastro de produtos da Zelo |
 | `requestedAmount` | número | não | não | valor solicitado | maior que zero, em reais |
 | `requestedInstallments` | inteiro | não | não | número de parcelas solicitado | maior que zero |
@@ -177,7 +177,7 @@ A API de cada parceiro devolve as propostas no mesmo formato. O catálogo corres
 <a name="dicionario-source-4"></a>
 ## 5. Source 4: bureaus e bases externas
 
-O bureau cobra cada consulta, e cada consulta vira uma linha. O catálogo correspondente está em [contratos, source 4](./contratos.md#contrato-source-4), e a carga em [cargas, ficha da source 4](./cargas.md#ficha-source-4).
+O bureau cobra cada consulta, e cada consulta vira uma linha. O contrato correspondente está em [contrato por source, source 4](./contrato-por-source.md#contrato-source-4), e a carga em [cargas, ficha da source 4](./cargas.md#ficha-source-4).
 
 <a name="dicionario-source-4-consultas"></a>
 ### 5.1 Consultas
@@ -195,11 +195,11 @@ O bureau cobra cada consulta, e cada consulta vira uma linha. O catálogo corres
 | `bureau` | texto | não | não | bureau consultado | código do bureau contratado |
 | `produto_consultado` | texto | não | não | produto de crédito para o qual a consulta foi feita | código do produto, do cadastro de produtos da Zelo |
 | `data_consulta` | data | não | não | data em que a consulta foi feita | data do evento, sem hora |
-| `cpf_consultado` | texto | não | sim | CPF do cliente consultado | 11 dígitos. O tratamento do CPF está em [contratos, dado pessoal e dono do fato](./contratos.md#dado-pessoal-e-dono-do-fato) |
+| `cpf_consultado` | texto | não | sim | CPF do cliente consultado | 11 dígitos. O tratamento do CPF está em [contrato por source, dado pessoal e dono do fato](./contrato-por-source.md#dado-pessoal-e-dono-do-fato) |
 | `versao_score` | texto | não | não | versão do modelo de score que respondeu | domínio: as versões publicadas pelo bureau |
 | `custo_consulta` | número | não | não | valor cobrado pelo bureau pela consulta | maior ou igual a zero, em reais |
 | `id_contrato_ou_proposta` | texto | não | sim | contrato ou proposta que motivou a consulta | nulo quando a consulta não chegou a uma proposta |
-| `score` | inteiro | não | sim | valor do score devolvido | fora do catálogo hoje, e por isso descartada na borda. Entra por versão nova do contrato quando um indicador usar o score ([seção 9](#pontos-em-aberto)) |
+| `score` | inteiro | não | sim | valor do score devolvido | fora do contrato hoje, e por isso descartada na borda. Entra por versão nova do contrato quando um indicador usar o score ([seção 9](#pontos-em-aberto)) |
 | `renda_estimada` | número | não | sim | renda mensal estimada pelo bureau | descartada na borda |
 | `endereco_consultado` | texto | não | sim | endereço do cliente consultado | descartada na borda |
 | `cep_consultado` | texto | não | sim | CEP do cliente consultado | descartada na borda |
@@ -207,7 +207,7 @@ O bureau cobra cada consulta, e cada consulta vira uma linha. O catálogo corres
 <a name="dicionario-source-5"></a>
 ## 6. Source 5: cobrança
 
-A assessoria de cobrança entrega um arquivo semanal, e o arquivo traz dois tipos de registro, o acordo e o acionamento. O catálogo correspondente está em [contratos, source 5](./contratos.md#contrato-source-5), e a carga em [cargas, ficha da source 5](./cargas.md#ficha-source-5).
+A assessoria de cobrança entrega um arquivo semanal, e o arquivo traz dois tipos de registro, o acordo e o acionamento. O contrato correspondente está em [contrato por source, source 5](./contrato-por-source.md#contrato-source-5), e a carga em [cargas, ficha da source 5](./cargas.md#ficha-source-5).
 
 <a name="dicionario-source-5-registros"></a>
 ### 6.1 Registros de cobrança
@@ -239,7 +239,7 @@ A assessoria de cobrança entrega um arquivo semanal, e o arquivo traz dois tipo
 <a name="dicionario-source-7"></a>
 ## 7. Source 7: funding e cessão
 
-O administrador do fundo entrega uma planilha mensal com dois grãos: o custo de funding de cada fundo no mês e a lista dos contratos cedidos. Cada grão é uma tabela. O catálogo correspondente está em [contratos, source 7](./contratos.md#contrato-source-7), e a carga em [cargas, ficha da source 7](./cargas.md#ficha-source-7).
+O administrador do fundo entrega uma planilha mensal com dois grãos: o custo de funding de cada fundo no mês e a lista dos contratos cedidos. Cada grão é uma tabela. O contrato correspondente está em [contrato por source, source 7](./contrato-por-source.md#contrato-source-7), e a carga em [cargas, ficha da source 7](./cargas.md#ficha-source-7).
 
 <a name="dicionario-source-7-funding"></a>
 ### 7.1 Funding
@@ -275,12 +275,12 @@ O administrador do fundo entrega uma planilha mensal com dois grãos: o custo de
 | `Fundo` | texto | não | não | fundo que recebeu o crédito | atributo da cessão. Mesmo código do cadastro da tabela de funding |
 | `Data da cessão` | data | não | sim | data em que o crédito foi cedido | nula quando o administrador não a informa |
 | `Valor da cessão` | número | não | sim | valor pelo qual o crédito foi cedido | maior que zero, em reais |
-| `CPF do cliente` | texto | não | sim | CPF do titular do contrato cedido | descartada na borda: o contrato da source 7 não declara CPF ([contratos, dado pessoal e dono do fato](./contratos.md#dado-pessoal-e-dono-do-fato)) |
+| `CPF do cliente` | texto | não | sim | CPF do titular do contrato cedido | descartada na borda, porque a source 7 não declara CPF ([contrato por source, dado pessoal e dono do fato](./contrato-por-source.md#dado-pessoal-e-dono-do-fato)) |
 
 <a name="dicionario-source-8"></a>
 ## 8. Source 8: financeiro e contábil
 
-O ERP e a planilha da Controladoria entregam o fechamento mensal. O catálogo correspondente está em [contratos, source 8](./contratos.md#contrato-source-8), e a carga em [cargas, ficha da source 8](./cargas.md#ficha-source-8).
+O ERP e a planilha da Controladoria entregam o fechamento mensal. O contrato correspondente está em [contrato por source, source 8](./contrato-por-source.md#contrato-source-8), e a carga em [cargas, ficha da source 8](./cargas.md#ficha-source-8).
 
 <a name="dicionario-source-8-lancamentos"></a>
 ### 8.1 Lançamentos
@@ -300,7 +300,7 @@ O ERP e a planilha da Controladoria entregam o fechamento mensal. O catálogo co
 | `Valor do lançamento` | número | não | não | valor lançado | em reais, positivo ou negativo, porque o estorno e o ajuste têm sinal contrário |
 | `Id do contrato` | texto | não | sim | contrato ao qual o lançamento se refere | aponta para `id_contrato` da source 1. Nulo quando o lançamento é de grão mais agregado |
 | `Data de conciliação` | data | não | sim | data em que a Controladoria conciliou o lançamento | nula até a conciliação. Muda sem mudar o fato do lançamento, e por isso não entra no critério de "igual" |
-| `Descrição` | texto | não | sim | texto livre do lançamento no ERP | não entra no catálogo, e por isso é descartada na borda |
+| `Descrição` | texto | não | sim | texto livre do lançamento no ERP | não entra no contrato, e por isso é descartada na borda |
 
 <a name="pontos-em-aberto"></a>
 ## 9. Pontos em aberto
@@ -308,7 +308,7 @@ O ERP e a planilha da Controladoria entregam o fechamento mensal. O catálogo co
 | Ponto | Dono | Gatilho |
 | --- | --- | --- |
 | Valor do score da source 4 (`score`): em qual indicador entra e qual score se atribui ao contrato quando há versões diferentes | Risco | indicador que use o score ([cargas](./cargas.md#pontos-em-aberto)) |
-| Região derivada do endereço ou do CEP, que seria coluna derivada e por isso não pertence a este dicionário | Risco | análise que exija recorte geográfico ([contratos](./contratos.md#pontos-em-aberto)) |
+| Região derivada do endereço ou do CEP, que seria coluna derivada e por isso não pertence a este dicionário | Risco | análise que exija recorte geográfico ([contrato por source](./contrato-por-source.md#pontos-em-aberto)) |
 | Marcas `consulta_repetida` e `tardio`, que são derivadas e ficam fora deste dicionário | Risco | indicador que as peça ([cargas](./cargas.md#pontos-em-aberto)) |
 
 <a name="fontes"></a>

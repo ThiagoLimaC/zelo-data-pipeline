@@ -25,15 +25,15 @@ Atualizado em: 2026-10-29
 
 - Não escolhe o mecanismo final de atomicidade: registra a ordem de tentativa, e o teste decide.
 - Não define as camadas, o grão dos marts nem o modelo temporal: o dono é [camadas, modelo e marts](./camadas-modelo-marts.md).
-- Não define a ficha de carga, o critério de "igual" da deduplicação nem o dado tardio: o dono é [cargas](./cargas.md).
-- Não define o contrato nem o catálogo por coluna: o dono é [contratos](./contratos.md).
+- Não define a ficha de carga, o critério de "igual" da deduplicação nem o dado tardio: o dono é [cargas](./sources/cargas.md).
+- Não define o contrato nem as colunas que ele exige: o dono é o [contrato por source](./sources/contrato-por-source.md).
 - Não define o formato do hash por linha nem a ferramenta que a Controladoria usa para gravar a marca de aprovação: são detalhes de implementação.
 - Não copia valor de outro documento: aponta para o dono do fato.
 
 <a name="unidade-de-consistencia"></a>
 ## 2. Unidade de consistência
 
-A [unidade de consistência](../../glossario.md) tem dois tipos ([guidelines, seção 4.2](../engineering-guidelines.md#unidade-de-consistencia)): por entidade e por partição. Neste LLD a unidade por entidade é o **par contrato e parcelas** da [source 1](./cargas.md#ficha-source-1-credito), e a unidade por partição é o mês fechado. Esta seção trata do par.
+A [unidade de consistência](../../glossario.md) tem dois tipos ([guidelines, seção 4.2](../engineering-guidelines.md#unidade-de-consistencia)): por entidade e por partição. Neste LLD a unidade por entidade é o **par contrato e parcelas** da [source 1](./sources/cargas.md#ficha-source-1-credito), e a unidade por partição é o mês fechado. Esta seção trata do par.
 
 <a name="ponto-unico-de-leitura"></a>
 ### 2.1 Ponto único de leitura
@@ -112,9 +112,9 @@ A **revisão** é a versão nova de um mês já fechado. O número fechado só m
 O **time de dados dispara** a DAG com o período e um **motivo de lista fechada**, que vai para os metadados da versão:
 
 1. registro da quarentena corrigido;
-2. dado tardio ([cargas, dado tardio](./cargas.md#dado-tardio));
-3. estorno depois do fechamento ([cargas, source 1](./cargas.md#ficha-source-1-pagamentos));
-4. ajuste contábil depois do fechamento ([cargas, source 8](./cargas.md#ficha-source-8));
+2. dado tardio ([cargas, dado tardio](./sources/cargas.md#dado-tardio));
+3. estorno depois do fechamento ([cargas, source 1](./sources/cargas.md#ficha-source-1-pagamentos));
+4. ajuste contábil depois do fechamento ([cargas, source 8](./sources/cargas.md#ficha-source-8));
 5. correção de código.
 
 A versão n+1 fica pendente e **só é publicada com a marca de aprovação do mês e da versão** ([seção 4.2](#marca-de-aprovacao)). A Controladoria continua dona do número, sem canal novo, e o registro da aprovação fica completo em toda versão.
@@ -133,7 +133,7 @@ O limite de tempo da revisão é a **retenção da bruta** do [security design](
 
 O teste compara a reexecução com a cópia por **contagem de linhas** e por **soma de verificação**, ambas por unidade de consistência ([guidelines, seção 4.5](../engineering-guidelines.md#reprodutibilidade-mes-fechado)). O que entra na soma:
 
-- **Todas as colunas do contrato, exceto as listadas como fora do critério de igual no dicionário** ([dicionário](./esquemas-das-sources.md#forma-do-dicionario)). É a mesma regra de "igual" da duplicata ([cargas, critério de igual](./cargas.md#igual-e-deduplicacao)): um critério só.
+- **Todas as colunas do contrato, exceto as listadas como fora do critério de igual no dicionário** ([dicionário](./sources/dicionario-das-sources.md#forma-do-dicionario)). É a mesma regra de "igual" da duplicata ([cargas, critério de igual](./sources/cargas.md#igual-e-deduplicacao)): um critério só.
 - **Quarentena.** O "igual" é o registro mascarado, a regra violada e a versão da regra, sem o HMAC, que já foi eliminado antes da cópia e fica fora da soma ([security design](../security-design.md#quarentena-registro-mascarado)).
 - **Um hash por linha, somado.** A soma não depende da ordem das linhas, então a ordenação não entra no resultado. O formato do hash é detalhe de implementação.
 
@@ -151,7 +151,7 @@ A [US7](../../intention/user-stories.md) pede saber quando um fechamento está i
 | estado | `recebida`, `atrasada` ou `estimada` |
 | data esperada | a data do [calendário de entrega](../../intention/business-context.md#calendario-entrega-esperado-sources) |
 
-- **Prévia.** Uma visão sobre os marts lê a tabela e marca, em cada publicação, o que falta e o que foi estimado. A tabela fica fora do grão do N1 e do N0, porque o estado do lote não é grão de negócio, e uma linha do N0 mistura várias sources. A estimativa das sources 7 e 8 segue as regras das fichas ([source 7](./cargas.md#ficha-source-7), [source 8](./cargas.md#ficha-source-8)).
+- **Prévia.** Uma visão sobre os marts lê a tabela e marca, em cada publicação, o que falta e o que foi estimado. A tabela fica fora do grão do N1 e do N0, porque o estado do lote não é grão de negócio, e uma linha do N0 mistura várias sources. A estimativa das sources 7 e 8 segue as regras das fichas ([source 7](./sources/cargas.md#ficha-source-7), [source 8](./sources/cargas.md#ficha-source-8)).
 - **Fechamento.** O fechamento consulta a mesma tabela e só fecha com todas as sources em `recebida`.
 - **Alerta.** A métrica do CloudWatch do [alerta de atraso](../system-design-hld.md#53-alerta-de-atraso) é gerada a partir da tabela, para haver uma só fonte de verdade.
 
@@ -184,7 +184,7 @@ A IA escreve os testes, e o desenvolvedor os roda no ambiente real, com dado sin
 | Acesso da Controladoria ao prefixo do N1, e se as versões antigas do mês fechado permanecem no Redshift ou só no S3 | Controladoria e desenvolvedor | antes de implementar o `UNLOAD` |
 | `UNLOAD` com Object Lock, `UNLOAD` dentro de bloco de transação e a forma de copiar a camada tratada para o Parquet (inferência da ADR 0011) | desenvolvedor | teste 5 da seção 8 |
 
-Os pontos herdados seguem nos documentos donos: o roteiro do `check_cols` e o custo de reler a bruta em [camadas, modelo e marts](./camadas-modelo-marts.md#pontos-em-aberto), e a marca `tardio` em [cargas](./cargas.md#pontos-em-aberto).
+Os pontos herdados seguem nos documentos donos: o roteiro do `check_cols` e o custo de reler a bruta em [camadas, modelo e marts](./camadas-modelo-marts.md#pontos-em-aberto), e a marca `tardio` em [cargas](./sources/cargas.md#pontos-em-aberto).
 
 <a name="fontes"></a>
 ## 10. Fontes
