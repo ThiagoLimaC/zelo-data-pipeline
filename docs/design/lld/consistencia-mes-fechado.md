@@ -24,7 +24,7 @@ Atualizado em: 2026-10-29
 **Não-metas:**
 
 - Não escolhe o mecanismo final de atomicidade: registra a ordem de tentativa, e o teste decide.
-- Não define as camadas, o grão dos marts nem o modelo temporal: o dono é [camadas, modelo e marts](./camadas-modelo-marts.md).
+- Não define as camadas, o grão dos marts nem o modelo temporal: o dono é [camadas e modelo temporal](./modelo-dimensional/camadas-e-modelo-temporal.md).
 - Não define a ficha de carga, o critério de "igual" da deduplicação nem o dado tardio: o dono é [cargas](./sources/cargas.md).
 - Não define o contrato nem as colunas que ele exige: o dono é o [contrato por source](./sources/contrato-por-source.md).
 - Não define o formato do hash por linha nem a ferramenta que a Controladoria usa para gravar a marca de aprovação: são detalhes de implementação.
@@ -70,7 +70,7 @@ Nenhuma fonte oficial fecha a questão, então o projeto fixa uma **ordem de ten
 Reexecutar um período, fazer backfill e fechar o mês usam **o mesmo caminho**. O período é parâmetro (`--vars` do dbt, [dbt, `var`](https://docs.getdbt.com/reference/dbt-jinja-functions/var)), e a execução sobrescreve por partição, como manda a [regra 1](../engineering-guidelines.md#regra-determinismo-idempotencia). Um só código, sem segundo caminho que possa divergir.
 
 - **Sobrescrita por partição.** O dbt-redshift suporta as estratégias `append`, `merge`, `delete+insert` e `microbatch`, e `delete+insert` é o padrão quando há `unique_key` ([dbt, configurações do Redshift](https://docs.getdbt.com/reference/resource-configs/redshift-configs)). O caminho é `delete+insert` por `unique_key`: apaga as linhas do período e insere as novas ([dbt, estratégias incrementais](https://docs.getdbt.com/docs/build/incremental-strategy)). A página de configurações do Redshift não lista `insert_overwrite`, e a AWS descreve para tabela nativa o padrão de staging com `DELETE` por junção e `INSERT` ([AWS, staging](https://docs.aws.amazon.com/redshift/latest/dg/t_updating-inserting-using-staging-tables-.html)).
-- **Período no mês corrente ou na prévia.** A reexecução reescreve as mesmas linhas, porque a bruta é imutável e a data de processamento é parâmetro ([camadas, reexecução](./camadas-modelo-marts.md#camadas)).
+- **Período no mês corrente ou na prévia.** A reexecução reescreve as mesmas linhas, porque a bruta é imutável e a data de processamento é parâmetro ([camadas, reexecução](./modelo-dimensional/camadas-e-modelo-temporal.md#camadas)).
 - **Período que toca mês fechado.** Nunca sobrescreve a versão fechada. Gera uma versão nova, pela [revisão da seção 5](#revisao).
 - **Backfill.** É a mesma reexecução com um intervalo maior. Não existe caminho próprio nem limite de "só até o mês corrente". Quem limita o alcance para trás é a retenção da bruta e a pré-condição da [seção 5.2](#limite-da-revisao).
 
@@ -82,7 +82,7 @@ O fluxo de falha e recuperação do [HLD, seção 5.4](../system-design-hld.md#5
 <a name="copia-do-mes-fechado"></a>
 ### 4.1 Conteúdo da cópia
 
-A cópia do mês fechado leva **N1, N0, o par contrato e parcelas do `int` e a quarentena do mês**, cada um em prefixo próprio por nível no S3. O N1 traz o identificador substituto do cliente e o N0 não, então o acesso à cópia segue o acesso por nível ([camadas, modelo e marts](./camadas-modelo-marts.md#camadas)).
+A cópia do mês fechado leva **N1, N0, o par contrato e parcelas do `int` e a quarentena do mês**, cada um em prefixo próprio por nível no S3. O N1 traz o identificador substituto do cliente e o N0 não, então o acesso à cópia segue o acesso por nível ([camadas e modelo temporal](./modelo-dimensional/camadas-e-modelo-temporal.md#camadas)).
 
 O par entra porque a [ADR 0011](../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md) pede contagem e soma de verificação por unidade de consistência, e a unidade é o par: sem ele na cópia, o teste não teria com o que comparar. A quarentena entra porque a [regra 12 das guidelines](../engineering-guidelines.md#regra-contrato-aborta-qualidade-quarentena) a põe no que se reproduz no mês fechado. Ela só é copiada **depois de o papel separado eliminar o HMAC** do campo omitido ([security design, quarentena](../security-design.md#quarentena-registro-mascarado)), então a cópia guarda o registro mascarado, a regra violada, a versão da regra e, nos campos omitidos, só o motivo. O acesso ao prefixo da quarentena é o do N1, porque o registro traz o identificador substituto. A ordem do fechamento é: eliminar o HMAC, copiar, reexecutar e comparar.
 
@@ -184,7 +184,7 @@ A IA escreve os testes, e o desenvolvedor os roda no ambiente real, com dado sin
 | Acesso da Controladoria ao prefixo do N1, e se as versões antigas do mês fechado permanecem no Redshift ou só no S3 | Controladoria e desenvolvedor | antes de implementar o `UNLOAD` |
 | `UNLOAD` com Object Lock, `UNLOAD` dentro de bloco de transação e a forma de copiar a camada tratada para o Parquet (inferência da ADR 0011) | desenvolvedor | teste 5 da seção 8 |
 
-Os pontos herdados seguem nos documentos donos: o roteiro do `check_cols` e o custo de reler a bruta em [camadas, modelo e marts](./camadas-modelo-marts.md#pontos-em-aberto), e a marca `tardio` em [cargas](./sources/cargas.md#pontos-em-aberto).
+Os pontos herdados seguem nos documentos donos: o roteiro do `check_cols` e o custo de reler a bruta em [camadas e modelo temporal](./modelo-dimensional/camadas-e-modelo-temporal.md#pontos-em-aberto), e a marca `tardio` em [cargas](./sources/cargas.md#pontos-em-aberto).
 
 <a name="fontes"></a>
 ## 10. Fontes

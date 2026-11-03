@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.7
+Versão: 1.8
 Atualizado em: 2026-11-02
 ---
 
@@ -21,7 +21,7 @@ Atualizado em: 2026-11-02
 
 - Não define o contrato de dados nem as colunas que ele exige: o dono é o [contrato por source](./contrato-por-source.md). Também não define o nome, o tipo nem a nulabilidade da coluna: o dono é o [dicionário de dados das sources](./dicionario-das-sources.md). Onde a ficha precisa de uma coluna, ela a nomeia pelo papel (chave, coluna que abre versão, medida) e não pelo nome na source.
 - Não define a unidade de consistência nem o fechamento mensal: esses temas estão em [consistência e mês fechado](../consistencia-mes-fechado.md).
-- Não escolhe ferramenta nem reabre ADR. As camadas e o modelo temporal estão em [camadas, modelo e marts](../camadas-modelo-marts.md).
+- Não escolhe ferramenta nem reabre ADR. As camadas e o modelo temporal estão em [camadas e modelo temporal](../modelo-dimensional/camadas-e-modelo-temporal.md).
 - Não copia valor de outro documento: aponta para o dono do fato.
 
 <a name="regras-comuns"></a>
@@ -50,11 +50,11 @@ Um perfil medido em amostra não é contrato: o contrato é decisão, e a amostr
 O dono do critério é a [regra 12 das engineering guidelines](../../engineering-guidelines.md#regra-contrato-aborta-qualidade-quarentena). Esta seção só o aplica às cargas:
 
 - **Igual** é a mesma chave natural e todas as colunas do contrato idênticas, exceto as listadas como fora do critério de igual no [dicionário](./dicionario-das-sources.md#forma-do-dicionario). Uma coluna de negócio que varia sem mudar o fato entra nessa linha do dicionário da tabela, com a exceção registrada na ficha.
-- **Vale só dentro de um lote.** Entre dias, a mesma chave com conteúdo diferente é uma versão nova do histórico ([camadas, modelo e marts](../camadas-modelo-marts.md#scd2-derivado)) ou, na source 3, uma atualização da proposta.
+- **Vale só dentro de um lote.** Entre dias, a mesma chave com conteúdo diferente é uma versão nova do histórico ([camadas e modelo temporal](../modelo-dimensional/camadas-e-modelo-temporal.md#scd2-derivado)) ou, na source 3, uma atualização da proposta.
 - **Duplicata exata** (igual) é deduplicada no `int` e registrada em log, com a chave e a contagem, sem dado pessoal ([regra 17](../../engineering-guidelines.md#regra-log-sem-dado-pessoal)).
 - **Duplicata conflitante** (mesma chave, conteúdo diferente no mesmo lote) vai para a quarentena pelo Soda Core, a partir da camada bruta, sob o limite de rejeitados ([guidelines, limite de rejeitados](../../engineering-guidelines.md#limite-rejeitados-e-fechamento-mensal)).
 
-A camada bruta guarda o lote como chegou, com a duplicata, porque a partição nunca é reescrita ([camadas, modelo e marts](../camadas-modelo-marts.md#camadas)).
+A camada bruta guarda o lote como chegou, com a duplicata, porque a partição nunca é reescrita ([camadas e modelo temporal](../modelo-dimensional/camadas-e-modelo-temporal.md#camadas)).
 
 <a name="mudanca-de-esquema"></a>
 ### 2.3 Mudança de esquema na borda
@@ -79,7 +79,7 @@ Motivos:
 
 **Dado tardio** é o dado cuja data do evento é anterior à data de processamento da partição em que ele chegou ([glossário](../../../glossario.md)). Não há estrutura nova para ele:
 
-- o dado entra na partição do dia em que chegou, e a junção temporal escolhe a versão pela data do evento ([camadas, modelo e marts](../camadas-modelo-marts.md#join-temporal));
+- o dado entra na partição do dia em que chegou, e a junção temporal escolhe a versão pela data do evento ([camadas e modelo temporal](../modelo-dimensional/camadas-e-modelo-temporal.md#join-temporal));
 - no mês corrente, o N1 e o N0 se recalculam e o dado é provisório;
 - no mês fechado, o dado tardio vira revisão, com versão nova do mês ([ADR 0011](../../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)). O desenho da revisão está em [consistência e mês fechado](../consistencia-mes-fechado.md#revisao).
 
@@ -90,7 +90,7 @@ Uma marca `tardio` por registro não existe hoje ([seção 5](#pontos-em-aberto)
 <a name="fichas"></a>
 ## 3. Fichas das sources
 
-Todas as extrações das sources 1, 3, 4, 5, 7 e 8 passam pela função de extração: a borda valida o contrato, descarta em memória a coluna não declarada ([seção 2.3](#mudanca-de-esquema)) e mascara o CPF quando ele vem. O dlt só grava a partição, atrás da porta. A origem de `valid_from` de cada source segue a regra do [modelo temporal](../camadas-modelo-marts.md#scd2-derivado): a data de início de vigência da versão, quando a source a informa, e a data de processamento em que a versão apareceu, quando não informa.
+Todas as extrações das sources 1, 3, 4, 5, 7 e 8 passam pela função de extração: a borda valida o contrato, descarta em memória a coluna não declarada ([seção 2.3](#mudanca-de-esquema)) e mascara o CPF quando ele vem. O dlt só grava a partição, atrás da porta. A origem de `valid_from` de cada source segue a regra do [modelo temporal](../modelo-dimensional/camadas-e-modelo-temporal.md#scd2-derivado): a data de início de vigência da versão, quando a source a informa, e a data de processamento em que a versão apareceu, quando não informa.
 
 <a name="ficha-source-1"></a>
 ### 3.1 Source 1: core de empréstimos
@@ -146,7 +146,7 @@ A janela completa do mês corrente e do anterior evita um campo de atualização
 | a data do pagamento está dentro da janela | qualidade |
 | a contagem diária está na faixa esperada | qualidade |
 
-**Comportamento no tempo.** O pagamento é um fato que, em tese, só cresce, mas a source tem estorno e baixa duplicada, e por isso o diff entre dias importa. A origem de `valid_from` do pagamento é a data do evento, e a do contrato e da parcela é a regra do [modelo temporal](../camadas-modelo-marts.md#scd2-derivado).
+**Comportamento no tempo.** O pagamento é um fato que, em tese, só cresce, mas a source tem estorno e baixa duplicada, e por isso o diff entre dias importa. A origem de `valid_from` do pagamento é a data do evento, e a do contrato e da parcela é a regra do [modelo temporal](../modelo-dimensional/camadas-e-modelo-temporal.md#scd2-derivado).
 
 <a name="ficha-source-3"></a>
 ### 3.2 Source 3: parceiros de originação
@@ -293,10 +293,10 @@ Cada defeito do [comportamento das sources](../../../intention/business-context.
 
 | Source | Defeito | Camada | Mecanismo | Rastro | Caso da fixture |
 | --- | --- | --- | --- | --- | --- |
-| 1 | renegociação que reescreve o contrato mantendo o ID | `int` | o diff entre snapshots, por (banco, ID), abre uma versão quando uma coluna que abre versão muda ([modelo temporal](../camadas-modelo-marts.md#scd2-derivado)) | versão nova com `processamento_origem` | renegociação mantendo o ID (caso 4 do [roteiro](../camadas-modelo-marts.md#roteiro-check-cols)) |
+| 1 | renegociação que reescreve o contrato mantendo o ID | `int` | o diff entre snapshots, por (banco, ID), abre uma versão quando uma coluna que abre versão muda ([modelo temporal](../modelo-dimensional/camadas-e-modelo-temporal.md#scd2-derivado)) | versão nova com `processamento_origem` | renegociação mantendo o ID (caso 4 do [roteiro](../modelo-dimensional/camadas-e-modelo-temporal.md#roteiro-check-cols)) |
 | 1 | estorno | `int` | o diff entre os snapshots dos pagamentos da janela mostra o pagamento que muda ou some. Depois do fechamento, vira revisão | versão fechada no histórico e, depois do fechamento, versão nova do mês | pagamento que muda dentro da janela |
 | 1 | baixa duplicada | `int` e quarentena | o diff entre dias da janela mostra a baixa corrigida. Dentro do lote, a duplicata exata é deduplicada e a conflitante vai para a quarentena ([seção 2.2](#igual-e-deduplicacao)) | log da duplicata ou registro na quarentena, com a regra e a versão | pagamento repetido no lote e pagamento que some no dia seguinte |
-| 1 | status alterado retroativamente | `int` | o snapshot completo e o diff abrem uma versão com `valid_from` do passado. No mês fechado, vira revisão | versão nova com `processamento_origem` | mudança retroativa de status (caso 5 do [roteiro](../camadas-modelo-marts.md#roteiro-check-cols)) |
+| 1 | status alterado retroativamente | `int` | o snapshot completo e o diff abrem uma versão com `valid_from` do passado. No mês fechado, vira revisão | versão nova com `processamento_origem` | mudança retroativa de status (caso 5 do [roteiro](../modelo-dimensional/camadas-e-modelo-temporal.md#roteiro-check-cols)) |
 | 3 | schema alterado sem aviso | borda | coluna nova não declarada é descartada e alertada. Coluna declarada que some ou muda de tipo aborta ([seção 2.3](#mudanca-de-esquema)) | log com o nome da coluna e alerta, ou aborto com todas as violações | coluna nova, coluna removida e tipo trocado |
 | 3 | reenvio da mesma proposta | `int` e quarentena | duplicata exata deduplicada e registrada em log. Conflitante vai para a quarentena. Entre dias, conteúdo diferente é atualização ([seção 2.2](#igual-e-deduplicacao)) | log ou quarentena | proposta repetida igual e proposta repetida divergente |
 | 3 | campos opcionais que somem | borda | campo `required: false` que some entra com valor nulo, e a carga segue ([seção 2.3](#mudanca-de-esquema)) | nenhum aborto | campo opcional ausente |
@@ -319,7 +319,7 @@ Cada defeito do [comportamento das sources](../../../intention/business-context.
 | --- | --- | --- |
 | A API de Parcerias filtrar por data de atualização. Se não filtrar, a source 3 cai para janela deslizante de N dias | Parcerias | contrato real da API |
 | Janela da marca `consulta_repetida` | Risco | indicador ou limite de custo que a peça |
-| Qual score de bureau se atribui ao contrato quando há versões diferentes | Risco | indicador que use o score |
+| Valor do score da source 4: sua entrada no contrato, que hoje guarda só a versão do score e o custo (o valor volta por versão nova do contrato), e qual score se atribui ao contrato quando há versões diferentes | Risco | indicador que use o score |
 | A repetição de uma chamada ao bureau após uma falha: se o bureau cobra a tentativa que falhou | Risco | contrato comercial do bureau |
 | Marca `tardio` por registro | Risco | indicador que peça a medida |
 | Expandir o core de dois para três bancos. Contrato e parcela passariam a vir de snapshots em instantes diferentes, e a consistência entre eles, hoje garantida pelo [mecanismo de gravação do par](../consistencia-mes-fechado.md#gravacao-atomica), precisaria ser refeita | Operações e Tecnologia | decisão de arquitetura do core |
@@ -328,7 +328,7 @@ Cada defeito do [comportamento das sources](../../../intention/business-context.
 | Melhorias do ddf: comparação entre extrações e adaptador MCP de entrada | desenvolvedor | conferir o bloco de comportamento no tempo |
 | Efeito da chegada das sources 5, 7 e 8 na ficha | desenvolvedor | decisão de como o arquivo chega, no design de infraestrutura |
 
-O roteiro do teste de `check_cols` e o custo de reler a bruta continuam nos [pontos em aberto de camadas, modelo e marts](../camadas-modelo-marts.md#pontos-em-aberto).
+O roteiro do teste de `check_cols` e o custo de reler a bruta continuam nos [pontos em aberto de camadas e modelo temporal](../modelo-dimensional/camadas-e-modelo-temporal.md#pontos-em-aberto).
 
 <a name="fontes"></a>
 ## 6. Fontes

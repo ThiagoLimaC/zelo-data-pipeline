@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.5
+Versão: 1.6
 Atualizado em: 2026-11-02
 ---
 
@@ -207,8 +207,9 @@ O contrato tem o campo `version` do ODCS. O padrão não define compatibilidade 
 
 | Ponto | Dono | Gatilho |
 | --- | --- | --- |
-| Entrada do valor do score no contrato da source 4, que hoje guarda só a versão do score e o custo. O valor volta por versão nova do contrato | Risco | indicador que use o score ([cargas](./cargas.md#pontos-em-aberto)) |
 | Região derivada do endereço ou do CEP: em qual source ela nasce, com que granularidade (estado, cidade ou faixa de CEP) e se vira dimensão conformada do N1 e do N0. Entra como quase-identificador, e o CEP continua fora | Risco | análise que exija recorte geográfico |
+
+O score da source 4 (entrada do valor no contrato, que hoje guarda só a versão do score e o custo) é ponto em aberto de [cargas](./cargas.md#pontos-em-aberto).
 
 <a name="fontes"></a>
 ## 7. Fontes

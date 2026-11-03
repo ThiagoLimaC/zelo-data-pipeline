@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.0
+Versão: 1.1
 Atualizado em: 2026-11-02
 ---
 
@@ -14,15 +14,15 @@ Atualizado em: 2026-11-02
 **Entra neste documento:**
 
 - as cinco dimensões ([seção 2](#dimensoes));
-- o N1 ([seção 3](#n1)) e o N0 ([seção 4](#n0)), que recebe os [fatos próprios](./modelo-dimensional-intermediate.md#fatos-proprios) de funding, cessão e lançamento;
+- o N1 ([seção 3](#n1)), com o grão, a população e a versão da publicação, e o N0 ([seção 4](#n0)), que recebe os [fatos próprios](./modelo-dimensional-intermediate.md#fatos-proprios) de funding, cessão e lançamento;
 - a lista final das medidas e a aditividade de cada uma ([seção 5](#medidas));
 - o rateio do funding e do contábil e o destino do custo sem contrato ([seção 6](#rateio));
 - a matriz de rastreabilidade de K2 a K6, com as fórmulas em colunas que existem ([seção 7](#matriz)).
 
 **Não-metas:**
 
-- Não é físico. Distribuição, ordenação, materialização e teste do dbt não entram ([camadas, modelo e marts](../camadas-modelo-marts.md#camadas)).
-- Não repete o grão e a população do N1, nem a regra de aditividade: o dono é [camadas, modelo e marts](../camadas-modelo-marts.md#marts-e-grao).
+- Não é físico. Distribuição, ordenação, materialização e teste do dbt não entram ([camadas e modelo temporal](./camadas-e-modelo-temporal.md#camadas)).
+- Não repete o modelo temporal (eixos de tempo, histórico derivado e junção temporal): o dono é [camadas e modelo temporal](./camadas-e-modelo-temporal.md#modelo-temporal).
 - Não repete as colunas do `int`: o dono é o [modelo dimensional do `int`](./modelo-dimensional-intermediate.md). Cada coluna daqui aponta a coluna do `int` ou da source de que nasce.
 - Não repete o nome, o tipo e a nulabilidade das colunas da source: o dono é o [dicionário de dados das sources](../sources/dicionario-das-sources.md#forma-do-dicionario).
 
@@ -31,7 +31,7 @@ Atualizado em: 2026-11-02
 
 ![Dimensões do modelo: produto, parceiro, safra, mês de referência e cliente. Cada dimensão mostra a chave da dimensão, a chave natural ou o atributo e as colunas do int que a alimentam. Produto recebe os códigos de produto do contrato, da proposta e da consulta, parceiro recebe o parceiro do contrato e da proposta, e safra recebe o mês da data de origem do contrato. O cliente só existe no N1.](../../../assets/svg/lld-dimensoes-conformadas.svg)
 
-*Dimensões e as colunas do `int` que as alimentam. A linha, na cor da tabela do `int`, liga-a à dimensão que ela alimenta, no mesmo modelo de ligação do [desenho dimensional dos marts](../sources/contrato-por-source.md#contrato-por-source-colunas). Produto, parceiro, safra e mês de referência são conformadas entre o N1 e o N0, e o cliente existe só no N1. Fonte editável: [`lld-dimensoes-conformadas.drawio`](../../../assets/drawio/lld-dimensoes-conformadas.drawio).*
+*Dimensões e as colunas do `int` que as alimentam. A linha, na cor da tabela do `int`, liga-a à dimensão que ela alimenta, como na [estrela do N1](#n1). Produto, parceiro, safra e mês de referência são conformadas entre o N1 e o N0, e o cliente existe só no N1. Fonte editável: [`lld-dimensoes-conformadas.drawio`](../../../assets/drawio/lld-dimensoes-conformadas.drawio).*
 
 As cinco dimensões seguem o mesmo padrão, com uma exceção no membro "não informado":
 
@@ -130,7 +130,7 @@ As cinco dimensões seguem o mesmo padrão, com uma exceção no membro "não in
 
 ![Estrela do N1: a tabela n1_contrato_mes, de grão um contrato em um mês de referência por versão da publicação, com as chaves das cinco dimensões (produto, parceiro, safra, mês de referência e cliente), a marca de cessão e as medidas aditivas, semiaditivas e as contagens. As medidas nascem do saldo diário, do pagamento, da consulta, da proposta e do registro de cobrança do int.](../../../assets/svg/lld-estrela-do-n1.svg)
 
-*Estrela do N1. Cada dimensão liga-se pela chave que o N1 guarda. As medidas à direita nascem das tabelas do `int` indicadas. A visão geral dos marts está em [contrato por source](../sources/contrato-por-source.md#contrato-por-source-colunas). Fonte editável: [`lld-estrela-do-n1.drawio`](../../../assets/drawio/lld-estrela-do-n1.drawio).*
+*Estrela do N1. Cada dimensão liga-se pela chave que o N1 guarda. As medidas à direita nascem das tabelas do `int` indicadas. A visão geral dos marts está na [figura do grão](./camadas-e-modelo-temporal.md#marts-e-grao). Fonte editável: [`lld-estrela-do-n1.drawio`](../../../assets/drawio/lld-estrela-do-n1.drawio).*
 
 <a name="n1-contrato-mes"></a>
 ### 3.1 `n1_contrato_mes`
@@ -138,7 +138,7 @@ As cinco dimensões seguem o mesmo padrão, com uma exceção no membro "não in
 | Linha | Ficha |
 | --- | --- |
 | `papel_de_negocio` | o contrato em um mês: o que rendeu, o que custou originá-lo, consultá-lo e cobrá-lo, e o saldo que carregou, a base da rentabilidade por contrato (K3) e da população do K6 |
-| `regras_de_negocio` | periodic snapshot denso: uma linha por contrato da população do mês, tenha ou não movimento ([camadas, população do N1](../camadas-modelo-marts.md#marts-e-grao)). Os atributos de cada linha vêm da versão do contrato vigente no último dia do mês de referência, e no mês corrente na data de processamento ([camadas, junção temporal](../camadas-modelo-marts.md#join-temporal)). O N1 só recebe medida atribuível a um contrato, e o custo sem contrato fica no N0 ([seção 4](#n0)). O contrato cedido mantém a linha, com a marca de cessão. As sources 3, 4, 5, 7 e 8 referenciam o contrato só por `id_contrato`, e a ligação supõe que ele é único entre os bancos 🧭 |
+| `regras_de_negocio` | periodic snapshot denso: uma linha por contrato da população do mês, tenha ou não movimento ([população do N1](#populacao-do-n1)). Os atributos de cada linha vêm da versão do contrato vigente no último dia do mês de referência, e no mês corrente na data de processamento ([camadas e modelo temporal, junção temporal](./camadas-e-modelo-temporal.md#join-temporal)). O N1 só recebe medida atribuível a um contrato, e o custo sem contrato fica no N0 ([seção 4](#n0)). O contrato cedido mantém a linha, com a marca de cessão. As sources 3, 4, 5, 7 e 8 referenciam o contrato só por `id_contrato`, e a ligação supõe que ele é único entre os bancos 🧭 |
 | Grão | um contrato em um mês de referência, por versão da publicação |
 | Chave natural | (`banco`, `id_contrato`, `chave_mes`, `versao_publicacao`) |
 | Chave de versão | nenhuma |
@@ -173,6 +173,23 @@ As cinco dimensões seguem o mesmo padrão, com uma exceção no membro "não in
 | `contratos_com_rentabilidade` | inteiro | não | contrato com rentabilidade atribuída | 1 quando `rentabilidade_atribuida` não é nula, e 0 nos demais | — | derivada de `rentabilidade_atribuida` | aditiva: contagem |
 | `contratos_originados_no_mes` | inteiro | não | contrato concedido no mês | 1 quando o mês de `data_origem` é o mês de referência, e 0 nos demais | 1 core | derivada: `int_hist_contrato.data_origem` | aditiva: contagem |
 
+<a name="grao-do-n1"></a>
+### 3.2 Grão e população do N1
+
+O **grão** de uma tabela de fato é o que uma linha representa, definido antes das dimensões e das medidas ([Kimball Group, grão](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/grain/)). O N1 tem uma linha por contrato e mês de referência. É um periodic snapshot: o grão é o período, e a tabela é densa. Não é um grão atômico: o fato atômico fica no `int` ([camadas e modelo temporal](./camadas-e-modelo-temporal.md#camadas)).
+
+<a name="populacao-do-n1"></a>
+O denominador do K6 é a população do N1. Um contrato tem linha em um mês de referência se alguma versão sua tem intervalo que toca o mês. Isso inclui:
+
+- os contratos **ativos** em algum dia do mês;
+- os contratos **encerrados** no mês: têm linha no mês do encerramento e deixam de ter nos seguintes;
+- os contratos **cedidos** (a source 7 traz o contrato cedido que continua sendo cobrado): têm linha enquanto a source 1 os trouxer, com a marca de cessão (`cedido`, em [`n1_contrato_mes`](#n1-contrato-mes)).
+
+<a name="versao-da-publicacao"></a>
+### 3.3 Versão da publicação
+
+A **versão da publicação** é a prévia gerencial ou uma versão numerada do mês fechado (v1, v2 e seguintes, como na [ADR 0011](../../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)). O mês corrente é provisório e recalculado a cada carga. O N1 e o N0 compartilham a mesma versão, para o teste de soma valer. A versão entra na chave dos dois marts, então a prévia e o mês fechado do mesmo mês convivem no Redshift, e todo consumo filtra a versão.
+
 <a name="n0"></a>
 ## 4. O N0
 
@@ -186,7 +203,7 @@ As cinco dimensões seguem o mesmo padrão, com uma exceção no membro "não in
 | Linha | Ficha |
 | --- | --- |
 | `papel_de_negocio` | a rentabilidade agregada por mês, safra, produto e parceiro, sem dado pessoal, a base do K3 por safra e por parceiro e da comparação com a contabilidade (K2) |
-| `regras_de_negocio` | derivado do N1 por soma, mais o funding e o contábil rateados e o custo que não chegou a um contrato. Não tem cliente. A linha de chaves 0, 0 e 0 (safra, produto e parceiro "não informado") existe no mês em que houver custo não atribuído ou sobra de funding ou de contábil sem exposição. A semiaditiva soma dentro de um mesmo mês ([camadas, aditividade](../camadas-modelo-marts.md#medidas-e-aditividade)) |
+| `regras_de_negocio` | derivado do N1 por soma, mais o funding e o contábil rateados e o custo que não chegou a um contrato. Não tem cliente. A linha de chaves 0, 0 e 0 (safra, produto e parceiro "não informado") existe no mês em que houver custo não atribuído ou sobra de funding ou de contábil sem exposição. A semiaditiva soma dentro de um mesmo mês ([seção 5](#medidas)) |
 | Grão | um mês de referência, uma safra, um produto e um parceiro, por versão da publicação |
 | Chave natural | (`chave_mes`, `chave_safra`, `chave_produto`, `chave_parceiro`, `versao_publicacao`) |
 | Chave de versão | nenhuma |
@@ -221,7 +238,7 @@ As cinco dimensões seguem o mesmo padrão, com uma exceção no membro "não in
 <a name="medidas"></a>
 ## 5. Medidas
 
-Esta é a lista final das medidas e de como cada uma soma. A coluna de que cada medida nasce está nas tabelas das seções 3 e 4, e a regra de que o teste "a soma do N0 é igual à soma do N1" vale só para a medida aditiva está em [camadas, medidas e aditividade](../camadas-modelo-marts.md#medidas-e-aditividade). A aditividade segue o [Kimball Group](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/additive-semi-additive-non-additive-fact/).
+Esta é a lista final das medidas e de como cada uma soma. A coluna de que cada medida nasce está nas tabelas das seções 3 e 4, e o teste "a soma do N0 é igual à soma do N1" ([ADR 0010](../../../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md)) vale só para a medida aditiva que existe nos dois marts. Para a semiaditiva, vale dentro de um mesmo mês. A aditividade segue o [Kimball Group](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/additive-semi-additive-non-additive-fact/).
 
 | Medida | Coluna | Onde | Aditividade | Como soma |
 | --- | --- | --- | --- | --- |
@@ -246,7 +263,7 @@ Os percentuais, como o K6 e a margem, não são aditivos e não ficam em tabela:
 <a name="rateio"></a>
 ## 6. Rateio dos custos de grão mais agregado
 
-O rateio leva o custo do grão em que a source o entrega até as combinações de safra, produto e parceiro do N0. Não chega ao contrato, e o N1 não recebe custo de outro grão ([camadas, custo de outro grão](../camadas-modelo-marts.md#custo-de-outro-grao)). A regra de alocação é do negócio: a [alocação de fatos de grão mais agregado](http://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/allocated-fact) é técnica do Kimball Group, mas o critério de partilha vem da Tesouraria e da Controladoria.
+O rateio leva o custo do grão em que a source o entrega até as combinações de safra, produto e parceiro do N0. Não chega ao contrato, e o N1 só recebe medida atribuível ao contrato por mês. Um custo de grão mais agregado, como o funding da source 7 por fundo e o contábil da source 8 por conta, não se mistura na mesma tabela: entra no N0 por fato próprio, com as dimensões conformadas ([seção 2](#dimensoes)), e o custo sem contrato vai para a linha "não informado". A regra de alocação é do negócio: a [alocação de fatos de grão mais agregado](http://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/allocated-fact) é técnica do Kimball Group, mas o critério de partilha vem da Tesouraria e da Controladoria.
 
 **Peso.** O peso de um contrato é a sua `exposicao_media` no N1 do mês: a soma dos saldos diários de `int_fato_saldo_diario` sobre os dias corridos do mês. A fórmula do saldo médio é raciocínio deste projeto, sem fonte lida 🧭. A soma dos pesos da base é o divisor, e por isso o divisor comum do mês não muda o rateio.
 
@@ -277,7 +294,7 @@ O contábil rateado é medida à parte, e não entra no K3. O K2 compara o resul
 
 *Do indicador à coluna do `int`. A linha colorida liga o indicador às colunas do N0 que ele usa, e a seta cinza liga cada coluna do N0 à coluna do `int` ou do fato próprio de que nasce. O N1 tem as mesmas colunas, menos as de rateio e as não atribuídas. Fonte editável: [`lld-rastreabilidade-k2-k6.drawio`](../../../assets/drawio/lld-rastreabilidade-k2-k6.drawio).*
 
-Os indicadores vêm do [contexto de negócio](../../../intention/business-context.md#5-indicadores) e as histórias, das [user stories](../../../intention/user-stories.md#2-user-stories-v1). Cada fórmula usa só colunas das seções 3 e 4, e o percentual não é aditivo: o N0 guarda o numerador e o denominador, a soma é feita sobre o recorte pedido e a divisão vem por último ([camadas, medidas e aditividade](../camadas-modelo-marts.md#medidas-e-aditividade)). Σ é a soma da coluna do N0 sobre o recorte, e as colunas citadas sem tabela são do N0.
+Os indicadores vêm do [contexto de negócio](../../../intention/business-context.md#5-indicadores) e as histórias, das [user stories](../../../intention/user-stories.md#2-user-stories-v1). Cada fórmula usa só colunas das seções 3 e 4, e o percentual não é aditivo: o N0 guarda o numerador e o denominador, a soma é feita sobre o recorte pedido e a divisão vem por último ([seção 5](#medidas)). Σ é a soma da coluna do N0 sobre o recorte, e as colunas citadas sem tabela são do N0.
 
 <a name="matriz-resumo"></a>
 ### 7.1 Tabela-resumo
@@ -329,7 +346,7 @@ O K3 não tem subseção porque a fórmula é uma soma e uma subtração de medi
 - **Numerador.** `contratos_com_rentabilidade`: o contrato com `rentabilidade_atribuida` não nula, ou seja, com `receita_juros_mes` conhecida.
 - **Denominador.** `contratos_na_populacao`: todo contrato da população do mês, tenha ou não movimento.
 - **Ressalvas.**
-  - O contrato cedido mantém a linha no N1 e, por isso, está no denominador. Se ele deve sair do denominador é decisão de Risco, em aberto nos [pontos em aberto de camadas, modelo e marts](../camadas-modelo-marts.md#pontos-em-aberto).
+  - O contrato cedido mantém a linha no N1 e, por isso, está no denominador. Se ele deve sair do denominador é decisão de Risco, em aberto nos [pontos em aberto](#pontos-em-aberto) deste documento.
   - A rentabilidade atribuída é a do N1, sem funding nem contábil, e por isso o K6 mede a cobertura da atribuição e não a rentabilidade líquida.
 
 <a name="pontos-em-aberto"></a>
@@ -342,15 +359,17 @@ O K3 não tem subseção porque a fórmula é uma soma e uma subtração de medi
 | Fórmula do saldo médio (`exposicao_media`) e desempate do maior resto pela ordem da chave: raciocínio do projeto, sem fonte | desenvolvedor | revisão do rateio |
 | Regra de partilha do saldo que os fundos não financiam e plano de contas por natureza: não existem, e por isso não entram no rateio | Tesouraria e Controladoria | decisão de negócio que os crie |
 | `id_contrato` único entre os bancos, que a ligação das sources 3, 4, 5, 7 e 8 supõe | dono do core | conflito de `id_contrato` entre bancos |
-| Região derivada do endereço ou do CEP: se vira dimensão conformada, ao lado das cinco da [seção 2](#dimensoes) | Risco | análise que exija recorte geográfico |
 | Custos não atribuídos em três colunas, por tipo, e não em uma só: leitura do projeto, que o K4 e o teste de soma pedem | desenvolvedor | revisão do N0 na implementação |
 | Mês e custo da proposta sem contrato: o mês de sua primeira versão e o custo da última versão conhecida | desenvolvedor | indicador de aquisição que o peça |
 | Exposição média do mês corrente: dias corridos até a data de processamento | desenvolvedor | revisão do N1 na implementação |
 | Fórmula do K2: denominador (resultado contábil) e uso da mesma receita nos dois lados, premissa da [matriz](#matriz-k2) | Controladoria | primeiro fechamento com o K2 medido |
+| Se o contrato cedido entra no denominador do K6 (hoje entra, com a marca de cessão) | Risco | revisão do N1 na implementação |
+
+A região derivada do endereço ou do CEP, que poderia virar dimensão conformada ao lado das cinco da [seção 2](#dimensoes), é ponto em aberto do [contrato por source](../sources/contrato-por-source.md#pontos-em-aberto).
 
 <a name="fontes"></a>
 ## 9. Fontes
 
-1. Kimball Group, técnicas de modelagem dimensional: [Tipo 1](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/type-1/) (o atributo novo sobrescreve o antigo e a dimensão guarda o valor mais recente) e [chave substituta](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/surrogate-key/) (inteiro simples e sem significado de negócio, com chave especial para o caso "não sei"), lidas em 2026-10-30. Além delas, [aditividade](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/additive-semi-additive-non-additive-fact/) e [periodic snapshot](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/periodic-snapshot-fact-table/). A de aditividade foi lida em 2026-10-23, e a de periodic snapshot em 2026-10-30; os livros não foram lidos.
+1. Kimball Group, técnicas de modelagem dimensional: [Tipo 1](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/type-1/) (o atributo novo sobrescreve o antigo e a dimensão guarda o valor mais recente) e [chave substituta](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/surrogate-key/) (inteiro simples e sem significado de negócio, com chave especial para o caso "não sei"), lidas em 2026-10-30. Além delas, [grão](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/grain/), [dimensão conformada](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/conformed-dimension/), [aditividade](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/additive-semi-additive-non-additive-fact/) e [periodic snapshot](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/periodic-snapshot-fact-table/). A de aditividade foi lida em 2026-10-23, e a de periodic snapshot em 2026-10-30; os livros não foram lidos.
 2. Kimball Group, [fatos alocados](http://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/allocated-fact): o fato de grão mais agregado se aloca ao grão da linha por regra de negócio, para ser fatiado por todas as dimensões. Lida em 2026-11-02. A regra de alocação deste documento é do negócio e do projeto, e a página não a define.
 3. Kimball Group, [nulos em tabelas fato](http://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/fact-table-null): evita chave estrangeira nula e usa uma linha padrão na dimensão para o caso desconhecido ou não aplicável, base da linha "não informado" que recebe o custo não atribuído. Lida em 2026-11-02.
