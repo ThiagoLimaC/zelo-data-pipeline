@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.1
+Versão: 1.2
 Atualizado em: 2026-11-02
 ---
 
@@ -22,10 +22,10 @@ O N1, o N0, as medidas finais e o rateio estão no [modelo dimensional dos marts
 
 **Não-metas:**
 
-- Não é físico. Distribuição, ordenação, materialização e teste do dbt não entram: o LLD não escolhe ferramenta nem mede desempenho ([camadas, modelo e marts](../camadas-modelo-marts.md#camadas)).
+- Não é físico. Distribuição, ordenação, materialização e teste do dbt não entram: o LLD não escolhe ferramenta nem mede desempenho ([camadas e modelo temporal](./camadas-e-modelo-temporal.md#camadas)).
 - Não repete o nome, o tipo e a nulabilidade das colunas da source: o dono é o [dicionário de dados das sources](../sources/dicionario-das-sources.md#forma-do-dicionario). Cada coluna deste documento aponta a coluna da source de que nasce.
 - Não repete a obrigatoriedade nem a marca de dado pessoal: o dono é o [contrato por source](../sources/contrato-por-source.md#forma-do-contrato).
-- Não repete as regras do modelo temporal (eixos de tempo, derivação do histórico, junção temporal): o dono é [camadas, modelo e marts](../camadas-modelo-marts.md#modelo-temporal). Este documento escolhe quais colunas abrem versão e as aplica a cada tabela.
+- Não repete as regras do modelo temporal (eixos de tempo, derivação do histórico, junção temporal): o dono é [camadas e modelo temporal](./camadas-e-modelo-temporal.md#modelo-temporal). Este documento escolhe quais colunas abrem versão e as aplica a cada tabela.
 - Não define a ficha de carga nem o critério de "igual": o dono é [cargas e defeitos por source](../sources/cargas.md#regras-comuns).
 
 <a name="forma-do-modelo"></a>
@@ -59,7 +59,7 @@ Cada tabela dos dois documentos do modelo tem uma subseção com duas partes: a 
 
 **Nomes.** Os históricos levam o prefixo `int_hist_` e os fatos atômicos `int_fato_`. As dimensões levam `dim_`, os marts `n1_` e `n0_`, definidos no [modelo dimensional dos marts](./modelo-dimensional-marts.md), e os fatos próprios `fp_`. A chave da dimensão leva o prefixo `chave_`, e a chave natural mantém o nome da source quando a coluna existe nela. A coluna `banco` da source 1 é acrescentada pela extração ([dicionário](../sources/dicionario-das-sources.md#forma-do-dicionario)).
 
-**Rastro comum do `int`.** Todas as tabelas do `int` e os fatos próprios levam `processamento_origem` (data): a data de processamento da partição bruta em que a linha apareceu pela primeira vez, o rastro do corte de conhecimento ([camadas, eixos de tempo](../camadas-modelo-marts.md#eixos-de-tempo)). Os históricos levam também `chave_de_versao` (inteiro, a chave por linha), `valid_from` e `valid_to` (data), com `9999-12-31` em `valid_to` na versão corrente. Essas quatro colunas não se repetem nas tabelas de colunas das fichas, e cada ficha diz de onde vem o `valid_from`.
+**Rastro comum do `int`.** Todas as tabelas do `int` e os fatos próprios levam `processamento_origem` (data): a data de processamento da partição bruta em que a linha apareceu pela primeira vez, o rastro do corte de conhecimento ([camadas, eixos de tempo](./camadas-e-modelo-temporal.md#eixos-de-tempo)). Os históricos levam também `chave_de_versao` (inteiro, a chave por linha), `valid_from` e `valid_to` (data), com `9999-12-31` em `valid_to` na versão corrente. Essas quatro colunas não se repetem nas tabelas de colunas das fichas, e cada ficha diz de onde vem o `valid_from`.
 
 <a name="int"></a>
 ## 3. O `int`
@@ -68,10 +68,10 @@ Cada tabela dos dois documentos do modelo tem uma subseção com duas partes: a 
 
 *Linhagem do `int`, como a vista de dependências do dbt. As `stg` estão em cinza, os históricos em azul e os fatos atômicos em verde. A seta liga a `stg` à tabela do `int` que ela alimenta. Os nomes das `stg` são lógicos. Fonte editável: [`lld-modelo-logico-do-int.drawio`](../../../assets/drawio/lld-modelo-logico-do-int.drawio).*
 
-O `int` tem duas famílias de tabela, como definem as [camadas](../camadas-modelo-marts.md#camadas):
+O `int` tem duas famílias de tabela, como definem as [camadas](./camadas-e-modelo-temporal.md#camadas):
 
-- **Histórico:** uma linha por versão de uma entidade que muda com o tempo, derivado dos snapshots diários e descartável ([camadas, histórico derivado](../camadas-modelo-marts.md#scd2-derivado)). Cada histórico abre versão pelas colunas da [seção 5](#colunas-que-abrem-versao).
-- **Fato atômico:** uma linha por evento, no grão em que ele acontece. O fato não tem chave de versão. Ele se liga à versão do histórico pela data do evento e pelo corte, na [junção temporal](../camadas-modelo-marts.md#join-temporal), e, quando se liga a um histórico (o pagamento e a parcela), guarda a chave da versão que a junção escolheu.
+- **Histórico:** uma linha por versão de uma entidade que muda com o tempo, derivado dos snapshots diários e descartável ([camadas, histórico derivado](./camadas-e-modelo-temporal.md#scd2-derivado)). Cada histórico abre versão pelas colunas da [seção 5](#colunas-que-abrem-versao).
+- **Fato atômico:** uma linha por evento, no grão em que ele acontece. O fato não tem chave de versão. Ele se liga à versão do histórico pela data do evento e pelo corte, na [junção temporal](./camadas-e-modelo-temporal.md#join-temporal), e, quando se liga a um histórico (o pagamento e a parcela), guarda a chave da versão que a junção escolheu.
 
 <a name="int-historicos"></a>
 ### 3.1 Históricos
@@ -107,7 +107,7 @@ O `int` tem duas famílias de tabela, como definem as [camadas](../camadas-model
 | Linha | Ficha |
 | --- | --- |
 | `papel_de_negocio` | o estado de cada parcela em cada intervalo de tempo |
-| `regras_de_negocio` | a parcela é uma entidade com ciclo de vida própria, uma tabela de estado versionada ([camadas, histórico da parcela](../camadas-modelo-marts.md#historico-da-parcela)). A source só entrega a parcela em aberto, e a que some do snapshot fecha a versão. O pagamento referencia a parcela e fica no fato |
+| `regras_de_negocio` | a parcela é uma entidade com ciclo de vida própria, uma tabela de estado versionada ([camadas, histórico da parcela](./camadas-e-modelo-temporal.md#historico-da-parcela)). A source só entrega a parcela em aberto, e a que some do snapshot fecha a versão. O pagamento referencia a parcela e fica no fato |
 | Grão | uma versão de parcela |
 | Chave natural | (`banco`, `id_parcela`) |
 | Chave de versão | `chave_de_versao` |
@@ -174,7 +174,7 @@ O `int` tem duas famílias de tabela, como definem as [camadas](../camadas-model
 | Linha | Ficha |
 | --- | --- |
 | `papel_de_negocio` | o saldo do contrato em cada dia, a base da exposição média e da receita de juros do mês |
-| `regras_de_negocio` | um [periodic snapshot](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/periodic-snapshot-fact-table/): o grão é o período, aqui o dia, e a linha existe para todo contrato da carteira naquele dia. A medida que varia todo dia vai para o fato e não abre versão ([camadas, colunas que abrem versão](../camadas-modelo-marts.md#scd2-derivado)). `receita_juros_mes` é lida como o acumulado do mês até o dia, premissa a confirmar com o dono do core |
+| `regras_de_negocio` | um [periodic snapshot](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/periodic-snapshot-fact-table/): o grão é o período, aqui o dia, e a linha existe para todo contrato da carteira naquele dia. A medida que varia todo dia vai para o fato e não abre versão ([camadas, colunas que abrem versão](./camadas-e-modelo-temporal.md#scd2-derivado)). `receita_juros_mes` é lida como o acumulado do mês até o dia, premissa a confirmar com o dono do core |
 | Grão | um contrato em um dia |
 | Chave natural | (`banco`, `id_contrato`, `data_referencia`) |
 | Chave de versão | nenhuma |
@@ -351,7 +351,7 @@ Os fatos próprios são os dados de grão mais agregado que o contrato: o fundin
 <a name="colunas-que-abrem-versao"></a>
 ## 5. Colunas que abrem versão
 
-Só a mudança de uma coluna descritiva abre versão, e a medida que varia todo dia fica no fato ([camadas, histórico derivado](../camadas-modelo-marts.md#scd2-derivado)). Este documento é o dono da lista abaixo, que é também a lista do `check_cols` do [roteiro do teste](../camadas-modelo-marts.md#roteiro-check-cols).
+Só a mudança de uma coluna descritiva abre versão, e a medida que varia todo dia fica no fato ([camadas, histórico derivado](./camadas-e-modelo-temporal.md#scd2-derivado)). Este documento é o dono da lista abaixo, que é também a lista do `check_cols` do [roteiro do teste](./camadas-e-modelo-temporal.md#roteiro-check-cols).
 
 | Histórico | Abrem versão | Não abrem versão | Motivo |
 | --- | --- | --- | --- |
@@ -368,10 +368,9 @@ Só a mudança de uma coluna descritiva abre versão, e a medida que varia todo 
 | Ponto | Dono | Gatilho |
 | --- | --- | --- |
 | Se `valor_principal` e `taxa_juros_mensal` mudam na renegociação, o que os tornaria colunas que abrem versão | áreas donas das sources | indicador que use uma das duas |
-| Janela da marca `consulta_repetida` | Risco | indicador ou limite de custo que a peça ([cargas](../sources/cargas.md#pontos-em-aberto)) |
 | Saída de uma cessão: a source não a informa, e a lista é lida como cumulativa | administrador do fundo | contrato cedido que volte à Zelo |
 
-Os pontos em aberto das dimensões, do N1, do N0 e do rateio estão no [modelo dimensional dos marts](./modelo-dimensional-marts.md#pontos-em-aberto).
+A janela da marca `consulta_repetida` é ponto em aberto de [cargas](../sources/cargas.md#pontos-em-aberto). Os pontos em aberto das dimensões, do N1, do N0 e do rateio estão no [modelo dimensional dos marts](./modelo-dimensional-marts.md#pontos-em-aberto).
 
 <a name="fontes"></a>
 ## 7. Fontes
