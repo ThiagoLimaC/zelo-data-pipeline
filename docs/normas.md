@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.3
-Atualizado em: 2026-10-21
+Versão: 1.4
+Atualizado em: 2026-11-03
 ---
 
 # Normas citadas pelo projeto
@@ -54,18 +54,18 @@ Dispõe sobre a política de segurança cibernética e sobre os requisitos para 
 | Dispositivo | O que o texto diz | Uso no projeto | Onde é citada |
 | --- | --- | --- | --- |
 | Art. 3º, §7º, I a III | Os mecanismos de rastreabilidade incluem trilhas de auditoria do processamento fim a fim, com geração de logs, definição do tempo de retenção conforme o tipo de processamento e retenção segura das trilhas. Não fixa número de anos para log 🔗 | Sustenta a retenção do log operacional | [security design, seção 8.3](./design/security-design.md#retencao-de-log) |
-| Arts. 15 a 17 | Tratam da contratação de serviço relevante de processamento, armazenamento e nuvem, inclusive prestado no exterior. Lidos em cópia não oficial, com a conferência no portal do BCB pendente 🧭 | Base da regra de que dado e processamento ficam no Brasil por padrão, e de que o exterior só entra por ADR com trilha regulatória | [ADR 0004](./decisions/0004-manter-dado-e-processamento-no-brasil-por-padrao.md) |
+| Arts. 15 a 17 | Art. 15: a contratação de serviço relevante de processamento, armazenamento e nuvem é comunicada ao BCB até dez dias após a contratação (e após alteração contratual), com a empresa contratada, os serviços e, no caso de contratação no exterior, os países e as regiões. Art. 16: para serviço prestado no exterior, exige convênio de troca de informação entre o BCB e as autoridades dos países, definição prévia dos países e regiões e alternativa de continuidade; sem convênio, pede autorização do BCB com no mínimo sessenta dias de antecedência. Art. 17: lista as cláusulas obrigatórias do contrato, entre elas países e regiões, segregação de dados, saída do contrato e acesso do BCB 🔗 | Base da regra de que dado e processamento ficam no Brasil por padrão, e de que o exterior só entra por ADR com trilha regulatória | [ADR 0004](./decisions/0004-manter-dado-e-processamento-no-brasil-por-padrao.md) |
 | Arts. 1º, 20 e 23 | Lidos no texto oficial do BCB durante o security design 🔗 | Escopo da norma e dispositivos citados no security design | [security design, seção 8.3](./design/security-design.md#retencao-de-log) |
 
-Esta tabela não interpreta a norma para a empresa fictícia. A leitura dos arts. 15 a 17 não é parecer jurídico.
+Esta tabela não interpreta a norma para a empresa fictícia. A leitura dos arts. 15 a 17 não é parecer jurídico, e se o serviço contratado é "relevante" é decisão de Compliance, não do texto.
 
 ## Resolução CD/ANPD nº 19/2024
 
-Regulamenta a transferência internacional de dados pessoais prevista no art. 33 da LGPD. Foi lida só em resumo, sem o texto oficial 🧭.
+Regulamenta a transferência internacional de dados pessoais prevista no art. 33 da LGPD. Lida no texto do portal da ANPD (versão que não substitui a publicação do Diário Oficial da União, DOU, de 23/08/2024) 🔗.
 
 | Dispositivo | O que o texto diz | Uso no projeto | Onde é citada |
 | --- | --- | --- | --- |
-| Norma inteira | Regulamenta o art. 33 da LGPD (transferência internacional de dado pessoal) 🧭 | Parte da trilha regulatória exigida para uma exceção de residência por ADR, se houver dado pessoal | [ADR 0004](./decisions/0004-manter-dado-e-processamento-no-brasil-por-padrao.md) |
+| Anexo I, arts. 1º, 3º, IV, 5º e 7º | Regulamenta o art. 33 da LGPD. Transferência internacional é transmitir, compartilhar ou disponibilizar acesso a dado pessoal a agente de tratamento em país estrangeiro, e se caracteriza quando o exportador transfere ao importador. A lei brasileira se aplica quando o tratamento ocorre no território nacional, visa indivíduos localizados nele ou o dado foi coletado nele 🔗 | Parte da trilha regulatória exigida para uma exceção de residência por ADR, se houver dado pessoal | [ADR 0004](./decisions/0004-manter-dado-e-processamento-no-brasil-por-padrao.md) |
 
 ## Código Tributário Nacional (CTN)
 
@@ -90,7 +90,7 @@ Regulamenta a transferência internacional de dados pessoais prevista no art. 33
 | --- | --- | --- |
 | Res. CMN 4.966 | Portal do BCB, versão vigente atualizada em 29/8/2025 | 2026-10-02 e 2026-10-08 |
 | Res. CMN 5.050 | Portal do BCB, versão vigente atualizada em 6/11/2025 | 2026-10-09 |
-| Res. CMN 4.893 | Arts. 1º, 3º, 20 e 23 no texto oficial do BCB ([security design, seção 8.3](./design/security-design.md#retencao-de-log)); arts. 15 a 17 em cópia não oficial | ver security design; arts. 15 a 17 a conferir |
-| Res. CD/ANPD 19/2024 | Resumo, sem o texto oficial | a conferir |
+| Res. CMN 4.893 | Arts. 1º, 3º, 20 e 23 no texto oficial do BCB ([security design, seção 8.3](./design/security-design.md#retencao-de-log)); arts. 15 a 17 no portal do BCB, versão vigente atualizada em 19/12/2025 | ver security design; arts. 15 a 17 em 2026-11-03 |
+| Res. CD/ANPD 19/2024 | Portal da ANPD, texto modificado em 16/09/2026 | 2026-11-03 |
 | Circular BCB 3.978 | Texto consolidado do BCB, referência [4] do [security design](./design/security-design.md#10-referências) | ver security design |
 | CTN e LGPD | Textos do Planalto, referências do [security design](./design/security-design.md#10-referências) | ver security design |
