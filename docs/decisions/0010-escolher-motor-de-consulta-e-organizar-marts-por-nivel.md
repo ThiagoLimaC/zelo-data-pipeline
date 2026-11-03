@@ -92,7 +92,7 @@ Esta decisão só registra a escolha e os gatilhos. A medição real (uso, latê
 ### Negativas
 
 - O custo parado deixa de ser zero: há um componente que cobra por hora de uso e por armazenamento, e a linha do motor sobe de R$ 495 (Athena) para R$ 812 no v1.
-- Limite de capacidade conhecido: 100 colunas por tabela e 64 GB na base do Redshift Serverless dimensionada na [linha do uso do Redshift](../design/infrastructure-design.md#premissa-uso-redshift) do documento de infraestrutura, a verificar contra o esquema real de contratos e parcelas.
+- Limite de capacidade conhecido: 100 colunas por tabela e 64 GB de memória na base do Redshift Serverless dimensionada na [linha do uso do Redshift](../design/infrastructure-design.md#premissa-uso-redshift) do documento de infraestrutura, a verificar contra o esquema real de contratos e parcelas.
 - O histórico e o merge ficam presos ao Redshift. A portabilidade depende de a camada bruta em Parquet estar íntegra e de o SQL do dbt ser reexecutável em outro dialeto.
 - Dois marts duplicam o dado derivado e exigem o teste de soma para não divergirem.
 - O refresh agendado do Power BI pode exigir um gateway com um host a operar, ainda não confirmado.
@@ -114,8 +114,8 @@ No v1 são ~0,27% do teto base e ~0,9% do conservador. Os tetos e os valores de 
 - Gatilho de revisão desta ADR: qualquer um dos gatilhos acima.
 - Pontos em aberto, a verificar na implementação:
   - **Isolamento padrão do Redshift Serverless:** uma página da AWS documenta `SNAPSHOT` como padrão do Serverless, e outra diverge (`SERIALIZABLE`). Confirmar no workgroup real com `stv_db_isolation_level`.
-  - **Capacidade:** limite de 100 colunas e de 64 GB, contra o esquema real.
-  - **Preços:** RPU-hora, armazenamento gerenciado e snapshot em São Paulo, conferir na calculadora antes de fechar o documento de infraestrutura.
+  - **Capacidade:** limite de 100 colunas e de 64 GB de memória, contra o esquema real.
+  - **Preços:** RPU-hora, armazenamento gerenciado e snapshot em São Paulo, conferidos em São Paulo no [documento de infraestrutura](../design/infrastructure-design.md#31-premissas-de-custo).
   - **Segredo de conexão (ADR 0008):** a passagem do segredo do warehouse para a role IAM, a confirmar.
   - **Power BI:** o conector existe, e o gateway segue em aberto, descrito acima.
   - **Snowflake:** metadados e telemetria em `sa-east-1` não confirmados. Só importa se o Snowflake for reaberto.

@@ -80,7 +80,7 @@ Três itens podem entrar na tabela, e ainda não entram porque a decisão não �
 | Usuários de consumo | 12 nominais e 3 simultâneos (v1) | P29 e P30, [contexto, seção 3](../intention/business-context.md#premissas-numeradas) |
 | Licença de Power BI e de Excel | do cliente, fora do teto da plataforma | premissa de projeto |
 
-Preços de São Paulo conferidos nas ADRs: Athena US$ 9 por TB lido; Athena Spark US$ 0,35 por DPU-hora; Redshift Serverless US$ 0,5976 por RPU-hora; S3 Standard US$ 0,0405 por GB por mês; Fargate US$ 0,0696 por vCPU-hora e US$ 0,0076 por GB-hora (x86), US$ 0,0557 e US$ 0,00612 (ARM); Secrets Manager US$ 0,40 por segredo e US$ 0,000005 por chamada; CloudWatch US$ 0,135 por alarme padrão, US$ 0,90 por GB de log ingerido e US$ 0,0408 por GB armazenado. RDS (banco relacional gerenciado) para PostgreSQL, sob demanda, instância única: db.t4g.large US$ 0,275 por hora, db.t4g.micro US$ 0,034 por hora e disco de uso geral US$ 0,219 por GB por mês. O Amazon Managed Grafana não existe em São Paulo.
+Preços de São Paulo conferidos nas ADRs: Athena US$ 9 por TB lido; Athena Spark US$ 0,35 por DPU-hora (unidade de processamento de dados, a unidade de cobrança do Spark no Athena); Redshift Serverless US$ 0,5976 por RPU-hora; S3 Standard US$ 0,0405 por GB por mês; Fargate US$ 0,0696 por vCPU-hora e US$ 0,0076 por GB-hora (x86), US$ 0,0557 e US$ 0,00612 (ARM); Secrets Manager US$ 0,40 por segredo e US$ 0,000005 por chamada; CloudWatch US$ 0,135 por alarme padrão, US$ 0,90 por GB de log ingerido e US$ 0,0408 por GB armazenado. RDS (banco relacional gerenciado) para PostgreSQL, sob demanda, instância única: db.t4g.large US$ 0,275 por hora, db.t4g.micro US$ 0,034 por hora e disco de uso geral US$ 0,219 por GB por mês. O Amazon Managed Grafana não existe em São Paulo.
 
 Preços de São Paulo conferidos em 2026-11-03 na lista de preços pública da AWS (publicada entre 2026-09-11 e 2026-11-03), páginas de [VPC e NAT Gateway](https://aws.amazon.com/vpc/pricing/), [Elastic Load Balancing](https://aws.amazon.com/elasticloadbalancing/pricing/), [KMS](https://aws.amazon.com/kms/pricing/), [Glue](https://aws.amazon.com/glue/pricing/), [MWAA](https://aws.amazon.com/managed-workflows-for-apache-airflow/pricing/) e [Redshift](https://aws.amazon.com/redshift/pricing/):
 
@@ -92,7 +92,7 @@ Preços de São Paulo conferidos em 2026-11-03 na lista de preços pública da A
 | Endereço IPv4 público | US$ 0,005 por endereço por hora |
 | Endpoint de rede (interface) | US$ 0,021 por hora e US$ 0,01 por GB processado |
 | Glue Data Catalog | US$ 1 por 100 mil objetos por mês e US$ 1 por 1 mi de requisições |
-| MWAA, ambiente pequeno | US$ 0,84249 por hora (micro: US$ 0,498617); nós de trabalho e servidor web adicionais à parte |
+| Amazon Managed Workflows for Apache Airflow (MWAA), ambiente pequeno | US$ 0,84249 por hora (micro: US$ 0,498617); nós de trabalho e servidor web adicionais à parte |
 | Redshift Serverless, armazenamento gerenciado | US$ 0,043 por GB por mês |
 | Redshift Serverless, snapshot | US$ 0,0405 por GB por mês |
 

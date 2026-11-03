@@ -56,7 +56,7 @@ Opção escolhida: "Opção 4", porque a [restrição 1](../intention/business-c
 - Dois locais para operar e testar, com fronteira entre eles: arquivo no S3 e tabela no Redshift.
 - A camada tratada fica presa ao formato do Redshift. A portabilidade depende da camada bruta em Parquet e do SQL do dbt.
 - O armazenamento da camada tratada em 5 anos no Redshift não foi dimensionado.
-- O custo do Glue Data Catalog não foi conferido e é premissa 🧮 de custo desprezível, a medir na implementação.
+- O custo do Glue Data Catalog foi conferido em São Paulo no [documento de infraestrutura](../design/infrastructure-design.md#31-premissas-de-custo) e é desprezível para o volume do v1.
 
 ## Custo mensal
 
