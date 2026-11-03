@@ -21,8 +21,8 @@ Atualizado em: 2026-11-02
 
 - Não escolhe ferramenta nem reabre ADR: motor, formato, orquestração e qualidade já estão decididos nas [ADRs 0005](../../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md), [0009](../../decisions/0009-transformar-com-dbt-core-no-redshift.md), [0010](../../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md), [0011](../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md) e [0012](../../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md).
 - Não copia valor de ADR, do security design nem da matriz de custo: aponta para o dono do fato.
-- Não define a ficha de cada source, a carga nem o dado tardio: esses temas estão em [cargas e defeitos por source](./cargas.md).
-- Não define o contrato de dados nem o catálogo por coluna: esses temas estão em [contratos por source](./contratos.md).
+- Não define a ficha de cada source, a carga nem o dado tardio: esses temas estão em [cargas e defeitos por source](./sources/cargas.md).
+- Não define o contrato de dados nem as colunas que ele exige: esses temas estão no [contrato por source](./sources/contrato-por-source.md).
 - Não define a unidade de consistência (a atomicidade entre contrato e parcelas) nem o fechamento mensal: esses temas estão em [consistência e mês fechado](./consistencia-mes-fechado.md).
 
 <a name="gatilho-de-divisao"></a>
@@ -41,7 +41,7 @@ O dado passa por seis camadas, da entrada ao consumo, mais o mês fechado. A **c
 
 | Camada | Guarda | Muda? | Chave | Grão | Quem escreve | Decisão |
 | --- | --- | --- | --- | --- | --- | --- |
-| Bruta | dado de cada source como chegou, já mascarado, em Parquet | não: a partição nunca é reescrita | source, banco (na source 1), tabela e data de processamento da partição | um snapshot diário da tabela da source, por partição: completo, ou da janela, nos pagamentos ([cargas](./cargas.md#ficha-source-1-pagamentos)) | função de extração e dlt | [ADR 0005](../../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md), [ADR 0006](../../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md) |
+| Bruta | dado de cada source como chegou, já mascarado, em Parquet | não: a partição nunca é reescrita | source, banco (na source 1), tabela e data de processamento da partição | um snapshot diário da tabela da source, por partição: completo, ou da janela, nos pagamentos ([cargas](./sources/cargas.md#ficha-source-1-pagamentos)) | função de extração e dlt | [ADR 0005](../../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md), [ADR 0006](../../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md) |
 | Quarentena | registro rejeitado por violação de qualidade, já mascarado, com a regra violada e a versão da regra | só recebe inserção | registro rejeitado, regra violada e data de processamento | um registro rejeitado por regra violada | Soda Core, em esquema próprio do Redshift, com permissão só de inserção; um papel separado elimina o HMAC no fechamento | [ADR 0012](../../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) |
 | `stg` | view 1:1 sobre a tabela externa da bruta, só com tipagem e nomes | não guarda estado: reflete a bruta | a da bruta | o da bruta | dbt | este documento |
 | `int` | quatro históricos versionados (contrato, parcela, acordo e proposta) e cinco fatos atômicos (saldo diário, pagamento, parcela, consulta e registro de cobrança) | o histórico é descartável e se reconstrói da bruta ([seção 4.2](#scd2-derivado)); o fato atômico segue a bruta | chave de versão no histórico; chave natural do evento no fato atômico | uma linha por versão no histórico; uma linha por evento no fato atômico | dbt | este documento, as tabelas em [modelo dimensional](./modelo-dimensional/modelo-dimensional-intermediate.md#int), [ADR 0009](../../decisions/0009-transformar-com-dbt-core-no-redshift.md) |
@@ -85,7 +85,7 @@ As colunas de cada entidade que abrem versão estão no [modelo dimensional](./m
 
 **Chave de versão.** Cada versão tem uma **chave de versão**, a chave por linha do histórico. Ela não é o **identificador substituto** do cliente, que é o valor aleatório ligado ao CPF por razão de proteção de dado pessoal ([glossário](../../glossario.md)). O histórico é sempre ligado à chave natural da source pelo identificador do contrato ou da parcela.
 
-**Origem de `valid_from`.** Quando a source informa a data de início de vigência da versão, `valid_from` usa essa data. Quando não informa, usa a data de processamento em que a versão apareceu, e as duas colunas coincidem. A escolha por source fica na [ficha de cada source](./cargas.md#fichas).
+**Origem de `valid_from`.** Quando a source informa a data de início de vigência da versão, `valid_from` usa essa data. Quando não informa, usa a data de processamento em que a versão apareceu, e as duas colunas coincidem. A escolha por source fica na [ficha de cada source](./sources/cargas.md#fichas).
 
 <a name="historico-da-parcela"></a>
 ### 4.3 Histórico da parcela
@@ -213,7 +213,7 @@ O N1 só recebe medida atribuível ao contrato por mês. Um custo de grão mais 
 | Mudança retroativa e corte anterior: se o teste da [seção 4.5](#roteiro-check-cols) mostrar evento sem versão, o `valid_to` passa a ser calculado na consulta, entre as versões conhecidas no corte | desenvolvedor | resultado do teste da seção 4.5 |
 | Se o contrato cedido entra no denominador do K6 (hoje entra, com a marca de cessão) | Risco | revisão do N1 na implementação |
 
-O acesso à cópia do mês fechado por nível e o destino das versões antigas estão nos [pontos em aberto de consistência e mês fechado](./consistencia-mes-fechado.md#pontos-em-aberto). A origem de `valid_from` por source é ponto em aberto de [cargas](./cargas.md#pontos-em-aberto), e os pontos em aberto do rateio e das medidas estão no [modelo dimensional dos marts](./modelo-dimensional/modelo-dimensional-marts.md#pontos-em-aberto).
+O acesso à cópia do mês fechado por nível e o destino das versões antigas estão nos [pontos em aberto de consistência e mês fechado](./consistencia-mes-fechado.md#pontos-em-aberto). A origem de `valid_from` por source é ponto em aberto de [cargas](./sources/cargas.md#pontos-em-aberto), e os pontos em aberto do rateio e das medidas estão no [modelo dimensional dos marts](./modelo-dimensional/modelo-dimensional-marts.md#pontos-em-aberto).
 
 <a name="fontes"></a>
 ## 7. Fontes
