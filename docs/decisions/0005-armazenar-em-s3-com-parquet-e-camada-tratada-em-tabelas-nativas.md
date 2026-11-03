@@ -56,11 +56,11 @@ Opção escolhida: "Opção 4", porque a [restrição 1](../intention/business-c
 - Dois locais para operar e testar, com fronteira entre eles: arquivo no S3 e tabela no Redshift.
 - A camada tratada fica presa ao formato do Redshift. A portabilidade depende da camada bruta em Parquet e do SQL do dbt.
 - O armazenamento da camada tratada em 5 anos no Redshift não foi dimensionado.
-- O custo do Glue Data Catalog não foi conferido e é premissa 🧮 de custo desprezível, a medir na implementação.
+- O custo do Glue Data Catalog foi conferido em São Paulo no [documento de infraestrutura](../design/infrastructure-design.md#31-premissas-de-custo) e é desprezível para o volume do v1.
 
 ## Custo mensal
 
-Preço conferido na tabela oficial da AWS para São Paulo: S3 Standard US$ 0,0405 por GB por mês (primeiros 50 TB), PUT US$ 0,000007 por requisição e GET US$ 0,00000056 por requisição. Câmbio de R$ 5,50 (valor da data desta decisão; o vigente está na [linha do câmbio](../design/matriz-restricoes-e-custo.md#premissa-cambio) da matriz).
+Preço conferido na tabela oficial da AWS para São Paulo: S3 Standard US$ 0,0405 por GB por mês (primeiros 50 TB), PUT US$ 0,000007 por requisição e GET US$ 0,00000056 por requisição. Câmbio de R$ 5,50 (valor da data desta decisão; o vigente está na [linha do câmbio](../design/infrastructure-design.md#premissa-cambio) do documento de infraestrutura).
 
 | | Premissa de volume 🧮 | v1 |
 | --- | --- | --- |

@@ -75,7 +75,7 @@ Opção escolhida: "Opção 2, Opção A e Opção X", com a Opção 3 admitida 
 
 ## Custo mensal
 
-Preços conferidos na tabela oficial da AWS para São Paulo: alarme padrão do CloudWatch US$ 0,135 por mês, ingestão de log US$ 0,90 por GB, armazenamento de log US$ 0,0408 por GB; Fargate US$ 0,0696 por vCPU-hora e US$ 0,0076 por GB-hora. Câmbio de R$ 5,50 (valor da data desta decisão; o vigente está na [linha do câmbio](../design/matriz-restricoes-e-custo.md#premissa-cambio) da matriz). Soda Core, dbt, Pandera e ODCS não têm licença paga.
+Preços conferidos na tabela oficial da AWS para São Paulo: alarme padrão do CloudWatch US$ 0,135 por mês, ingestão de log US$ 0,90 por GB, armazenamento de log US$ 0,0408 por GB; Fargate US$ 0,0696 por vCPU-hora e US$ 0,0076 por GB-hora. Câmbio de R$ 5,50 (valor da data desta decisão; o vigente está na [linha do câmbio](../design/infrastructure-design.md#premissa-cambio) do documento de infraestrutura). Soda Core, dbt, Pandera e ODCS não têm licença paga.
 
 | Linha | Premissa 🧮 | v1 |
 | --- | --- | --- |

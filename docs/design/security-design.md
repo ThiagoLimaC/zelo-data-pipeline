@@ -235,8 +235,8 @@ Os prazos abaixo aparecem em outros documentos. O dono de cada um é a linha da 
 
 | Fato | Dono | Cópias permitidas |
 | --- | --- | --- |
-| Camada bruta guardada por pelo menos 5 anos | [linha da camada bruta](#retencao-camada-bruta) | [HLD](./system-design-hld.md), [matriz de restrições e custo](./matriz-restricoes-e-custo.md), e as ADRs [0005](../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md) e [0011](../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md), com o valor da data da decisão |
-| Mês fechado guardado por 5 anos | [linha da trilha da Res. CMN 4.966](#retencao-trilha-res-cmn-4966) | [matriz de restrições e custo](./matriz-restricoes-e-custo.md) e [ADR 0011](../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md), com o valor da data da decisão |
+| Camada bruta guardada por pelo menos 5 anos | [linha da camada bruta](#retencao-camada-bruta) | [HLD](./system-design-hld.md), [documento de infraestrutura](./infrastructure-design.md), e as ADRs [0005](../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md) e [0011](../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md), com o valor da data da decisão |
+| Mês fechado guardado por 5 anos | [linha da trilha da Res. CMN 4.966](#retencao-trilha-res-cmn-4966) | [documento de infraestrutura](./infrastructure-design.md) e [ADR 0011](../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md), com o valor da data da decisão |
 | Registros de conhecimento do cliente e de operação guardados por 10 anos | [linha do KYC](#retencao-kyc) e [linha do registro de operação](#retencao-registro-operacao) | [contexto de negócio](../intention/business-context.md), [normas](../normas.md) e [glossário](../glossario.md) |
 | Documentos contábeis e fiscais guardados até a prescrição, com prazos de 5 anos no CTN | [linha dos documentos contábeis e fiscais](#retencao-documentos-contabeis-fiscais) | [contexto de negócio](../intention/business-context.md), [normas](../normas.md) e [glossário](../glossario.md) |
 

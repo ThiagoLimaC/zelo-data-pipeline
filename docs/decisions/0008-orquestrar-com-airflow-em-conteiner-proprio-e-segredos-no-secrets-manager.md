@@ -69,7 +69,7 @@ Opção escolhida: "Opção 2, Opção A e Opção X", porque o Step Functions p
 
 ## Custo mensal
 
-Preços conferidos na tabela oficial da AWS para São Paulo: Fargate US$ 0,0696 por vCPU-hora e US$ 0,0076 por GB-hora (x86); Secrets Manager US$ 0,40 por segredo; RDS para PostgreSQL db.t4g.micro US$ 0,034 por hora e disco US$ 0,219 por GB por mês. Câmbio de R$ 5,50 (valor da data desta decisão; o vigente está na [linha do câmbio](../design/matriz-restricoes-e-custo.md#premissa-cambio) da matriz).
+Preços conferidos na tabela oficial da AWS para São Paulo: Fargate US$ 0,0696 por vCPU-hora e US$ 0,0076 por GB-hora (x86); Secrets Manager US$ 0,40 por segredo; RDS para PostgreSQL db.t4g.micro US$ 0,034 por hora e disco US$ 0,219 por GB por mês. Câmbio de R$ 5,50 (valor da data desta decisão; o vigente está na [linha do câmbio](../design/infrastructure-design.md#premissa-cambio) do documento de infraestrutura).
 
 | Linha | Premissa 🧮 | v1 |
 | --- | --- | --- |

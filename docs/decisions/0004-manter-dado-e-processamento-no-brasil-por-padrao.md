@@ -47,10 +47,10 @@ A regra: dado e processamento ficam na região São Paulo (`sa-east-1`). Um serv
 
 ## Custo mensal
 
-A decisão não tem custo próprio. Ela fixa o preço de lista de São Paulo como a base de todas as ADRs de ferramenta, e os fatores acima mostram que usar o preço dos Estados Unidos subestimaria o custo entre 0% e 80%, conforme o serviço. O [câmbio](../design/matriz-restricoes-e-custo.md#premissa-cambio) e as demais premissas estão no [documento de custo](../design/matriz-restricoes-e-custo.md).
+A decisão não tem custo próprio. Ela fixa o preço de lista de São Paulo como a base de todas as ADRs de ferramenta, e os fatores acima mostram que usar o preço dos Estados Unidos subestimaria o custo entre 0% e 80%, conforme o serviço. O [câmbio](../design/infrastructure-design.md#premissa-cambio) e as demais premissas estão no [documento de infraestrutura](../design/infrastructure-design.md).
 
 ## Mais informações
 
-- Leitura das normas: os arts. 1º, 3º, 20 e 23 da Res. CMN 4.893 foram lidos no texto oficial do BCB ([security design, seção 8.3](../design/security-design.md#retencao-de-log)). Os arts. 15 a 17 foram lidos em cópia não oficial, e a conferência no portal do BCB fica pendente 🧭. A Res. CD/ANPD nº 19/2024 foi lida só em resumo 🧭. Nenhuma das duas leituras é parecer jurídico.
-- Resumo do que a cópia não oficial diz: o art. 15 pede a comunicação ao BCB do contrato de serviço relevante em até dez dias, com os países e regiões; o art. 16 exige, para serviço prestado no exterior, acordo de troca de informação ou autorização prévia do BCB com 60 dias de antecedência; o art. 17 lista as cláusulas do contrato.
+- Leitura das normas: os arts. 1º, 3º, 20 e 23 da Res. CMN 4.893 foram lidos no texto oficial do BCB ([security design, seção 8.3](../design/security-design.md#retencao-de-log)). Os arts. 15 a 17 foram conferidos no portal do BCB (versão vigente de 19/12/2025) e a Res. CD/ANPD nº 19/2024, no portal da ANPD, ambos em 2026-11-03 🔗. Nenhuma das duas leituras é parecer jurídico.
+- Resumo do que o texto oficial diz: o art. 15 pede a comunicação ao BCB do contrato de serviço relevante em até dez dias, com os países e regiões; o art. 16 exige, para serviço prestado no exterior, acordo de troca de informação ou autorização prévia do BCB com 60 dias de antecedência; o art. 17 lista as cláusulas do contrato, entre elas países e regiões, segregação de dados e acesso do BCB. O art. 15 não se limita ao exterior: a comunicação vale para todo serviço relevante, e só a indicação de países e regiões é do caso exterior.
 - A decisão é revisada quando Compliance validar a aplicação das normas à SCD ([security design, ponto 6 da seção 9](../design/security-design.md#pontos-em-aberto)).

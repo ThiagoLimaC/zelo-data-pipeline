@@ -20,7 +20,7 @@ Atualizado em: 2026-11-02
 **Não-metas:**
 
 - Não escolhe ferramenta nem reabre ADR: motor, formato, orquestração e qualidade já estão decididos nas [ADRs 0005](../../../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md), [0009](../../../decisions/0009-transformar-com-dbt-core-no-redshift.md), [0010](../../../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md), [0011](../../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md) e [0012](../../../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md).
-- Não copia valor de ADR, do security design nem da matriz de custo: aponta para o dono do fato.
+- Não copia valor de ADR, do security design nem do documento de infraestrutura: aponta para o dono do fato.
 - Não define o grão, a população, as dimensões, as medidas nem o custo de outro grão dos marts: esses temas estão no [modelo dimensional dos marts](./modelo-dimensional-marts.md).
 - Não define a ficha de cada source, a carga nem o dado tardio: esses temas estão em [cargas e defeitos por source](../sources/cargas.md).
 - Não define o contrato de dados nem as colunas que ele exige: esses temas estão no [contrato por source](../sources/contrato-por-source.md).

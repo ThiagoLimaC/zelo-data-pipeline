@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.12
-Atualizado em: 2026-11-02
+Versão: 1.13
+Atualizado em: 2026-11-03
 ---
 
 # Glossário do projeto
@@ -89,6 +89,8 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | Réplica de leitura | cópia somente leitura de um banco da source 1 (uma por banco), de onde a extração lê para não competir com o core | espelho, standby |
 | Gatilho | condição com número escrito antes da medição que reabre a decisão de uma ADR | threshold, limiar (quando for o de uma ADR) |
 | Teto base e teto conservador | tetos mensais de gasto da plataforma da [seção 9 do contexto de negócio](./intention/business-context.md#orcamento-teto-plataforma): o base dimensiona o design e o conservador testa a sensibilidade do mesmo design | orçamento, budget |
+| Cenário pessimista | custo do v1 somado às linhas ainda não calculadas e aos 5 anos da camada tratada, com cada uso no máximo plausível ([documento de infraestrutura](./design/infrastructure-design.md#custo-pessimista)) | pior caso, worst case |
+| Custo por contrato ativo | custo mensal total da plataforma dividido pelos contratos ativos do mês; o valor derivado do v1 está no [documento de infraestrutura](./design/infrastructure-design.md#custo-por-contrato-ativo) | custo unitário, unit cost |
 
 ## Siglas de mercado e regulação
 
