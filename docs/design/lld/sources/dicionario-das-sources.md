@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.1
+Versão: 1.2
 Atualizado em: 2026-11-02
 ---
 
@@ -305,11 +305,10 @@ O ERP e a planilha da Controladoria entregam o fechamento mensal. O contrato cor
 <a name="pontos-em-aberto"></a>
 ## 9. Pontos em aberto
 
-| Ponto | Dono | Gatilho |
-| --- | --- | --- |
-| Valor do score da source 4 (`score`): em qual indicador entra e qual score se atribui ao contrato quando há versões diferentes | Risco | indicador que use o score ([cargas](./cargas.md#pontos-em-aberto)) |
-| Região derivada do endereço ou do CEP, que seria coluna derivada e por isso não pertence a este dicionário | Risco | análise que exija recorte geográfico ([contrato por source](./contrato-por-source.md#pontos-em-aberto)) |
-| Marcas `consulta_repetida` e `tardio`, que são derivadas e ficam fora deste dicionário | Risco | indicador que as peça ([cargas](./cargas.md#pontos-em-aberto)) |
+Os pontos em aberto que tocam este dicionário têm dono em outro documento e não se repetem aqui:
+
+- o valor do score da source 4 (`score`) e as marcas derivadas `consulta_repetida` e `tardio`: [cargas](./cargas.md#pontos-em-aberto);
+- a região derivada do endereço ou do CEP, que seria coluna derivada e por isso não pertence a este dicionário: [contrato por source](./contrato-por-source.md#pontos-em-aberto).
 
 <a name="fontes"></a>
 ## 10. Fontes
