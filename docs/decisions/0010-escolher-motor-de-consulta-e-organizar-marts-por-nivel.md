@@ -26,7 +26,7 @@ O consumo é pequeno e é premissa de negócio escrita antes da escolha: 12 usu�
 
 ## Opções consideradas
 
-Preços em dólar, câmbio de R$ 5,50, para o mesmo uso: 60 horas por mês de computação e 100 GB armazenados, a premissa de 12 meses do v1 🧮 (valores da data desta decisão; os vigentes estão na [linha do câmbio](../design/matriz-restricoes-e-custo.md#premissa-cambio) e na [linha do uso do Redshift](../design/matriz-restricoes-e-custo.md#premissa-uso-redshift) da matriz).
+Preços em dólar, câmbio de R$ 5,50, para o mesmo uso: 60 horas por mês de computação e 100 GB armazenados, a premissa de 12 meses do v1 🧮 (valores da data desta decisão; os vigentes estão na [linha do câmbio](../design/infrastructure-design.md#premissa-cambio) e na [linha do uso do Redshift](../design/infrastructure-design.md#premissa-uso-redshift) do documento de infraestrutura).
 
 | Opção | US$ por mês | R$ por mês |
 | --- | --- | --- |
@@ -37,7 +37,7 @@ Preços em dólar, câmbio de R$ 5,50, para o mesmo uso: 60 horas por mês de co
 
 O Athena é a opção mais barata e é a única das quatro sem transação entre tabelas.
 
-- **Opção 1: Redshift Serverless.** Um motor só, na mesma plataforma AWS do resto do pipeline. A transação entre tabelas vem do motor, e a base do dimensionamento (ver a [linha do uso do Redshift](../design/matriz-restricoes-e-custo.md#premissa-uso-redshift) da matriz) está disponível em São Paulo (anúncio da AWS de 2026-05-29). Custa um componente gerenciado novo e um limite de capacidade (abaixo).
+- **Opção 1: Redshift Serverless.** Um motor só, na mesma plataforma AWS do resto do pipeline. A transação entre tabelas vem do motor, e a base do dimensionamento (ver a [linha do uso do Redshift](../design/infrastructure-design.md#premissa-uso-redshift) do documento de infraestrutura) está disponível em São Paulo (anúncio da AWS de 2026-05-29). Custa um componente gerenciado novo e um limite de capacidade (abaixo).
 - **Opção 2: Snowflake em São Paulo.** Mais caro para o mesmo uso e fornecedor fora da AWS, com autenticação nova. A residência dos metadados e da telemetria em `sa-east-1` não foi confirmada. O que ele tem a mais (viagem no tempo longa e política por linha) o desenho não exige.
 - **Opção 3: manter o Athena e o warehouse só por gatilho (a decisão anterior desta ADR).** Não custa nada parado, mas deixa a atomicidade entre contrato e parcelas numa regra do projeto, e o HLD já decidiu colocar o warehouse no fluxo.
 
@@ -57,7 +57,7 @@ Opção escolhida: "Opção 1", o **Redshift Serverless** como warehouse do flux
 
 | Gatilho anterior | Destino | Motivo |
 | --- | --- | --- |
-| <a name="gatilho-custo-120-horas"></a>Custo: Athena acima de R$ 500 por mês | Reescrito | Passa a ser mais de 120 horas de uso do Redshift por mês, o dobro da [premissa de uso](../design/matriz-restricoes-e-custo.md#premissa-uso-redshift), o que dá ~R$ 1.578 de computação a 4 RPU (valor da data desta decisão; o vigente está na [matriz](../design/matriz-restricoes-e-custo.md#premissa-uso-redshift)). Ao disparar, reabre também o Athena como leitura ad hoc |
+| <a name="gatilho-custo-120-horas"></a>Custo: Athena acima de R$ 500 por mês | Reescrito | Passa a ser mais de 120 horas de uso do Redshift por mês, o dobro da [premissa de uso](../design/infrastructure-design.md#premissa-uso-redshift), o que dá ~R$ 1.578 de computação a 4 RPU (valor da data desta decisão; o vigente está no [documento de infraestrutura](../design/infrastructure-design.md#premissa-uso-redshift)). Ao disparar, reabre também o Athena como leitura ad hoc |
 | Latência: p95 acima de 20 s | Mantido | Mesmo valor, nos painéis da prévia gerencial, em três dias seguidos. Sai a checagem da compactação do Iceberg, que deixa de existir |
 | Concorrência: 16 consultas DML simultâneas | Removido | Dependia da cota de consultas DML ativas do Athena, que sai do fluxo |
 | Governança: política por linha em uma tabela só | Resolvido pela revisão | Com o warehouse no fluxo, deixa de ser gatilho. A convenção de um mart por nível continua, e a política por linha segue descartada pelo security design |
@@ -92,7 +92,7 @@ Esta decisão só registra a escolha e os gatilhos. A medição real (uso, latê
 ### Negativas
 
 - O custo parado deixa de ser zero: há um componente que cobra por hora de uso e por armazenamento, e a linha do motor sobe de R$ 495 (Athena) para R$ 812 no v1.
-- Limite de capacidade conhecido: 100 colunas por tabela e 64 GB na base do Redshift Serverless dimensionada na [linha do uso do Redshift](../design/matriz-restricoes-e-custo.md#premissa-uso-redshift) da matriz, a verificar contra o esquema real de contratos e parcelas.
+- Limite de capacidade conhecido: 100 colunas por tabela e 64 GB na base do Redshift Serverless dimensionada na [linha do uso do Redshift](../design/infrastructure-design.md#premissa-uso-redshift) do documento de infraestrutura, a verificar contra o esquema real de contratos e parcelas.
 - O histórico e o merge ficam presos ao Redshift. A portabilidade depende de a camada bruta em Parquet estar íntegra e de o SQL do dbt ser reexecutável em outro dialeto.
 - Dois marts duplicam o dado derivado e exigem o teste de soma para não divergirem.
 - O refresh agendado do Power BI pode exigir um gateway com um host a operar, ainda não confirmado.
@@ -106,7 +106,7 @@ Preço do Redshift Serverless conferido na tabela oficial da AWS para São Paulo
 | Redshift Serverless (4 RPU, 60 h por mês, 100 GB da camada tratada em 12 meses 🧮) | **R$ 812** |
 | Gateway do Power BI, se necessário | não calculado |
 
-No v1 são ~0,27% do teto base e ~0,9% do conservador. Os tetos e os valores de uso (4 RPU, 60 horas e 100 GB) são os da data desta decisão, e os vigentes estão no [orçamento](../intention/business-context.md#orcamento-teto-plataforma) e na [linha do uso do Redshift](../design/matriz-restricoes-e-custo.md#premissa-uso-redshift) da matriz. As 60 horas são cerca de 2 horas por dia de batch e consulta, e as 120 horas do gatilho de custo são a sensibilidade. O total consolidado está no [documento de custo](../design/matriz-restricoes-e-custo.md).
+No v1 são ~0,27% do teto base e ~0,9% do conservador. Os tetos e os valores de uso (4 RPU, 60 horas e 100 GB) são os da data desta decisão, e os vigentes estão no [orçamento](../intention/business-context.md#orcamento-teto-plataforma) e na [linha do uso do Redshift](../design/infrastructure-design.md#premissa-uso-redshift) do documento de infraestrutura. As 60 horas são cerca de 2 horas por dia de batch e consulta, e as 120 horas do gatilho de custo são a sensibilidade. O total consolidado está no [documento de infraestrutura](../design/infrastructure-design.md).
 
 ## Mais informações
 
@@ -115,7 +115,7 @@ No v1 são ~0,27% do teto base e ~0,9% do conservador. Os tetos e os valores de 
 - Pontos em aberto, a verificar na implementação:
   - **Isolamento padrão do Redshift Serverless:** uma página da AWS documenta `SNAPSHOT` como padrão do Serverless, e outra diverge (`SERIALIZABLE`). Confirmar no workgroup real com `stv_db_isolation_level`.
   - **Capacidade:** limite de 100 colunas e de 64 GB, contra o esquema real.
-  - **Preços:** RPU-hora, armazenamento gerenciado e snapshot em São Paulo, conferir na calculadora antes de fechar a matriz.
+  - **Preços:** RPU-hora, armazenamento gerenciado e snapshot em São Paulo, conferir na calculadora antes de fechar o documento de infraestrutura.
   - **Segredo de conexão (ADR 0008):** a passagem do segredo do warehouse para a role IAM, a confirmar.
   - **Power BI:** o conector existe, e o gateway segue em aberto, descrito acima.
   - **Snowflake:** metadados e telemetria em `sa-east-1` não confirmados. Só importa se o Snowflake for reaberto.

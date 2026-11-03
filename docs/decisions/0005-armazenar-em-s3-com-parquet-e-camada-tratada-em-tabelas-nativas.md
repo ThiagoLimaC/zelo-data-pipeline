@@ -60,7 +60,7 @@ Opção escolhida: "Opção 4", porque a [restrição 1](../intention/business-c
 
 ## Custo mensal
 
-Preço conferido na tabela oficial da AWS para São Paulo: S3 Standard US$ 0,0405 por GB por mês (primeiros 50 TB), PUT US$ 0,000007 por requisição e GET US$ 0,00000056 por requisição. Câmbio de R$ 5,50 (valor da data desta decisão; o vigente está na [linha do câmbio](../design/matriz-restricoes-e-custo.md#premissa-cambio) da matriz).
+Preço conferido na tabela oficial da AWS para São Paulo: S3 Standard US$ 0,0405 por GB por mês (primeiros 50 TB), PUT US$ 0,000007 por requisição e GET US$ 0,00000056 por requisição. Câmbio de R$ 5,50 (valor da data desta decisão; o vigente está na [linha do câmbio](../design/infrastructure-design.md#premissa-cambio) do documento de infraestrutura).
 
 | | Premissa de volume 🧮 | v1 |
 | --- | --- | --- |
