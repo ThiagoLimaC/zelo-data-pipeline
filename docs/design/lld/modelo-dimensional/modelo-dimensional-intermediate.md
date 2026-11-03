@@ -23,15 +23,15 @@ O N1, o N0, as medidas finais e o rateio estão no [modelo dimensional dos marts
 **Não-metas:**
 
 - Não é físico. Distribuição, ordenação, materialização e teste do dbt não entram: o LLD não escolhe ferramenta nem mede desempenho ([camadas, modelo e marts](../camadas-modelo-marts.md#camadas)).
-- Não repete o nome, o tipo e a nulabilidade das colunas da source: o dono é o [dicionário de dados das sources](../esquemas-das-sources.md#forma-do-dicionario). Cada coluna deste documento aponta a coluna da source de que nasce.
-- Não repete a obrigatoriedade nem a família de dado pessoal: o dono é o [catálogo de contratos](../contratos.md#forma-do-contrato).
+- Não repete o nome, o tipo e a nulabilidade das colunas da source: o dono é o [dicionário de dados das sources](../sources/dicionario-das-sources.md#forma-do-dicionario). Cada coluna deste documento aponta a coluna da source de que nasce.
+- Não repete a obrigatoriedade nem a marca de dado pessoal: o dono é o [contrato por source](../sources/contrato-por-source.md#forma-do-contrato).
 - Não repete as regras do modelo temporal (eixos de tempo, derivação do histórico, junção temporal): o dono é [camadas, modelo e marts](../camadas-modelo-marts.md#modelo-temporal). Este documento escolhe quais colunas abrem versão e as aplica a cada tabela.
-- Não define a ficha de carga nem o critério de "igual": o dono é [cargas e defeitos por source](../cargas.md#regras-comuns).
+- Não define a ficha de carga nem o critério de "igual": o dono é [cargas e defeitos por source](../sources/cargas.md#regras-comuns).
 
 <a name="forma-do-modelo"></a>
 ## 2. Forma do modelo
 
-Cada tabela dos dois documentos do modelo tem uma subseção com duas partes: a ficha e a tabela de colunas, no mesmo desenho do [dicionário das sources](../esquemas-das-sources.md#forma-do-dicionario).
+Cada tabela dos dois documentos do modelo tem uma subseção com duas partes: a ficha e a tabela de colunas, no mesmo desenho do [dicionário das sources](../sources/dicionario-das-sources.md#forma-do-dicionario).
 
 **Ficha da tabela.**
 
@@ -53,11 +53,11 @@ Cada tabela dos dois documentos do modelo tem uma subseção com duas partes: a 
 | Chave | `natural (n)` para a chave natural, com a posição, `versão` ou `dimensão` para a chave da tabela, ou `não` |
 | `papel_de_negocio` | o que a coluna representa para o negócio |
 | `regras_de_negocio` | as regras do valor, incluindo as derivações |
-| `source` | a source de que a coluna vem, pelo número e pelo nome curto do [dicionário](../esquemas-das-sources.md#forma-do-dicionario). `—` na coluna gerada pelo modelo |
+| `source` | a source de que a coluna vem, pelo número e pelo nome curto do [dicionário](../sources/dicionario-das-sources.md#forma-do-dicionario). `—` na coluna gerada pelo modelo |
 | `origem` | a coluna da source de que nasce, ou a regra que a deriva |
 | Aditividade | só nas medidas: `aditiva`, `semiaditiva` ou `não aditiva` ([Kimball Group, aditividade](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/additive-semi-additive-non-additive-fact/)) |
 
-**Nomes.** Os históricos levam o prefixo `int_hist_` e os fatos atômicos `int_fato_`. As dimensões levam `dim_`, os marts `n1_` e `n0_`, definidos no [modelo dimensional dos marts](./modelo-dimensional-marts.md), e os fatos próprios `fp_`. A chave da dimensão leva o prefixo `chave_`, e a chave natural mantém o nome da source quando a coluna existe nela. A coluna `banco` da source 1 é acrescentada pela extração ([dicionário](../esquemas-das-sources.md#forma-do-dicionario)).
+**Nomes.** Os históricos levam o prefixo `int_hist_` e os fatos atômicos `int_fato_`. As dimensões levam `dim_`, os marts `n1_` e `n0_`, definidos no [modelo dimensional dos marts](./modelo-dimensional-marts.md), e os fatos próprios `fp_`. A chave da dimensão leva o prefixo `chave_`, e a chave natural mantém o nome da source quando a coluna existe nela. A coluna `banco` da source 1 é acrescentada pela extração ([dicionário](../sources/dicionario-das-sources.md#forma-do-dicionario)).
 
 **Rastro comum do `int`.** Todas as tabelas do `int` e os fatos próprios levam `processamento_origem` (data): a data de processamento da partição bruta em que a linha apareceu pela primeira vez, o rastro do corte de conhecimento ([camadas, eixos de tempo](../camadas-modelo-marts.md#eixos-de-tempo)). Os históricos levam também `chave_de_versao` (inteiro, a chave por linha), `valid_from` e `valid_to` (data), com `9999-12-31` em `valid_to` na versão corrente. Essas quatro colunas não se repetem nas tabelas de colunas das fichas, e cada ficha diz de onde vem o `valid_from`.
 
@@ -86,7 +86,7 @@ O `int` tem duas famílias de tabela, como definem as [camadas](../camadas-model
 | Grão | uma versão de contrato |
 | Chave natural | (`banco`, `id_contrato`) |
 | Chave de versão | `chave_de_versao` |
-| Dicionário | [contratos](../esquemas-das-sources.md#dicionario-source-1-contratos) |
+| Dicionário | [contratos](../sources/dicionario-das-sources.md#dicionario-source-1-contratos) |
 
 | Coluna | Tipo | Chave | `papel_de_negocio` | `regras_de_negocio` | `source` | `origem` |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -111,7 +111,7 @@ O `int` tem duas famílias de tabela, como definem as [camadas](../camadas-model
 | Grão | uma versão de parcela |
 | Chave natural | (`banco`, `id_parcela`) |
 | Chave de versão | `chave_de_versao` |
-| Dicionário | [parcelas](../esquemas-das-sources.md#dicionario-source-1-parcelas) |
+| Dicionário | [parcelas](../sources/dicionario-das-sources.md#dicionario-source-1-parcelas) |
 
 | Coluna | Tipo | Chave | `papel_de_negocio` | `regras_de_negocio` | `source` | `origem` |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -129,11 +129,11 @@ O `int` tem duas famílias de tabela, como definem as [camadas](../camadas-model
 | Linha | Ficha |
 | --- | --- |
 | `papel_de_negocio` | a situação de cada acordo de cobrança em cada intervalo de tempo |
-| `regras_de_negocio` | só os registros do tipo `acordo` entram. O acordo muda de situação (vigente, quitado, quebrado, cancelado) e pode substituir o contrato original ([cargas, matriz de defeitos](../cargas.md#matriz-de-defeitos)). `valid_from` é a data de referência do arquivo, que a source informa |
+| `regras_de_negocio` | só os registros do tipo `acordo` entram. O acordo muda de situação (vigente, quitado, quebrado, cancelado) e pode substituir o contrato original ([cargas, matriz de defeitos](../sources/cargas.md#matriz-de-defeitos)). `valid_from` é a data de referência do arquivo, que a source informa |
 | Grão | uma versão de acordo |
 | Chave natural | `id_registro` |
 | Chave de versão | `chave_de_versao` |
-| Dicionário | [registros de cobrança](../esquemas-das-sources.md#dicionario-source-5-registros) |
+| Dicionário | [registros de cobrança](../sources/dicionario-das-sources.md#dicionario-source-5-registros) |
 
 | Coluna | Tipo | Chave | `papel_de_negocio` | `regras_de_negocio` | `source` | `origem` |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -148,11 +148,11 @@ O `int` tem duas famílias de tabela, como definem as [camadas](../camadas-model
 | Linha | Ficha |
 | --- | --- |
 | `papel_de_negocio` | o estado e o custo de aquisição de cada proposta em cada intervalo de tempo |
-| `regras_de_negocio` | a proposta muda de estado com o tempo e pode virar contrato. Tem histórico para a junção temporal valer no custo de aquisição: a reconstrução de um mês fechado (US3) pede o custo que a proposta tinha na data do evento. `valid_from` é a data de atualização, que a source informa. O reenvio igual é duplicata ([cargas, critério de igual](../cargas.md#igual-e-deduplicacao)) |
+| `regras_de_negocio` | a proposta muda de estado com o tempo e pode virar contrato. Tem histórico para a junção temporal valer no custo de aquisição: a reconstrução de um mês fechado (US3) pede o custo que a proposta tinha na data do evento. `valid_from` é a data de atualização, que a source informa. O reenvio igual é duplicata ([cargas, critério de igual](../sources/cargas.md#igual-e-deduplicacao)) |
 | Grão | uma versão de proposta |
 | Chave natural | (`id_parceiro`, `id_proposta`) |
 | Chave de versão | `chave_de_versao` |
-| Dicionário | [propostas](../esquemas-das-sources.md#dicionario-source-3-propostas) |
+| Dicionário | [propostas](../sources/dicionario-das-sources.md#dicionario-source-3-propostas) |
 
 | Coluna | Tipo | Chave | `papel_de_negocio` | `regras_de_negocio` | `source` | `origem` | Aditividade |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -178,7 +178,7 @@ O `int` tem duas famílias de tabela, como definem as [camadas](../camadas-model
 | Grão | um contrato em um dia |
 | Chave natural | (`banco`, `id_contrato`, `data_referencia`) |
 | Chave de versão | nenhuma |
-| Dicionário | [contratos](../esquemas-das-sources.md#dicionario-source-1-contratos) |
+| Dicionário | [contratos](../sources/dicionario-das-sources.md#dicionario-source-1-contratos) |
 
 | Coluna | Tipo | Chave | `papel_de_negocio` | `regras_de_negocio` | `source` | `origem` | Aditividade |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -195,11 +195,11 @@ O `int` tem duas famílias de tabela, como definem as [camadas](../camadas-model
 | Linha | Ficha |
 | --- | --- |
 | `papel_de_negocio` | cada pagamento recebido de uma parcela, a base do valor pago e da receita |
-| `regras_de_negocio` | o pagamento só cresce em tese, mas a source tem estorno e baixa duplicada, e por isso a situação muda ou a linha some ([dicionário](../esquemas-das-sources.md#dicionario-source-1-pagamentos)). A parcela está em outro banco, e a ligação com a parcela e com o contrato é feita aqui, e não na carga. A versão do contrato é a vigente na data do pagamento, pela junção temporal |
+| `regras_de_negocio` | o pagamento só cresce em tese, mas a source tem estorno e baixa duplicada, e por isso a situação muda ou a linha some ([dicionário](../sources/dicionario-das-sources.md#dicionario-source-1-pagamentos)). A parcela está em outro banco, e a ligação com a parcela e com o contrato é feita aqui, e não na carga. A versão do contrato é a vigente na data do pagamento, pela junção temporal |
 | Grão | um pagamento |
 | Chave natural | (`banco`, `id_pagamento`) |
 | Chave de versão | nenhuma |
-| Dicionário | [pagamentos](../esquemas-das-sources.md#dicionario-source-1-pagamentos) |
+| Dicionário | [pagamentos](../sources/dicionario-das-sources.md#dicionario-source-1-pagamentos) |
 
 | Coluna | Tipo | Chave | `papel_de_negocio` | `regras_de_negocio` | `source` | `origem` | Aditividade |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -222,7 +222,7 @@ O `int` tem duas famílias de tabela, como definem as [camadas](../camadas-model
 | Grão | uma parcela |
 | Chave natural | (`banco`, `id_parcela`) |
 | Chave de versão | nenhuma |
-| Dicionário | [parcelas](../esquemas-das-sources.md#dicionario-source-1-parcelas) |
+| Dicionário | [parcelas](../sources/dicionario-das-sources.md#dicionario-source-1-parcelas) |
 
 | Coluna | Tipo | Chave | `papel_de_negocio` | `regras_de_negocio` | `source` | `origem` | Aditividade |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -240,11 +240,11 @@ O `int` tem duas famílias de tabela, como definem as [camadas](../camadas-model
 | Linha | Ficha |
 | --- | --- |
 | `papel_de_negocio` | cada consulta paga a um bureau, a base do custo de consulta |
-| `regras_de_negocio` | não tem histórico porque a consulta feita não muda: duas consultas parecidas são duas linhas, cada uma cobrada. Também não é `stg`, porque o `int` aplica regra nela: marca a repetição, resolve a ligação, conforma o produto e deduplica ([cargas, ficha da source 4](../cargas.md#ficha-source-4)). A ligação `id_contrato_ou_proposta` da source se resolve em `id_contrato` ou em (`id_parceiro`, `id_proposta`), e fica nula quando a consulta não chegou a uma proposta |
+| `regras_de_negocio` | não tem histórico porque a consulta feita não muda: duas consultas parecidas são duas linhas, cada uma cobrada. Também não é `stg`, porque o `int` aplica regra nela: marca a repetição, resolve a ligação, conforma o produto e deduplica ([cargas, ficha da source 4](../sources/cargas.md#ficha-source-4)). A ligação `id_contrato_ou_proposta` da source se resolve em `id_contrato` ou em (`id_parceiro`, `id_proposta`), e fica nula quando a consulta não chegou a uma proposta |
 | Grão | uma consulta paga |
 | Chave natural | `id_consulta` |
 | Chave de versão | nenhuma |
-| Dicionário | [consultas](../esquemas-das-sources.md#dicionario-source-4-consultas) |
+| Dicionário | [consultas](../sources/dicionario-das-sources.md#dicionario-source-4-consultas) |
 
 | Coluna | Tipo | Chave | `papel_de_negocio` | `regras_de_negocio` | `source` | `origem` | Aditividade |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -253,11 +253,11 @@ O `int` tem duas famílias de tabela, como definem as [camadas](../camadas-model
 | `chave_produto` | inteiro | não | produto para o qual a consulta foi feita | aponta para `dim_produto` | 4 bureaus | `produto_consultado` | |
 | `chave_cliente` | inteiro | não | cliente consultado | aponta para `dim_cliente`. Sem CPF, a consulta vai para a quarentena | 4 bureaus | `cpf_consultado`, trocado pelo substituto | |
 | `data_consulta` | data | não | data da consulta | data do evento, sem hora | 4 bureaus | `data_consulta` | |
-| `versao_score` | texto | não | versão do modelo de score que respondeu | o valor do score não entra hoje ([dicionário, pontos em aberto](../esquemas-das-sources.md#pontos-em-aberto)) | 4 bureaus | `versao_score` | |
+| `versao_score` | texto | não | versão do modelo de score que respondeu | o valor do score não entra hoje ([dicionário, pontos em aberto](../sources/dicionario-das-sources.md#pontos-em-aberto)) | 4 bureaus | `versao_score` | |
 | `id_contrato` | texto | não | contrato que motivou a consulta | nulo se a consulta é de proposta ou sem ligação | 4 bureaus | derivada: `id_contrato_ou_proposta` | |
 | `id_parceiro` | texto | não | parceiro da proposta que motivou a consulta | nulo se a consulta é de contrato ou sem ligação | 4 bureaus | derivada: `id_contrato_ou_proposta` | |
 | `id_proposta` | texto | não | proposta que motivou a consulta | nulo se a consulta é de contrato ou sem ligação | 4 bureaus | derivada: `id_contrato_ou_proposta` | |
-| `consulta_repetida` | booleano | não | indica consulta redundante | verdadeiro quando há consulta do mesmo cliente, bureau e produto dentro da janela. A janela está em aberto ([cargas](../cargas.md#pontos-em-aberto)) | 4 bureaus | derivada: `chave_cliente`, `bureau`, `chave_produto`, `data_consulta` | |
+| `consulta_repetida` | booleano | não | indica consulta redundante | verdadeiro quando há consulta do mesmo cliente, bureau e produto dentro da janela. A janela está em aberto ([cargas](../sources/cargas.md#pontos-em-aberto)) | 4 bureaus | derivada: `chave_cliente`, `bureau`, `chave_produto`, `data_consulta` | |
 | `custo_consulta` | número | não | valor cobrado pelo bureau | maior ou igual a zero, em reais | 4 bureaus | `custo_consulta` | aditiva |
 
 <a name="int-fato-registro-cobranca"></a>
@@ -270,7 +270,7 @@ O `int` tem duas famílias de tabela, como definem as [camadas](../camadas-model
 | Grão | um acordo ou um acionamento |
 | Chave natural | `id_registro` |
 | Chave de versão | nenhuma |
-| Dicionário | [registros de cobrança](../esquemas-das-sources.md#dicionario-source-5-registros) |
+| Dicionário | [registros de cobrança](../sources/dicionario-das-sources.md#dicionario-source-5-registros) |
 
 | Coluna | Tipo | Chave | `papel_de_negocio` | `regras_de_negocio` | `source` | `origem` | Aditividade |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -288,7 +288,7 @@ O `int` tem duas famílias de tabela, como definem as [camadas](../camadas-model
 
 *Linhagem dos fatos próprios, como a vista de dependências do dbt. As `stg` estão em cinza e os fatos próprios em laranja. A seta liga a `stg` ao fato próprio que ela alimenta. Os nomes das `stg` são lógicos. Fonte editável: [`lld-linhagem-dos-fatos-proprios.drawio`](../../../assets/drawio/lld-linhagem-dos-fatos-proprios.drawio).*
 
-Os fatos próprios são os dados de grão mais agregado que o contrato: o funding e a cessão da source 7 e os lançamentos da source 8. Moram na camada tratada, ao lado do `int` e fora das nove tabelas dele, com o prefixo `fp_` e o rastro `processamento_origem` do `int` ([seção 2](#forma-do-modelo)). Cada um traz só as colunas do [catálogo de contratos](../contratos.md#contrato-source-7): a taxa e o saldo captado do funding, o valor da cessão e a descrição do lançamento ficam fora.
+Os fatos próprios são os dados de grão mais agregado que o contrato: o funding e a cessão da source 7 e os lançamentos da source 8. Moram na camada tratada, ao lado do `int` e fora das nove tabelas dele, com o prefixo `fp_` e o rastro `processamento_origem` do `int` ([seção 2](#forma-do-modelo)). Cada um traz só as colunas do [contrato por source](../sources/contrato-por-source.md#contrato-source-7): a taxa e o saldo captado do funding, o valor da cessão e a descrição do lançamento ficam fora.
 
 <a name="fp-funding"></a>
 ### 4.1 `fp_funding`
@@ -296,11 +296,11 @@ Os fatos próprios são os dados de grão mais agregado que o contrato: o fundin
 | Linha | Ficha |
 | --- | --- |
 | `papel_de_negocio` | o custo de captar recursos de um fundo em um mês, a base do `funding_rateado` |
-| `regras_de_negocio` | estimado na prévia pelo último dado conhecido, e real no fechamento ([cargas, ficha da source 7](../cargas.md#ficha-source-7)) |
+| `regras_de_negocio` | estimado na prévia pelo último dado conhecido, e real no fechamento ([cargas, ficha da source 7](../sources/cargas.md#ficha-source-7)) |
 | Grão | um fundo em um mês |
 | Chave natural | (`fundo`, `mes_referencia`) |
 | Chave de versão | nenhuma |
-| Dicionário | [funding](../esquemas-das-sources.md#dicionario-source-7-funding) |
+| Dicionário | [funding](../sources/dicionario-das-sources.md#dicionario-source-7-funding) |
 
 | Coluna | Tipo | Chave | `papel_de_negocio` | `regras_de_negocio` | `source` | `origem` | Aditividade |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -315,11 +315,11 @@ Os fatos próprios são os dados de grão mais agregado que o contrato: o fundin
 | Linha | Ficha |
 | --- | --- |
 | `papel_de_negocio` | o contrato cedido a um fundo, a prova de que o fundo o financia |
-| `regras_de_negocio` | um contrato é cedido em um mês quando `data_cessao` (ou `processamento_origem`, se a data for nula) cai até o último dia do mês. A source não informa a saída de uma cessão, e por isso a lista é lida como cumulativa 🧭. Um contrato não está em mais de um fundo no mesmo mês, e a cessão parcial fica fora ([dicionário](../esquemas-das-sources.md#dicionario-source-7-cessao)) |
+| `regras_de_negocio` | um contrato é cedido em um mês quando `data_cessao` (ou `processamento_origem`, se a data for nula) cai até o último dia do mês. A source não informa a saída de uma cessão, e por isso a lista é lida como cumulativa 🧭. Um contrato não está em mais de um fundo no mesmo mês, e a cessão parcial fica fora ([dicionário](../sources/dicionario-das-sources.md#dicionario-source-7-cessao)) |
 | Grão | um contrato cedido |
 | Chave natural | `id_contrato` |
 | Chave de versão | nenhuma |
-| Dicionário | [cessão](../esquemas-das-sources.md#dicionario-source-7-cessao) |
+| Dicionário | [cessão](../sources/dicionario-das-sources.md#dicionario-source-7-cessao) |
 
 | Coluna | Tipo | Chave | `papel_de_negocio` | `regras_de_negocio` | `source` | `origem` | Aditividade |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -333,11 +333,11 @@ Os fatos próprios são os dados de grão mais agregado que o contrato: o fundin
 | Linha | Ficha |
 | --- | --- |
 | `papel_de_negocio` | o lançamento contábil de uma conta em um mês, a base do `contabil_rateado` e da comparação do K2 |
-| `regras_de_negocio` | o dado só é estável depois da conciliação. O lançamento ajustado depois do fechamento vira revisão, com versão nova do mês ([cargas, matriz de defeitos](../cargas.md#matriz-de-defeitos)). Estimado na prévia pelo último dado conhecido ([cargas, ficha da source 8](../cargas.md#ficha-source-8)) |
+| `regras_de_negocio` | o dado só é estável depois da conciliação. O lançamento ajustado depois do fechamento vira revisão, com versão nova do mês ([cargas, matriz de defeitos](../sources/cargas.md#matriz-de-defeitos)). Estimado na prévia pelo último dado conhecido ([cargas, ficha da source 8](../sources/cargas.md#ficha-source-8)) |
 | Grão | um lançamento de uma conta em um mês |
 | Chave natural | (`conta_contabil`, `id_lancamento`, `mes_referencia`) |
 | Chave de versão | nenhuma |
-| Dicionário | [lançamentos](../esquemas-das-sources.md#dicionario-source-8-lancamentos) |
+| Dicionário | [lançamentos](../sources/dicionario-das-sources.md#dicionario-source-8-lancamentos) |
 
 | Coluna | Tipo | Chave | `papel_de_negocio` | `regras_de_negocio` | `source` | `origem` | Aditividade |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -360,7 +360,7 @@ Só a mudança de uma coluna descritiva abre versão, e a medida que varia todo 
 | `int_hist_acordo` | `situacao_acordo` | | é a única coluna descritiva do acordo que muda |
 | `int_hist_proposta` | `estado_proposta`, `custo_aquisicao` | | o estado muda com o tempo, e o custo de aquisição precisa valer na data do evento |
 
-`valor_principal` e `taxa_juros_mensal` do contrato ficam fora do modelo: o dicionário não diz que a renegociação os altere, e nenhum indicador os usa. Se algum dia um indicador os pedir, entram no catálogo por versão nova do contrato e passam a abrir versão se a source os reescrever ([contratos, versão do contrato](../contratos.md#versao-do-contrato)).
+`valor_principal` e `taxa_juros_mensal` do contrato ficam fora do modelo: o dicionário não diz que a renegociação os altere, e nenhum indicador os usa. Se algum dia um indicador os pedir, entram no contrato por versão nova do contrato e passam a abrir versão se a source os reescrever ([contrato por source, versão do contrato](../sources/contrato-por-source.md#versao-do-contrato)).
 
 <a name="pontos-em-aberto"></a>
 ## 6. Pontos em aberto
@@ -368,7 +368,7 @@ Só a mudança de uma coluna descritiva abre versão, e a medida que varia todo 
 | Ponto | Dono | Gatilho |
 | --- | --- | --- |
 | Se `valor_principal` e `taxa_juros_mensal` mudam na renegociação, o que os tornaria colunas que abrem versão | áreas donas das sources | indicador que use uma das duas |
-| Janela da marca `consulta_repetida` | Risco | indicador ou limite de custo que a peça ([cargas](../cargas.md#pontos-em-aberto)) |
+| Janela da marca `consulta_repetida` | Risco | indicador ou limite de custo que a peça ([cargas](../sources/cargas.md#pontos-em-aberto)) |
 | Saída de uma cessão: a source não a informa, e a lista é lida como cumulativa | administrador do fundo | contrato cedido que volte à Zelo |
 
 Os pontos em aberto das dimensões, do N1, do N0 e do rateio estão no [modelo dimensional dos marts](./modelo-dimensional-marts.md#pontos-em-aberto).
