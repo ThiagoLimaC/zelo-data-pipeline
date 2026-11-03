@@ -234,7 +234,7 @@ Entre D+1 e D+5, o time de dados e a Controladoria precisam ver, num painel de a
 
 **Uso:** os valores da coluna "Teto da plataforma" são **tetos mensais de gasto da plataforma**, não custo estimado. O design é **um só**, dimensionado pelo teto do cenário base (~R$ 301 mil/mês). O cenário conservador (~R$ 95 mil/mês) é um **teste de sensibilidade desse mesmo design**: mostra se ele continua viável ao reduzir parâmetros ajustáveis, como frequência de carga, retenção e ambientes não produtivos, sem exigir outra stack. O benefício das horas (R$ 453,6 mil por ano, P12) cobre sozinho o custo do engenheiro (R$ 216 mil por ano), então o teto é positivo mesmo sem nenhuma captura de vazamento (~R$ 237,6 mil por ano, ~R$ 20 mil/mês); o vazamento (P17), a premissa mais incerta, define a diferença entre os cenários. O cenário otimista (~R$ 770 mil/mês) não gera requisito de design.
 
-**Ressalvas:** as horas liberadas só viram dinheiro se forem realocadas para trabalho de valor, e a captura do vazamento (P17, P18) é estimativa sem base empírica, pois não há taxa de mercado publicada para "vazamento por decisão com número errado" ([seção 3](#premissas-numeradas)). O custo por ferramenta está calculado em cada ADR de ferramenta e consolidado no [documento de custo](../design/matriz-restricoes-e-custo.md), em R$ por mês, contra os dois tetos.
+**Ressalvas:** as horas liberadas só viram dinheiro se forem realocadas para trabalho de valor, e a captura do vazamento (P17, P18) é estimativa sem base empírica, pois não há taxa de mercado publicada para "vazamento por decisão com número errado" ([seção 3](#premissas-numeradas)). O custo por ferramenta está calculado em cada ADR de ferramenta e consolidado no [documento de infraestrutura](../design/infrastructure-design.md), em R$ por mês, contra os dois tetos.
 
 ### 9.1 Donos dos fatos
 
@@ -242,7 +242,7 @@ Os quatro fatos abaixo são copiados em outros documentos. Cada um tem um dono, 
 
 | Fato | Dono | Cópias permitidas |
 | --- | --- | --- |
-| Tetos mensais da plataforma (~R$ 301 mil no cenário base e ~R$ 95 mil no conservador) | [seção 9](#orcamento-teto-plataforma) | [restrição 4](#restricao-custo-previsivel-dentro-do-teto), [PRD](./prd.md) e [matriz de custo](../design/matriz-restricoes-e-custo.md) |
+| Tetos mensais da plataforma (~R$ 301 mil no cenário base e ~R$ 95 mil no conservador) | [seção 9](#orcamento-teto-plataforma) | [restrição 4](#restricao-custo-previsivel-dentro-do-teto), [PRD](./prd.md) e [documento de infraestrutura](../design/infrastructure-design.md) |
 | Prazos da prévia gerencial (D+1) e do mês fechado (D+5) | [seção 8.1](#previa-gerencial-e-mes-fechado) | [seção 15](#15-registro-das-decisões-chave), [user stories](./user-stories.md) e [HLD](../design/system-design-hld.md) |
 | Sources do v1 (1, 3, 4, 5, 7 e 8) | [seção 7.1](#71-universo-de-sources) | [seção 15](#15-registro-das-decisões-chave), [PRD](./prd.md) e [security design, seção 3.2](../design/security-design.md#32-campos-pessoais-por-source) |
 | Sources com dado pessoal | [contrato por source, dado pessoal e dono do fato](../design/lld/sources/contrato-por-source.md#dado-pessoal-e-dono-do-fato) | [HLD](../design/system-design-hld.md) e [security design, seção 3.2](../design/security-design.md#32-campos-pessoais-por-source) |
