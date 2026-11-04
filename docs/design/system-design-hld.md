@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.9
-Atualizado em: 2026-10-30
+Versão: 1.10
+Atualizado em: 2026-11-04
 ---
 
 # System design doc (HLD) do pipeline v1
@@ -76,7 +76,7 @@ Cada linha diz onde está o fato, sem copiar valor. O que o v1 não cobre e o qu
 | --- | --- | --- |
 | Não-metas e estratégia | o v1 entrega rentabilidade, prévia gerencial e mês fechado; o que fica para depois está no backlog | [contexto, seção 4](<../intention/business-context.md#4-a-dor>) e [seção 11](<../intention/business-context.md#11-user-stories>) |
 | Capacidade | o volume dimensionado (P28) sustenta o gatilho de custo da [restrição 4](../intention/business-context.md#restricao-custo-previsivel-dentro-do-teto) e o horário do snapshot da [restrição 3](../intention/business-context.md#restricao-extracao-nao-degrada-core) | [contexto, seção 10](<../intention/business-context.md#trajetoria-crescimento>) |
-| Ambientes | fora do HLD do v1: quantos ambientes e como se separam fica em aberto 🧭 | sem dono escrito hoje; fecha no design de infraestrutura |
+| Ambientes | fora do HLD do v1: os ambientes e o que roda em cada um estão no documento de infraestrutura | [documento de infraestrutura, ambientes](./infrastructure-design.md#ambientes) |
 | Entrada das sources 5, 7 e 8 | vale o calendário de entrega esperado; como o arquivo chega (onde cai e quem o grava) não está decidido 🧭 e fecha no design de infraestrutura | [contexto, seção 8.3](<../intention/business-context.md#calendario-entrega-esperado-sources>) |
 | Dado pessoal | categorias, identificador substituto e zona de acesso restrito do mapa; o mês fechado guarda o substituto, e a exclusão remove só o elo, o que resolve a tensão com o Object Lock | [security design, 3.1](<./security-design.md#31-categorias>), [4.1](<./security-design.md#identificador-substituto-e-mapeamento>) e [6.3](<./security-design.md#63-mês-fechado>) |
 
@@ -220,7 +220,7 @@ A exclusão por titular não tem fluxo neste documento: ela está na [seção 6 
 
 ### 5.4 Falha e recuperação
 
-O que o desenho já faz quando algo falha, com o dono de cada mecanismo. Não há meta de recuperação: pela [ADR 0003](../decisions/0003-admitir-padrao-de-arquitetura-so-com-fato-do-contexto.md), meta só entra com fato no contexto de negócio, e nenhum documento do projeto fixa RPO ou RTO.
+O que o desenho já faz quando algo falha, com o dono de cada mecanismo. A matriz de falhas por cenário está no [documento de infraestrutura](./infrastructure-design.md#matriz-de-falhas), e as metas de RPO e RTO, no mesmo documento ([metas](./infrastructure-design.md#metas-rpo-rto)), com a [janela tolerada de indisponibilidade](../intention/business-context.md#janela-indisponibilidade-regua) do contexto como origem. Este documento não repete o número.
 
 | Mecanismo | O que cobre | Dono |
 | --- | --- | --- |
@@ -230,8 +230,6 @@ O que o desenho já faz quando algo falha, com o dono de cada mecanismo. Não h�
 | Grafana lendo o CloudWatch | o painel de operação segue de pé se o Redshift ou o consumo falharem | [ADR 0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) |
 
 O backfill (reprocessar um intervalo fora do fechamento) usa o mesmo caminho do fechamento, com o período como parâmetro, e um período que toca mês fechado gera uma versão nova ([LLD](./lld/consistencia-mes-fechado.md#reexecucao-e-backfill)).
-
-Em aberto, sem número neste documento 🧭: a matriz de falhas (o que acontece e quem age em cada falha) e as metas de RPO e RTO.
 
 ## 6. Como o design atende as cinco restrições
 
@@ -253,7 +251,6 @@ Só decisões de design. O que é detalhe de implementação fica fora deste doc
 
 - **Gateway do Power BI e rede do workgroup:** necessário ou não, e privado com gateway ou público com lista de permissão. Fecha no design de infraestrutura e no security design, com o teste do refresh agendado.
 - **Chegada dos arquivos das sources 5, 7 e 8:** onde o arquivo cai e quem o grava não está decidido 🧭. Fecha no design de infraestrutura.
-- **Falha e recuperação:** matriz de falhas e metas de RPO e RTO, sem número (seção 5.4).
 - **Consistência e mês fechado:** o mecanismo de gravação atômica do par, o isolamento padrão do Redshift Serverless, a ferramenta com que a Controladoria grava a marca de aprovação e o prazo mínimo de uma revisão têm dono e gatilho nos [pontos em aberto do LLD](./lld/consistencia-mes-fechado.md#pontos-em-aberto).
 
 ## 8. Fontes
