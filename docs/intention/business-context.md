@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.6
-Atualizado em: 2026-10-30
+Versão: 1.7
+Atualizado em: 2026-11-04
 ---
 
 # Contexto de negócio do pipeline v1
@@ -182,6 +182,9 @@ O mês tem duas versões da rentabilidade, e os termos abaixo valem em todos os 
 - **Prévia gerencial:** versão da rentabilidade publicada em D+1, com as sources 1, 3, 4 e 5 e com as sources 7 e 8 estimadas pelo último dado conhecido, marcado como estimado. A prévia sai sempre, mesmo com source faltante, e indica qual source falta e o que foi estimado.
 - **Mês fechado:** versão definitiva, publicada depois que a Controladoria aprova a conciliação, em até D+5 (P23). Só fecha com as sources reais, sem estimativa.
 
+<a name="janela-indisponibilidade-regua"></a>
+**Janela tolerada de indisponibilidade (🧮).** O prazo de cada régua, D+1 para a prévia gerencial e D+5 para o mês fechado, é a janela que o negócio tolera para a plataforma ficar indisponível. Uma falha que impeça a publicação dentro do prazo atrasa a decisão do CFO ou a conciliação da Controladoria, e fora dessa janela a indisponibilidade não custa decisão. É premissa de projeto, sem dado de mercado. As metas de RPO e RTO que decorrem dela estão no [documento de infraestrutura](../design/infrastructure-design.md#metas-rpo-rto).
+
 Esse é o único lugar em que "mês fechado" é definido. K1, K2, K7, US1, US2, US3, US5 e US11 apontam para esta seção. O K7 mede o prazo do calendário abaixo, em duas réguas: a prévia gerencial e o mês fechado.
 
 ### 8.2 Frescor por decisão
@@ -238,12 +241,13 @@ Entre D+1 e D+5, o time de dados e a Controladoria precisam ver, num painel de a
 
 ### 9.1 Donos dos fatos
 
-Os quatro fatos abaixo são copiados em outros documentos. Cada um tem um dono, que o escreve por inteiro, e uma lista fechada de cópias permitidas, como manda a [política de referências cruzadas](../referencias-cruzadas.md#4-dono-do-fato). Além delas, valem as duas exceções da política: o glossário e o snapshot histórico de ADR.
+Os cinco fatos abaixo são copiados em outros documentos. Cada um tem um dono, que o escreve por inteiro, e uma lista fechada de cópias permitidas, como manda a [política de referências cruzadas](../referencias-cruzadas.md#4-dono-do-fato). Além delas, valem as duas exceções da política: o glossário e o snapshot histórico de ADR.
 
 | Fato | Dono | Cópias permitidas |
 | --- | --- | --- |
 | Tetos mensais da plataforma (~R$ 301 mil no cenário base e ~R$ 95 mil no conservador) | [seção 9](#orcamento-teto-plataforma) | [restrição 4](#restricao-custo-previsivel-dentro-do-teto), [PRD](./prd.md) e [documento de infraestrutura](../design/infrastructure-design.md) |
-| Prazos da prévia gerencial (D+1) e do mês fechado (D+5) | [seção 8.1](#previa-gerencial-e-mes-fechado) | [seção 15](#15-registro-das-decisões-chave), [user stories](./user-stories.md) e [HLD](../design/system-design-hld.md) |
+| Prazos da prévia gerencial (D+1) e do mês fechado (D+5) | [seção 8.1](#previa-gerencial-e-mes-fechado) | [seção 15](#15-registro-das-decisões-chave), [user stories](./user-stories.md), [HLD](../design/system-design-hld.md) e [documento de infraestrutura](../design/infrastructure-design.md#metas-rpo-rto), nas metas de RPO e RTO |
+| Janela tolerada de indisponibilidade (o prazo da régua) | [seção 8.1](#janela-indisponibilidade-regua) | [documento de infraestrutura](../design/infrastructure-design.md#metas-rpo-rto), que deriva dela o RPO e o RTO |
 | Sources do v1 (1, 3, 4, 5, 7 e 8) | [seção 7.1](#71-universo-de-sources) | [seção 15](#15-registro-das-decisões-chave), [PRD](./prd.md) e [security design, seção 3.2](../design/security-design.md#32-campos-pessoais-por-source) |
 | Sources com dado pessoal | [contrato por source, dado pessoal e dono do fato](../design/lld/sources/contrato-por-source.md#dado-pessoal-e-dono-do-fato) | [HLD](../design/system-design-hld.md) e [security design, seção 3.2](../design/security-design.md#32-campos-pessoais-por-source) |
 

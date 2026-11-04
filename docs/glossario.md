@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.13
-Atualizado em: 2026-11-03
+Versão: 1.14
+Atualizado em: 2026-11-04
 ---
 
 # Glossário do projeto
@@ -89,7 +89,10 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | Réplica de leitura | cópia somente leitura de um banco da source 1 (uma por banco), de onde a extração lê para não competir com o core | espelho, standby |
 | Gatilho | condição com número escrito antes da medição que reabre a decisão de uma ADR | threshold, limiar (quando for o de uma ADR) |
 | Teto base e teto conservador | tetos mensais de gasto da plataforma da [seção 9 do contexto de negócio](./intention/business-context.md#orcamento-teto-plataforma): o base dimensiona o design e o conservador testa a sensibilidade do mesmo design | orçamento, budget |
-| Cenário pessimista | custo do v1 somado às linhas ainda não calculadas e aos 5 anos da camada tratada, com cada uso no máximo plausível ([documento de infraestrutura](./design/infrastructure-design.md#custo-pessimista)) | pior caso, worst case |
+| Cenário pessimista | custo de produção do v1 somado às linhas ainda não calculadas, aos 5 anos da camada tratada e ao ambiente de teste ligado o mês inteiro, com cada uso no máximo plausível ([documento de infraestrutura](./design/infrastructure-design.md#custo-pessimista)) | pior caso, worst case |
+| RPO e RTO | RPO (recovery point objective) é a quantidade de dado que se aceita perder, medida em tempo; RTO (recovery time objective) é o tempo máximo para voltar a operar. No projeto, são metas por camada, com a [janela tolerada de indisponibilidade](./intention/business-context.md#janela-indisponibilidade-regua) como origem e os valores no [documento de infraestrutura](./design/infrastructure-design.md#metas-rpo-rto) | meta de recuperação (sem qualificar), SLA |
+| Digest | identificador imutável de uma imagem de contêiner, fixado no deploy; a promoção do teste para a produção usa o mesmo digest, e a tag, que pode mudar de alvo, não vale como referência ([documento de infraestrutura](./design/infrastructure-design.md#deploy-e-promocao)) | tag da imagem (como referência de deploy) |
+| Circuit breaker | recurso do ECS que reverte um deploy de serviço para a última versão estável quando ele não estabiliza; vale só para serviço, não para tarefa avulsa ([documento de infraestrutura](./design/infrastructure-design.md#rollback)) | rollback automático (sem qualificar) |
 | Custo por contrato ativo | custo mensal total da plataforma dividido pelos contratos ativos do mês; o valor derivado do v1 está no [documento de infraestrutura](./design/infrastructure-design.md#custo-por-contrato-ativo) | custo unitário, unit cost |
 
 ## Siglas de mercado e regulação
