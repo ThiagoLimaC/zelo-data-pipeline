@@ -1,0 +1,91 @@
+<mxfile host="65bd71144e">
+    <diagram id="infra-implantacao-ambientes" name="Implantação por ambiente">
+        <mxGraphModel dx="1616" dy="821" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1390" pageHeight="820" math="0" shadow="0" adaptiveColors="auto">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="aws" parent="1" style="sketch=0;outlineConnect=0;gradientColor=none;html=1;whiteSpace=wrap;fontSize=13;fontStyle=1;shape=mxgraph.aws4.group;grIcon=mxgraph.aws4.group_aws_cloud;strokeColor=#232F3E;fillColor=none;verticalAlign=top;align=left;spacingLeft=30;fontColor=#232F3E;dashed=0;container=1;pointerEvents=0;" value="AWS Cloud, conta única, São Paulo (sa-east-1)" vertex="1">
+                    <mxGeometry height="680" width="1490" y="140" as="geometry"/>
+                </mxCell>
+                <mxCell id="vpc" parent="aws" style="sketch=0;outlineConnect=0;html=1;whiteSpace=wrap;fontSize=12;fontStyle=1;shape=mxgraph.aws4.group;grIcon=mxgraph.aws4.group_vpc2;strokeColor=#248814;fillColor=none;verticalAlign=top;align=left;spacingLeft=30;fontColor=#248814;dashed=0;container=1;pointerEvents=0;" value="VPC compartilhada, sub-redes por ambiente" vertex="1">
+                    <mxGeometry height="610" width="1450" x="20" y="40" as="geometry"/>
+                </mxCell>
+                <mxCell id="core" parent="vpc" style="swimlane;startSize=28;fillColor=#fff2cc;strokeColor=#d6b656;fontStyle=1;fontSize=13;html=1;" value="Core de empréstimos (mesma VPC)" vertex="1">
+                    <mxGeometry height="200" width="260" x="30" y="50" as="geometry"/>
+                </mxCell>
+                <mxCell id="c_pri" parent="core" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;fillColor=#fff2cc;strokeColor=#d6b656;" value="&lt;b&gt;Banco primário&lt;/b&gt;&lt;br&gt;&lt;small&gt;atendimento&lt;/small&gt;" vertex="1">
+                    <mxGeometry height="50" width="140" x="60" y="40" as="geometry"/>
+                </mxCell>
+                <mxCell id="c_rep" parent="core" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;fillColor=#fff2cc;strokeColor=#d6b656;" value="&lt;b&gt;Réplica de leitura&lt;/b&gt;&lt;br&gt;&lt;small&gt;uma por banco&lt;/small&gt;" vertex="1">
+                    <mxGeometry height="50" width="140" x="60" y="97" as="geometry"/>
+                </mxCell>
+                <mxCell id="prod" parent="vpc" style="swimlane;startSize=28;fillColor=#f5f5f5;strokeColor=#666666;fontStyle=1;fontSize=13;html=1;" value="Produção (buckets e workgroup público de produção)" vertex="1">
+                    <mxGeometry height="530" width="520" x="320" y="50" as="geometry"/>
+                </mxCell>
+                <mxCell id="p_graf" parent="prod" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="&lt;b&gt;Grafana&lt;/b&gt;&lt;br&gt;&lt;small&gt;painel por papel&lt;/small&gt;" vertex="1">
+                    <mxGeometry height="60" width="190" x="20" y="50" as="geometry"/>
+                </mxCell>
+                <mxCell id="p_alb" parent="prod" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="&lt;b&gt;Balanceador&lt;/b&gt;&lt;br&gt;&lt;small&gt;HTTPS, só o Grafana&lt;/small&gt;" vertex="1">
+                    <mxGeometry height="60" width="190" x="310" y="50" as="geometry"/>
+                </mxCell>
+                <mxCell id="p_af" parent="prod" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="&lt;b&gt;Airflow e tarefas&lt;/b&gt;&lt;br&gt;&lt;small&gt;Fargate: dlt, dbt, testes&lt;/small&gt;" vertex="1">
+                    <mxGeometry height="60" width="190" x="20" y="130" as="geometry"/>
+                </mxCell>
+                <mxCell id="p_cw" parent="prod" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;fillColor=#d5e8d4;strokeColor=#82b366;" value="&lt;b&gt;CloudWatch&lt;/b&gt;&lt;br&gt;&lt;small&gt;logs, métricas, alarmes&lt;/small&gt;" vertex="1">
+                    <mxGeometry height="60" width="190" x="310" y="130" as="geometry"/>
+                </mxCell>
+                <mxCell id="p_meta" parent="prod" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=8;whiteSpace=wrap;html=1;fontSize=13;fillColor=#d5e8d4;strokeColor=#82b366;" value="&lt;b&gt;Banco de metadados&lt;/b&gt;&lt;br&gt;&lt;small&gt;RDS do Airflow&lt;/small&gt;" vertex="1">
+                    <mxGeometry height="60" width="190" x="20" y="210" as="geometry"/>
+                </mxCell>
+                <mxCell id="p_rs" parent="prod" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=8;whiteSpace=wrap;html=1;fontSize=13;fillColor=#d5e8d4;strokeColor=#82b366;" value="&lt;b&gt;Redshift Serverless&lt;/b&gt;&lt;br&gt;&lt;small&gt;namespace e workgroup de produção, público com lista de permissão&lt;/small&gt;" vertex="1">
+                    <mxGeometry height="90" width="190" x="310" y="210" as="geometry"/>
+                </mxCell>
+                <mxCell id="p_ent" parent="prod" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=8;whiteSpace=wrap;html=1;fontSize=13;fillColor=#d5e8d4;strokeColor=#82b366;" value="&lt;b&gt;Bucket de entrada&lt;/b&gt;&lt;br&gt;&lt;small&gt;arquivos das sources 5, 7 e 8; sem Object Lock&lt;/small&gt;" vertex="1">
+                    <mxGeometry height="90" width="190" x="20" y="320" as="geometry"/>
+                </mxCell>
+                <mxCell id="p_s3" parent="prod" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=8;whiteSpace=wrap;html=1;fontSize=13;fillColor=#d5e8d4;strokeColor=#82b366;" value="&lt;b&gt;Buckets de produção&lt;/b&gt;&lt;br&gt;&lt;small&gt;bruta e mês fechado; Object Lock&lt;/small&gt;" vertex="1">
+                    <mxGeometry height="60" width="190" x="310" y="320" as="geometry"/>
+                </mxCell>
+                <mxCell id="p_nat" parent="prod" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="&lt;b&gt;NAT&lt;/b&gt;&lt;br&gt;&lt;small&gt;saída para as APIs das sources 3 e 4; o teste usa o mesmo&lt;/small&gt;" vertex="1">
+                    <mxGeometry height="70" width="190" x="20" y="430" as="geometry"/>
+                </mxCell>
+                <mxCell id="test" parent="vpc" style="swimlane;startSize=28;fillColor=#fff8ee;strokeColor=#d79b00;fontStyle=1;fontSize=13;dashed=1;html=1;" value="Teste (buckets e workgroup privado de teste, ligado N h por mês)" vertex="1">
+                    <mxGeometry height="530" width="560" x="880" y="50" as="geometry"/>
+                </mxCell>
+                <mxCell id="t_gen" parent="test" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;fillColor=#dae8fc;strokeColor=#6c8ebf;dashed=1;" value="&lt;b&gt;Gerador-de-dados&lt;/b&gt;&lt;br&gt;&lt;small&gt;Fargate, semente fixa&lt;/small&gt;" vertex="1">
+                    <mxGeometry height="60" width="190" x="30" y="50" as="geometry"/>
+                </mxCell>
+                <mxCell id="t_db" parent="test" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=8;whiteSpace=wrap;html=1;fontSize=13;fillColor=#d5e8d4;strokeColor=#82b366;dashed=1;" value="&lt;b&gt;Banco sintético&lt;/b&gt;&lt;br&gt;&lt;small&gt;RDS micro, papel da réplica&lt;/small&gt;" vertex="1">
+                    <mxGeometry height="60" width="190" x="340" y="50" as="geometry"/>
+                </mxCell>
+                <mxCell id="t_af" parent="test" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;fillColor=#dae8fc;strokeColor=#6c8ebf;dashed=1;" value="&lt;b&gt;Airflow e tarefas&lt;/b&gt;&lt;br&gt;&lt;small&gt;Fargate, tarefas mínimas&lt;/small&gt;" vertex="1">
+                    <mxGeometry height="60" width="190" x="30" y="130" as="geometry"/>
+                </mxCell>
+                <mxCell id="t_meta" parent="test" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=8;whiteSpace=wrap;html=1;fontSize=13;fillColor=#d5e8d4;strokeColor=#82b366;dashed=1;" value="&lt;b&gt;Banco de metadados&lt;/b&gt;&lt;br&gt;&lt;small&gt;RDS micro&lt;/small&gt;" vertex="1">
+                    <mxGeometry height="60" width="190" x="340" y="130" as="geometry"/>
+                </mxCell>
+                <mxCell id="t_rs" parent="test" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=8;whiteSpace=wrap;html=1;fontSize=13;fillColor=#d5e8d4;strokeColor=#82b366;dashed=1;" value="&lt;b&gt;Redshift Serverless&lt;/b&gt;&lt;br&gt;&lt;small&gt;workgroup privado, limite de RPU&lt;/small&gt;" vertex="1">
+                    <mxGeometry height="60" width="190" x="30" y="210" as="geometry"/>
+                </mxCell>
+                <mxCell id="t_s3" parent="test" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=8;whiteSpace=wrap;html=1;fontSize=13;fillColor=#d5e8d4;strokeColor=#82b366;dashed=1;" value="&lt;b&gt;Bucket de teste&lt;/b&gt;&lt;br&gt;&lt;small&gt;camada bruta de teste; sem Object Lock&lt;/small&gt;" vertex="1">
+                    <mxGeometry height="90" width="190" x="340" y="210" as="geometry"/>
+                </mxCell>
+                <mxCell id="t_ent" parent="test" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=8;whiteSpace=wrap;html=1;fontSize=13;fillColor=#d5e8d4;strokeColor=#82b366;dashed=1;" value="&lt;b&gt;Bucket de entrada de teste&lt;/b&gt;&lt;br&gt;&lt;small&gt;gravado pelo gerador-de-dados&lt;/small&gt;" vertex="1">
+                    <mxGeometry height="70" width="190" x="30" y="290" as="geometry"/>
+                </mxCell>
+                <mxCell id="ci" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;fillColor=#e1d5e7;strokeColor=#9673a6;" value="&lt;b&gt;CI com acesso por OIDC&lt;/b&gt;&lt;br&gt;&lt;small&gt;sem chave guardada&lt;/small&gt;" vertex="1">
+                    <mxGeometry height="60" width="280" x="605" y="0" as="geometry"/>
+                </mxCell>
+                <mxCell id="e12" edge="1" parent="1" source="ci" style="edgeStyle=none;html=1;endArrow=block;strokeWidth=1.5;strokeColor=#9673a6;dashed=1;verticalAlign=bottom;labelBackgroundColor=none;" target="prod" value="com aprovação">
+                    <mxGeometry x="-0.6" relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="e13" edge="1" parent="1" source="ci" style="edgeStyle=none;html=1;endArrow=block;strokeWidth=1.5;strokeColor=#9673a6;dashed=1;verticalAlign=bottom;labelBackgroundColor=none;" target="test" value="automático">
+                    <mxGeometry x="-0.6" relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="leg" parent="1" style="text;html=1;whiteSpace=wrap;fontSize=12;align=left;" value="&lt;b&gt;Legenda&lt;/b&gt; Verde: dado. Azul: computação. Amarelo: o core. Roxo tracejado: deploy da mesma imagem (digest fixo) pela CI. Caixa tracejada: componente do teste, ligado N h por mês (🧮). O desenho mostra o que roda em cada ambiente; os caminhos de rede estão na Figura 3 do HLD e o fluxo do dado, na Figura 4." vertex="1">
+                    <mxGeometry height="50" width="1450" x="20" y="850" as="geometry"/>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+</mxfile>
