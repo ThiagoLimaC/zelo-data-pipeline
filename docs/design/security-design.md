@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.6
+Versão: 1.8
 Atualizado em: 2026-11-04
 ---
 
@@ -44,7 +44,7 @@ A base legal é a Lei Geral de Proteção de Dados (LGPD, Lei nº 13.709/2018) [
 ## 2. Princípios
 
 1. **Minimização.** Durante a vida do contrato, guarda-se o mínimo de dado pessoal necessário. Encerrada essa vida, retém-se só o que uma obrigação legal ou regulatória exige. A premissa vem da [seção 12 do contexto de negócio](../intention/business-context.md#restricoes-negocio-inegociaveis) e do princípio da necessidade (LGPD, art. 6, III) [1].
-2. **Mascarar na borda de entrada**, depois da validação de contrato e antes da validação de qualidade, inclusive para o que vai à quarentena ([regra 6 das engineering guidelines](./engineering-guidelines.md#regra-dado-pessoal-mascarado-na-borda)). O payload bruto existe só em memória até o mascaramento, em todas as sources ([seção 4.3](#43-bureau), para o bureau).
+2. **Mascarar na borda de entrada**, depois da validação de contrato e antes da validação de qualidade, inclusive para o que vai à quarentena ([regra 6 das engineering guidelines](./engineering-guidelines.md#regra-dado-pessoal-mascarado-na-borda)). O payload bruto existe só em memória até o mascaramento, em todas as sources ([seção 4.3](#43-bureau), para o bureau). A exceção é o arquivo cru das sources 5, 7 e 8, que fica em repouso no bucket de entrada até a expiração ([ponto 25](#pontos-em-aberto)).
 3. **Segregar o identificador direto.** O conjunto que se reproduz no mês fechado guarda só o identificador substituto. Os identificadores diretos ficam numa tabela de mapeamento de acesso restrito.
 4. **Reprodutibilidade de mês fechado sem dado pessoal em claro.** O mês fechado reproduz com valores e identificador substituto, não com nome ou CPF.
 5. **Acesso mínimo por papel.** Dado pessoal em claro só por acesso excepcional, com trilha.
@@ -335,6 +335,9 @@ A LGPD exige medidas de segurança aptas a proteger de acesso não autorizado (a
 3. A credencial chega à execução por injeção do ambiente, a partir de um gerenciador de segredos. A ferramenta é o AWS Secrets Manager ([ADR 0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md)). A injeção por variável de ambiente só é aceitável se a origem for esse gerenciador [20].
 4. Em caso de vazamento, revoga-se a credencial e remove-se o segredo do histórico do repositório e dos logs [18] 🔗.
 5. A CI acessa a AWS por OIDC, assumindo um papel de vida curta, sem chave guardada no repositório nem na CI. O papel de cada ambiente é restrito por recurso e por prefixo, e o de produção só é assumido depois da aprovação do desenvolvedor ([documento de infraestrutura, deploy e promoção](./infrastructure-design.md#deploy-e-promocao)) 🧭.
+6. A credencial da extração da source 1 é um usuário somente leitura, com a senha no gerenciador de segredos, e a rede só a deixa alcançar a réplica de leitura, nunca o banco primário ([documento de infraestrutura, credencial da extração](./infrastructure-design.md#credencial-da-extracao)) 🧭.
+7. Quem entrega arquivo das sources 5, 7 e 8 grava com um papel restrito ao prefixo da sua source no bucket de entrada, sem acesso a outro prefixo nem à camada bruta ([documento de infraestrutura, chegada dos arquivos](./infrastructure-design.md#bucket-de-entrada)).
+8. O workgroup de produção do Redshift Serverless é público, com lista de permissão para o Power BI Service, exige conexão com SSL e dá ao Power BI um usuário que lê só os marts ([documento de infraestrutura, Power BI](./infrastructure-design.md#power-bi-workgroup-publico)) 🧭.
 
 ### 8.2 Logs
 
@@ -394,6 +397,9 @@ Os pontos estão em duas tabelas: os decididos pelo projeto, alguns ainda a vali
 | 17 | Parâmetros de implementação | prazo de expiração do backup da tabela de mapeamento ([seção 6.4](#64-quarentena-e-backup)), duração da janela do acesso excepcional ([seção 7.3](#73-acesso-excepcional)) e teto em dias do HMAC da quarentena ([seção 4.4](#quarentena-registro-mascarado)). Dependem da ferramenta de backup, do fluxo de aprovação com a Controladoria e do calendário do fechamento, que ainda não existem |
 | 18 | Propagação da exclusão para os sistemas de origem | core, cobrança e contabilidade guardam o CPF e outros dados. Quem elimina ou bloqueia nesses sistemas fica a definir |
 | 19 | Exclusão por titular sobre registro com campo omitido | o campo foi omitido, e a tabela de mapeamento não tem linha para ele ([seção 4.4](#quarentena-registro-mascarado)). O alcance da exclusão por titular sobre esse registro fica a definir |
+| 25 | Prazo de expiração do bucket de entrada | o arquivo cru das sources 5, 7 e 8 pode trazer coluna de identificação que o contrato não declara. A função a descarta em memória, e até lá ela fica em repouso no bucket de entrada, o que tensiona a regra de que o dado não declarado só existe em memória. O mecanismo está decidido: bucket separado da camada bruta, sem versionamento, com expiração por ciclo de vida ([ADR 0014](../decisions/0014-receber-arquivos-das-sources-5-7-8-em-bucket-de-pouso-com-expiracao.md)), e a camada bruta só recebe o que passou pelo contrato ([ADR 0015](../decisions/0015-validar-o-dado-antes-da-camada-bruta.md)). Falta o número de dias, maior que D+4, e a base legal dessa guarda, que dependem de Compliance |
+| 26 | Login do Grafana | método de autenticação do painel por papel atrás do balanceador ([documento de infraestrutura](./infrastructure-design.md#acesso-grafana-airflow)). A Controladoria e o time de dados precisam entrar sem o console da nuvem |
+| 27 | Autenticação dos remetentes dos arquivos | usuário federado ou papel assumido, para cada área que grava no bucket de entrada, com vida curta quando possível (item 2 da [seção 8.1](#81-segredos-e-credenciais)) |
 
 **Gatilho de revisão.** Este documento é revisto em dois casos. O primeiro é a publicação, pela ANPD, do regulamento de eliminação e direitos do titular ou da versão final do guia de anonimização. O segundo é a validação, por Compliance, das bases legais e das premissas da [seção 1.4](#14-premissas).
 
