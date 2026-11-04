@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.8
-Atualizado em: 2026-11-02
+Versão: 1.9
+Atualizado em: 2026-11-04
 ---
 
 # Low-level design (LLD) de cargas e defeitos por source
@@ -83,7 +83,7 @@ Motivos:
 - no mês corrente, o N1 e o N0 se recalculam e o dado é provisório;
 - no mês fechado, o dado tardio vira revisão, com versão nova do mês ([ADR 0011](../../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)). O desenho da revisão está em [consistência e mês fechado](../consistencia-mes-fechado.md#revisao).
 
-O atraso de cada source segue a regra da sua ficha: as sources 1, 3 e 4 pela janela de extração; a source 5 pelo último arquivo recebido, até D+1; as sources 7 e 8 estimadas na [prévia gerencial](../../../intention/business-context.md#previa-gerencial-e-mes-fechado) e reais no fechamento. As datas esperadas de entrega estão no [calendário de entrega](../../../intention/business-context.md#calendario-entrega-esperado-sources).
+O atraso de cada source segue a regra da sua ficha: as sources 1, 3 e 4 pela janela de extração; a source 5 pelo último arquivo recebido, até D+1; as sources 7 e 8 estimadas na [prévia gerencial](../../../intention/business-context.md#previa-gerencial-e-mes-fechado) e reais no fechamento. As datas esperadas de entrega estão no [calendário de entrega](../../../intention/business-context.md#calendario-entrega-esperado-sources). Nas sources 5, 7 e 8, o arquivo cai no bucket de entrada ([onde caem e quem os grava](../../infrastructure-design.md#bucket-de-entrada)), e a data de chegada, usada na verificação de atraso, vem da [detecção da chegada](../../infrastructure-design.md#deteccao-da-chegada). Ela não define a partição, que segue a data de processamento.
 
 Uma marca `tardio` por registro não existe hoje ([seção 5](#pontos-em-aberto)).
 
@@ -221,7 +221,7 @@ A bruta guarda só o necessário: o payload existe em memória até o mascaramen
 | Chave natural | `Id do registro`, como no [dicionário](./dicionario-das-sources.md#dicionario-source-5-registros) |
 | Grão | um acordo ou um acionamento por arquivo |
 | Deduplicação | critério da [seção 2.2](#igual-e-deduplicacao), dentro do lote |
-| Atraso e dado tardio | o último arquivo vale até D+1. O arquivo que chega depois entra na partição do dia da chegada, e a junção temporal escolhe a versão pela data de referência |
+| Atraso e dado tardio | o último arquivo vale até D+1. O arquivo que chega depois entra na partição do dia do processamento, e a junção temporal escolhe a versão pela data de referência |
 
 O arquivo é entregue por um terceiro, sem controle de horário. A chegada atrasada além da defasagem máxima gera alerta.
 
@@ -303,7 +303,7 @@ Cada defeito do [comportamento das sources](../../../intention/business-context.
 | 4 | consulta repetida | `int` | o grão é uma consulta paga, e a marca `consulta_repetida` identifica a repetição na janela | a marca no `int` | duas consultas do mesmo cliente, bureau e produto |
 | 4 | score de versões diferentes | bruta e `int` | cada consulta é uma linha com a sua versão de score, sem colapso. Qual score se atribui ao contrato está em aberto ([seção 5](#pontos-em-aberto)) | a versão do score em cada linha | mesma consulta com duas versões de score |
 | 4 | indisponibilidade | extração | a folga de 1 dia da janela recolhe a consulta no dia seguinte. A repetição da chamada só ocorre se for idempotente ([regra 13](../../engineering-guidelines.md#regra-retry-so-com-idempotencia)). Passado o limite de 1 dia, alerta | alerta e partição do dia seguinte | dia sem resposta da API |
-| 5 | retorno com dias de atraso | bruta e `int` | vale o último arquivo recebido até D+1. O que chega depois entra na partição do dia e a junção temporal escolhe pela data de referência ([seção 2.4](#dado-tardio)) | `processamento_origem` e alerta além da defasagem | arquivo que chega depois de D+1 |
+| 5 | retorno com dias de atraso | bruta e `int` | vale o último arquivo recebido até D+1. O que chega depois entra na partição do dia do processamento e a junção temporal escolhe pela data de referência ([seção 2.4](#dado-tardio)) | `processamento_origem` e alerta além da defasagem | arquivo que chega depois de D+1 |
 | 5 | formato do contrato inconsistente | borda e quarentena | tipo de coluna trocado aborta o lote. Identificador do contrato fora do formato vai para a quarentena ([regra 9](../../engineering-guidelines.md#regra-formato-codificacao-verificados)) | aborto ou registro na quarentena | identificador com formato diferente |
 | 5 | acordo que substitui o contrato original | `int` | o acordo é um registro próprio, ligado ao contrato pelo identificador, e a mudança de situação do contrato abre versão no histórico | versão nova no histórico | acordo sobre contrato existente |
 | 7 | formato que muda entre meses | borda | a mudança é violação de contrato: aborta o lote e exige uma versão nova do contrato ([seção 2.3](#mudanca-de-esquema)) | aborto com todas as violações | planilha de um mês com colunas trocadas |
@@ -326,7 +326,7 @@ Cada defeito do [comportamento das sources](../../../intention/business-context.
 | O ddf em execução no pipeline | desenvolvedor | modo não interativo no ddf e um fato do contexto que o peça ([ADR 0003](../../../decisions/0003-admitir-padrao-de-arquitetura-so-com-fato-do-contexto.md)). A extração do core não pode ser degradada |
 | Gerador de dados conferido contra a ficha | desenvolvedor | planos de tópico, na pasta `plan` |
 | Melhorias do ddf: comparação entre extrações e adaptador MCP de entrada | desenvolvedor | conferir o bloco de comportamento no tempo |
-| Efeito da chegada das sources 5, 7 e 8 na ficha | desenvolvedor | decisão de como o arquivo chega, no design de infraestrutura |
+| Efeito da chegada das sources 5, 7 e 8 na ficha | desenvolvedor | conferir a ficha de cada source contra a [chegada dos arquivos](../../infrastructure-design.md#bucket-de-entrada), já decidida no design de infraestrutura |
 
 O roteiro do teste de `check_cols` e o custo de reler a bruta continuam nos [pontos em aberto de camadas e modelo temporal](../modelo-dimensional/camadas-e-modelo-temporal.md#pontos-em-aberto).
 

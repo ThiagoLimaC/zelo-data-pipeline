@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.14
+Versão: 1.15
 Atualizado em: 2026-11-04
 ---
 
@@ -94,6 +94,12 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | Digest | identificador imutável de uma imagem de contêiner, fixado no deploy; a promoção do teste para a produção usa o mesmo digest, e a tag, que pode mudar de alvo, não vale como referência ([documento de infraestrutura](./design/infrastructure-design.md#deploy-e-promocao)) | tag da imagem (como referência de deploy) |
 | Circuit breaker | recurso do ECS que reverte um deploy de serviço para a última versão estável quando ele não estabiliza; vale só para serviço, não para tarefa avulsa ([documento de infraestrutura](./design/infrastructure-design.md#rollback)) | rollback automático (sem qualificar) |
 | Custo por contrato ativo | custo mensal total da plataforma dividido pelos contratos ativos do mês; o valor derivado do v1 está no [documento de infraestrutura](./design/infrastructure-design.md#custo-por-contrato-ativo) | custo unitário, unit cost |
+| Bucket de entrada | bucket do S3, sem Object Lock, onde caem os arquivos das sources 5, 7 e 8 antes da validação do contrato; cada source tem um prefixo, e um papel do IAM restringe a escrita a ele ([documento de infraestrutura](./design/infrastructure-design.md#bucket-de-entrada)); não é a camada bruta | landing, área de pouso |
+| NAT | serviço da AWS (tradução de endereço de rede) que dá às tarefas em sub-rede privada a saída para a internet, com um endereço IPv4 público fixo; no v1 serve às APIs das sources 3 e 4 ([documento de infraestrutura](./design/infrastructure-design.md#saida-de-rede)) | NAT Gateway, gateway de saída |
+| Lista de permissão | regra de security group que aceita conexão só de faixas de IP indicadas; no v1 libera o Power BI Service ao workgroup público do Redshift Serverless ([documento de infraestrutura](./design/infrastructure-design.md#power-bi-workgroup-publico)) | whitelist, allowlist |
+| Service tag | grupo de faixas de IP que a Microsoft publica e atualiza toda semana; o v1 usa a tag regional `PowerBI.BrazilSouth` na lista de permissão | etiqueta de serviço |
+| ECS Exec | recurso do ECS que abre um shell ou roda um comando em contêiner Fargate; é como o engenheiro de dados roda o backfill sem expor a interface do Airflow ([documento de infraestrutura](./design/infrastructure-design.md#acesso-grafana-airflow)) | acesso por SSH, shell remoto |
+| VPC | rede virtual privada da AWS; o v1 usa uma só, na conta única, com sub-redes por ambiente | rede privada, rede virtual |
 
 ## Siglas de mercado e regulação
 

@@ -48,7 +48,7 @@ Teste de bancada para dimensionar a escolha, e não medição do pipeline real.
 | Polars, `DataFrame` imediato | 2,1 s (1,7 a 2,4) | 1.359 MB | `Int64` |
 | Polars, lazy (`scan_parquet` e `sink_parquet`) | 5,7 s (5,2 a 7,0) | 927 MB | `Int64` |
 
-![Dois gráficos de barras sobre 3.030.000 linhas. Tempo total: pandas 10,3 s, Polars imediato 2,1 s e Polars lazy 5,7 s. Pico de memória: pandas 1.170 MB, Polars imediato 1.359 MB e Polars lazy 927 MB](../assets/svg/adr-0013-desempenho.svg)
+![Dois gráficos de barras sobre 3.030.000 linhas. Tempo total: pandas 10,3 s, Polars imediato 2,1 s e Polars lazy 5,7 s. Pico de memória: pandas 1.170 MB, Polars imediato 1.359 MB e Polars lazy 927 MB](../assets/svg/decisions/adr-0013-desempenho.svg)
 
 *Figura 1. Tempo total e pico de memória de cada modo. O Polars imediato é o mais rápido e o que mais usa memória, e o lazy usa menos memória que os outros dois.*
 

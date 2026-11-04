@@ -29,9 +29,9 @@ Atualizado em: 2026-11-02
 <a name="dimensoes"></a>
 ## 2. Dimensões
 
-![Dimensões do modelo: produto, parceiro, safra, mês de referência e cliente. Cada dimensão mostra a chave da dimensão, a chave natural ou o atributo e as colunas do int que a alimentam. Produto recebe os códigos de produto do contrato, da proposta e da consulta, parceiro recebe o parceiro do contrato e da proposta, e safra recebe o mês da data de origem do contrato. O cliente só existe no N1.](../../../assets/svg/lld-dimensoes-conformadas.svg)
+![Dimensões do modelo: produto, parceiro, safra, mês de referência e cliente. Cada dimensão mostra a chave da dimensão, a chave natural ou o atributo e as colunas do int que a alimentam. Produto recebe os códigos de produto do contrato, da proposta e da consulta, parceiro recebe o parceiro do contrato e da proposta, e safra recebe o mês da data de origem do contrato. O cliente só existe no N1.](../../../assets/svg/design/lld/lld-dimensoes-conformadas.svg)
 
-*Dimensões e as colunas do `int` que as alimentam. A linha, na cor da tabela do `int`, liga-a à dimensão que ela alimenta, como na [estrela do N1](#n1). Produto, parceiro, safra e mês de referência são conformadas entre o N1 e o N0, e o cliente existe só no N1. Fonte editável: [`lld-dimensoes-conformadas.drawio`](../../../assets/drawio/lld-dimensoes-conformadas.drawio).*
+*Dimensões e as colunas do `int` que as alimentam. A linha, na cor da tabela do `int`, liga-a à dimensão que ela alimenta, como na [estrela do N1](#n1). Produto, parceiro, safra e mês de referência são conformadas entre o N1 e o N0, e o cliente existe só no N1. Fonte editável: [`lld-dimensoes-conformadas.drawio`](../../../assets/drawio/design/lld/lld-dimensoes-conformadas.drawio).*
 
 As cinco dimensões seguem o mesmo padrão, com uma exceção no membro "não informado":
 
@@ -128,9 +128,9 @@ As cinco dimensões seguem o mesmo padrão, com uma exceção no membro "não in
 <a name="n1"></a>
 ## 3. O N1
 
-![Estrela do N1: a tabela n1_contrato_mes, de grão um contrato em um mês de referência por versão da publicação, com as chaves das cinco dimensões (produto, parceiro, safra, mês de referência e cliente), a marca de cessão e as medidas aditivas, semiaditivas e as contagens. As medidas nascem do saldo diário, do pagamento, da consulta, da proposta e do registro de cobrança do int.](../../../assets/svg/lld-estrela-do-n1.svg)
+![Estrela do N1: a tabela n1_contrato_mes, de grão um contrato em um mês de referência por versão da publicação, com as chaves das cinco dimensões (produto, parceiro, safra, mês de referência e cliente), a marca de cessão e as medidas aditivas, semiaditivas e as contagens. As medidas nascem do saldo diário, do pagamento, da consulta, da proposta e do registro de cobrança do int.](../../../assets/svg/design/lld/lld-estrela-do-n1.svg)
 
-*Estrela do N1. Cada dimensão liga-se pela chave que o N1 guarda. As medidas à direita nascem das tabelas do `int` indicadas. A visão geral dos marts está na [figura do grão](./camadas-e-modelo-temporal.md#marts-e-grao). Fonte editável: [`lld-estrela-do-n1.drawio`](../../../assets/drawio/lld-estrela-do-n1.drawio).*
+*Estrela do N1. Cada dimensão liga-se pela chave que o N1 guarda. As medidas à direita nascem das tabelas do `int` indicadas. A visão geral dos marts está na [figura do grão](./camadas-e-modelo-temporal.md#marts-e-grao). Fonte editável: [`lld-estrela-do-n1.drawio`](../../../assets/drawio/design/lld/lld-estrela-do-n1.drawio).*
 
 <a name="n1-contrato-mes"></a>
 ### 3.1 `n1_contrato_mes`
@@ -193,9 +193,9 @@ A **versão da publicação** é a prévia gerencial ou uma versão numerada do 
 <a name="n0"></a>
 ## 4. O N0
 
-![Estrela do N0: a tabela n0_mes_safra_produto_parceiro, de grão um mês, safra, produto e parceiro por versão da publicação, com as chaves das quatro dimensões conformadas, a soma das medidas do N1, o funding e o contábil rateados e os custos não atribuídos. O N1 entra por soma, e os fatos próprios de funding, cessão e lançamento entram pelo rateio.](../../../assets/svg/lld-estrela-do-n0.svg)
+![Estrela do N0: a tabela n0_mes_safra_produto_parceiro, de grão um mês, safra, produto e parceiro por versão da publicação, com as chaves das quatro dimensões conformadas, a soma das medidas do N1, o funding e o contábil rateados e os custos não atribuídos. O N1 entra por soma, e os fatos próprios de funding, cessão e lançamento entram pelo rateio.](../../../assets/svg/design/lld/lld-estrela-do-n0.svg)
 
-*Estrela do N0. As quatro dimensões são as mesmas do N1, e o cliente não existe aqui. A seta cheia é a soma do N1, e a tracejada é o rateio dos fatos próprios ([seção 6](#rateio)). Fonte editável: [`lld-estrela-do-n0.drawio`](../../../assets/drawio/lld-estrela-do-n0.drawio).*
+*Estrela do N0. As quatro dimensões são as mesmas do N1, e o cliente não existe aqui. A seta cheia é a soma do N1, e a tracejada é o rateio dos fatos próprios ([seção 6](#rateio)). Fonte editável: [`lld-estrela-do-n0.drawio`](../../../assets/drawio/design/lld/lld-estrela-do-n0.drawio).*
 
 <a name="n0-tabela"></a>
 ### 4.1 `n0_mes_safra_produto_parceiro`
@@ -290,9 +290,9 @@ O contábil rateado é medida à parte, e não entra no K3. O K2 compara o resul
 <a name="matriz"></a>
 ## 7. Matriz de rastreabilidade de K2 a K6
 
-![Rastreabilidade de K2 a K6: à esquerda os cinco indicadores, no meio as colunas do N0 de que cada um nasce e à direita a coluna do int ou do fato próprio de que cada coluna do N0 nasce. K2 usa a receita, os custos, o funding, o contábil e os custos não atribuídos. K3 usa a rentabilidade atribuída, o funding e os custos não atribuídos. K4 usa o custo de consulta, o custo de consulta não atribuído e os contratos originados no mês. K5 usa o custo de cobrança, o custo de cobrança não atribuído e o valor pago em cobrança. K6 usa os contratos com rentabilidade e os contratos na população.](../../../assets/svg/lld-rastreabilidade-k2-k6.svg)
+![Rastreabilidade de K2 a K6: à esquerda os cinco indicadores, no meio as colunas do N0 de que cada um nasce e à direita a coluna do int ou do fato próprio de que cada coluna do N0 nasce. K2 usa a receita, os custos, o funding, o contábil e os custos não atribuídos. K3 usa a rentabilidade atribuída, o funding e os custos não atribuídos. K4 usa o custo de consulta, o custo de consulta não atribuído e os contratos originados no mês. K5 usa o custo de cobrança, o custo de cobrança não atribuído e o valor pago em cobrança. K6 usa os contratos com rentabilidade e os contratos na população.](../../../assets/svg/design/lld/lld-rastreabilidade-k2-k6.svg)
 
-*Do indicador à coluna do `int`. A linha colorida liga o indicador às colunas do N0 que ele usa, e a seta cinza liga cada coluna do N0 à coluna do `int` ou do fato próprio de que nasce. O N1 tem as mesmas colunas, menos as de rateio e as não atribuídas. Fonte editável: [`lld-rastreabilidade-k2-k6.drawio`](../../../assets/drawio/lld-rastreabilidade-k2-k6.drawio).*
+*Do indicador à coluna do `int`. A linha colorida liga o indicador às colunas do N0 que ele usa, e a seta cinza liga cada coluna do N0 à coluna do `int` ou do fato próprio de que nasce. O N1 tem as mesmas colunas, menos as de rateio e as não atribuídas. Fonte editável: [`lld-rastreabilidade-k2-k6.drawio`](../../../assets/drawio/design/lld/lld-rastreabilidade-k2-k6.drawio).*
 
 Os indicadores vêm do [contexto de negócio](../../../intention/business-context.md#5-indicadores) e as histórias, das [user stories](../../../intention/user-stories.md#2-user-stories-v1). Cada fórmula usa só colunas das seções 3 e 4, e o percentual não é aditivo: o N0 guarda o numerador e o denominador, a soma é feita sobre o recorte pedido e a divisão vem por último ([seção 5](#medidas)). Σ é a soma da coluna do N0 sobre o recorte, e as colunas citadas sem tabela são do N0.
 
