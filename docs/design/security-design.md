@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.5
-Atualizado em: 2026-11-02
+Versão: 1.6
+Atualizado em: 2026-11-04
 ---
 
 # Security design doc: dado pessoal e LGPD
@@ -334,6 +334,7 @@ A LGPD exige medidas de segurança aptas a proteger de acesso não autorizado (a
 2. As credenciais têm acesso mínimo e, quando possível, vida curta com rotação automática. Cada acesso a um segredo é registrado (quem, quando e de onde) [18] 🔗.
 3. A credencial chega à execução por injeção do ambiente, a partir de um gerenciador de segredos. A ferramenta é o AWS Secrets Manager ([ADR 0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md)). A injeção por variável de ambiente só é aceitável se a origem for esse gerenciador [20].
 4. Em caso de vazamento, revoga-se a credencial e remove-se o segredo do histórico do repositório e dos logs [18] 🔗.
+5. A CI acessa a AWS por OIDC, assumindo um papel de vida curta, sem chave guardada no repositório nem na CI. O papel de cada ambiente é restrito por recurso e por prefixo, e o de produção só é assumido depois da aprovação do desenvolvedor ([documento de infraestrutura, deploy e promoção](./infrastructure-design.md#deploy-e-promocao)) 🧭.
 
 ### 8.2 Logs
 
