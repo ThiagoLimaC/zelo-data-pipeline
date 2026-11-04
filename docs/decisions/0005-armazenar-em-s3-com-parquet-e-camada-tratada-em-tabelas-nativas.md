@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.6
-Atualizado em: 2026-10-27
+Versão: 1.7
+Atualizado em: 2026-11-04
 ---
 
 # 0005. Armazenar em S3 com Parquet e a camada tratada em tabelas nativas do Redshift
@@ -74,6 +74,6 @@ O v1 usa ~0,1% do teto base (~R$ 301 mil) e ~0,3% do conservador (~R$ 95 mil). O
 - Gatilho de revisão: o limite de capacidade da base (ADR 0010).
 - Pontos em aberto, a verificar na implementação:
   - **Tabelas externas sobre a bruta:** o registro de partições a cada data de processamento, o suporte do dbt a source em tabela externa no Redshift e o custo da leitura por volume (não conferido em São Paulo) não foram verificados 🧭. A leitura por tabela externa não tem a transação do motor, então o contrato e as parcelas continuam fechando na camada tratada.
-  - **Backup:** recovery points guardam 24 horas e snapshots manuais, de 1 a 3.653 dias. O agendamento do snapshot por cron não foi lido, e a política de backup da camada tratada fica para a implementação.
+  - **Backup:** recovery points guardam 24 horas e snapshots manuais, de 1 a 3.653 dias. O agendamento do snapshot por cron não foi lido. A política de backup da camada tratada passou a ser a do [documento de infraestrutura](../design/infrastructure-design.md#protecao-do-que-nao-se-refaz): sem snapshot agendado, valem os recovery points de 24 horas e a reexecução sobre a camada bruta (revisão de 2026-11-04).
   - **Armazenamento da tratada em 5 anos:** não dimensionado. A 100 GB em 12 meses, a tratada em 5 anos seria ~511 GB.
 - Revisão de 2026-10-13 (issue #26): a versão anterior mantinha a camada tratada em Iceberg com um registro de controle de publicação. Está no histórico do git.
