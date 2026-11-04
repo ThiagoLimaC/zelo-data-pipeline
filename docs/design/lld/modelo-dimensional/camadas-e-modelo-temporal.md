@@ -36,9 +36,9 @@ O LLD já é uma pasta de documentos por tema, e o critério para dividir um doc
 
 O dado passa por seis camadas, da entrada ao consumo, mais o mês fechado. A **camada tratada** do [glossário](../../../glossario.md) se divide em duas: `stg` e `int`. O `stg` e o `int` não existem nas ADRs nem no HLD, e este documento os define.
 
-![Camadas do pipeline: as sources alimentam a camada bruta no S3 pela função de extração e pelo dlt. Do Redshift Serverless, a camada tratada (stg e int, escritos pelo dbt) lê a bruta por tabela externa, o mart N1 sai do int e o N0 sai do N1. O Soda Core envia os registros reprovados da bruta para a quarentena, em um esquema próprio do Redshift. Da camada tratada, o UNLOAD grava o mês fechado em Parquet imutável no S3, e o consumo no Power BI e no Excel lê por nível.](../../../assets/svg/lld-camadas.svg)
+![Camadas do pipeline: as sources alimentam a camada bruta no S3 pela função de extração e pelo dlt. Do Redshift Serverless, a camada tratada (stg e int, escritos pelo dbt) lê a bruta por tabela externa, o mart N1 sai do int e o N0 sai do N1. O Soda Core envia os registros reprovados da bruta para a quarentena, em um esquema próprio do Redshift. Da camada tratada, o UNLOAD grava o mês fechado em Parquet imutável no S3, e o consumo no Power BI e no Excel lê por nível.](../../../assets/svg/design/lld/lld-camadas.svg)
 
-*Camadas e as ferramentas que escrevem em cada uma: extração e dlt na bruta, Soda Core na quarentena, dbt em `stg`, `int` e marts, `UNLOAD` no mês fechado. Dentro do Redshift, as setas entre `stg`, `int` e marts são transformações do dbt. A linha tracejada é a cópia imutável. Fonte editável: [`lld-camadas.drawio`](../../../assets/drawio/lld-camadas.drawio).*
+*Camadas e as ferramentas que escrevem em cada uma: extração e dlt na bruta, Soda Core na quarentena, dbt em `stg`, `int` e marts, `UNLOAD` no mês fechado. Dentro do Redshift, as setas entre `stg`, `int` e marts são transformações do dbt. A linha tracejada é a cópia imutável. Fonte editável: [`lld-camadas.drawio`](../../../assets/drawio/design/lld/lld-camadas.drawio).*
 
 | Camada | Guarda | Muda? | Chave | Grão | Quem escreve | Decisão |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -76,9 +76,9 @@ O histórico (SCD Type 2) de contratos, parcelas, acordos e propostas é um mode
 
 O motivo da escolha: o snapshot do dbt guarda o histórico só na própria tabela, e a documentação do dbt não prevê reconstruí-lo a partir da fonte. Isso conflita com a reconstrução de um mês fechado (US3). A [ADR 0009](../../../decisions/0009-transformar-com-dbt-core-no-redshift.md) registra a decisão.
 
-![Árvore de decisão da derivação do histórico: a chave natural, comparada entre o dia anterior e o dia do processamento, leva a quatro casos. Só no dia anterior fecha a versão, só no dia do processamento abre a primeira versão, e nos dois dias depende de alguma coluna que abre versão ter mudado: se não mudou, mantém a versão corrente sem gravar, e se mudou, fecha a anterior e abre a nova. Os três casos que gravam alimentam o histórico no int.](../../../assets/svg/lld-historico-derivado.svg)
+![Árvore de decisão da derivação do histórico: a chave natural, comparada entre o dia anterior e o dia do processamento, leva a quatro casos. Só no dia anterior fecha a versão, só no dia do processamento abre a primeira versão, e nos dois dias depende de alguma coluna que abre versão ter mudado: se não mudou, mantém a versão corrente sem gravar, e se mudou, fecha a anterior e abre a nova. Os três casos que gravam alimentam o histórico no int.](../../../assets/svg/design/lld/lld-historico-derivado.svg)
 
-*Derivação do histórico a cada dia. Os casos em laranja gravam no histórico do `int`, e o verde-claro não grava. Fonte editável: [`lld-historico-derivado.drawio`](../../../assets/drawio/lld-historico-derivado.drawio).*
+*Derivação do histórico a cada dia. Os casos em laranja gravam no histórico do `int`, e o verde-claro não grava. Fonte editável: [`lld-historico-derivado.drawio`](../../../assets/drawio/design/lld/lld-historico-derivado.drawio).*
 
 **Colunas que abrem versão.** Só a mudança de uma coluna descritiva abre uma versão nova (as candidatas a Tipo 2, o mesmo papel do `check_cols`). Uma medida que varia todo dia, como o saldo e o valor atualizado, fica fora: ela vai para o fato, e não para a dimensão. Sem essa separação, o modelo gera uma versão por contrato por dia.
 
@@ -117,9 +117,9 @@ join historico v
 - **O corte de conhecimento é decisão deste projeto.** Ele se apoia no desenho bitemporal descrito por Fowler ([Bitemporal History](https://martinfowler.com/articles/bitemporal-history.html)). O Kimball Group cobre a data efetiva da versão, e não o corte, e por isso não é a base dessa parte.
 - **Data que escolhe a versão.** Os fatos atômicos do `int` que se ligam a um histórico (o pagamento, que guarda a versão do contrato, e a parcela, que guarda a versão da parcela) usam a versão da data do próprio evento. Os demais (saldo diário, consulta e registro de cobrança) não guardam chave de versão, como mostra o [modelo dimensional](./modelo-dimensional-intermediate.md#int-fatos). No N1, a versão dos atributos da linha é a vigente no último dia do mês de referência e, no mês corrente, na data de processamento. Cada linha do N1 carrega, então, uma só versão por atributo.
 
-![Árvore de decisão da junção temporal: a versão do histórico é avaliada contra a data do evento e o corte. Se processamento_origem é maior que o corte, a versão é descartada por ainda não ser conhecida. Se é menor ou igual, a versão só é escolhida quando valid_from é menor ou igual ao evento e o evento é menor que valid_to; caso contrário, é descartada.](../../../assets/svg/lld-juncao-temporal.svg)
+![Árvore de decisão da junção temporal: a versão do histórico é avaliada contra a data do evento e o corte. Se processamento_origem é maior que o corte, a versão é descartada por ainda não ser conhecida. Se é menor ou igual, a versão só é escolhida quando valid_from é menor ou igual ao evento e o evento é menor que valid_to; caso contrário, é descartada.](../../../assets/svg/design/lld/lld-juncao-temporal.svg)
 
-*Escolha da versão na junção temporal. A folha verde é a versão escolhida, e as cinzas são descartadas. No N1, a data do evento é o último dia do mês de referência. Fonte editável: [`lld-juncao-temporal.drawio`](../../../assets/drawio/lld-juncao-temporal.drawio).*
+*Escolha da versão na junção temporal. A folha verde é a versão escolhida, e as cinzas são descartadas. No N1, a data do evento é o último dia do mês de referência. Fonte editável: [`lld-juncao-temporal.drawio`](../../../assets/drawio/design/lld/lld-juncao-temporal.drawio).*
 
 **Mudança retroativa e corte anterior.** Quando uma source muda o passado, a versão anterior é fechada com `valid_to` igual ao início da nova. Uma consulta com corte anterior ao dia em que a mudança apareceu enxerga a versão anterior já fechada, e o evento do intervalo retroativo não acha versão. Esse caso é coberto pelo teste da [seção 4.5](#roteiro-check-cols), e a decisão fica em aberto ([seção 6](#pontos-em-aberto)).
 
@@ -139,9 +139,9 @@ join historico v
 5. mudança retroativa de status, descoberta depois;
 6. contrato que some da source e volta.
 
-![Árvore de decisão do roteiro do teste de check_cols: a fixture sintética leva a quatro ramos. Nos casos 1 a 4 e 6, se o snapshot do dbt e o histórico derivado têm as mesmas versões e intervalos, o teste passa; senão, falha e vira ponto em aberto. Na reconstrução, se apagar a tabela e refazer da fixture dá o mesmo resultado, passa; senão, falha e o histórico volta ao snapshot do dbt. No caso 5, anota-se se a consulta com corte anterior à mudança deixa o evento sem versão. A medição registra linhas lidas, tempo e custo em RPU-hora.](../../../assets/svg/lld-roteiro-check-cols.svg)
+![Árvore de decisão do roteiro do teste de check_cols: a fixture sintética leva a quatro ramos. Nos casos 1 a 4 e 6, se o snapshot do dbt e o histórico derivado têm as mesmas versões e intervalos, o teste passa; senão, falha e vira ponto em aberto. Na reconstrução, se apagar a tabela e refazer da fixture dá o mesmo resultado, passa; senão, falha e o histórico volta ao snapshot do dbt. No caso 5, anota-se se a consulta com corte anterior à mudança deixa o evento sem versão. A medição registra linhas lidas, tempo e custo em RPU-hora.](../../../assets/svg/design/lld/lld-roteiro-check-cols.svg)
 
-*Critério de resultado do teste. Verde passa, vermelho falha e amarelo só registra. Fonte editável: [`lld-roteiro-check-cols.drawio`](../../../assets/drawio/lld-roteiro-check-cols.drawio).*
+*Critério de resultado do teste. Verde passa, vermelho falha e amarelo só registra. Fonte editável: [`lld-roteiro-check-cols.drawio`](../../../assets/drawio/design/lld/lld-roteiro-check-cols.drawio).*
 
 **Passos.**
 
@@ -162,9 +162,9 @@ join historico v
 
 O grão do N1 e do N0, a população do N1, as dimensões, as medidas e o custo de outro grão estão no [modelo dimensional dos marts](./modelo-dimensional-marts.md), que é o dono desses fatos. Os dois marts seguem a convenção de um esquema por nível da [ADR 0010](../../../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md), e o N0 é derivado do N1.
 
-![Grão dos marts no Redshift Serverless: na camada tratada, o fato próprio (funding da source 7 e contábil da source 8), os fatos atômicos do int (saldo, pagamento, parcela, consulta e cobrança) e os históricos (contrato, parcela, acordo e proposta). Nos marts, o N1 (um contrato em um mês de referência) resume os fatos atômicos e o histórico por contrato e mês, e o N0 (um mês, safra, produto e parceiro, por versão) soma o N1 e recebe o fato próprio por rateio. Produto e parceiro são dimensões conformadas entre o N1 e o N0.](../../../assets/svg/lld-grao-dos-marts.svg)
+![Grão dos marts no Redshift Serverless: na camada tratada, o fato próprio (funding da source 7 e contábil da source 8), os fatos atômicos do int (saldo, pagamento, parcela, consulta e cobrança) e os históricos (contrato, parcela, acordo e proposta). Nos marts, o N1 (um contrato em um mês de referência) resume os fatos atômicos e o histórico por contrato e mês, e o N0 (um mês, safra, produto e parceiro, por versão) soma o N1 e recebe o fato próprio por rateio. Produto e parceiro são dimensões conformadas entre o N1 e o N0.](../../../assets/svg/design/lld/lld-grao-dos-marts.svg)
 
-*Grão dos marts. Seta é a transformação do dbt, e a linha pontilhada é a dimensão conformada. O grão de cada mart está em [N1](./modelo-dimensional-marts.md#n1-contrato-mes) e [N0](./modelo-dimensional-marts.md#n0). Fonte editável: [`lld-grao-dos-marts.drawio`](../../../assets/drawio/lld-grao-dos-marts.drawio).*
+*Grão dos marts. Seta é a transformação do dbt, e a linha pontilhada é a dimensão conformada. O grão de cada mart está em [N1](./modelo-dimensional-marts.md#n1-contrato-mes) e [N0](./modelo-dimensional-marts.md#n0). Fonte editável: [`lld-grao-dos-marts.drawio`](../../../assets/drawio/design/lld/lld-grao-dos-marts.drawio).*
 
 <a name="pontos-em-aberto"></a>
 ## 6. Pontos em aberto

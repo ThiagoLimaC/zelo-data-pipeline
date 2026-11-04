@@ -113,7 +113,7 @@ As camadas de teste de código são definidas pelo que o teste pode tocar, porqu
 | Integração | o motor de processamento local e dados sintéticos pequenos | esquema, tipos, idempotência, ligação entre etapas |
 | Ponta a ponta | o pipeline inteiro, em ambiente isolado | o fluxo da ingestão ao consumo e a reprodutibilidade de mês fechado ([seção 4.5](#reprodutibilidade-mes-fechado)) |
 
-![Pirâmide em degraus com as camadas estática, unitário, integração e ponta a ponta, e uma faixa separada para o gate de dados](../assets/svg/piramide-de-testes.svg)
+![Pirâmide em degraus com as camadas estática, unitário, integração e ponta a ponta, e uma faixa separada para o gate de dados](../assets/svg/design/piramide-de-testes.svg)
 
 *Figura 1. Camadas de teste de código, que rodam na CI, e o gate de dados, que roda na execução. A ordem vertical indica escopo e custo crescentes de baixo para cima. A largura dos degraus não representa a quantidade de testes.*
 

@@ -64,9 +64,9 @@ Cada tabela dos dois documentos do modelo tem uma subseção com duas partes: a 
 <a name="int"></a>
 ## 3. O `int`
 
-![Linhagem do int: seis tabelas stg à esquerda e as nove tabelas do int à direita. A stg de contratos alimenta o histórico de contrato e o fato de saldo diário, a de parcelas alimenta o histórico de parcela e o fato de parcela, a de pagamentos alimenta o fato de pagamento, a de propostas alimenta o histórico de proposta, a de consultas alimenta o fato de consulta e a de registros de cobrança alimenta o histórico de acordo e o fato de registro de cobrança.](../../../assets/svg/lld-modelo-logico-do-int.svg)
+![Linhagem do int: seis tabelas stg à esquerda e as nove tabelas do int à direita. A stg de contratos alimenta o histórico de contrato e o fato de saldo diário, a de parcelas alimenta o histórico de parcela e o fato de parcela, a de pagamentos alimenta o fato de pagamento, a de propostas alimenta o histórico de proposta, a de consultas alimenta o fato de consulta e a de registros de cobrança alimenta o histórico de acordo e o fato de registro de cobrança.](../../../assets/svg/design/lld/lld-modelo-logico-do-int.svg)
 
-*Linhagem do `int`, como a vista de dependências do dbt. As `stg` estão em cinza, os históricos em azul e os fatos atômicos em verde. A seta liga a `stg` à tabela do `int` que ela alimenta. Os nomes das `stg` são lógicos. Fonte editável: [`lld-modelo-logico-do-int.drawio`](../../../assets/drawio/lld-modelo-logico-do-int.drawio).*
+*Linhagem do `int`, como a vista de dependências do dbt. As `stg` estão em cinza, os históricos em azul e os fatos atômicos em verde. A seta liga a `stg` à tabela do `int` que ela alimenta. Os nomes das `stg` são lógicos. Fonte editável: [`lld-modelo-logico-do-int.drawio`](../../../assets/drawio/design/lld/lld-modelo-logico-do-int.drawio).*
 
 O `int` tem duas famílias de tabela, como definem as [camadas](./camadas-e-modelo-temporal.md#camadas):
 
@@ -284,9 +284,9 @@ O `int` tem duas famílias de tabela, como definem as [camadas](./camadas-e-mode
 <a name="fatos-proprios"></a>
 ## 4. Fatos próprios
 
-![Linhagem dos fatos próprios: três tabelas stg à esquerda e três fatos próprios à direita. A stg de funding alimenta o fato de funding, a de cessão alimenta o fato de cessão e a de lançamentos alimenta o fato de lançamento.](../../../assets/svg/lld-linhagem-dos-fatos-proprios.svg)
+![Linhagem dos fatos próprios: três tabelas stg à esquerda e três fatos próprios à direita. A stg de funding alimenta o fato de funding, a de cessão alimenta o fato de cessão e a de lançamentos alimenta o fato de lançamento.](../../../assets/svg/design/lld/lld-linhagem-dos-fatos-proprios.svg)
 
-*Linhagem dos fatos próprios, como a vista de dependências do dbt. As `stg` estão em cinza e os fatos próprios em laranja. A seta liga a `stg` ao fato próprio que ela alimenta. Os nomes das `stg` são lógicos. Fonte editável: [`lld-linhagem-dos-fatos-proprios.drawio`](../../../assets/drawio/lld-linhagem-dos-fatos-proprios.drawio).*
+*Linhagem dos fatos próprios, como a vista de dependências do dbt. As `stg` estão em cinza e os fatos próprios em laranja. A seta liga a `stg` ao fato próprio que ela alimenta. Os nomes das `stg` são lógicos. Fonte editável: [`lld-linhagem-dos-fatos-proprios.drawio`](../../../assets/drawio/design/lld/lld-linhagem-dos-fatos-proprios.drawio).*
 
 Os fatos próprios são os dados de grão mais agregado que o contrato: o funding e a cessão da source 7 e os lançamentos da source 8. Moram na camada tratada, ao lado do `int` e fora das nove tabelas dele, com o prefixo `fp_` e o rastro `processamento_origem` do `int` ([seção 2](#forma-do-modelo)). Cada um traz só as colunas do [contrato por source](../sources/contrato-por-source.md#contrato-source-7): a taxa e o saldo captado do funding, o valor da cessão e a descrição do lançamento ficam fora.
 

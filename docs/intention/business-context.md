@@ -139,9 +139,9 @@ O CFO simula a "demanda vinda de um gestor" da metodologia. Há atrito natural a
 
 ## 7. Sources e comportamento
 
-![Processo da Zelo em raias: o cliente e os parceiros solicitam o empréstimo; a Zelo analisa a proposta com o score e o custo entregues pelo bureau e decide se aprova. Se não aprova, a proposta é recusada. Se aprova, concede o empréstimo e decide se o crédito é cedido: se sim, o administrador do fundo compra o crédito; se não, a Zelo segue recebendo as parcelas. Depois das parcelas, a assessoria cobra os atrasados e a Controladoria lança o mês na contabilidade](../assets/svg/contexto-processo-zelo.svg)
+![Processo da Zelo em raias: o cliente e os parceiros solicitam o empréstimo; a Zelo analisa a proposta com o score e o custo entregues pelo bureau e decide se aprova. Se não aprova, a proposta é recusada. Se aprova, concede o empréstimo e decide se o crédito é cedido: se sim, o administrador do fundo compra o crédito; se não, a Zelo segue recebendo as parcelas. Depois das parcelas, a assessoria cobra os atrasados e a Controladoria lança o mês na contabilidade](../assets/svg/business/contexto-processo-zelo.svg)
 
-*Figura 1. Processo da Zelo do pedido do empréstimo à cobrança e à contabilidade, com a raia de cada ator. Azul é a etapa que a Zelo opera e laranja é a etapa de um ator externo (bureau, administrador do fundo e assessoria de cobrança). Cada etapa traz a source que a registra. Fonte editável: [`contexto-processo-zelo.drawio`](../assets/drawio/contexto-processo-zelo.drawio).*
+*Figura 1. Processo da Zelo do pedido do empréstimo à cobrança e à contabilidade, com a raia de cada ator. Azul é a etapa que a Zelo opera e laranja é a etapa de um ator externo (bureau, administrador do fundo e assessoria de cobrança). Cada etapa traz a source que a registra. Fonte editável: [`contexto-processo-zelo.drawio`](../assets/drawio/business/contexto-processo-zelo.drawio).*
 
 ### 7.1 Universo de sources
 
