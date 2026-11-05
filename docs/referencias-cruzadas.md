@@ -192,8 +192,10 @@ PYTHONPATH=scripts python3 -m unittest discover -s scripts/tests
 
 ## 7. Pontos em aberto
 
-- **Item, ponto e Figura por número:** o gate de citações não os barra, porque a bibliografia e os pontos em aberto são citados pelo número (seção 2) e a Figura cita a legenda na mesma página. Revisar quando ganharem ID estável.
-- **Isenção de citação externa por arquivo:** a regra de citação externa (seção 3) não tem exceção. Adotar uma isenção por arquivo só se aparecer um caso real que o link para `normas.md` não resolva.
-- **Citação do próprio documento por número:** o gate aceita "seção N" sem link quando o documento tem a seção N, por exemplo uma citação de seção do contexto de negócio no [security design](./design/security-design.md) que coincide com uma seção do próprio security design. Reavaliar quando as seções tiverem ID.
-- **Escopo de arquivos do gate de citações:** `docs/**/*.md` e `.md` da raiz. Só cresce se surgir `.md` fora desses lugares.
-- **Dividir documentos grandes em pastas:** reduziria o número de dependentes por documento, mas não há fonte primária que prescreva isso. Fica sem decisão.
+| Ponto | Dono | Gatilho |
+| --- | --- | --- |
+| **Item, ponto e Figura por número:** o gate de citações não os barra, porque a bibliografia e os pontos em aberto são citados pelo número (seção 2) e a Figura cita a legenda na mesma página. Revisar quando ganharem ID estável. | desenvolvedor | ganharem ID estável |
+| **Isenção de citação externa por arquivo:** a regra de citação externa (seção 3) não tem exceção. Adotar uma isenção por arquivo só se aparecer um caso real que o link para `normas.md` não resolva. | desenvolvedor | aparecer um caso real que o link para `normas.md` não resolva |
+| **Citação do próprio documento por número:** o gate aceita "seção N" sem link quando o documento tem a seção N, por exemplo uma citação de seção do contexto de negócio no [security design](./design/security-design.md) que coincide com uma seção do próprio security design. Reavaliar quando as seções tiverem ID. | desenvolvedor | as seções terem ID |
+| **Escopo de arquivos do gate de citações:** `docs/**/*.md` e `.md` da raiz. Só cresce se surgir `.md` fora desses lugares. | desenvolvedor | surgir `.md` fora desses lugares |
+| **Dividir documentos grandes em pastas:** reduziria o número de dependentes por documento, mas não há fonte primária que prescreva isso. Fica sem decisão. | desenvolvedor | sem gatilho, revisar se aparecer caso real |

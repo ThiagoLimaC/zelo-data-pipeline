@@ -176,13 +176,13 @@ A IA escreve os testes, e o desenvolvedor os roda no ambiente real, com dado sin
 
 | Ponto | Dono | Gatilho |
 | --- | --- | --- |
-| Mecanismo de gravação atômica do par no `int`. O plano de volta segue a ordem A, B, E conforme o teste | desenvolvedor | testes 2 a 4 da seção 8, antes de implementar o `int` |
-| Nível de isolamento padrão do Redshift Serverless. As páginas da AWS divergem: isolamento e `CREATE DATABASE` dizem `SNAPSHOT`, e `BEGIN` diz `SERIALIZABLE` | desenvolvedor | teste 1 da seção 8, no workgroup real |
-| Não confirmado nas fontes lidas: o código de `run_operation`, um exemplo oficial de `CALL` em post-hook e padrões de troca de esquema em Redshift. Materialização customizada com duas relações não tem suporte documentado | desenvolvedor | testes 2 e 3 da seção 8 |
+| <a name="ti-02-gravacao-atomica-par"></a>Mecanismo de gravação atômica do par no `int`. O plano de volta segue a ordem A, B, E conforme o teste | desenvolvedor | testes 2 a 4 da seção 8, antes de implementar o `int` |
+| <a name="ti-01-isolamento-redshift"></a>Nível de isolamento padrão do Redshift Serverless. As páginas da AWS divergem: isolamento e `CREATE DATABASE` dizem `SNAPSHOT`, e `BEGIN` diz `SERIALIZABLE` | desenvolvedor | teste 1 da seção 8, no workgroup real |
+| <a name="ti-03-run-operation-call-troca-esquema"></a>Não confirmado nas fontes lidas: o código de `run_operation`, um exemplo oficial de `CALL` em post-hook e padrões de troca de esquema em Redshift. Materialização customizada com duas relações não tem suporte documentado | desenvolvedor | testes 2 e 3 da seção 8 |
 | Prazo mínimo para aceitar uma revisão, menor que a retenção da bruta | Controladoria | a Controladoria fixar o prazo |
 | Como a Controladoria grava a marca de aprovação no S3. Plano de volta: linha de aprovação no registro de versões | Controladoria | definir a ferramenta de escrita |
 | Acesso da Controladoria ao prefixo do N1, e se as versões antigas do mês fechado permanecem no Redshift ou só no S3 | Controladoria e desenvolvedor | antes de implementar o `UNLOAD` |
-| `UNLOAD` com Object Lock, `UNLOAD` dentro de bloco de transação e a forma de copiar a camada tratada para o Parquet (inferência da ADR 0011) | desenvolvedor | teste 5 da seção 8 |
+| <a name="ti-04-unload-object-lock"></a>`UNLOAD` com Object Lock, `UNLOAD` dentro de bloco de transação e a forma de copiar a camada tratada para o Parquet (inferência da ADR 0011) | desenvolvedor | teste 5 da seção 8 |
 
 Os pontos herdados seguem nos documentos donos: o roteiro do `check_cols` e o custo de reler a bruta em [camadas e modelo temporal](./modelo-dimensional/camadas-e-modelo-temporal.md#pontos-em-aberto), e a marca `tardio` em [cargas](./sources/cargas.md#pontos-em-aberto).
 

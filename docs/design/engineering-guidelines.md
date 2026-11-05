@@ -269,16 +269,16 @@ O rebase com `--onto` foi conferido em um repositório local descartável: a bra
 
 ## 7. Pontos em aberto e adiados
 
-- **Ferramentas** (orquestração, processamento, formato do contrato, teste de qualidade): decididas nas ADRs [0004 a 0013](../decisions/). Orquestração na [0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md), processamento na [0007](../decisions/0007-processar-em-batch-diario-com-sql-serverless.md), motor de consulta na [0010](../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md) e transformação na [0009](../decisions/0009-transformar-com-dbt-core-no-redshift.md), formato do contrato e teste de qualidade na [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) e estrutura do lote na extração na [0013](../decisions/0013-manipular-o-lote-da-extracao-em-polars.md). As restrições mapeadas ao design estão no [HLD](./system-design-hld.md), e o custo, no [documento de infraestrutura](./infrastructure-design.md).
-- **Imposição determinística** das regras da [seção 5.4](#imposicao-deterministica): segunda milestone.
-- **Gatilho do retarget automático do PR empilhado:** na primeira pilha real, a base do PR dependente mudou sozinha para `main`, e a CI e a proteção de `main` rodaram sobre ele. O gatilho exato não foi isolado: o changelog do GitHub fala em apagar a branch da base, e a documentação de exclusão de branch diz que não se apaga uma branch com PR aberto apontando para ela. Por isso o passo 4 do exemplo da seção 6.5 continua explícito, e o teste do gatilho fica para uma pilha em que ele possa ser isolado.
-- **Botão Revert do GitHub:** o nome da branch e o título do PR que ele gera não foram testados, nem o nome da branch de um revert aberto antes da issue, quando ainda não há número. O título `Revert "..."` é reescrito para `revert: <título original>` ([seção 6.3](#nome-de-branch-e-commits)).
-- **`gh stack`** (PRs empilhados nativos do GitHub, em preview público desde 30/07/2026): não adotado, com comportamento sob squash não documentado; validar antes de considerar.
-- **Gate de dependências:** sem fonte lida, mantido como aviso.
-- **Guia da Autoridade Nacional de Proteção de Dados (ANPD) para agentes de pequeno porte:** não lido, não citado como base normativa de logs.
-- **Valores dos limites de rejeitados**, por regra, e o limite de retorno para corrigir a quarentena em mês fechado: definidos no design ([seção 2.3](#limite-rejeitados-e-fechamento-mensal)).
-- **Revisão do modelo de testes:** revisar quando a primeira milestone de implementação fechar, com o registro de qual camada pegou cada defeito (seção 4.1).
-- **Cobertura de faixas de valor do dado nos testes** (dataset coverage, proposta de Konieczny [20]): não adotada; reavaliar com o primeiro conjunto de dados sintéticos.
+| Ponto | Dono | Gatilho |
+| --- | --- | --- |
+| **Imposição determinística** das regras da [seção 5.4](#imposicao-deterministica): fica para a segunda milestone. | desenvolvedor | começar a segunda milestone |
+| <a name="ti-21-retarget-pr-empilhado"></a>**Gatilho do retarget automático do PR empilhado:** na primeira pilha real, a base do PR dependente mudou sozinha para `main`, e a CI e a proteção de `main` rodaram sobre ele. O gatilho exato não foi isolado: o changelog do GitHub fala em apagar a branch da base, e a documentação de exclusão de branch diz que não se apaga uma branch com PR aberto apontando para ela. Por isso o passo 4 do exemplo da seção 6.5 continua explícito, e o teste do gatilho fica para uma pilha em que ele possa ser isolado. | desenvolvedor | uma pilha real em que o gatilho possa ser isolado |
+| <a name="ti-22-botao-revert"></a>**Botão Revert do GitHub:** o nome da branch e o título do PR que ele gera não foram testados, nem o nome da branch de um revert aberto antes da issue, quando ainda não há número. O título `Revert "..."` é reescrito para `revert: <título original>` ([seção 6.3](#nome-de-branch-e-commits)). | desenvolvedor | o primeiro revert real |
+| <a name="ti-23-gh-stack"></a>**`gh stack`** (PRs empilhados nativos do GitHub, em preview público desde 30/07/2026): não adotado, com comportamento sob squash não documentado; validar antes de considerar. | desenvolvedor | o GitHub documentar o comportamento sob squash |
+| **Gate de dependências:** sem fonte lida, mantido como aviso. | desenvolvedor | sem gatilho, revisar se aparecer caso real |
+| **Guia da Autoridade Nacional de Proteção de Dados (ANPD) para agentes de pequeno porte:** não lido, não citado como base normativa de logs. | desenvolvedor | sem gatilho, revisar se aparecer caso real |
+| **Revisão do modelo de testes:** revisar quando a primeira milestone de implementação fechar, com o registro de qual camada pegou cada defeito (seção 4.1). | desenvolvedor | a primeira milestone de implementação fechar |
+| **Cobertura de faixas de valor do dado nos testes** (dataset coverage, proposta de Konieczny [20]): não adotada; reavaliar com o primeiro conjunto de dados sintéticos. | desenvolvedor | o primeiro conjunto de dados sintéticos |
 
 ## 8. Referências
 

@@ -113,7 +113,7 @@ No v1 são ~0,27% do teto base e ~0,9% do conservador. Os tetos e os valores de 
 - Fontes lidas na avaliação desta revisão (sem link anexado nesta versão): anúncio da AWS de 2026-05-29 (capacidade base de 4 RPU em São Paulo, AWS What's New); documentação da AWS sobre semântica transacional e capacidade do Redshift Serverless; Service Consumption Table da Snowflake de 2026-10-12; documentação dos limites de refresh da capacidade compartilhada do Power BI.
 - Gatilho de revisão desta ADR: qualquer um dos gatilhos acima.
 - Pontos em aberto, a verificar na implementação:
-  - **Isolamento padrão do Redshift Serverless:** uma página da AWS documenta `SNAPSHOT` como padrão do Serverless, e outra diverge (`SERIALIZABLE`). Confirmar no workgroup real com `stv_db_isolation_level`.
+  - **Isolamento padrão do Redshift Serverless:** ponto de teste do [LLD de consistência e mês fechado](../design/lld/consistencia-mes-fechado.md#ti-01-isolamento-redshift).
   - **Capacidade:** limite de 100 colunas e de 64 GB de memória, contra o esquema real.
   - **Preços:** RPU-hora, armazenamento gerenciado e snapshot em São Paulo, conferidos em São Paulo no [documento de infraestrutura](../design/infrastructure-design.md#31-premissas-de-custo).
   - **Segredo de conexão (ADR 0008):** a passagem do segredo do warehouse para a role IAM, a confirmar.
