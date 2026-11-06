@@ -29,7 +29,7 @@ Atualizado em: 2026-11-02
 <a name="gatilho-de-divisao"></a>
 ## 2. Gatilho de divisão
 
-O LLD já é uma pasta de documentos por tema, e o critério para dividir um documento está no [índice do LLD](../README.md#gatilho-de-divisao).
+O LLD já é uma pasta de documentos por tema, e o critério para dividir um documento está na [política de referências cruzadas](../../../referencias-cruzadas.md#gatilho-de-divisao).
 
 <a name="camadas"></a>
 ## 3. Camadas

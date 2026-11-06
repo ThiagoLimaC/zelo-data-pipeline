@@ -1,12 +1,12 @@
 ---
 Status: Em vigor
-Versão: 1.6
-Atualizado em: 2026-11-02
+Versão: 1.7
+Atualizado em: 2026-11-06
 ---
 
 # Low-level design (LLD) de dados do pipeline v1: índice
 
-> **Escopo:** reúne os documentos do LLD de dados, que detalham abaixo do [HLD](../system-design-hld.md) as camadas, o modelo temporal, as cargas, o dicionário de dados e os contratos por source, a consistência e o mês fechado, o modelo dimensional dos marts e do `int` e o rateio, e é o dono do critério para dividir o LLD em documentos por tema. Não repete o conteúdo dos documentos que lista.
+> **Escopo:** reúne os documentos do LLD de dados, que detalham abaixo do [HLD](../system-design-hld.md) as camadas, o modelo temporal, as cargas, o dicionário de dados e os contratos por source, a consistência e o mês fechado, o modelo dimensional dos marts e do `int` e o rateio. Não repete o conteúdo dos documentos que lista.
 
 <a name="indice"></a>
 ## 1. Índice
@@ -34,13 +34,3 @@ O LLD tem duas faces. A das **sources** diz o que entra e como: cargas, dicioná
 | Documento | Tema |
 |---|---|
 | [`consistencia-mes-fechado.md`](./consistencia-mes-fechado.md) | A unidade de consistência do par contrato e parcelas (ponto único de leitura e ordem de tentativa do mecanismo de gravação), a reexecução de período e o backfill, a cópia do mês fechado e a marca de aprovação, a revisão de mês fechado, o que é "igual" no teste de reprodutibilidade, a fonte faltante na prévia e o roteiro dos testes em ambiente real. |
-
-<a name="gatilho-de-divisao"></a>
-## 2. Gatilho de divisão
-
-O LLD é uma pasta de documentos por tema, e cada documento precisa caber numa leitura. Um documento se divide em dois quando uma destas condições se cumpre:
-
-- o arquivo passa de 60 KB;
-- um PR toca mais de um terço do arquivo.
-
-Ao dividir, cada ID estável continua apontando para o tema que o contém, e os documentos que citam o antigo são atualizados no mesmo PR ([política de referências cruzadas](../../referencias-cruzadas.md)).
