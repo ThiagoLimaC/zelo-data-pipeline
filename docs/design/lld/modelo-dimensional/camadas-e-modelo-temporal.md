@@ -72,7 +72,7 @@ Não há bitemporal completo. O gatilho para migrar é a Controladoria passar a 
 <a name="scd2-derivado"></a>
 ### 4.2 Histórico derivado dos snapshots diários
 
-O histórico (SCD Type 2) de contratos, parcelas, acordos e propostas é um modelo do `int`, derivado dos snapshots diários da camada bruta, que é imutável e tem prazo de guarda definido no [security design](../../security-design.md#retencao-camada-bruta). O modelo compara cada dia com o anterior, por chave natural, e fecha os intervalos pela diferença entre os dois, como na figura abaixo, que mostra quais casos gravam no histórico do `int`. A tabela do histórico é descartável: se for apagada, o mesmo modelo a reconstrói da bruta e dá o mesmo resultado.
+O histórico (SCD Type 2) de contratos, parcelas, acordos e propostas é um modelo do `int`, derivado dos snapshots diários da camada bruta, que é imutável e tem prazo de guarda definido no [security design](../../security-design/retencao-e-exclusao.md#retencao-camada-bruta). O modelo compara cada dia com o anterior, por chave natural, e fecha os intervalos pela diferença entre os dois, como na figura abaixo, que mostra quais casos gravam no histórico do `int`. A tabela do histórico é descartável: se for apagada, o mesmo modelo a reconstrói da bruta e dá o mesmo resultado.
 
 O motivo da escolha: o snapshot do dbt guarda o histórico só na própria tabela, e a documentação do dbt não prevê reconstruí-lo a partir da fonte. Isso conflita com a reconstrução de um mês fechado (US3). A [ADR 0009](../../../decisions/0009-transformar-com-dbt-core-no-redshift.md) registra a decisão.
 

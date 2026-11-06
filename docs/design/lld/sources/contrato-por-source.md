@@ -24,7 +24,7 @@ Atualizado em: 2026-11-02
 
 - Não escolhe formato nem ferramenta: o contrato é ODCS em YAML, e a validação de borda, o dbt e o Soda Core derivam dele ([ADR 0012](../../../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md)).
 - Não repete a ficha de carga nem a regra de cada mudança de esquema: a extração, a chave natural, a deduplicação, o atraso e o tratamento da coluna nova estão em [cargas e defeitos por source](./cargas.md).
-- Não define a taxonomia das famílias de dado pessoal nem a técnica de mascaramento: o dono é o [security design](../../security-design.md#32-campos-pessoais-por-source).
+- Não define a taxonomia das famílias de dado pessoal nem a técnica de mascaramento: o dono é o [security design](../../security-design/classificacao-e-mascaramento.md#32-campos-pessoais-por-source).
 - Não define a unidade de consistência nem o fechamento mensal: esses temas estão em [consistência e mês fechado](../consistencia-mes-fechado.md).
 
 <a name="forma-do-contrato"></a>
@@ -48,7 +48,7 @@ Cada coluna do contrato declara:
 <a name="dado-pessoal-e-dono-do-fato"></a>
 ## 3. Dado pessoal e dono do fato
 
-**O dono do fato "quais colunas têm dado pessoal" é este documento.** O contrato declara como dado pessoal só o CPF, nas sources 1, 3 e 4, e uma coluna que ele não declara não existe na bruta. O [security design](../../security-design.md#32-campos-pessoais-por-source) continua dono da taxonomia (as famílias, as categorias e a base legal proposta) e da técnica de mascaramento por família. A lista de sources do v1 é do [contexto de negócio](../../../intention/business-context.md#71-universo-de-sources).
+**O dono do fato "quais colunas têm dado pessoal" é este documento.** O contrato declara como dado pessoal só o CPF, nas sources 1, 3 e 4, e uma coluna que ele não declara não existe na bruta. O [security design](../../security-design/classificacao-e-mascaramento.md#32-campos-pessoais-por-source) continua dono da taxonomia (as famílias, as categorias e a base legal proposta) e da técnica de mascaramento por família. A lista de sources do v1 é do [contexto de negócio](../../../intention/business-context.md#71-universo-de-sources).
 
 | Source | Coluna com dado pessoal declarada | Tratamento |
 | --- | --- | --- |
@@ -61,7 +61,7 @@ Cada coluna do contrato declara:
 
 Três regras valem para todos os contratos:
 
-- **O contato, o endereço, o CEP e a renda não entram em nenhum contrato.** A família é descartada na borda de entrada e fica só nos sistemas de origem ([security design, técnica por família](../../security-design.md#42-técnica-por-família-de-campo)). A renda em faixa, que o security design prevê para a família de renda e vínculo, só passa a valer se um contrato vier a declará-la. Se uma coluna dessa família chegar, ela é uma coluna não declarada e cai na regra de descarte. A região derivada do endereço ou do CEP, que o security design prevê quando uma análise a pedir, entra no contrato da source de origem como coluna derivada, e nenhuma análise a pede hoje ([seção 6](#pontos-em-aberto)).
+- **O contato, o endereço, o CEP e a renda não entram em nenhum contrato.** A família é descartada na borda de entrada e fica só nos sistemas de origem ([security design, técnica por família](../../security-design/classificacao-e-mascaramento.md#42-técnica-por-família-de-campo)). A renda em faixa, que o security design prevê para a família de renda e vínculo, só passa a valer se um contrato vier a declará-la. Se uma coluna dessa família chegar, ela é uma coluna não declarada e cai na regra de descarte. A região derivada do endereço ou do CEP, que o security design prevê quando uma análise a pedir, entra no contrato da source de origem como coluna derivada, e nenhuma análise a pede hoje ([seção 6](#pontos-em-aberto)).
 - **O identificador direto é declarado só onde o pipeline precisa dele.** O CPF é declarado nas sources em que a ligação com o cliente exige o identificador substituto. A função de extração o troca pelo substituto na borda ([ADR 0006](../../../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md)). Se um identificador chegar dentro de uma coluna declarada, a função o mascara como nas demais sources.
 - **As sources 7 e 8 não declaram CPF.** Elas passam pela função de extração como as demais, e o contrato de cada uma pede só o identificador do contrato. Uma coluna de identificação que chegasse seria descartada na borda como coluna não declarada.
 
@@ -140,7 +140,7 @@ Conferido por `outro meio` (API). Perfil e comportamento no tempo: [ficha da sou
 <a name="contrato-source-4"></a>
 ### 4.3 Source 4: bureaus e bases externas
 
-Conferido por `outro meio` (API com custo por consulta). Perfil e comportamento no tempo: [ficha da source 4](./cargas.md#ficha-source-4). O tipo e a nulabilidade das colunas estão no [dicionário de consultas](./dicionario-das-sources.md#dicionario-source-4-consultas). O payload da consulta existe só em memória até o mascaramento, e o contrato é a lista fechada do que fica ([security design, bureau](../../security-design.md#43-bureau)).
+Conferido por `outro meio` (API com custo por consulta). Perfil e comportamento no tempo: [ficha da source 4](./cargas.md#ficha-source-4). O tipo e a nulabilidade das colunas estão no [dicionário de consultas](./dicionario-das-sources.md#dicionario-source-4-consultas). O payload da consulta existe só em memória até o mascaramento, e o contrato é a lista fechada do que fica ([security design, bureau](../../security-design/classificacao-e-mascaramento.md#43-bureau)).
 
 | Coluna | Obrigatória | Papel | Origem |
 | --- | --- | --- | --- |

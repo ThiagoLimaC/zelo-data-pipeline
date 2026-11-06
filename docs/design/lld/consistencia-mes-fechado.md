@@ -84,9 +84,9 @@ O fluxo de falha e recuperação do [HLD, seção 5.4](../system-design-hld.md#5
 
 A cópia do mês fechado leva **N1, N0, o par contrato e parcelas do `int` e a quarentena do mês**, cada um em prefixo próprio por nível no S3. O N1 traz o identificador substituto do cliente e o N0 não, então o acesso à cópia segue o acesso por nível ([camadas e modelo temporal](./modelo-dimensional/camadas-e-modelo-temporal.md#camadas)).
 
-O par entra porque a [ADR 0011](../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md) pede contagem e soma de verificação por unidade de consistência, e a unidade é o par: sem ele na cópia, o teste não teria com o que comparar. A quarentena entra porque a [regra 12 das guidelines](../engineering-guidelines.md#regra-contrato-aborta-qualidade-quarentena) a põe no que se reproduz no mês fechado. Ela só é copiada **depois de o papel separado eliminar o HMAC** do campo omitido ([security design, quarentena](../security-design.md#quarentena-registro-mascarado)), então a cópia guarda o registro mascarado, a regra violada, a versão da regra e, nos campos omitidos, só o motivo. O acesso ao prefixo da quarentena é o do N1, porque o registro traz o identificador substituto. A ordem do fechamento é: eliminar o HMAC, copiar, reexecutar e comparar.
+O par entra porque a [ADR 0011](../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md) pede contagem e soma de verificação por unidade de consistência, e a unidade é o par: sem ele na cópia, o teste não teria com o que comparar. A quarentena entra porque a [regra 12 das guidelines](../engineering-guidelines.md#regra-contrato-aborta-qualidade-quarentena) a põe no que se reproduz no mês fechado. Ela só é copiada **depois de o papel separado eliminar o HMAC** do campo omitido ([security design, quarentena](../security-design/classificacao-e-mascaramento.md#quarentena-registro-mascarado)), então a cópia guarda o registro mascarado, a regra violada, a versão da regra e, nos campos omitidos, só o motivo. O acesso ao prefixo da quarentena é o do N1, porque o registro traz o identificador substituto. A ordem do fechamento é: eliminar o HMAC, copiar, reexecutar e comparar.
 
-Os pagamentos ficam de fora, porque a bruta guarda a origem pelo prazo de retenção do [security design](../security-design.md#retencao-camada-bruta).
+Os pagamentos ficam de fora, porque a bruta guarda a origem pelo prazo de retenção do [security design](../security-design/retencao-e-exclusao.md#retencao-camada-bruta).
 
 A saída para o Parquet é por `UNLOAD`, com `MANIFEST VERBOSE`, que grava no manifesto a contagem de linhas por arquivo ([AWS, `UNLOAD`](https://docs.aws.amazon.com/redshift/latest/dg/r_UNLOAD.html)). O `PARTITION BY` e o `CLEANPATH` existem, mas o comportamento deles com Object Lock não está documentado 🧭 (teste 5 da seção 8).
 
@@ -124,7 +124,7 @@ A versão n+1 fica pendente e **só é publicada com a marca de aprovação do m
 <a name="limite-da-revisao"></a>
 ### 5.2 Limite de tempo e pré-condição
 
-O limite de tempo da revisão é a **retenção da bruta** do [security design](../security-design.md#retencao-camada-bruta), sem número novo ([ADR 0003](../../decisions/0003-admitir-padrao-de-arquitetura-so-com-fato-do-contexto.md)). Além do tempo, vale uma **pré-condição**: a reexecução do período, com o código e as versões fixados daquela versão, reproduz a versão anterior com diferença zero ([seção 6](#igual-na-reproducao)). Se não reproduz, a revisão para e o desenvolvedor investiga antes de seguir.
+O limite de tempo da revisão é a **retenção da bruta** do [security design](../security-design/retencao-e-exclusao.md#retencao-camada-bruta), sem número novo ([ADR 0003](../../decisions/0003-admitir-padrao-de-arquitetura-so-com-fato-do-contexto.md)). Além do tempo, vale uma **pré-condição**: a reexecução do período, com o código e as versões fixados daquela versão, reproduz a versão anterior com diferença zero ([seção 6](#igual-na-reproducao)). Se não reproduz, a revisão para e o desenvolvedor investiga antes de seguir.
 
 **Descartadas:** um número fixo de meses com exceção, e limite só por tempo. A Controladoria pode fixar um prazo menor que a retenção ([seção 9](#pontos-em-aberto)).
 
@@ -134,7 +134,7 @@ O limite de tempo da revisão é a **retenção da bruta** do [security design](
 O teste compara a reexecução com a cópia por **contagem de linhas** e por **soma de verificação**, ambas por unidade de consistência ([guidelines, seção 4.5](../engineering-guidelines.md#reprodutibilidade-mes-fechado)). O que entra na soma:
 
 - **Todas as colunas do contrato, exceto as listadas como fora do critério de igual no dicionário** ([dicionário](./sources/dicionario-das-sources.md#forma-do-dicionario)). É a mesma regra de "igual" da duplicata ([cargas, critério de igual](./sources/cargas.md#igual-e-deduplicacao)): um critério só.
-- **Quarentena.** O "igual" é o registro mascarado, a regra violada e a versão da regra, sem o HMAC, que já foi eliminado antes da cópia e fica fora da soma ([security design](../security-design.md#quarentena-registro-mascarado)).
+- **Quarentena.** O "igual" é o registro mascarado, a regra violada e a versão da regra, sem o HMAC, que já foi eliminado antes da cópia e fica fora da soma ([security design](../security-design/classificacao-e-mascaramento.md#quarentena-registro-mascarado)).
 - **Um hash por linha, somado.** A soma não depende da ordem das linhas, então a ordenação não entra no resultado. O formato do hash é detalhe de implementação.
 
 **Descartadas:** só chaves e medidas, porque um atributo descritivo mudaria sem ser visto; linha completa com as colunas fora do critério de igual, porque exigiria que elas fossem determinísticas e daria falso alarme.
