@@ -35,11 +35,11 @@ O Delta Lake e o Hudi não foram comparados: o motor escolhido na [ADR 0010](./0
 
 Opção escolhida: "Opção 4", porque a [restrição 1](../intention/business-context.md#restricao-mes-fechado-reproduzivel) pede arquivo imutável nas camadas que alimentam o fechamento, e o fato de contrato e parcelas fecharem juntos pede transação entre tabelas, que a tabela nativa do motor dá e o Iceberg não dá. É também a opção de menor operação: some o registro de controle e a compactação do Iceberg.
 
-- **Camada bruta:** Parquet no S3, já mascarada (o payload só existe em memória até o mascaramento, [security design, seção 2](../design/security-design.md#2-princípios)), particionada pela data de processamento e nunca reescrita, guardada por pelo menos 5 anos (piso de guarda da trilha, [security design, linha da camada bruta](../design/security-design.md#retencao-camada-bruta) e [seção 5.5](../design/security-design.md#55-donos-dos-prazos-copiados)).
+- **Camada bruta:** Parquet no S3, já mascarada (o payload só existe em memória até o mascaramento, [security design, seção 2](../design/security-design/README.md#2-princípios)), particionada pela data de processamento e nunca reescrita, guardada por pelo menos 5 anos (piso de guarda da trilha, [security design, linha da camada bruta](../design/security-design/retencao-e-exclusao.md#retencao-camada-bruta) e [seção 5.5](../design/security-design/retencao-e-exclusao.md#55-donos-dos-prazos-copiados)).
 - **Camada tratada:** tabelas nativas do Redshift Serverless, com SCD Type 2 para contratos e parcelas, derivado dos snapshots diários da camada bruta por um modelo do dbt ([ADR 0009](./0009-transformar-com-dbt-core-no-redshift.md) e [LLD](../design/lld/modelo-dimensional/camadas-e-modelo-temporal.md#scd2-derivado)).
 - **Leitura da bruta pelo motor:** o dbt e o Soda Core leem o Parquet por tabelas externas do Redshift sobre o S3, catalogadas no Glue Data Catalog, sem copiar a camada bruta para dentro do Redshift 🧭. A escolha mantém uma só cópia da bruta, imutável no S3, e troca a duplicação por um catálogo a operar.
 - **Mês fechado:** Parquet imutável e versionado. O mecanismo de imutabilidade e de versão é objeto de decisão própria ([ADR 0011](./0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)).
-- **Exclusão LGPD:** a eliminação de um titular remove a linha da tabela de mapeamento e não reescreve arquivo bruto nem mês fechado ([security design, seção 6.3](../design/security-design.md#63-mês-fechado)).
+- **Exclusão LGPD:** a eliminação de um titular remove a linha da tabela de mapeamento e não reescreve arquivo bruto nem mês fechado ([security design, seção 6.3](../design/security-design/retencao-e-exclusao.md#63-mês-fechado)).
 - **Unidade de consistência por entidade:** contrato e parcelas fecham juntos por transação do motor 🧭. O teste de invariante entre as tabelas roda sobre o par gravado ([guidelines, seção 4.2](../design/engineering-guidelines.md#unidade-de-consistencia)). O mecanismo no dbt (o dbt não abre transação que cubra dois modelos, e o `TRUNCATE` faz commit) é ponto em aberto.
 
 ## Consequências
@@ -56,11 +56,11 @@ Opção escolhida: "Opção 4", porque a [restrição 1](../intention/business-c
 - Dois locais para operar e testar, com fronteira entre eles: arquivo no S3 e tabela no Redshift.
 - A camada tratada fica presa ao formato do Redshift. A portabilidade depende da camada bruta em Parquet e do SQL do dbt.
 - O armazenamento da camada tratada em 5 anos no Redshift não foi dimensionado.
-- O custo do Glue Data Catalog foi conferido em São Paulo no [documento de infraestrutura](../design/infrastructure-design.md#31-premissas-de-custo) e é desprezível para o volume do v1.
+- O custo do Glue Data Catalog foi conferido em São Paulo no [documento de infraestrutura](../design/infrastructure-design/componentes-e-custo.md#31-premissas-de-custo) e é desprezível para o volume do v1.
 
 ## Custo mensal
 
-Preço conferido na tabela oficial da AWS para São Paulo: S3 Standard US$ 0,0405 por GB por mês (primeiros 50 TB), PUT US$ 0,000007 por requisição e GET US$ 0,00000056 por requisição. Câmbio de R$ 5,50 (valor da data desta decisão; o vigente está na [linha do câmbio](../design/infrastructure-design.md#premissa-cambio) do documento de infraestrutura).
+Preço conferido na tabela oficial da AWS para São Paulo: S3 Standard US$ 0,0405 por GB por mês (primeiros 50 TB), PUT US$ 0,000007 por requisição e GET US$ 0,00000056 por requisição. Câmbio de R$ 5,50 (valor da data desta decisão; o vigente está na [linha do câmbio](../design/infrastructure-design/componentes-e-custo.md#premissa-cambio) do documento de infraestrutura).
 
 | | Premissa de volume 🧮 | v1 |
 | --- | --- | --- |
@@ -74,6 +74,6 @@ O v1 usa ~0,1% do teto base (~R$ 301 mil) e ~0,3% do conservador (~R$ 95 mil). O
 - Gatilho de revisão: o limite de capacidade da base (ADR 0010).
 - Pontos em aberto, a verificar na implementação:
   - **Tabelas externas sobre a bruta:** o registro de partições a cada data de processamento, o suporte do dbt a source em tabela externa no Redshift e o custo da leitura por volume (não conferido em São Paulo) não foram verificados 🧭. A leitura por tabela externa não tem a transação do motor, então o contrato e as parcelas continuam fechando na camada tratada.
-  - **Backup:** recovery points guardam 24 horas e snapshots manuais, de 1 a 3.653 dias. O agendamento do snapshot por cron não foi lido. A política de backup da camada tratada passou a ser a do [documento de infraestrutura](../design/infrastructure-design.md#protecao-do-que-nao-se-refaz): sem snapshot agendado, valem os recovery points de 24 horas e a reexecução sobre a camada bruta (revisão de 2026-11-04).
+  - **Backup:** recovery points guardam 24 horas e snapshots manuais, de 1 a 3.653 dias. O agendamento do snapshot por cron não foi lido. A política de backup da camada tratada passou a ser a do [documento de infraestrutura](../design/infrastructure-design/ambientes-operacao-e-recuperacao.md#protecao-do-que-nao-se-refaz): sem snapshot agendado, valem os recovery points de 24 horas e a reexecução sobre a camada bruta (revisão de 2026-11-04).
   - **Armazenamento da tratada em 5 anos:** não dimensionado. A 100 GB em 12 meses, a tratada em 5 anos seria ~511 GB.
 - Revisão de 2026-10-13 (issue #26): a versão anterior mantinha a camada tratada em Iceberg com um registro de controle de publicação. Está no histórico do git.
