@@ -1,0 +1,96 @@
+---
+Status: Em vigor
+Versão: 1.9
+Atualizado em: 2026-11-06
+---
+
+# Security design doc: acesso por papel, segredos e logs
+
+> **Escopo:** parte do [Security design doc: dado pessoal e LGPD](./README.md). Seções 7 e 8.
+
+## 7. Acesso por papel
+
+### 7.1 Níveis de acesso
+
+Os níveis são convenção interna do projeto 🧭.
+
+| Nível | Define | O que o titular do acesso vê |
+| --- | --- | --- |
+| N0 | agregado, sem dado pessoal | rentabilidade por safra, produto ou parceiro, em agregado |
+| N1 | pseudonimizado | dado por contrato, ligado ao identificador substituto, com quase-identificadores generalizados |
+| N2 | caso do N3 com finalidade fixa: exclusão | a tabela de mapeamento (nome e CPF), só para executar o fluxo de exclusão ([seção 6.2](./retencao-e-exclusao.md#62-fluxo)). Herda os controles do N3 ([seção 7.3](#73-acesso-excepcional)) |
+| N3 | acesso excepcional | dado em claro, com justificativa, segundo aprovador, janela curta e trilha |
+
+Na camada de consumo, o N0 e o N1 viram dois marts, um esquema por nível, e o N0 é derivado do N1. A convenção, o teste de soma e o consumo em Power BI e Excel estão na [ADR 0010](../../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md), e a permissão de cada nível é por esquema do motor. O N2 e o N3 não têm mart: o acesso em claro é pela tabela de mapeamento, na forma da [seção 7.3](#73-acesso-excepcional).
+
+### 7.2 Matriz de papéis
+
+A matriz cobre os sete papéis da [seção 6 do contexto de negócio](../../intention/business-context.md#6-stakeholders-fictícios) e a identidade de serviço da ingestão, que não é papel humano. Nenhum papel humano tem N2 permanente.
+
+| Papel | Nível permanente | Acesso excepcional (N3) | Justificativa |
+| --- | --- | --- | --- |
+| CFO | N0 | não | decide sobre a rentabilidade do mês, em agregado ([US1](../../intention/user-stories.md)) |
+| Diretoria de Crédito e Risco | N1 | não | ajusta limite e política por safra e produto (US4, US6) |
+| Controladoria | N1 | não prevista para si. Aprova o N3 dos demais papéis | a conciliação e a reconstrução de mês fechado usam valores e identificador substituto (US2, US3) |
+| Parcerias | N0 | não | rentabilidade por parceiro e por mês (US5) |
+| Compliance e DPO | N0, mais dicionário, política e trilha de acesso | não | audita a trilha e não acessa o dado em claro, para preservar a independência do encarregado 🧭 |
+| Cobrança | N1 | não | custo de cobrança por real recuperado (US9). O contato do devedor não entra no pipeline e fica nos sistemas de cobrança |
+| Time de dados | N1 | sim, para incidente e depuração, com aprovação da Controladoria por pedido. O N2, para a exclusão, segue a mesma aprovação | opera o pipeline e, em incidente, pode precisar do dado em claro |
+| Identidade de serviço da ingestão | fora de N0 a N3 | não | só resolve o CPF para o identificador substituto e cria linha na tabela de mapeamento, na borda de entrada. Não lê em lote nem exporta. Cada uso entra na trilha ([seção 7.4](#74-trilha)) 🧭 |
+
+O N2 é o N3 com finalidade fixa, a exclusão. O engenheiro de dados o executa, com escopo apenas na tabela de mapeamento, e a Controladoria o aprova por pedido, como em qualquer N3 🧭. A Controladoria aprova por ser independente da operação do pipeline 🧭. O DPO audita a trilha e não executa nem aprova acesso, para preservar a independência do encarregado 🧭. A identidade de serviço da ingestão tem escopo próprio, só de resolver e criar, e a trilha registra cada uso 🧭. A validação final dessa divisão é de Compliance ([seção 9](./pontos-em-aberto.md#pontos-em-aberto)).
+
+### 7.3 Acesso excepcional
+
+O N3 exige:
+
+1. justificativa registrada antes do acesso;
+2. a aprovação da Controladoria por pedido, distinta de quem solicita;
+3. janela curta, aberta por execução, de duração definida na implementação 🧭;
+4. trilha de quem acessou, quando, qual identificador substituto e para qual finalidade, sem o valor do dado;
+5. revisão periódica da trilha, porque o acesso excepcional vira regra se ninguém o revisa.
+
+O N2 cumpre os mesmos cinco itens. A finalidade (exclusão) e o escopo (tabela de mapeamento) já vêm fixados, e o registro do pedido do titular ([seção 6.2](./retencao-e-exclusao.md#62-fluxo), passo 1) serve de justificativa 🧭.
+
+### 7.4 Trilha
+
+A trilha registra identificador substituto, nunca o valor do dado. Seu piso de retenção é de 5 anos ([seção 5.2](./retencao-e-exclusao.md#prazos-por-classe-de-dado)). O DPO tem acesso de leitura a ela.
+
+### 7.5 Modelo adotado
+
+O modelo é controle de acesso por papel (RBAC), com mascaramento por coluna como padrão e acesso excepcional auditado 🧭. O padrão do NIST para RBAC é o INCITS 359 [16]. O controle por atributos (ABAC, NIST SP 800-162) [17] foi descartado. O NIST o descreve como fácil de configurar e complexo de gerenciar. A equipe de um engenheiro de dados mais o time atual ([restrição 5 do contexto de negócio](../../intention/business-context.md#restricao-operavel-por-um-engenheiro)) tem pouco espaço para testar e auditar políticas por atributo.
+
+A LGPD exige medidas de segurança aptas a proteger de acesso não autorizado (art. 46) e a demonstração de medidas eficazes (art. 6, VII e X) [1] 🔗.
+
+## 8. Segredos, credenciais e logs
+
+### 8.1 Segredos e credenciais
+
+1. Nenhum segredo entra no repositório. A varredura de segredo é gate de merge ([seção 5.2 das guidelines](../engineering-guidelines.md#gates)).
+2. As credenciais têm acesso mínimo e, quando possível, vida curta com rotação automática. Cada acesso a um segredo é registrado (quem, quando e de onde) [18] 🔗.
+3. A credencial chega à execução por injeção do ambiente, a partir de um gerenciador de segredos. A ferramenta é o AWS Secrets Manager ([ADR 0008](../../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md)). A injeção por variável de ambiente só é aceitável se a origem for esse gerenciador [20].
+4. Em caso de vazamento, revoga-se a credencial e remove-se o segredo do histórico do repositório e dos logs [18] 🔗.
+5. A CI acessa a AWS por OIDC, assumindo um papel de vida curta, sem chave guardada no repositório nem na CI. O papel de cada ambiente é restrito por recurso e por prefixo, e o de produção só é assumido depois da aprovação do desenvolvedor ([documento de infraestrutura, deploy e promoção](../infrastructure-design/ambientes-operacao-e-recuperacao.md#deploy-e-promocao)) 🧭.
+6. A credencial da extração da source 1 é um usuário somente leitura, com a senha no gerenciador de segredos, e a rede só a deixa alcançar a réplica de leitura, nunca o banco primário ([documento de infraestrutura, credencial da extração](../infrastructure-design/rede-e-chegada-dos-arquivos.md#credencial-da-extracao)) 🧭.
+7. Quem entrega arquivo das sources 5, 7 e 8 grava com um papel restrito ao prefixo da sua source no bucket de entrada, sem acesso a outro prefixo nem à camada bruta ([documento de infraestrutura, chegada dos arquivos](../infrastructure-design/rede-e-chegada-dos-arquivos.md#bucket-de-entrada)).
+8. O workgroup de produção do Redshift Serverless é público, com lista de permissão para o Power BI Service, exige conexão com SSL e dá ao Power BI um usuário que lê só os marts ([documento de infraestrutura, Power BI](../infrastructure-design/rede-e-chegada-dos-arquivos.md#power-bi-workgroup-publico)) 🧭.
+
+### 8.2 Logs
+
+1. O log registra só metadados: instante, nome da etapa, id da execução, contagem e código de erro ([regra 16 das guidelines](../engineering-guidelines.md#regra-log-estruturado)).
+2. O log nunca registra o valor de um campo pessoal, inclusive em mensagem de exceção e em amostra de linha com erro ([regra 17 das guidelines](../engineering-guidelines.md#regra-log-sem-dado-pessoal)) [19] 🔗. Usa-se o identificador substituto, a contagem ou o código de erro. O HMAC da quarentena ([seção 4.4](./classificacao-e-mascaramento.md#quarentena-registro-mascarado)) também não vai para o log.
+3. Um filtro de saneamento na camada de log, que mascara padrões como o de CPF, é rede de segurança. Ele falha diante de um formato novo e não substitui o item 2 desta lista 🧭.
+4. O teste de log sem dado pessoal bloqueia o merge ([seção 5.2 das guidelines](../engineering-guidelines.md#gates)).
+
+<a name="retencao-de-log"></a>
+### 8.3 Retenção de log
+
+- A trilha de acesso e o registro de incidente têm piso de 5 anos ([seção 5.2](./retencao-e-exclusao.md#prazos-por-classe-de-dado)).
+- O log operacional não tem prazo fixado. A Resolução CMN nº 4.893/2021, com a redação da Resolução CMN nº 5.274/2025, exige que os mecanismos de rastreabilidade incluam trilhas de auditoria do processamento fim a fim, com geração de logs, a definição do tempo de retenção conforme o tipo de processamento e a retenção segura das trilhas (art. 3, §7, I a III). Ela não fixa número de anos para log [21] 🔗.
+- O art. 23, VIII, da mesma resolução fixa 5 anos para os dados, registros e informações dos mecanismos de acompanhamento e de controle do art. 21. Se o log for a evidência desses mecanismos, o prazo de 5 anos o alcança 🧭.
+- A Res. CMN 5.274 altera a 4.893, que segue em vigor, e fixou o prazo de adequação em 1º de março de 2026 [21] 🔗.
+- O prazo do log operacional fica para a issue de observabilidade, e a [regra 17 das guidelines](../engineering-guidelines.md#regra-log-sem-dado-pessoal) já reduz o risco desse log ([seção 9](./pontos-em-aberto.md#pontos-em-aberto)).
+
+### 8.4 Incidente de segurança
+
+Um incidente de segurança com risco ou dano relevante ao titular deve ser comunicado à ANPD e ao titular. O prazo é de 3 dias úteis do conhecimento, e dado financeiro está entre os critérios de risco relevante (Res. CD/ANPD nº 15/2024, arts. 5, 6 e 9) [10]. O art. 6 ressalva a existência de prazo de comunicação previsto em legislação específica. A comunicação ao titular segue no mesmo prazo de 3 dias úteis (art. 9). O texto foi conferido em dois espelhos secundários que coincidem, e o texto do DOU não abriu para leitura [10]. A Res. CMN 4.893 exige comunicação tempestiva ao BCB do incidente relevante que configure situação de crise (art. 20, III) e não fixa prazo numérico. A 5.274, que a altera, também não fixa. Sem prazo numérico nessas duas normas, o prazo de 3 dias úteis da ANPD é o único encontrado 🧭. A leitura do art. 20 foi feita em cópia não oficial do texto original, e a conferência no portal do BCB fica a confirmar ([seção 9](./pontos-em-aberto.md#pontos-em-aberto)) [21]. Identificador substituto e dado ininteligível atenuam a gravidade (LGPD, art. 48, §3) [1] 🔗.
