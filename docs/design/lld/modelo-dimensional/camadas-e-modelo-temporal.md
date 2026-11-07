@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.6
-Atualizado em: 2026-11-02
+Versão: 1.7
+Atualizado em: 2026-11-07
 ---
 
 # Low-level design (LLD) de dados do pipeline v1
@@ -67,7 +67,7 @@ Toda versão de contrato, de parcela, de acordo ou de proposta tem dois eixos de
 - **Tempo válido:** o intervalo semiaberto `[valid_from, valid_to)` em que a versão vale no negócio. A linha corrente usa a sentinela `9999-12-31` em `valid_to`, e não `NULL`, para que a junção temporal não precise tratar nulo.
 - **Processamento de origem:** a coluna `processamento_origem`, a data de processamento da partição bruta em que a versão apareceu pela primeira vez. É o rastro que a user story de reconstrução do mês fechado (US3, em [user stories](../../../intention/user-stories.md)) pede para as sources 1 e 8, que reescrevem o passado ([contexto de negócio, comportamento das sources](../../../intention/business-context.md#72-comportamento-das-sources-do-v1-)).
 
-Não há bitemporal completo. O gatilho para migrar é a Controladoria passar a pedir "o que sabíamos em tal data". Enquanto isso, a pergunta "o que sabíamos" se responde pelo corte de conhecimento ([seção 4.4](#join-temporal)).
+O v1 não tem bitemporal completo 🧭. A pergunta "o que sabíamos em tal data" se responde pelo corte de conhecimento ([seção 4.4](#join-temporal)). A premissa é da Controladoria e reabre quando ela passar a pedir essa consulta ([seção 6](#pontos-em-aberto)).
 
 <a name="scd2-derivado"></a>
 ### 4.2 Histórico derivado dos snapshots diários
@@ -167,13 +167,15 @@ O grão do N1 e do N0, a população do N1, as dimensões, as medidas e o custo 
 *Grão dos marts. Seta é a transformação do dbt, e a linha pontilhada é a dimensão conformada. O grão de cada mart está em [N1](./modelo-dimensional-marts.md#n1-contrato-mes) e [N0](./modelo-dimensional-marts.md#n0). Fonte editável: [`lld-grao-dos-marts.drawio`](../../../assets/drawio/design/lld/lld-grao-dos-marts.drawio).*
 
 <a name="pontos-em-aberto"></a>
-## 6. Pontos em aberto
+## 6. Premissas e pontos em aberto
+
+A linha com 🧭 é premissa do projeto, não validada, com o gatilho que a reabre. As demais são pontos em aberto.
 
 | Ponto | Dono | Gatilho |
 | --- | --- | --- |
 | <a name="ti-06-reler-bruta-tabela-externa"></a>Custo e viabilidade de reler a bruta por tabela externa a cada derivação do `int` (registro de partições, suporte do dbt a source externa no Redshift, preço por volume em São Paulo). Como os snapshots diários são quase todo o volume da bruta (premissa de volume do contexto de negócio), a releitura precisa ser incremental por partição. | desenvolvedor | teste no ambiente real, antes da implementação do `int` |
 | Medição de custo e desempenho da camada tratada e dos marts (RPU-hora, latência, capacidade), que o LLD não faz | desenvolvedor | implementação, contra os gatilhos da [ADR 0010](../../../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md) |
-| Migração para o bitemporal completo | Controladoria | a Controladoria pedir "o que sabíamos em tal data" |
+| 🧭 Sem bitemporal completo no v1: "o que sabíamos em tal data" segue pelo corte de conhecimento ([seção 4.4](#join-temporal)) | Controladoria | a Controladoria passar a pedir "o que sabíamos em tal data" |
 | <a name="ti-24-check-cols-corte-anterior"></a>Mudança retroativa e corte anterior: se o teste da [seção 4.5](#roteiro-check-cols) mostrar evento sem versão, o `valid_to` passa a ser calculado na consulta, entre as versões conhecidas no corte | desenvolvedor | resultado do teste da seção 4.5 |
 
 O acesso à cópia do mês fechado por nível e o destino das versões antigas estão nos [pontos em aberto de consistência e mês fechado](../consistencia-mes-fechado.md#pontos-em-aberto), e os pontos em aberto do rateio, das medidas e da população do N1 estão no [modelo dimensional dos marts](./modelo-dimensional-marts.md#pontos-em-aberto).
