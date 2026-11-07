@@ -279,7 +279,7 @@ O contexto não decide quais sources têm dado pessoal: essa declaração é do 
 | **Total bruto** | | | | **269,0** |
 | Mês fechado (cópia imutável) | uma por mês | 18 mi (1,5 mi de contratos × 12 meses) | 200 | 3,6 |
 
-Os snapshots de contratos, de parcelas e de pagamentos somam cerca de 98% do volume bruto (262,8 de 269,0 GB). Os pagamentos usam o limite superior da janela de dois meses (🧮): fora dos dias entre o fim do mês e o fechamento do anterior, a janela é só o mês corrente. As propostas contam cada uma uma vez: a janela deslizante de N dias da source 3 relê a proposta até N vezes, e o volume bruto delas cresce na mesma proporção, sem entrar no total porque N é premissa 🧭 sem valor no v1. A largura por linha é premissa de dimensionamento, a ser conferida com dado real na implementação. Os estágios 1 e 2 seguem sem multiplicador, até o gatilho de cada um ocorrer ([A1, seção 14](#14-pontos-em-aberto)).
+Os snapshots de contratos, de parcelas e de pagamentos somam cerca de 98% do volume bruto (262,8 de 269,0 GB). Os pagamentos usam o limite superior da janela de dois meses (🧮): fora dos dias entre o fim do mês e o fechamento do anterior, a janela é só o mês corrente. As propostas contam cada uma uma vez: a janela deslizante de N dias da source 3 relê a proposta até N vezes, e o volume bruto delas cresce na mesma proporção, e o total de 269,0 GB não o inclui, porque N é premissa 🧭 sem valor no v1. O total cresce com N, sem fixar N nem recalcular (gatilho: o contrato real da API de Parcerias). A largura por linha é premissa de dimensionamento, a ser conferida com dado real na implementação. Os estágios 1 e 2 seguem sem multiplicador, até o gatilho de cada um ocorrer ([A1, seção 14](#14-pontos-em-aberto)).
 
 ## 11. User stories
 
