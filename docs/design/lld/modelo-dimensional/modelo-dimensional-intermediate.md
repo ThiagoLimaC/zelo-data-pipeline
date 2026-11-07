@@ -257,7 +257,7 @@ O `int` tem duas famílias de tabela, como definem as [camadas](./camadas-e-mode
 | `id_contrato` | texto | não | contrato que motivou a consulta | nulo se a consulta é de proposta ou sem ligação | 4 bureaus | derivada: `id_contrato_ou_proposta` | |
 | `id_parceiro` | texto | não | parceiro da proposta que motivou a consulta | nulo se a consulta é de contrato ou sem ligação | 4 bureaus | derivada: `id_contrato_ou_proposta` | |
 | `id_proposta` | texto | não | proposta que motivou a consulta | nulo se a consulta é de contrato ou sem ligação | 4 bureaus | derivada: `id_contrato_ou_proposta` | |
-| `consulta_repetida` | booleano | não | indica consulta redundante | verdadeiro quando há consulta do mesmo cliente, bureau e produto dentro da janela. A janela é parâmetro, sem valor no v1 🧭 ([cargas](../sources/cargas.md#pontos-em-aberto)) | 4 bureaus | derivada: `chave_cliente`, `bureau`, `chave_produto`, `data_consulta` | |
+| `consulta_repetida` | booleano | não | indica consulta redundante | verdadeiro quando há consulta do mesmo cliente, bureau e produto dentro da janela. A janela é parâmetro, sem valor no v1, e a marca não é calculada no v1 🧭 ([cargas](../sources/cargas.md#pontos-em-aberto)) | 4 bureaus | derivada: `chave_cliente`, `bureau`, `chave_produto`, `data_consulta` | |
 | `custo_consulta` | número | não | valor cobrado pelo bureau | maior ou igual a zero, em reais | 4 bureaus | `custo_consulta` | aditiva |
 
 <a name="int-fato-registro-cobranca"></a>
