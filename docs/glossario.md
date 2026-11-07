@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.15
-Atualizado em: 2026-11-04
+Versão: 1.16
+Atualizado em: 2026-11-07
 ---
 
 # Glossário do projeto
@@ -170,7 +170,7 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | B1 a B3 | user stories do backlog | [`docs/intention/user-stories.md`, seção 3](./intention/user-stories.md#3-backlog) |
 | CAP1 a CAP6 | capacidades de negócio do PRD, que agrupam user stories | [PRD, seção 3](./intention/prd.md#3-requisitos-funcionais) |
 | P1 a P31 | premissas numeradas (🧮) | [contexto de negócio, seção 3](./intention/business-context.md#premissas-numeradas) |
-| A1, A2 | pontos em aberto | [contexto de negócio, seção 14](./intention/business-context.md#14-pontos-em-aberto) |
+| A1, A2 | decisões registradas 🧭, mantidas em aberto com gatilho | [contexto de negócio, seção 14](./intention/business-context.md#14-pontos-em-aberto) |
 | Source 1 a 9 | universo de sources, seis delas no v1 | [contexto de negócio, seção 7.1](./intention/business-context.md#71-universo-de-sources) |
 | v1 | primeira versão do pipeline, estágio 0 da trajetória | [contexto de negócio, seção 10](./intention/business-context.md#trajetoria-crescimento) |
 | Estágios 0, 1 e 2 | trajetória de crescimento do negócio | [contexto de negócio, seção 10](./intention/business-context.md#trajetoria-crescimento) |

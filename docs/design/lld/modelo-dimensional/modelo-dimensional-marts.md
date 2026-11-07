@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.1
-Atualizado em: 2026-11-02
+Versão: 1.2
+Atualizado em: 2026-11-07
 ---
 
 # Low-level design (LLD) do modelo dimensional dos marts: dimensões, N1, N0, medidas e rateio
@@ -328,7 +328,7 @@ O K3 não tem subseção porque a fórmula é uma soma e uma subtração de medi
 - **Ressalvas.**
   - O recorte por produto e por parceiro não recebe o custo de consulta sem ligação, que fica na linha "não informado". O K4 por produto ou parceiro é, por isso, só a parte ligada.
   - A consulta ligada entra no mês de `data_origem` do contrato, e a sem ligação entra no mês de `data_consulta`. O K4 mensal mistura, então, mês de origem e mês do evento.
-  - A consulta repetida conta no custo, porque a marca `consulta_repetida` só a torna visível para a US6 e não a tira da soma.
+  - A consulta repetida conta no custo, porque a marca `consulta_repetida`, quando for calculada (ela não é no v1), só a torna visível para a US6 e não a tira da soma.
 
 <a name="matriz-k5"></a>
 ### 7.4 K5

@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.6
-Atualizado em: 2026-11-02
+Versão: 1.7
+Atualizado em: 2026-11-07
 ---
 
 # Low-level design (LLD) do contrato de dados por source
@@ -131,7 +131,7 @@ Conferido por `outro meio` (API). Perfil e comportamento no tempo: [ficha da sou
 | `partnerId` | sim | chave (1) | chave natural |
 | `proposalId` | sim | chave (2) | chave natural |
 | `proposalStatus` | sim | abre versão, domínio | histórico da proposta |
-| `updatedAt` | sim | origem de `valid_from`, atributo, filtro da extração | extração incremental ([ficha](./cargas.md#ficha-source-3)) e histórico da proposta |
+| `updatedAt` | sim | origem de `valid_from`, atributo | janela deslizante de N dias ([ficha](./cargas.md#ficha-source-3)), porque a API não filtra por data, e histórico da proposta |
 | `applicantCpf` | não | ligação com o cliente | identificador substituto. Sem ele, o registro vai para a quarentena por qualidade |
 | `productCode` | não | atributo | dimensão conformada, K3 |
 | `acquisitionCost` | sim | abre versão, medida | custo de aquisição atribuído, K3, e histórico da proposta |
@@ -209,7 +209,7 @@ O contrato tem o campo `version` do ODCS. O padrão não define compatibilidade 
 | --- | --- | --- |
 | Região derivada do endereço ou do CEP: em qual source ela nasce, com que granularidade (estado, cidade ou faixa de CEP) e se vira dimensão conformada do N1 e do N0. Entra como quase-identificador, e o CEP continua fora | Risco | análise que exija recorte geográfico |
 
-O score da source 4 (entrada do valor no contrato, que hoje guarda só a versão do score e o custo) é ponto em aberto de [cargas](./cargas.md#pontos-em-aberto).
+O score da source 4 (entrada do valor no contrato, que hoje guarda só a versão do score e o custo) é premissa de [cargas](./cargas.md#pontos-em-aberto).
 
 <a name="fontes"></a>
 ## 7. Fontes

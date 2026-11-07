@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.9
-Atualizado em: 2026-11-04
+Versão: 1.10
+Atualizado em: 2026-11-07
 ---
 
 # Low-level design (LLD) de cargas e defeitos por source
@@ -39,10 +39,12 @@ O perfil lista só as colunas que o pipeline exige (chaves, colunas de deduplica
 
 O campo **conferido por** diz como o perfil é conferido:
 
-- `ddf` para a source 1, que é um Postgres. O [ddf](https://github.com/ThiagoLimaC/ddf) é uma ferramenta de linha de comando que lê um Postgres ou um MariaDB e mede, por coluna, o tipo, o percentual de nulo e de único, o mínimo, o máximo, o formato e os valores frequentes ([documentação](https://thiagolimac.github.io/ddf/)).
+- `ddf` para a source 1, que é um Postgres. O [ddf](https://github.com/ThiagoLimaC/ddf) é uma ferramenta de linha de comando que lê um Postgres ou um MariaDB e mede, por coluna, o tipo, o percentual de nulo e de único, o mínimo, o máximo, o formato e os valores frequentes ([documentação](https://thiagolimac.github.io/ddf/)). Ele é ferramenta do desenvolvedor e não roda no pipeline. Rodá-lo lá exigiria um fato do contexto que o peça ([ADR 0003](../../../decisions/0003-admitir-padrao-de-arquitetura-so-com-fato-do-contexto.md)).
 - `outro meio` para as sources 3, 4, 5, 7 e 8, que são API e arquivo. O bloco de comportamento no tempo não tem conferência automática em nenhuma source.
 
 Um perfil medido em amostra não é contrato: o contrato é decisão, e a amostra só o confere.
+
+O gerador de dados do teste ([infrastructure design, origem do dado do teste](../../infrastructure-design/ambientes-operacao-e-recuperacao.md#origem-do-dado-do-teste)) é conferido por um teste automatizado, em todas as sources, que compara o dado gerado com o bloco de perfil conferível da ficha.
 
 <a name="igual-e-deduplicacao"></a>
 ### 2.2 Critério de "igual" e deduplicação
@@ -85,7 +87,7 @@ Motivos:
 
 O atraso de cada source segue a regra da sua ficha: as sources 1, 3 e 4 pela janela de extração; a source 5 pelo último arquivo recebido, até D+1; as sources 7 e 8 estimadas na [prévia gerencial](../../../intention/business-context.md#previa-gerencial-e-mes-fechado) e reais no fechamento. As datas esperadas de entrega estão no [calendário de entrega](../../../intention/business-context.md#calendario-entrega-esperado-sources). Nas sources 5, 7 e 8, o arquivo cai no bucket de entrada ([onde caem e quem os grava](../../infrastructure-design/rede-e-chegada-dos-arquivos.md#bucket-de-entrada)), e a data de chegada, usada na verificação de atraso, vem da [detecção da chegada](../../infrastructure-design/rede-e-chegada-dos-arquivos.md#deteccao-da-chegada). Ela não define a partição, que segue a data de processamento.
 
-Uma marca `tardio` por registro não existe hoje ([seção 5](#pontos-em-aberto)).
+A marca `tardio` por registro não é calculada no v1 🧭 ([seção 5](#pontos-em-aberto)).
 
 <a name="fichas"></a>
 ## 3. Fichas das sources
@@ -157,15 +159,15 @@ A janela completa do mês corrente e do anterior evita um campo de atualização
 
 | Item | Ficha |
 | --- | --- |
-| Extração e janela | incremental por data de atualização, com folga de 1 dia. O volume é de ~14 mil propostas por dia (~420 mil por mês ÷ 30, [premissas de volume](../../../intention/business-context.md#premissas-numeradas)) |
+| Extração e janela | janela deslizante de N dias, com N pequeno 🧭, porque a API não filtra por data ([seção 5](#pontos-em-aberto)). O volume é de ~14 mil propostas por dia (~420 mil por mês ÷ 30, [premissas de volume](../../../intention/business-context.md#premissas-numeradas)) |
 | Chave natural | (parceiro, ID da proposta), como no [dicionário](./dicionario-das-sources.md#dicionario-source-3-propostas) |
 | Grão | uma proposta |
 | Deduplicação | o reenvio da mesma proposta é duplicata: igual dentro do lote é deduplicada ([seção 2.2](#igual-e-deduplicacao)). Entre dias, conteúdo diferente é uma atualização da proposta |
-| Atraso e dado tardio | pela janela de extração: a folga de 1 dia recolhe o que chegou depois da última leitura |
+| Atraso e dado tardio | pela janela de extração: a janela deslizante recolhe o que chegou depois da última leitura |
 
 A API tem limite de chamadas e indisponibilidades. A extração respeita o limite da source ([regra 15](../../engineering-guidelines.md#regra-limite-e-cache-respeitam-source)) e repete a chamada só quando ela é idempotente, com espera exponencial, jitter e teto ([regra 13](../../engineering-guidelines.md#regra-retry-so-com-idempotencia)).
 
-**Ponto em aberto:** a carga incremental exige que a API filtre por data de atualização. Se não filtrar, a janela vira uma janela deslizante de N dias, com N pequeno ([seção 5](#pontos-em-aberto)).
+**Premissa 🧭:** a API de Parcerias não filtra por data, e por isso a source 3 usa a janela deslizante de N dias, em vez de uma carga incremental. O volume bruto das propostas cresce com N, sem N fixado ([volume do v1](../../../intention/business-context.md#trajetoria-crescimento)). A premissa reabre com o contrato real da API ([seção 5](#pontos-em-aberto)).
 
 | Perfil conferível | Classe |
 | --- | --- |
@@ -173,7 +175,7 @@ A API tem limite de chamadas e indisponibilidades. A extração respeita o limit
 | os campos opcionais podem faltar | não é violação ([seção 2.3](#mudanca-de-esquema)) |
 | o CPF do proponente está presente | qualidade (a proposta sem CPF vai para a quarentena) |
 | o domínio do estado da proposta é o do contrato | qualidade |
-| a contagem diária está na faixa esperada | qualidade |
+| a contagem diária de propostas distintas no lote está na faixa esperada | qualidade |
 
 **Comportamento no tempo.** A source não reescreve o passado de forma conhecida, mas a proposta muda de estado com o tempo, e a data de atualização é o que mostra a mudança. A origem de `valid_from` da proposta é a data de atualização, que a source informa. O prazo até o estado final da proposta não está no repositório.
 
@@ -190,12 +192,14 @@ A API tem limite de chamadas e indisponibilidades. A extração respeita o limit
 | Chave natural | `id_consulta`, campo obrigatório do contrato e chave do [dicionário](./dicionario-das-sources.md#dicionario-source-4-consultas) |
 | Grão | uma consulta paga |
 | Deduplicação | critério da [seção 2.2](#igual-e-deduplicacao), dentro do lote |
-| Marca derivada | `consulta_repetida`, no `int`: mesmo cliente, mesmo bureau e mesmo produto dentro de uma janela |
+| Marca derivada | `consulta_repetida`, no `int`: mesmo cliente, mesmo bureau e mesmo produto dentro de uma janela. Não é calculada no v1 🧭 ([seção 5](#pontos-em-aberto)) |
 | Atraso e dado tardio | pela janela de extração |
 
-A bruta fica fiel ao que foi cobrado: duas consultas iguais na prática são duas linhas, cada uma com o seu `id_consulta`. A marca `consulta_repetida` deixa o custo redundante visível ao K4 e à US6, sem colapsar nada. A ausência do `id_consulta` é violação de contrato e aborta o lote ([regra 12](../../engineering-guidelines.md#regra-contrato-aborta-qualidade-quarentena)).
+A bruta fica fiel ao que foi cobrado: duas consultas iguais na prática são duas linhas, cada uma com o seu `id_consulta`. A marca `consulta_repetida`, quando for calculada, deixa o custo redundante visível ao K4 e à US6, sem colapsar nada. A ausência do `id_consulta` é violação de contrato e aborta o lote ([regra 12](../../engineering-guidelines.md#regra-contrato-aborta-qualidade-quarentena)).
 
 A bruta guarda só o necessário: o payload existe em memória até o mascaramento ([regra 6](../../engineering-guidelines.md#regra-dado-pessoal-mascarado-na-borda)).
+
+No custo estimado, a tentativa que falhou no bureau conta como cobrada 🧭. A premissa reabre com o contrato comercial do bureau ([seção 5](#pontos-em-aberto)).
 
 | Perfil conferível | Classe |
 | --- | --- |
@@ -206,7 +210,7 @@ A bruta guarda só o necessário: o payload existe em memória até o mascaramen
 | o formato do CPF, se vem, é válido | qualidade |
 | a contagem diária está na faixa que corresponde a 400 a 600 mil consultas por mês | qualidade |
 
-**Comportamento no tempo.** A consulta feita não muda, e o que varia é o score devolvido em consultas diferentes. A janela da repetição está em aberto ([seção 5](#pontos-em-aberto)).
+**Comportamento no tempo.** A consulta feita não muda, e o que varia é o score devolvido em consultas diferentes. A janela da repetição é parâmetro, sem valor no v1, e a marca não é calculada 🧭 ([seção 5](#pontos-em-aberto)).
 
 <a name="ficha-source-5"></a>
 ### 3.4 Source 5: cobrança
@@ -222,8 +226,9 @@ A bruta guarda só o necessário: o payload existe em memória até o mascaramen
 | Grão | um acordo ou um acionamento por arquivo |
 | Deduplicação | critério da [seção 2.2](#igual-e-deduplicacao), dentro do lote |
 | Atraso e dado tardio | o último arquivo vale até D+1. O arquivo que chega depois entra na partição do dia do processamento, e a junção temporal escolhe a versão pela data de referência |
+| Chegada | onde o arquivo cai e quem o grava: [seção 8.1 do infrastructure design](../../infrastructure-design/rede-e-chegada-dos-arquivos.md#bucket-de-entrada) |
 
-O arquivo é entregue por um terceiro, sem controle de horário. A chegada atrasada além da defasagem máxima gera alerta.
+A Cobrança sobe o arquivo da assessoria, que entrega sem horário controlado. A chegada atrasada além da defasagem máxima gera alerta.
 
 | Perfil conferível | Classe |
 | --- | --- |
@@ -248,6 +253,7 @@ O arquivo é entregue por um terceiro, sem controle de horário. A chegada atras
 | Grão | funding por fundo e mês, de grão mais agregado que o contrato; e um contrato cedido |
 | Deduplicação | critério da [seção 2.2](#igual-e-deduplicacao), dentro do lote |
 | Atraso e dado tardio | estimada na prévia pelo último dado conhecido, marcado como estimado, e real no fechamento. A entrega esperada é até D+3 |
+| Chegada | onde o arquivo cai e quem o grava: [seção 8.1 do infrastructure design](../../infrastructure-design/rede-e-chegada-dos-arquivos.md#bucket-de-entrada) |
 | Rateio | o funding entra no N0 por fato próprio e é rateado só entre os contratos cedidos ao fundo, por exposição média ([modelo dimensional, rateio](../modelo-dimensional/modelo-dimensional-marts.md#rateio)) |
 
 A função de extração valida o contrato. A regra de CPF desta source está no [contrato por source](./contrato-por-source.md#dado-pessoal-e-dono-do-fato). Uma mudança de formato entre meses é violação de contrato, e se resolve por aborto e por uma versão nova do contrato ([seção 2.3](#mudanca-de-esquema)).
@@ -274,6 +280,7 @@ A função de extração valida o contrato. A regra de CPF desta source está no
 | Grão | um lançamento por conta e mês, de grão mais agregado que o contrato |
 | Deduplicação | critério da [seção 2.2](#igual-e-deduplicacao), dentro do lote |
 | Atraso e dado tardio | estimada na prévia pelo último dado conhecido e real no fechamento. A entrega esperada é até D+4 |
+| Chegada | onde o arquivo cai e quem o grava: [seção 8.1 do infrastructure design](../../infrastructure-design/rede-e-chegada-dos-arquivos.md#bucket-de-entrada) |
 | Rateio | o lançamento com contrato no N1 do mês vai direto à combinação do contrato, e os demais são rateados por exposição ([modelo dimensional, rateio](../modelo-dimensional/modelo-dimensional-marts.md#rateio)) |
 
 A função de extração vale também aqui. A regra de CPF desta source está no [contrato por source](./contrato-por-source.md#dado-pessoal-e-dono-do-fato).
@@ -300,8 +307,8 @@ Cada defeito do [comportamento das sources](../../../intention/business-context.
 | 3 | schema alterado sem aviso | borda | coluna nova não declarada é descartada e alertada. Coluna declarada que some ou muda de tipo aborta ([seção 2.3](#mudanca-de-esquema)) | log com o nome da coluna e alerta, ou aborto com todas as violações | coluna nova, coluna removida e tipo trocado |
 | 3 | reenvio da mesma proposta | `int` e quarentena | duplicata exata deduplicada e registrada em log. Conflitante vai para a quarentena. Entre dias, conteúdo diferente é atualização ([seção 2.2](#igual-e-deduplicacao)) | log ou quarentena | proposta repetida igual e proposta repetida divergente |
 | 3 | campos opcionais que somem | borda | campo `required: false` que some entra com valor nulo, e a carga segue ([seção 2.3](#mudanca-de-esquema)) | nenhum aborto | campo opcional ausente |
-| 4 | consulta repetida | `int` | o grão é uma consulta paga, e a marca `consulta_repetida` identifica a repetição na janela | a marca no `int` | duas consultas do mesmo cliente, bureau e produto |
-| 4 | score de versões diferentes | bruta e `int` | cada consulta é uma linha com a sua versão de score, sem colapso. Qual score se atribui ao contrato está em aberto ([seção 5](#pontos-em-aberto)) | a versão do score em cada linha | mesma consulta com duas versões de score |
+| 4 | consulta repetida | `int` | o grão é uma consulta paga, e a marca `consulta_repetida` identificaria a repetição na janela, mas não é calculada no v1 🧭 ([seção 5](#pontos-em-aberto)) | nenhum no v1 | duas consultas do mesmo cliente, bureau e produto |
+| 4 | score de versões diferentes | bruta e `int` | cada consulta é uma linha com a sua versão de score, sem colapso. O valor do score está fora do contrato no v1 🧭 ([seção 5](#pontos-em-aberto)) | a versão do score em cada linha | mesma consulta com duas versões de score |
 | 4 | indisponibilidade | extração | a folga de 1 dia da janela recolhe a consulta no dia seguinte. A repetição da chamada só ocorre se for idempotente ([regra 13](../../engineering-guidelines.md#regra-retry-so-com-idempotencia)). Passado o limite de 1 dia, alerta | alerta e partição do dia seguinte | dia sem resposta da API |
 | 5 | retorno com dias de atraso | bruta e `int` | vale o último arquivo recebido até D+1. O que chega depois entra na partição do dia do processamento e a junção temporal escolhe pela data de referência ([seção 2.4](#dado-tardio)) | `processamento_origem` e alerta além da defasagem | arquivo que chega depois de D+1 |
 | 5 | formato do contrato inconsistente | borda e quarentena | tipo de coluna trocado aborta o lote. Identificador do contrato fora do formato vai para a quarentena ([regra 9](../../engineering-guidelines.md#regra-formato-codificacao-verificados)) | aborto ou registro na quarentena | identificador com formato diferente |
@@ -313,20 +320,17 @@ Cada defeito do [comportamento das sources](../../../intention/business-context.
 | 8 | plano de contas alterado | borda e quarentena | conta fora do plano do contrato vai para a quarentena. Coluna trocada aborta e exige versão nova do contrato | registro na quarentena ou aborto | lançamento com conta fora do plano |
 
 <a name="pontos-em-aberto"></a>
-## 5. Pontos em aberto
+## 5. Premissas e pontos em aberto
 
-| Ponto | Dono | Gatilho |
+Cada linha é uma premissa 🧭 do projeto, não validada, com o gatilho que a reabre. Nenhum ponto desta seção segue sem premissa.
+
+| Premissa | Dono | Gatilho |
 | --- | --- | --- |
-| A API de Parcerias filtrar por data de atualização. Se não filtrar, a source 3 cai para janela deslizante de N dias | Parcerias | contrato real da API |
-| Janela da marca `consulta_repetida` | Risco | indicador ou limite de custo que a peça |
-| Valor do score da source 4: sua entrada no contrato, que hoje guarda só a versão do score e o custo (o valor volta por versão nova do contrato), e qual score se atribui ao contrato quando há versões diferentes | Risco | indicador que use o score |
-| A repetição de uma chamada ao bureau após uma falha: se o bureau cobra a tentativa que falhou | Risco | contrato comercial do bureau |
-| Marca `tardio` por registro | Risco | indicador que peça a medida |
-| Expandir o core de dois para três bancos. Contrato e parcela passariam a vir de snapshots em instantes diferentes, e a consistência entre eles, hoje garantida pelo [mecanismo de gravação do par](../consistencia-mes-fechado.md#gravacao-atomica), precisaria ser refeita | Operações e Tecnologia | decisão de arquitetura do core |
-| O ddf em execução no pipeline | desenvolvedor | modo não interativo no ddf e um fato do contexto que o peça ([ADR 0003](../../../decisions/0003-admitir-padrao-de-arquitetura-so-com-fato-do-contexto.md)). A extração do core não pode ser degradada |
-| Gerador de dados conferido contra a ficha | desenvolvedor | planos de tópico, na pasta `plan` |
-| Melhorias do ddf: comparação entre extrações e adaptador MCP de entrada | desenvolvedor | conferir o bloco de comportamento no tempo |
-| Efeito da chegada das sources 5, 7 e 8 na ficha | desenvolvedor | conferir a ficha de cada source contra a [chegada dos arquivos](../../infrastructure-design/rede-e-chegada-dos-arquivos.md#bucket-de-entrada), já decidida no design de infraestrutura |
+| A API de Parcerias não filtra por data, e a source 3 usa janela deslizante de N dias ([ficha da source 3](#ficha-source-3)) | Parcerias | contrato real da API |
+| No custo estimado, a tentativa que falhou no bureau conta como cobrada ([ficha da source 4](#ficha-source-4)) | Risco | contrato comercial do bureau |
+| O valor do score da source 4 fica fora do contrato no v1, que guarda só a versão do score e o custo. Ele volta por versão nova do contrato | Risco | indicador que use o score |
+| A janela da marca `consulta_repetida` é parâmetro, sem valor no v1, e a marca não é calculada no v1, como a `tardio` | Risco | indicador ou limite de custo que a peça |
+| A marca `tardio` por registro não é calculada no v1 ([dado tardio](#dado-tardio)) | Risco | indicador que peça a medida |
 
 O roteiro do teste de `check_cols` e o custo de reler a bruta continuam nos [pontos em aberto de camadas e modelo temporal](../modelo-dimensional/camadas-e-modelo-temporal.md#pontos-em-aberto).
 

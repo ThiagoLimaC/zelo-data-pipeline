@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.2
-Atualizado em: 2026-11-02
+Versão: 1.3
+Atualizado em: 2026-11-07
 ---
 
 # Low-level design (LLD) do dicionário de dados das sources
@@ -21,7 +21,7 @@ Atualizado em: 2026-11-02
 
 **Não-metas:**
 
-- Não lista coluna derivada pelo pipeline, como a marca `consulta_repetida` ou a marca `tardio`. Essas marcas são do contrato por source e dos pontos em aberto.
+- Não lista coluna derivada pelo pipeline, como a marca `consulta_repetida` ou a marca `tardio`. Essas marcas são do contrato por source e das premissas de [cargas](./cargas.md#pontos-em-aberto).
 - Não declara dado pessoal nem o papel analítico da coluna (chave, ligação, medida, abre versão). Esses fatos são do [contrato por source](./contrato-por-source.md#forma-do-contrato).
 - Não diz quais colunas abrem versão nem quais são medidas: isso é decisão do modelo ([modelo dimensional](../modelo-dimensional/modelo-dimensional-intermediate.md#colunas-que-abrem-versao)).
 - Não repete a regra comum de deduplicação, que está em [cargas, critério de igual](./cargas.md#igual-e-deduplicacao).
@@ -305,7 +305,7 @@ O ERP e a planilha da Controladoria entregam o fechamento mensal. O contrato cor
 <a name="pontos-em-aberto"></a>
 ## 9. Pontos em aberto
 
-Os pontos em aberto que tocam este dicionário têm dono em outro documento e não se repetem aqui:
+As premissas e os pontos em aberto que tocam este dicionário têm dono em outro documento e não se repetem aqui:
 
 - o valor do score da source 4 (`score`) e as marcas derivadas `consulta_repetida` e `tardio`: [cargas](./cargas.md#pontos-em-aberto);
 - a região derivada do endereço ou do CEP, que seria coluna derivada e por isso não pertence a este dicionário: [contrato por source](./contrato-por-source.md#pontos-em-aberto).

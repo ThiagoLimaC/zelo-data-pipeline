@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.4
-Atualizado em: 2026-11-06
+Versão: 1.5
+Atualizado em: 2026-11-07
 ---
 
 # Infrastructure design doc do pipeline v1: componentes e custo
@@ -189,7 +189,7 @@ O total do ×10 é ~6,2% do teto base e ~19,7% do conservador, ou seja, a sensib
 A gestão do custo tem quatro peças, e nenhuma delas é alocação por tag nem chargeback, porque o cliente é um só.
 
 - **Orçamento.** Os dois tetos do [contexto de negócio](../../intention/business-context.md#orcamento-teto-plataforma) são o orçamento. A leitura do mês compara a fatura com os dois.
-- **Previsão por estágio.** O v1 é o estágio medido em [3.2](#custo-mensal). Os estágios 1 e 2 não têm multiplicador ([A1](../../intention/business-context.md#14-pontos-em-aberto)), então a previsão deles só existe depois que o volume for definido, aplicando o método do [×10](#crescimento-x10) ao volume novo.
+- **Previsão por estágio.** O v1 é o estágio medido em [3.2](#custo-mensal). Os estágios 1 e 2 não têm multiplicador ([A1](../../intention/business-context.md#14-pontos-em-aberto)), então a previsão deles só existe depois que o gatilho do estágio ocorrer e o volume for definido, aplicando o método do [×10](#crescimento-x10) ao volume novo.
 - **Alarme de anomalia.** O AWS Cost Anomaly Detection, com um monitor sobre os serviços da conta e uma assinatura que envia o alerta por e-mail ou por SNS (serviço de notificação da AWS) ao time de dados. Ele cobre os serviços que não têm gatilho próprio (NAT, réplicas e S3). Segundo a [documentação da AWS](https://docs.aws.amazon.com/cost-management/latest/userguide/getting-started-ad.html), um serviço novo precisa de 10 dias de histórico antes de gerar alerta, e o SNS é cobrado à parte. O gatilho de 120 horas do Redshift Serverless continua valendo e tem como dono a ADR 0010.
 - **Custo por contrato ativo.** O valor derivado e o do pessimista estão no [bloco da seção 3.3](#custo-por-contrato-ativo). A gestão só define o acompanhamento: no fechamento do mês, a fatura do mês dividida pelos contratos ativos do mês entra ao lado do valor derivado, e uma divergência persistente é motivo de revisão.
 
@@ -209,6 +209,6 @@ A gestão do custo tem quatro peças, e nenhuma delas é alocação por tag nem 
 | **Número de bancos da source 1:** são dois, premissa de projeto ([contexto, seção 3](../../intention/business-context.md#premissa-bancos-source-1)), e cada banco a mais soma uma réplica. | desenvolvedor | o número de bancos mudar |
 | **Gateway do Power BI:** o caminho de partida é o workgroup público com lista de permissão ([seção 7.5](./rede-e-chegada-dos-arquivos.md#power-bi-workgroup-publico)). Se o teste do refresh mostrar que o gateway é necessário, o host entra no custo ([ADR 0010](../../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md)). O teste está no [ponto de teste do refresh](./pontos-em-aberto.md#ti-05-power-bi-refresh-gateway). | desenvolvedor | ver [TI-05](./pontos-em-aberto.md#ti-05-power-bi-refresh-gateway) |
 | **Medições reais:** horas de uso do Redshift Serverless, duração do snapshot e do batch, e latência são premissas até a implementação, e viram issue de implementação. Os valores de RPO, RTO e N estão na [medição real](./pontos-em-aberto.md#ti-18-medicao-rpo-rto-n). | desenvolvedor | ver [TI-18](./pontos-em-aberto.md#ti-18-medicao-rpo-rto-n) |
-| **Estágios 1 e 2:** sem multiplicador de volume ([A1](../../intention/business-context.md#14-pontos-em-aberto)). | desenvolvedor | o volume dos estágios ser definido |
+| **Estágios 1 e 2:** sem multiplicador de volume ([A1](../../intention/business-context.md#14-pontos-em-aberto)). | desenvolvedor | o gatilho de cada estágio ocorrer (contrato com varejista grande ou marketplace; lançamento de conta digital e cartão) |
 | **MWAA ou Airflow em contêiner:** o custo em São Paulo é conhecido (R$ 3.383 contra R$ 1.062) e não decide (ADR 0008); o ponto fica a reconfirmar pelo desenvolvedor. | desenvolvedor | sem gatilho, revisar se aparecer caso real |
 | **Horas de fechamento manual (P12):** 600 h/mês, premissa 🧮 sem dado público que ligue esforço a volume ([contexto, seção 3](../../intention/business-context.md#premissas-numeradas)). | desenvolvedor | sem gatilho, revisar se aparecer caso real |

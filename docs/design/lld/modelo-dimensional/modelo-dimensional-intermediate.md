@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.2
-Atualizado em: 2026-11-02
+Versão: 1.3
+Atualizado em: 2026-11-07
 ---
 
 # Low-level design (LLD) do modelo dimensional do `int` e dos fatos próprios
@@ -257,7 +257,7 @@ O `int` tem duas famílias de tabela, como definem as [camadas](./camadas-e-mode
 | `id_contrato` | texto | não | contrato que motivou a consulta | nulo se a consulta é de proposta ou sem ligação | 4 bureaus | derivada: `id_contrato_ou_proposta` | |
 | `id_parceiro` | texto | não | parceiro da proposta que motivou a consulta | nulo se a consulta é de contrato ou sem ligação | 4 bureaus | derivada: `id_contrato_ou_proposta` | |
 | `id_proposta` | texto | não | proposta que motivou a consulta | nulo se a consulta é de contrato ou sem ligação | 4 bureaus | derivada: `id_contrato_ou_proposta` | |
-| `consulta_repetida` | booleano | não | indica consulta redundante | verdadeiro quando há consulta do mesmo cliente, bureau e produto dentro da janela. A janela está em aberto ([cargas](../sources/cargas.md#pontos-em-aberto)) | 4 bureaus | derivada: `chave_cliente`, `bureau`, `chave_produto`, `data_consulta` | |
+| `consulta_repetida` | booleano | não | indica consulta redundante | verdadeiro quando há consulta do mesmo cliente, bureau e produto dentro da janela. A janela é parâmetro, sem valor no v1, e a marca não é calculada no v1 🧭 ([cargas](../sources/cargas.md#pontos-em-aberto)) | 4 bureaus | derivada: `chave_cliente`, `bureau`, `chave_produto`, `data_consulta` | |
 | `custo_consulta` | número | não | valor cobrado pelo bureau | maior ou igual a zero, em reais | 4 bureaus | `custo_consulta` | aditiva |
 
 <a name="int-fato-registro-cobranca"></a>
@@ -370,7 +370,7 @@ Só a mudança de uma coluna descritiva abre versão, e a medida que varia todo 
 | Se `valor_principal` e `taxa_juros_mensal` mudam na renegociação, o que os tornaria colunas que abrem versão | áreas donas das sources | indicador que use uma das duas |
 | Saída de uma cessão: a source não a informa, e a lista é lida como cumulativa | administrador do fundo | contrato cedido que volte à Zelo |
 
-A janela da marca `consulta_repetida` é ponto em aberto de [cargas](../sources/cargas.md#pontos-em-aberto). Os pontos em aberto das dimensões, do N1, do N0 e do rateio estão no [modelo dimensional dos marts](./modelo-dimensional-marts.md#pontos-em-aberto).
+A janela da marca `consulta_repetida` é premissa de [cargas](../sources/cargas.md#pontos-em-aberto). Os pontos em aberto das dimensões, do N1, do N0 e do rateio estão no [modelo dimensional dos marts](./modelo-dimensional-marts.md#pontos-em-aberto).
 
 <a name="fontes"></a>
 ## 7. Fontes
