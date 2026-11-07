@@ -46,7 +46,7 @@ O N3 exige:
 
 1. justificativa registrada antes do acesso;
 2. a aprovação da Controladoria por pedido, distinta de quem solicita;
-3. janela curta, aberta por execução, de duração definida na implementação 🧭;
+3. janela curta, aberta por execução, de 4 horas 🧭, que reabre quando o fluxo de aprovação com a Controladoria existir e mostrar outro valor ([seção 9, ponto 17](./pontos-em-aberto.md#pontos-em-aberto));
 4. trilha de quem acessou, quando, qual identificador substituto e para qual finalidade, sem o valor do dado;
 5. revisão periódica da trilha, porque o acesso excepcional vira regra se ninguém o revisa.
 
@@ -86,10 +86,11 @@ A LGPD exige medidas de segurança aptas a proteger de acesso não autorizado (a
 ### 8.3 Retenção de log
 
 - A trilha de acesso e o registro de incidente têm piso de 5 anos ([seção 5.2](./retencao-e-exclusao.md#prazos-por-classe-de-dado)).
-- O log operacional não tem prazo fixado. A Resolução CMN nº 4.893/2021, com a redação da Resolução CMN nº 5.274/2025, exige que os mecanismos de rastreabilidade incluam trilhas de auditoria do processamento fim a fim, com geração de logs, a definição do tempo de retenção conforme o tipo de processamento e a retenção segura das trilhas (art. 3, §7, I a III). Ela não fixa número de anos para log [21] 🔗.
+- O log operacional tem retenção de 5 anos (1827 dias) para todo o log 🧭. A Resolução CMN nº 4.893/2021, com a redação da Resolução CMN nº 5.274/2025, exige que os mecanismos de rastreabilidade incluam trilhas de auditoria do processamento fim a fim, com geração de logs, a definição do tempo de retenção conforme o tipo de processamento e a retenção segura das trilhas (art. 3, §7, I a III). Ela não fixa número de anos para log [21] 🔗, e o prazo de 5 anos é posição do projeto.
 - O art. 23, VIII, da mesma resolução fixa 5 anos para os dados, registros e informações dos mecanismos de acompanhamento e de controle do art. 21. Se o log for a evidência desses mecanismos, o prazo de 5 anos o alcança 🧭.
 - A Res. CMN 5.274 altera a 4.893, que segue em vigor, e fixou o prazo de adequação em 1º de março de 2026 [21] 🔗.
-- O prazo do log operacional fica para a issue de observabilidade, e a [regra 17 das guidelines](../engineering-guidelines.md#regra-log-sem-dado-pessoal) já reduz o risco desse log ([seção 9](./pontos-em-aberto.md#pontos-em-aberto)).
+- A conta, sem compressão, é de 20 GB de log por mês durante 5 anos, cerca de US$ 49 por mês (R$ 269) de armazenamento no fim do quinto ano 🧮. O CloudWatch Logs aceita a retenção de 1827 dias. Ficam descartados dois níveis (90 dias no CloudWatch e 5 anos arquivado), 90 dias e 1 ano.
+- A [regra 17 das guidelines](../engineering-guidelines.md#regra-log-sem-dado-pessoal) já reduz o risco desse log. A decisão reabre se Compliance pedir outro prazo ([seção 9, ponto 13](./pontos-em-aberto.md#pontos-em-aberto)).
 
 ### 8.4 Incidente de segurança
 
