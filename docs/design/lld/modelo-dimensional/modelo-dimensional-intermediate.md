@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.3
+Versão: 1.4
 Atualizado em: 2026-11-07
 ---
 
@@ -92,7 +92,7 @@ O `int` tem duas famílias de tabela, como definem as [camadas](./camadas-e-mode
 | --- | --- | --- | --- | --- | --- | --- |
 | `chave_de_versao` | inteiro | versão | chave por linha do histórico | | — | gerada |
 | `banco` | texto | natural (1) | banco de origem do contrato | | 1 core | acrescentada pela extração |
-| `id_contrato` | texto | natural (2) | identificador do contrato | não muda na renegociação | 1 core | `id_contrato` |
+| `id_contrato` | texto | natural (2) | identificador do contrato | não muda na renegociação. É único entre os bancos 🧭, que a ligação das sources 3, 4, 5, 7 e 8 supõe ([premissa dos marts](./modelo-dimensional-marts.md#pontos-em-aberto)) | 1 core | `id_contrato` |
 | `chave_cliente` | inteiro | não | titular do contrato | aponta para `dim_cliente`. Sem CPF, o registro vai para a quarentena | 1 core | `cpf_cliente`, trocado pelo substituto |
 | `status` | texto | não | situação do contrato no ciclo de vida | abre versão. Domínio: `ativo`, `em_atraso`, `quitado`, `renegociado`, `baixado` | 1 core | `status` |
 | `chave_produto` | inteiro | não | produto contratado | abre versão. Aponta para `dim_produto` | 1 core | `produto` |
@@ -174,7 +174,7 @@ O `int` tem duas famílias de tabela, como definem as [camadas](./camadas-e-mode
 | Linha | Ficha |
 | --- | --- |
 | `papel_de_negocio` | o saldo do contrato em cada dia, a base da exposição média e da receita de juros do mês |
-| `regras_de_negocio` | um [periodic snapshot](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/periodic-snapshot-fact-table/): o grão é o período, aqui o dia, e a linha existe para todo contrato da carteira naquele dia. A medida que varia todo dia vai para o fato e não abre versão ([camadas, colunas que abrem versão](./camadas-e-modelo-temporal.md#scd2-derivado)). `receita_juros_mes` é lida como o acumulado do mês até o dia, premissa a confirmar com o dono do core |
+| `regras_de_negocio` | um [periodic snapshot](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/periodic-snapshot-fact-table/): o grão é o período, aqui o dia, e a linha existe para todo contrato da carteira naquele dia. A medida que varia todo dia vai para o fato e não abre versão ([camadas, colunas que abrem versão](./camadas-e-modelo-temporal.md#scd2-derivado)). `receita_juros_mes` é lida como o acumulado do mês até o dia, premissa 🧭 a confirmar com o dono do core, com um teste de dado que falha se o valor cair dentro do mesmo mês ([premissa dos marts](./modelo-dimensional-marts.md#pontos-em-aberto)) |
 | Grão | um contrato em um dia |
 | Chave natural | (`banco`, `id_contrato`, `data_referencia`) |
 | Chave de versão | nenhuma |
@@ -315,7 +315,7 @@ Os fatos próprios são os dados de grão mais agregado que o contrato: o fundin
 | Linha | Ficha |
 | --- | --- |
 | `papel_de_negocio` | o contrato cedido a um fundo, a prova de que o fundo o financia |
-| `regras_de_negocio` | um contrato é cedido em um mês quando `data_cessao` (ou `processamento_origem`, se a data for nula) cai até o último dia do mês. A source não informa a saída de uma cessão, e por isso a lista é lida como cumulativa 🧭. Um contrato não está em mais de um fundo no mesmo mês, e a cessão parcial fica fora ([dicionário](../sources/dicionario-das-sources.md#dicionario-source-7-cessao)) |
+| `regras_de_negocio` | um contrato é cedido em um mês quando `data_cessao` (ou `processamento_origem`, se a data for nula) cai até o último dia do mês. A source não informa a saída de uma cessão, e por isso a lista é lida como cumulativa 🧭 ([premissas](#pontos-em-aberto)). Um contrato não está em mais de um fundo no mesmo mês, e a cessão parcial fica fora ([dicionário](../sources/dicionario-das-sources.md#dicionario-source-7-cessao)) |
 | Grão | um contrato cedido |
 | Chave natural | `id_contrato` |
 | Chave de versão | nenhuma |
@@ -360,17 +360,20 @@ Só a mudança de uma coluna descritiva abre versão, e a medida que varia todo 
 | `int_hist_acordo` | `situacao_acordo` | | é a única coluna descritiva do acordo que muda |
 | `int_hist_proposta` | `estado_proposta`, `custo_aquisicao` | | o estado muda com o tempo, e o custo de aquisição precisa valer na data do evento |
 
-`valor_principal` e `taxa_juros_mensal` do contrato ficam fora do modelo: o dicionário não diz que a renegociação os altere, e nenhum indicador os usa. Se algum dia um indicador os pedir, entram no contrato por versão nova do contrato e passam a abrir versão se a source os reescrever ([contrato por source, versão do contrato](../sources/contrato-por-source.md#versao-do-contrato)).
+O `estado` do cliente não está no `int` nem abre versão: vai da `stg` para `dim_cliente`, que guarda o valor mais recente ([marts](./modelo-dimensional-marts.md#dim-cliente)).
+
+`valor_principal` e `taxa_juros_mensal` do contrato ficam fora do modelo e não abrem versão: o dicionário não diz que a renegociação os altere, e nenhum indicador os usa. Só entram, por versão nova do contrato, se um indicador os pedir, e abrem versão apenas se a source os reescrever ([contrato por source, versão do contrato](../sources/contrato-por-source.md#versao-do-contrato)).
 
 <a name="pontos-em-aberto"></a>
-## 6. Pontos em aberto
+## 6. Premissas e pontos em aberto
 
-| Ponto | Dono | Gatilho |
+Cada linha é uma premissa 🧭 do projeto, não validada, com o gatilho que a reabre. Nenhum ponto desta seção segue sem premissa.
+
+| Premissa | Dono | Gatilho |
 | --- | --- | --- |
-| Se `valor_principal` e `taxa_juros_mensal` mudam na renegociação, o que os tornaria colunas que abrem versão | áreas donas das sources | indicador que use uma das duas |
-| Saída de uma cessão: a source não a informa, e a lista é lida como cumulativa | administrador do fundo | contrato cedido que volte à Zelo |
+| A lista da source 7 é cumulativa: o contrato cedido continua cedido, e a source não informa a saída de uma cessão ([`fp_cessao`](#fp-cessao)) | administrador do fundo | contrato cedido que volte à Zelo |
 
-A janela da marca `consulta_repetida` é premissa de [cargas](../sources/cargas.md#pontos-em-aberto). Os pontos em aberto das dimensões, do N1, do N0 e do rateio estão no [modelo dimensional dos marts](./modelo-dimensional-marts.md#pontos-em-aberto).
+A janela da marca `consulta_repetida` é premissa de [cargas](../sources/cargas.md#pontos-em-aberto). As premissas das dimensões, do N1, do N0 e do rateio estão no [modelo dimensional dos marts](./modelo-dimensional-marts.md#pontos-em-aberto).
 
 <a name="fontes"></a>
 ## 7. Fontes
