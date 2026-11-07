@@ -16,7 +16,7 @@ O pipeline tem tarefas com dependência entre si (extrair, transformar, testar, 
 - Operável por um engenheiro de dados mais o time atual ([restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro)): cada componente do orquestrador é algo que esse time derruba, atualiza e depura.
 - Um mês fechado é sempre reproduzível ([restrição 1](../intention/business-context.md#restricao-mes-fechado-reproduzivel)): a execução recebe a data de processamento como parâmetro e a reexecução dá o mesmo resultado ([engineering guidelines, regra 1](../design/engineering-guidelines.md#regra-determinismo-idempotencia)).
 - O time de dados é alertado até o fim do dia útil em que a source falha ou passa da data esperada (K8 e US10, [seção 8.3](../intention/business-context.md#calendario-entrega-esperado-sources)). O alerta não pode depender de um recurso do orquestrador que só avalia no fim da execução.
-- Credenciais chegam à execução por injeção do ambiente, a partir de um gerenciador de segredos ([security design, seção 8.1](../design/security-design.md#81-segredos-e-credenciais)).
+- Credenciais chegam à execução por injeção do ambiente, a partir de um gerenciador de segredos ([security design, seção 8.1](../design/security-design/acesso-segredos-e-logs.md#81-segredos-e-credenciais)).
 - Dado e processamento ficam no Brasil por padrão ([ADR 0004](./0004-manter-dado-e-processamento-no-brasil-por-padrao.md)), e o processamento é um batch diário ([ADR 0007](./0007-processar-em-batch-diario-com-sql-serverless.md)).
 - A ferramenta fica atrás de portas e adaptadores, e a troca precisa ser barata ([guidelines, seção 1.3](../design/engineering-guidelines.md#agnosticismo-de-ferramenta)).
 
@@ -37,7 +37,7 @@ O pipeline tem tarefas com dependência entre si (extrair, transformar, testar, 
 **Segredos.**
 
 - **Opção X: AWS Secrets Manager.** US$ 0,40 por segredo por mês e US$ 0,000005 por chamada de API em São Paulo (preço conferido), com rotação e registro de acesso.
-- **Opção Y: variável de ambiente sem gerenciador.** Excluída pelo [security design](../design/security-design.md#81-segredos-e-credenciais) (item 3 da seção de segredos e credenciais): só vale se a origem for um gerenciador de segredos.
+- **Opção Y: variável de ambiente sem gerenciador.** Excluída pelo [security design](../design/security-design/acesso-segredos-e-logs.md#81-segredos-e-credenciais) (item 3 da seção de segredos e credenciais): só vale se a origem for um gerenciador de segredos.
 - **Opção Z: HashiCorp Vault.** Mais recursos que o necessário, e mais um serviço a operar contra a [restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro).
 - **Opção W: Parameter Store do Systems Manager.** O parâmetro padrão é gratuito (até 4 KB e 10.000 parâmetros), e o avançado custa US$ 0,05 por parâmetro por mês (até 8 KB e 100.000 parâmetros), com políticas de parâmetro; a chamada de API tem custo só no avançado e na vazão maior. Cabe como gerenciador de segredos do security design (valor cifrado). As páginas lidas não mencionam rotação gerenciada, que é recurso do Secrets Manager, e a diferença de registro de acesso por segredo não foi verificada. Para 10 segredos a diferença de custo é de R$ 22 por mês.
 
@@ -69,7 +69,7 @@ Opção escolhida: "Opção 2, Opção A e Opção X", porque o Step Functions p
 
 ## Custo mensal
 
-Preços conferidos na tabela oficial da AWS para São Paulo: Fargate US$ 0,0696 por vCPU-hora e US$ 0,0076 por GB-hora (x86); Secrets Manager US$ 0,40 por segredo; RDS para PostgreSQL db.t4g.micro US$ 0,034 por hora e disco US$ 0,219 por GB por mês. Câmbio de R$ 5,50 (valor da data desta decisão; o vigente está na [linha do câmbio](../design/infrastructure-design.md#premissa-cambio) do documento de infraestrutura).
+Preços conferidos na tabela oficial da AWS para São Paulo: Fargate US$ 0,0696 por vCPU-hora e US$ 0,0076 por GB-hora (x86); Secrets Manager US$ 0,40 por segredo; RDS para PostgreSQL db.t4g.micro US$ 0,034 por hora e disco US$ 0,219 por GB por mês. Câmbio de R$ 5,50 (valor da data desta decisão; o vigente está na [linha do câmbio](../design/infrastructure-design/componentes-e-custo.md#premissa-cambio) do documento de infraestrutura).
 
 | Linha | Premissa 🧮 | v1 |
 | --- | --- | --- |

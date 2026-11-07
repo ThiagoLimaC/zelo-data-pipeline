@@ -70,7 +70,7 @@ A função de extração valida o lote contra o contrato antes de o dlt recebê-
 
 Motivos:
 
-- **A bruta não recebe campo não classificado.** A minimização do dado de bureau e a identificação do dado pessoal pedem que toda coluna da bruta tenha sido declarada ([security design, campos pessoais por source](../../security-design.md#32-campos-pessoais-por-source)).
+- **A bruta não recebe campo não classificado.** A minimização do dado de bureau e a identificação do dado pessoal pedem que toda coluna da bruta tenha sido declarada ([security design, campos pessoais por source](../../security-design/classificacao-e-mascaramento.md#32-campos-pessoais-por-source)).
 - **O descarte é nosso, e a configuração do dlt é a segunda barreira.** O padrão do dlt é `evolve`: coluna nova é sempre aceita. O modo `discard_value` do dlt descarta a coluna nova na etapa de extração para dados em Arrow, Pandas e Polars ([dlt, schema contracts](https://dlthub.com/docs/general-usage/schema-contracts)). A função de extração entrega ao dlt um DataFrame do Polars ([ADR 0013](../../../decisions/0013-manipular-o-lote-da-extracao-em-polars.md)), mas o descarte não depende do dlt, e o contrato configura `discard_value` como segunda barreira.
 - **Duas versões do contrato não convivem.** O ODCS tem o campo `version`, mas não define compatibilidade entre versões. Uma mudança de formato, como a da source 7 entre meses, se resolve por aborto e por uma versão nova do contrato.
 
@@ -83,7 +83,7 @@ Motivos:
 - no mês corrente, o N1 e o N0 se recalculam e o dado é provisório;
 - no mês fechado, o dado tardio vira revisão, com versão nova do mês ([ADR 0011](../../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)). O desenho da revisão está em [consistência e mês fechado](../consistencia-mes-fechado.md#revisao).
 
-O atraso de cada source segue a regra da sua ficha: as sources 1, 3 e 4 pela janela de extração; a source 5 pelo último arquivo recebido, até D+1; as sources 7 e 8 estimadas na [prévia gerencial](../../../intention/business-context.md#previa-gerencial-e-mes-fechado) e reais no fechamento. As datas esperadas de entrega estão no [calendário de entrega](../../../intention/business-context.md#calendario-entrega-esperado-sources). Nas sources 5, 7 e 8, o arquivo cai no bucket de entrada ([onde caem e quem os grava](../../infrastructure-design.md#bucket-de-entrada)), e a data de chegada, usada na verificação de atraso, vem da [detecção da chegada](../../infrastructure-design.md#deteccao-da-chegada). Ela não define a partição, que segue a data de processamento.
+O atraso de cada source segue a regra da sua ficha: as sources 1, 3 e 4 pela janela de extração; a source 5 pelo último arquivo recebido, até D+1; as sources 7 e 8 estimadas na [prévia gerencial](../../../intention/business-context.md#previa-gerencial-e-mes-fechado) e reais no fechamento. As datas esperadas de entrega estão no [calendário de entrega](../../../intention/business-context.md#calendario-entrega-esperado-sources). Nas sources 5, 7 e 8, o arquivo cai no bucket de entrada ([onde caem e quem os grava](../../infrastructure-design/rede-e-chegada-dos-arquivos.md#bucket-de-entrada)), e a data de chegada, usada na verificação de atraso, vem da [detecção da chegada](../../infrastructure-design/rede-e-chegada-dos-arquivos.md#deteccao-da-chegada). Ela não define a partição, que segue a data de processamento.
 
 Uma marca `tardio` por registro não existe hoje ([seção 5](#pontos-em-aberto)).
 
@@ -326,7 +326,7 @@ Cada defeito do [comportamento das sources](../../../intention/business-context.
 | O ddf em execução no pipeline | desenvolvedor | modo não interativo no ddf e um fato do contexto que o peça ([ADR 0003](../../../decisions/0003-admitir-padrao-de-arquitetura-so-com-fato-do-contexto.md)). A extração do core não pode ser degradada |
 | Gerador de dados conferido contra a ficha | desenvolvedor | planos de tópico, na pasta `plan` |
 | Melhorias do ddf: comparação entre extrações e adaptador MCP de entrada | desenvolvedor | conferir o bloco de comportamento no tempo |
-| Efeito da chegada das sources 5, 7 e 8 na ficha | desenvolvedor | conferir a ficha de cada source contra a [chegada dos arquivos](../../infrastructure-design.md#bucket-de-entrada), já decidida no design de infraestrutura |
+| Efeito da chegada das sources 5, 7 e 8 na ficha | desenvolvedor | conferir a ficha de cada source contra a [chegada dos arquivos](../../infrastructure-design/rede-e-chegada-dos-arquivos.md#bucket-de-entrada), já decidida no design de infraestrutura |
 
 O roteiro do teste de `check_cols` e o custo de reler a bruta continuam nos [pontos em aberto de camadas e modelo temporal](../modelo-dimensional/camadas-e-modelo-temporal.md#pontos-em-aberto).
 

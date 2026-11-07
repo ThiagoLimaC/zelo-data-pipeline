@@ -10,7 +10,7 @@ Atualizado em: 2026-10-28
 
 O v1 tem seis sources com comportamentos diferentes: o core transacional crítico (source 1), uma API de terceiros instável (3), uma API de bureau com custo por consulta e dado pessoal (4), arquivos semanais (5), planilha mensal (7) e financeiro e contábil (8). A ingestão precisa trazer cada uma sem degradar o core, sem deixar dado pessoal em claro e com o mínimo de código para o time sustentar. A lista de sources é a da data desta decisão, e a vigente está na [seção 7.1](../intention/business-context.md#71-universo-de-sources). A pergunta tem três partes: de onde se extrai a source 1, de que forma, e com que ferramenta.
 
-A source 1 tem dois bancos PostgreSQL, um de crédito (contratos e parcelas) e um de pagamentos, um por microsserviço ([premissa dos bancos](../intention/business-context.md#premissa-bancos-source-1)). O CPF só pode sair da source 1 e da source 4 já trocado pelo identificador substituto, e como a source real entrega o dado em claro, a troca acontece dentro do código de ingestão, na borda de entrada ([security design, seção 4.1](../design/security-design.md#identificador-substituto-e-mapeamento)).
+A source 1 tem dois bancos PostgreSQL, um de crédito (contratos e parcelas) e um de pagamentos, um por microsserviço ([premissa dos bancos](../intention/business-context.md#premissa-bancos-source-1)). O CPF só pode sair da source 1 e da source 4 já trocado pelo identificador substituto, e como a source real entrega o dado em claro, a troca acontece dentro do código de ingestão, na borda de entrada ([security design, seção 4.1](../design/security-design/classificacao-e-mascaramento.md#identificador-substituto-e-mapeamento)).
 
 ## Forças da decisão
 
@@ -71,7 +71,7 @@ Opção escolhida: "B, D e F", porque a réplica protege o core ([restrição 3]
 
 A réplica é a única linha própria desta decisão. O dlt não tem licença paga (Apache-2.0), e a computação das tarefas de extração está na decisão de orquestração.
 
-Preço conferido na tabela oficial da AWS para São Paulo (RDS para PostgreSQL, instância única de uso geral, sob demanda): db.t4g.large (2 vCPU e 8 GiB) a US$ 0,275 por hora e disco de uso geral a US$ 0,219 por GB por mês. Premissas 🧮: o core roda em Postgres gerenciado na nuvem do projeto, cada réplica usa a instância de porte médio acima, com disco de 200 GB e 730 horas por mês, e há uma réplica por banco. Ficam fora da conta o backup além do gratuito e a transferência de dados. Câmbio de R$ 5,50 (valor da data desta decisão; o vigente está na [linha do câmbio](../design/infrastructure-design.md#premissa-cambio) do documento de infraestrutura). Conta por réplica: (0,275 × 730 + 0,219 × 200) × 5,50 = R$ 1.345. Com dois bancos, 2 × R$ 1.345 = R$ 2.690.
+Preço conferido na tabela oficial da AWS para São Paulo (RDS para PostgreSQL, instância única de uso geral, sob demanda): db.t4g.large (2 vCPU e 8 GiB) a US$ 0,275 por hora e disco de uso geral a US$ 0,219 por GB por mês. Premissas 🧮: o core roda em Postgres gerenciado na nuvem do projeto, cada réplica usa a instância de porte médio acima, com disco de 200 GB e 730 horas por mês, e há uma réplica por banco. Ficam fora da conta o backup além do gratuito e a transferência de dados. Câmbio de R$ 5,50 (valor da data desta decisão; o vigente está na [linha do câmbio](../design/infrastructure-design/componentes-e-custo.md#premissa-cambio) do documento de infraestrutura). Conta por réplica: (0,275 × 730 + 0,219 × 200) × 5,50 = R$ 1.345. Com dois bancos, 2 × R$ 1.345 = R$ 2.690.
 
 | | v1 (2 bancos) |
 | --- | --- |

@@ -14,8 +14,8 @@ Duas referências de mercado guardam o dado cru primeiro e validam adiante. A ar
 
 ## Forças da decisão
 
-- O dado pessoal de bureau é minimizado e mascarado ([restrição 2](../intention/business-context.md#restricao-dado-bureau-minimizado-mascarado)), e o que o contrato não declara só existe em memória, com a exceção do arquivo cru das sources 5, 7 e 8 até a expiração do bucket de pouso ([security design, seção 2](../design/security-design.md#2-princípios) e [ponto 25](../design/security-design.md#pontos-em-aberto)).
-- A camada bruta não se reescreve e tem Object Lock. O que entra nela não sai mais ([infrastructure design, seção 6.2](../design/infrastructure-design.md#protecao-do-que-nao-se-refaz)).
+- O dado pessoal de bureau é minimizado e mascarado ([restrição 2](../intention/business-context.md#restricao-dado-bureau-minimizado-mascarado)), e o que o contrato não declara só existe em memória, com a exceção do arquivo cru das sources 5, 7 e 8 até a expiração do bucket de pouso ([security design, seção 2](../design/security-design/README.md#2-princípios) e [ponto 25](../design/security-design/pontos-em-aberto.md#pontos-em-aberto)).
+- A camada bruta não se reescreve e tem Object Lock. O que entra nela não sai mais ([infrastructure design, seção 6.2](../design/infrastructure-design/ambientes-operacao-e-recuperacao.md#protecao-do-que-nao-se-refaz)).
 - Violação de contrato aborta o lote, e violação de qualidade de registro vai para a quarentena ([engineering guidelines, regra 12](../design/engineering-guidelines.md#regra-contrato-aborta-qualidade-quarentena)).
 - O dado que falha na qualidade precisa ser corrigível com rastro, sem reescrever a bruta ([ADR 0011](./0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)).
 
@@ -48,4 +48,4 @@ Opção escolhida: "Opção 2", porque é a única que cumpre a [restrição 2](
 
 ## Mais informações
 
-Gatilho de revisão: um requisito de guardar dado como a source entregou, por exemplo uma norma que exija a cópia fiel, o que reabriria a opção 3. A base legal da retenção do cru nas sources de arquivo é da Compliance ([security design, ponto 25](../design/security-design.md#pontos-em-aberto)).
+Gatilho de revisão: um requisito de guardar dado como a source entregou, por exemplo uma norma que exija a cópia fiel, o que reabriria a opção 3. A base legal da retenção do cru nas sources de arquivo é da Compliance ([security design, ponto 25](../design/security-design/pontos-em-aberto.md#pontos-em-aberto)).

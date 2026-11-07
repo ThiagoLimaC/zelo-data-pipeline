@@ -1,0 +1,169 @@
+---
+Status: Em vigor
+Versão: 1.4
+Atualizado em: 2026-11-06
+---
+
+# Infrastructure design doc do pipeline v1: ambientes, operação e recuperação
+
+> **Escopo:** parte do [Infrastructure design doc do pipeline v1](./README.md). Seções 4, 5 e 6.
+
+## 4. Ambientes e implantação por ambiente
+
+<a name="ambientes"></a>
+### 4.1 Dois ambientes em uma conta
+
+O v1 tem dois ambientes, produção e teste, na mesma conta AWS e na região de São Paulo (é um projeto de portfólio). A AWS recomenda uma conta por ambiente, porque a conta é a fronteira de isolamento mais forte ([AWS, benefícios de várias contas](https://docs.aws.amazon.com/whitepapers/latest/organizing-your-aws-environment/benefits-of-using-multiple-aws-accounts.html)). A conta única custa menos operação para um engenheiro ([restrição 5](../../intention/business-context.md#restricao-operavel-por-um-engenheiro)), e o isolamento mais fraco é compensado por política. O Data Analytics Lens da AWS não traz orientação de ambientes de desenvolvimento e de homologação, então as alternativas desta seção são inferência 🧭.
+
+| Recurso | Produção | Teste | Como se separa |
+| --- | --- | --- | --- |
+| Camada bruta e mês fechado (S3) | buckets de produção, com Object Lock | bucket de teste, sem Object Lock | bucket próprio: a retenção padrão do Object Lock vale para o bucket inteiro, e o teste não pode herdar os 5 anos ([seção 6.2](#protecao-do-que-nao-se-refaz)) |
+| Arquivos de entrada (S3) | bucket de entrada de produção, sem Object Lock | bucket de entrada de teste, sem Object Lock | bucket próprio por ambiente, com a mesma política por prefixo de source e a mesma expiração ([seção 8.1](./rede-e-chegada-dos-arquivos.md#bucket-de-entrada)) |
+| Camada tratada e marts (Redshift Serverless) | namespace e workgroup de produção, públicos com lista de permissão para o Power BI ([seção 7.5](./rede-e-chegada-dos-arquivos.md#power-bi-workgroup-publico)) | namespace e workgroup de teste, privados, com limite de RPU | namespace e workgroup distintos ([AWS, namespace e workgroup](https://docs.aws.amazon.com/redshift/latest/mgmt/serverless-workgroup-namespace.html)) |
+| Rede | sub-redes de produção, o NAT e o balanceador do Grafana | sub-redes de teste, que usam o NAT da produção | uma VPC compartilhada, com sub-redes e security groups por ambiente ([seção 7.3](./rede-e-chegada-dos-arquivos.md#saida-de-rede)) |
+| Computação | Airflow, tarefas em contêiner e Grafana | Airflow e tarefas em contêiner (as tarefas reduzidas), mais o gerador-de-dados; sem Grafana | recursos nomeados com prefixo de ambiente (`prod-` e `teste-`) |
+| Banco de metadados do Airflow | RDS | RDS micro | instâncias distintas |
+| Banco da source 1 | réplicas de leitura do core | banco sintético em RDS micro | o teste nunca aponta para o core |
+
+A mitigação do isolamento fraco tem três partes, e a implementação as confere:
+
+- **Política de IAM por prefixo de nome e por recurso.** O papel de execução de teste só alcança o bucket e o workgroup de teste e os recursos `teste-`. O de produção só alcança os de produção. Os segredos seguem a mesma divisão, e a regra de segredos e credenciais está no [security design](../security-design/acesso-segredos-e-logs.md#81-segredos-e-credenciais), sem repetir valor aqui.
+- **Limite de RPU no workgroup de teste.** Um teste que fuja do controle não consome o orçamento de produção.
+- **Papel da CI restrito por recurso e por prefixo.** O papel de teste não alcança produção, e o de produção só é assumido depois da aprovação ([seção 5.2](#deploy-e-promocao)).
+
+Duas alternativas ficam fora: uma conta por ambiente, que a AWS recomenda e que custa mais operação, e o teste efêmero sob demanda, que exige um procedimento repetível de criação e remoção, tarefa da infraestrutura como código prevista para a v2.
+
+<a name="origem-do-dado-do-teste"></a>
+### 4.2 Origem do dado do teste
+
+O gerador-de-dados roda como tarefa em contêiner (Fargate) no ambiente de teste, com semente fixa. Ele semeia um banco pequeno no papel da réplica da source 1 e grava os arquivos das sources 5, 7 e 8 no bucket de teste. O dado é sintético e reproduzível, no padrão do [LLD de consistência do mês fechado](../lld/consistencia-mes-fechado.md), e o gerador é versionado junto do pipeline. O teste roda no ambiente real, com o contrato e a carga de produção.
+
+O ddf não roda em ambiente nenhum: continua ferramenta do desenvolvedor, e rodá-lo no pipeline depende de um fato do contexto ([cargas](../lld/sources/cargas.md)). O bucket de entrada de teste recebe os arquivos que o gerador grava, e o bucket de teste guarda a camada bruta, que o Airflow grava a partir deles e da réplica sintética, como em produção. Os dois buckets de entrada, o de teste e o de produção, têm a mesma política por prefixo de source e a mesma expiração ([seção 8.1](./rede-e-chegada-dos-arquivos.md#bucket-de-entrada)), então o teste exercita o desenho de produção. Se o gerador demorar demais, um snapshot sintético pré-gerado vira otimização, sem mudar o desenho.
+
+<a name="diagrama-de-implantacao"></a>
+### 4.3 Diagrama de implantação por ambiente
+
+![Implantação por ambiente: na mesma VPC, o core de empréstimos com a réplica de leitura. A produção tem Grafana atrás de um balanceador, CloudWatch, Airflow e tarefas, buckets com Object Lock, bucket de entrada, NAT, banco de metadados e Redshift Serverless público com lista de permissão para o Power BI. O teste tem banco sintético, gerador-de-dados, Airflow e tarefas reduzidos, bucket sem Object Lock, bucket de entrada de teste, banco de metadados e Redshift Serverless privado com limite de RPU. O NAT é compartilhado. A CI com acesso por OIDC faz o deploy automático no teste e, com aprovação, em produção](../../assets/svg/design/infra-implantacao-ambientes.svg)
+
+*Figura 1. Implantação por ambiente. Verde é dado, azul é computação, amarelo é o core, cinza é o que fica fora da AWS e roxo é a CI. A borda tracejada marca o que o teste liga por N horas. A figura mostra só o que roda em cada ambiente, sem setas de fluxo. Os caminhos de rede estão na Figura 3 do [HLD](../system-design-hld.md#4-implantação), e o fluxo do dado, na Figura 4 e na seção 5 do HLD. O core fica na mesma VPC ([seção 7.1](./rede-e-chegada-dos-arquivos.md#ligacao-core-aws)). O Secrets Manager e o CloudWatch existem nos dois ambientes (o do teste custa pouco, conforme a conta abaixo) e só o CloudWatch de produção está desenhado. Fonte editável: [`infra-implantacao-ambientes.drawio`](../../assets/drawio/design/infra-implantacao-ambientes.drawio).*
+
+<a name="custo-nao-producao"></a>
+### 4.4 Custo dos ambientes não produtivos
+
+O teste do v1 é reduzido (RDS micro, tarefas em Fargate mínimo, Airflow no tamanho de produção, Redshift na base) e fica ligado N horas por mês. O valor de N é premissa 🧮: 20 horas, uma hora de execução por dia útil. O cenário pessimista liga tudo o mês inteiro. O Redshift Serverless cobra só pelo uso, então "ligado o mês inteiro" vale, para ele, o mesmo uso de produção (60 h, [uso do Redshift](./componentes-e-custo.md#premissa-uso-redshift)). As tarefas em contêiner do teste vão a 90 h, como as de produção. Em R$ por mês, com os preços da [seção 3.1](./componentes-e-custo.md#31-premissas-de-custo) e o câmbio de R$ 5,50:
+
+| Linha | Premissa 🧮 | Conta | N = 20 h | Ligado o mês inteiro |
+| --- | --- | --- | --- | --- |
+| Redshift Serverless, computação | 4 RPU na base; 20 h, ou 60 h | 4 × 0,5976 × h × 5,50 | R$ 263,00 | R$ 789,00 |
+| Redshift Serverless, armazenamento | 10 GB | 10 × 0,043 × 5,50 | R$ 2,00 | R$ 2,00 |
+| Airflow, plano de controle | 2 vCPU e 4 GB; 20 h, ou 730 h | (2 × 0,0696 + 4 × 0,0076) × h × 5,50 | R$ 19,00 | R$ 681,00 |
+| Banco de metadados do Airflow | db.t4g.micro e 20 GB; 20 h, ou 730 h | (0,034 × h + 20 × 0,219) × 5,50 | R$ 28,00 | R$ 161,00 |
+| Banco sintético (papel da réplica) | db.t4g.micro e 20 GB; 20 h, ou 730 h | (0,034 × h + 20 × 0,219) × 5,50 | R$ 28,00 | R$ 161,00 |
+| Tarefas em contêiner e gerador-de-dados | 1 vCPU e 4 GB; 20 h, ou 90 h | (0,0696 + 4 × 0,0076) × h × 5,50 | R$ 11,00 | R$ 50,00 |
+| Secrets Manager | 10 segredos | 10 × 0,40 × 5,50 | R$ 22,00 | R$ 22,00 |
+| Bucket de teste (S3) | 5 GB | 5 × 0,0405 × 5,50 | R$ 1,00 | R$ 1,00 |
+| CloudWatch | 5 alarmes e 1 GB de log | (5 × 0,135 + 1 × 0,90) × 5,50 | R$ 9,00 | R$ 9,00 |
+| **Total** | | | **R$ 383,00** | **R$ 1.876,00** |
+
+O primeiro total entra na [tabela 3.2](./componentes-e-custo.md#custo-mensal), e o segundo, no [cenário pessimista](./componentes-e-custo.md#custo-pessimista). O teste não roda Grafana: a conferência do painel é feita em produção ([seção 5.1](#papeis-e-rotinas)). O disco dos bancos conta o mês inteiro nas duas colunas. O teste usa o NAT da produção, sem linha de custo própria ([seção 7.3](./rede-e-chegada-dos-arquivos.md#saida-de-rede)), e o bucket de entrada de teste cabe nos 5 GB do bucket de teste. Como ligar e desligar o teste (parar o banco, subir a tarefa sob demanda) é detalhe de implementação.
+
+## 5. Operação
+
+<a name="operacao"></a>
+<a name="papeis-e-rotinas"></a>
+### 5.1 Papéis e rotinas
+
+A [restrição 5](../../intention/business-context.md#restricao-operavel-por-um-engenheiro) pede operação por um engenheiro de dados mais o time atual. O modelo tem três papéis, sem plantão. O que se espera do time de dados e da Controladoria descreve a expectativa do desenho, e não um compromisso das duas áreas.
+
+| Papel | O que faz | Quando |
+| --- | --- | --- |
+| Engenheiro de dados | age nos alarmes, aprova o deploy em produção e faz o backfill | no alarme, no deploy e quando o painel mostra um período a refazer |
+| Time de dados | recebe o alerta de source atrasada e consulta o painel de estado | diariamente, depois da carga |
+| Controladoria | consome o estado do fechamento no painel | entre D+1 e D+5 |
+
+Duas rotinas dão dono a cada alarme:
+
+- **Conferência diária.** Depois da carga, o time de dados confere no Grafana o estado de cada source e do lote do dia. Uma carga falha ou uma source atrasada vira ação do engenheiro de dados.
+- **Revisão mensal.** Acontece junto da [revisão de custo](./componentes-e-custo.md#revisao-do-custo) e registra as horas gastas operando o Airflow. Essas horas medem o gatilho de revisão da [ADR 0008](../../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md) (o time gastar mais horas operando o Airflow do que o ganho de custo sobre o MWAA justifica).
+
+O monitoramento em si (alarmes, métricas e o painel por papel) é o da [ADR 0012](../../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) e do fluxo de alerta de atraso do [HLD](../system-design-hld.md#53-alerta-de-atraso). Segredos e acesso seguem o [security design](../security-design/acesso-segredos-e-logs.md#81-segredos-e-credenciais), que é o dono do que cada papel alcança.
+
+<a name="deploy-e-promocao"></a>
+### 5.2 Deploy e promoção
+
+A CI faz o deploy no teste e, com a aprovação do desenvolvedor, em produção. O ambiente de produção na CI exige aprovação manual, e o acesso à AWS é por OIDC, sem chave guardada: a CI assume um papel de vida curta, e o papel de cada ambiente está restrito por recurso e por prefixo ([seção 4.1](#ambientes)). O papel OIDC aparece no [security design](../security-design/acesso-segredos-e-logs.md#81-segredos-e-credenciais). A implementação do workflow é issue própria, e este documento descreve o procedimento e o desenho da CI sem escolher ferramenta de infraestrutura como código.
+
+O procedimento de base, para cada alteração:
+
+1. A CI constrói a imagem e a registra com o digest fixo, o identificador imutável da imagem (a tag pode mudar de alvo, o digest não).
+2. A CI cria uma revisão nova da task definition do teste, apontando para esse digest, e faz o deploy no teste.
+3. O gerador-de-dados semeia o teste, a carga roda e os testes de dados conferem o resultado.
+4. Com a aprovação do desenvolvedor, a CI promove a mesma imagem: cria uma revisão nova da task definition de produção, com o mesmo digest, e faz o deploy. Nada é reconstruído entre os dois ambientes, então o que foi testado é o que vai para produção.
+
+Ficam descartadas a promoção manual por comando como procedimento final e o checklist no console com tag mutável, que perdem a reprodutibilidade (o aprendizado e a prática de mercado da CI pesaram na escolha). A escolha de empacotar o Airflow e as tarefas em contêiner é da [ADR 0008](../../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md).
+
+<a name="rollback"></a>
+### 5.3 Rollback
+
+O rollback volta à revisão anterior da task definition, que a CI deixa ativa. Vale por tipo de componente:
+
+- **Serviços do ECS (Airflow e Grafana).** O circuit breaker de deploy fica ligado: se o deploy não estabiliza, o ECS reverte sozinho para a última versão estável ([AWS, circuit breaker](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-circuit-breaker.html)). O rollback manual aponta o serviço de volta para a revisão anterior. Isso vale só para serviços.
+- **Tarefas avulsas (dlt e dbt).** Não são serviços e não têm circuit breaker. O rollback é rodar de novo a tarefa na revisão anterior. A revisão anterior precisa continuar ativa, porque uma revisão desregistrada passa a INACTIVE e não roda tarefa nova ([AWS, estado da task definition](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-definition-state.html)), então a CI nunca desregistra a revisão anterior. Não há página da AWS que use o termo "rollback" para tarefa avulsa, e o procedimento em si é inferência 🧭 a confirmar na implementação.
+
+O rollback de código não desfaz o dado que a versão ruim gravou. Para isso, o engenheiro de dados reexecuta o período pelo [backfill](#backfill), seguro de repetir porque a carga é idempotente por data ([regra 1](../engineering-guidelines.md#regra-determinismo-idempotencia)).
+
+<a name="backfill"></a>
+### 5.4 Backfill
+
+O `catchup` fica desligado em todas as DAGs, então o Airflow nunca reprocessa período por conta própria. O backfill é explícito, feito pelo engenheiro de dados com o comando do Airflow `airflow backfill create`, com `--from-date`, `--to-date` e `--reprocess-behavior`. Como a interface do Airflow não é exposta, o comando roda por ECS Exec dentro do contêiner do Airflow, como descreve a [seção 7.4](./rede-e-chegada-dos-arquivos.md#acesso-grafana-airflow) ([Airflow, DAG runs](https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/dag-run.html) e [referência da linha de comando](https://airflow.apache.org/docs/apache-airflow/stable/cli-and-env-variables-ref.html)). O `--reprocess-behavior` aceita `none` (padrão), `completed` e `failed`, e diz o que fazer quando já existe execução para a data.
+
+1. Defina o período e o `--reprocess-behavior`. Apagar os DAG runs e depois fazer backfill reexecuta tudo, então apague só o que for refazer.
+2. Rode o backfill. O caminho é o mesmo da carga e do fechamento, com o período como parâmetro ([LLD](../lld/consistencia-mes-fechado.md#reexecucao-e-backfill)).
+3. Confira a contagem e a soma de verificação por unidade de consistência, com diferença zero ([guidelines](../engineering-guidelines.md#reprodutibilidade-mes-fechado)).
+
+Um período que toca um mês fechado nunca sobrescreve a versão fechada: gera uma versão nova, como a [revisão de mês fechado](../lld/consistencia-mes-fechado.md#revisao) do LLD. Fica descartada, por ora, uma DAG de reprocesso própria. O gatilho de revisão dela é a validação do período virar fonte de erro.
+
+## 6. Falha e recuperação
+
+<a name="metas-rpo-rto"></a>
+### 6.1 Metas de RPO e RTO
+
+O RPO (recovery point objective) é a quantidade de dado que se aceita perder, medida em tempo. O RTO (recovery time objective) é o tempo máximo para voltar a operar ([AWS, REL13-BP01](https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_planning_for_recovery_objective_defined_recovery.html)). O Data Analytics Lens pede o mesmo caminho para análise: combinar RPO e RTO com o negócio e desenhar a recuperação por camada ([AWS, BP 6.5](https://docs.aws.amazon.com/wellarchitected/latest/analytics-lens/best-practice-6.5---build-a-disaster-recovery-dr-plan-for-the-analytics-infrastructure-and-the-data..html)). A [ADR 0003](../../decisions/0003-admitir-padrao-de-arquitetura-so-com-fato-do-contexto.md) só admite meta com fato no contexto de negócio. O fato é a [janela tolerada de indisponibilidade](../../intention/business-context.md#janela-indisponibilidade-regua): o prazo da régua (prévia gerencial em D+1 e mês fechado em D+5) é o tempo que o negócio tolera esperar. As metas são por camada, porque só a camada bruta guarda o histórico diário.
+
+| Camada | RPO | RTO | Como se cumpre |
+| --- | --- | --- | --- |
+| Bruta | 0 | 1 dia útil | dado já gravado, imutável e com Object Lock, depois que a retenção por versão cobrir os objetos já gravados ([6.2](#protecao-do-que-nao-se-refaz)) |
+| Tratada | 1 dia | 1 dia útil | recovery points de 24 h do Redshift Serverless e reexecução do período sobre a bruta; sem snapshot agendado |
+| Mês fechado | 0 | 1 dia útil | cópia versionada com Object Lock ([ADR 0011](../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)) |
+| Orquestrador (Airflow) | cerca de 5 minutos no banco de metadados | 1 dia útil | recriado do código; o RDS envia os logs de transação a cada 5 minutos, e sem o backup o histórico de execuções se perde |
+
+Dentro de D+1 a D+5, o RTO é o que cabe antes do prazo da régua. Todos os valores são premissa 🧮 até medir o tempo real do reprocesso na implementação, e o RPO do orquestrador vale enquanto o backup em ponto no tempo estiver ligado. Ficam descartadas uma meta única do pipeline, que esconderia a diferença entre as camadas, e um RTO de 4 horas úteis, que exigiria snapshot agendado e ensaio de restauração.
+
+<a name="protecao-do-que-nao-se-refaz"></a>
+### 6.2 Proteção do que não se refaz
+
+Duas coisas não se refazem do código: o dado já gravado na camada bruta e no mês fechado, e o estado do orquestrador. A proteção é:
+
+- **Object Lock na camada bruta**, em modo governança com retenção de 5 anos, o mesmo modo da [ADR 0011](../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md). Ele impede a exclusão permanente de uma versão protegida, e só uma permissão específica contorna o bloqueio ([AWS, S3 Object Lock](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock-overview.html)). A retenção padrão do bucket vale para as versões novas. Os objetos já gravados recebem retenção por versão (`PutObjectRetention`) pelo procedimento de ativação. A cópia em outro bucket (replicação na mesma região, SRR) é evolução, sem gatilho definido.
+- **Backup automático do RDS** do banco de metadados do Airflow, com recuperação em ponto no tempo dentro do período de retenção ([AWS, backups do RDS](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.html)). O RDS envia os logs de transação ao S3 a cada 5 minutos ([AWS, recuperação em ponto no tempo](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PIT.html)). O período de retenção é parâmetro registrado: o padrão da API é 1 dia, com faixa de 0 a 35 ([AWS, CreateDBInstance](https://docs.aws.amazon.com/AmazonRDS/latest/APIReference/API_CreateDBInstance.html)).
+- **Camada tratada sem snapshot agendado.** Valem os recovery points de 24 horas e a reexecução sobre a bruta ([AWS, recovery points e snapshots](https://docs.aws.amazon.com/redshift/latest/mgmt/serverless-snapshots-recovery-points.html)), como a [ADR 0005](../../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md) já aponta.
+
+O RDS cria a réplica a partir de um snapshot da origem ([AWS, réplicas de leitura](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html)), então a réplica se recria e a documentação lida não precisa dizer nada sobre o backup dela. O mapa de identificadores segue com o [security design](../security-design/classificacao-e-mascaramento.md#identificador-substituto-e-mapeamento), inclusive o backup dele e a reaplicação das eliminações ([seção 6.4](../security-design/retencao-e-exclusao.md#64-quarentena-e-backup)).
+
+<a name="matriz-de-falhas"></a>
+### 6.3 Matriz de falhas
+
+Uma linha por cenário de ponta a ponta. A coluna "Meta" aponta para a camada atingida na [tabela de metas](#metas-rpo-rto), sem repetir o número. A detecção, a notificação e a recuperação de cada linha seguem as práticas de monitorar, notificar e automatizar a recuperação das falhas de ETL do Data Analytics Lens ([AWS, princípio 6](https://docs.aws.amazon.com/wellarchitected/latest/analytics-lens/design-principle-6.html), BP 6.2 a 6.4). O formato das colunas é proposta do projeto, sem fonte. A [seção 5.4 do HLD](../system-design-hld.md#54-falha-e-recuperação) aponta para esta matriz.
+
+| Cenário | Afetados | Detecção | Ação | Dono | Meta |
+| --- | --- | --- | --- | --- | --- |
+| Source atrasada (5, 7 ou 8) | prévia gerencial e mês fechado | alarme de atraso até o fim do dia útil e painel ([HLD, alerta de atraso](../system-design-hld.md#53-alerta-de-atraso)) | a prévia sai com a source estimada; o time de dados cobra o responsável pela source | time de dados | nenhuma camada perde dado; vale o prazo da régua |
+| Carga que falha no meio | lote do dia (bruta e tratada) | falha da tarefa no Airflow e alarme no CloudWatch | o Airflow repete com espera exponencial ([regra 13](../engineering-guidelines.md#regra-retry-so-com-idempotencia)); persistindo, backfill do dia ([5.4](#backfill)) | engenheiro de dados | tratada |
+| Réplica de leitura da source 1 indisponível | extração da source 1 | falha da tarefa de extração | recriar a réplica do snapshot da origem e reexecutar o dia; o core não é tocado | engenheiro de dados | bruta (dado já gravado segue intacto) |
+| Redshift Serverless indisponível ou com dado perdido | camada tratada, marts e consumo no Power BI; o painel segue de pé | falha da tarefa do dbt e alarme | esperar o serviço; se houver perda, restaurar o recovery point de 24 h e refazer o período sobre a bruta | engenheiro de dados | tratada |
+| Banco de metadados do Airflow perdido | agenda e histórico de execuções; o dado não | scheduler fora do ar e alarme | restaurar do backup em ponto no tempo; sem ele, recriar o Airflow do código e aceitar perder o histórico | engenheiro de dados | orquestrador |
+| Camada bruta apagada ou corrompida | reprodutibilidade e backfill | conferência de contagem e soma de verificação na reexecução do período | o Object Lock mantém a versão protegida; restaurar a versão anterior do objeto. Sem cópia fora do bucket, o dado de uma versão não protegida se perde | engenheiro de dados, com a Controladoria informada | bruta |
+| Mês fechado apagado ou trocado | mês fechado | conferência de contagem e soma de verificação no fechamento | o Object Lock mantém a versão publicada; restaurar a versão, ou reexecutar o período sobre a bruta | engenheiro de dados, com a Controladoria informada | mês fechado |
+| Deploy ruim | Airflow, Grafana ou tarefas avulsas | circuit breaker nos serviços; falha de tarefa e alarme nas avulsas | rollback à revisão anterior ([5.3](#rollback)) e, se houve dado ruim, backfill | engenheiro de dados | orquestrador |
+| Saída de rede (NAT) indisponível | extração das sources 3 e 4 e tarefas que usam a internet | falha da tarefa e alarme | esperar a zona voltar e executar o backfill do dia ([7.3](./rede-e-chegada-dos-arquivos.md#saida-de-rede)) | engenheiro de dados | tratada |
+| Grafana fora do ar | painel por papel | conferência diária do painel pelo time de dados | rollback ou redeploy do serviço; os alarmes seguem pelo CloudWatch | engenheiro de dados | nenhuma camada perde dado |

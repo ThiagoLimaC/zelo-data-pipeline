@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.5
-Atualizado em: 2026-10-21
+Versão: 1.6
+Atualizado em: 2026-11-06
 ---
 
 # Política de referências cruzadas
@@ -46,7 +46,7 @@ Regras do ID:
 - O ID não muda quando o item é renumerado, movido ou renomeado. Se o item passa a dizer outra coisa, crie um ID novo e use o `impacto` (seção 6) para achar quem citava o antigo.
 - Toda regra e toda restrição tem ID. Seção só ganha ID se for citada com frequência e o título puder mudar.
 - A bibliografia (`[n]` no fim de um documento) não tem ID. Ela é citada pelo número e só recebe item novo no fim da lista, sem renumerar nem reordenar. Dar ID a cada item custaria mais do que o risco que cobre.
-- Os pontos em aberto de um documento que declara a numeração estável também são citados pelo número, como a bibliografia. É o caso da seção 9 do [security design](./design/security-design.md#pontos-em-aberto): a citação é um link para o ID da seção, com o texto "ponto N da seção 9", e a seção nunca renumera um ponto.
+- Os pontos em aberto de um documento que declara a numeração estável também são citados pelo número, como a bibliografia. É o caso da seção 9 do [security design](./design/security-design/pontos-em-aberto.md#pontos-em-aberto): a citação é um link para o ID da seção, com o texto "ponto N da seção 9", e a seção nunca renumera um ponto.
 
 A âncora personalizada é descrita na [documentação do GitHub](https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax), na seção de âncoras personalizadas. Ela não aparece no sumário do documento.
 
@@ -146,8 +146,8 @@ python3 scripts/impacto.py <arquivo.md|arquivo.md#id|ID> [seção]
 O alvo pode ser:
 
 - um arquivo (`docs/glossario.md`);
-- uma seção de um arquivo (`docs/design/security-design.md 3.2`);
-- uma âncora (`docs/design/security-design.md#prazos-por-classe-de-dado`);
+- uma seção de um arquivo (`docs/design/security-design/classificacao-e-mascaramento.md 3.2`);
+- uma âncora (`docs/design/security-design/retencao-e-exclusao.md#prazos-por-classe-de-dado`);
 - uma notação do projeto, como `K8` ou `US3`, que não é um ID estável.
 
 Além de "seção N", o script reconhece duas citações por número, que um link não cobre:
@@ -190,12 +190,21 @@ Os testes do script rodam só com a biblioteca padrão, sem rede. Rode-os antes 
 PYTHONPATH=scripts python3 -m unittest discover -s scripts/tests
 ```
 
-## 7. Pontos em aberto
+<a name="gatilho-de-divisao"></a>
+## 7. Gatilho de divisão
+
+Todo documento de `docs/` precisa caber numa leitura. Um documento se divide em dois quando uma destas condições se cumpre:
+
+- o arquivo passa de 60 KB;
+- um PR toca mais de um terço do arquivo.
+
+A divisão é por tema, em pasta com um `README.md` de índice, como o [LLD](./design/lld/README.md), o [infrastructure design](./design/infrastructure-design/README.md) e o [security design](./design/security-design/README.md). Ao dividir, cada ID estável continua apontando para o tema que o contém, e os documentos que citam o antigo são atualizados no mesmo PR, com o `impacto` (seção 6). O critério vale por revisão: nenhuma verificação automática mede o tamanho do arquivo.
+
+## 8. Pontos em aberto
 
 | Ponto | Dono | Gatilho |
 | --- | --- | --- |
 | **Item, ponto e Figura por número:** o gate de citações não os barra, porque a bibliografia e os pontos em aberto são citados pelo número (seção 2) e a Figura cita a legenda na mesma página. Revisar quando ganharem ID estável. | desenvolvedor | ganharem ID estável |
 | **Isenção de citação externa por arquivo:** a regra de citação externa (seção 3) não tem exceção. Adotar uma isenção por arquivo só se aparecer um caso real que o link para `normas.md` não resolva. | desenvolvedor | aparecer um caso real que o link para `normas.md` não resolva |
-| **Citação do próprio documento por número:** o gate aceita "seção N" sem link quando o documento tem a seção N, por exemplo uma citação de seção do contexto de negócio no [security design](./design/security-design.md) que coincide com uma seção do próprio security design. Reavaliar quando as seções tiverem ID. | desenvolvedor | as seções terem ID |
+| **Citação do próprio documento por número:** o gate aceita "seção N" sem link quando o documento tem a seção N, por exemplo uma citação de seção do contexto de negócio no [security design](./design/security-design/README.md) que coincide com uma seção do próprio security design. Reavaliar quando as seções tiverem ID. | desenvolvedor | as seções terem ID |
 | **Escopo de arquivos do gate de citações:** `docs/**/*.md` e `.md` da raiz. Só cresce se surgir `.md` fora desses lugares. | desenvolvedor | surgir `.md` fora desses lugares |
-| **Dividir documentos grandes em pastas:** reduziria o número de dependentes por documento, mas não há fonte primária que prescreva isso. Fica sem decisão. | desenvolvedor | sem gatilho, revisar se aparecer caso real |
