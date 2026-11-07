@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.7
-Atualizado em: 2026-11-04
+Versão: 1.8
+Atualizado em: 2026-11-07
 ---
 
 # Contexto de negócio do pipeline v1
@@ -69,10 +69,10 @@ O pipeline v1 consolida seis sources numa visão única, com qualidade, reprodut
 | P25 | Defasagem máxima do controle de consultas de bureau | 1 dia | consulta diária (source 4), com tolerância de um dia |
 | P26 | Datas esperadas de entrega das sources para o fechamento | source 5 até D+1; source 7 até D+3; source 8 até D+4 | premissa de projeto, para o mês fechado caber em D+5 (P23) com um dia útil para a conciliação |
 | P27 | Ticket originado médio por contrato | ~R$ 5 mil | derivado de P2 e P4: num contrato de 12 parcelas iguais, o saldo médio ao longo da vida fica entre 56% e 62% do valor originado (juros de 2% a 8,2% a.m.), então R$ 3.000 ÷ ~0,6 ≈ R$ 5 mil; cálculo próprio |
-| P28 | Volume bruto em 12 meses | 269,0 GB (v1) | derivado de P1, P7, P8, P10 e P11: linhas por ano e bytes por linha por entidade, na tabela da [seção 10](#trajetoria-crescimento). Os snapshots diários de contratos, de parcelas e de pagamentos são cerca de 98% do volume. Os estágios 1 e 2 não têm volume definido (A1) |
+| P28 | Volume bruto em 12 meses | 269,0 GB (v1) | derivado de P1, P7, P8, P10 e P11: linhas por ano e bytes por linha por entidade, na tabela da [seção 10](#trajetoria-crescimento). Os snapshots diários de contratos, de parcelas e de pagamentos são cerca de 98% do volume. Os estágios 1 e 2 não têm multiplicador de volume (A1) |
 | P29 | Usuários nominais do consumo analítico (BI e planilha) | 12 no v1 | premissa de projeto: 4 do Time de dados (teto da faixa de 2 a 4, [seção 2](#2-empresa-fictícia)) + 8 dos demais papéis da [seção 6](#6-stakeholders-fictícios) (CFO 1, Risco 2, Controladoria 2, Parcerias 1, Compliance e DPO 1, Cobrança 1). |
 | P30 | Fração dos usuários ativos ao mesmo tempo no pico | 25% (3 usuários no v1) | premissa de projeto: o pico é a abertura do painel na prévia gerencial (D+1), e o uso é por consulta pontual, não contínuo. É premissa de negócio, escrita antes da escolha de motor e de ferramenta de consumo |
-| P31 | <a name="premissa-bancos-source-1"></a>Bancos da source 1 | 2 | premissa de projeto: um banco de crédito (contratos e parcelas) e um banco de pagamentos. A extração lê uma réplica de cada um, e a chave natural leva o banco. Expandir para 3 bancos é ponto em aberto |
+| P31 | <a name="premissa-bancos-source-1"></a>Bancos da source 1 | 2 | premissa de projeto 🧭, não validada: um banco de crédito (contratos e parcelas) e um banco de pagamentos. A extração lê uma réplica de cada um, e a chave natural leva o banco. Reabre se Operações e Tecnologia mudarem a arquitetura do core |
 
 Premissa de cenário: as áreas fornecedoras (Cobrança, Tesouraria e Controladoria) cumprem o calendário de entrega da [seção 8.3](#calendario-entrega-esperado-sources), e o descumprimento aparece no K7.
 
@@ -259,10 +259,10 @@ O contexto não decide quais sources têm dado pessoal: essa declaração é do 
 | Estágio | Arquétipo | Gatilho de negócio | O que muda em volume e demandas |
 | --- | --- | --- | --- |
 | **0 (v1)** | 1: sources fragmentadas | estado atual da empresa | seis sources, ~1,5 mi de contratos (P1), dor da rentabilidade |
-| **1** | 2: transacional sob carga analítica | contrato com varejista grande ou marketplace como canal de originação (crédito embutido na compra) | originação e consultas de bureau crescem de forma acentuada sobre o v1 (multiplicador não definido, A1); o core, que aguenta a operação, passa a sofrer com a carga analítica |
-| **2** | 3: domínios e governança | lançamento de conta digital e cartão | novos domínios (conta, cartão, crédito) com donos distintos, LGPD mais pesada, dado como produto e fraude com exigência de tempo real |
+| **1** | 2: transacional sob carga analítica | contrato com varejista grande ou marketplace como canal de originação (crédito embutido na compra) | originação e consultas de bureau crescem de forma acentuada sobre o v1, sem multiplicador de volume até o gatilho ocorrer (A1); o core, que aguenta a operação, passa a sofrer com a carga analítica |
+| **2** | 3: domínios e governança | lançamento de conta digital e cartão | novos domínios (conta, cartão, crédito) com donos distintos, LGPD mais pesada, dado como produto e fraude com exigência de tempo real; sem multiplicador de volume até o gatilho ocorrer (A1) |
 
-**Estágio 2, cartão:** a Res. CMN 5.050 (art. 7º, §1º, V) inclui a emissão de instrumento de pagamento pós-pago, como o cartão, entre os serviços que a SCD pode prestar, sem depender de parceiro emissor (🔗, [seção 13](#13-fontes) e [normas](../normas.md)). As opções "licença própria" e "via parceiro emissor" são igualmente plausíveis, e a escolha entre elas segue em aberto por não mudar o v1 ([seção 14](#14-pontos-em-aberto)).
+**Estágio 2, cartão:** a Res. CMN 5.050 (art. 7º, §1º, V) inclui a emissão de instrumento de pagamento pós-pago, como o cartão, entre os serviços que a SCD pode prestar, sem depender de parceiro emissor (🔗, [seção 13](#13-fontes) e [normas](../normas.md)). As opções "licença própria" e "via parceiro emissor" são igualmente plausíveis, e a escolha entre elas segue em aberto 🧭 por não mudar o v1, com o gatilho do estágio 2, o lançamento de conta digital e cartão ([A2, seção 14](#14-pontos-em-aberto)).
 
 **Volume dimensionado do v1 (🧮, P28).** O v1 tem 1,5 mi de contratos ativos, ~9 mi de parcelas em aberto, ~1,5 mi de pagamentos por mês, ~420 mil propostas por mês e 400 a 600 mil consultas de bureau por mês (P1, P7, P8, P10 e P11). A tabela traz o tamanho em Parquet, em linhas e em GB, para o design ser dimensionado por um volume escrito.
 
@@ -271,7 +271,7 @@ O contexto não decide quais sources têm dado pessoal: essa declaração é do 
 | Contratos (1) | snapshot diário completo | 547,5 mi (1.500.000 × 365) | 120 | 65,7 |
 | Parcelas em aberto (1) | snapshot diário completo | 3.285 mi (9.000.000 × 365) | 40 | 131,4 |
 | Pagamentos (1) | snapshot diário da janela (mês corrente e anterior, limite superior) | 1.095 mi (3.000.000 × 365, com P11 × 2 meses) | 60 | 65,7 |
-| Propostas (3) | incremental | 5 mi (P7 × 12) | 150 | 0,76 |
+| Propostas (3) | janela deslizante de N dias 🧭 | 5 mi (P7 × 12) | 150 | 0,76 |
 | Consultas de bureau (4) | incremental | 6 mi (500 mil por mês, ponto médio de P8, × 12) | 100 | 0,60 |
 | Cobrança (5) | arquivo semanal | 7,8 mi (~650 mil linhas por mês, premissa) | 100 | 0,78 |
 | Funding e cessão (7) | arquivo mensal | 5,4 mi (~450 mil linhas por mês, premissa) | 80 | 0,43 |
@@ -279,7 +279,7 @@ O contexto não decide quais sources têm dado pessoal: essa declaração é do 
 | **Total bruto** | | | | **269,0** |
 | Mês fechado (cópia imutável) | uma por mês | 18 mi (1,5 mi de contratos × 12 meses) | 200 | 3,6 |
 
-Os snapshots de contratos, de parcelas e de pagamentos somam cerca de 98% do volume bruto (262,8 de 269,0 GB). Os pagamentos usam o limite superior da janela de dois meses (🧮): fora dos dias entre o fim do mês e o fechamento do anterior, a janela é só o mês corrente. A largura por linha é premissa de dimensionamento, a ser conferida com dado real na implementação. Os estágios 1 e 2 seguem sem multiplicador ([seção 14](#14-pontos-em-aberto)).
+Os snapshots de contratos, de parcelas e de pagamentos somam cerca de 98% do volume bruto (262,8 de 269,0 GB). Os pagamentos usam o limite superior da janela de dois meses (🧮): fora dos dias entre o fim do mês e o fechamento do anterior, a janela é só o mês corrente. As propostas contam cada uma uma vez: a janela deslizante de N dias da source 3 relê a proposta até N vezes, e o volume bruto delas cresce na mesma proporção, sem entrar no total porque N é premissa 🧭 sem valor no v1. A largura por linha é premissa de dimensionamento, a ser conferida com dado real na implementação. Os estágios 1 e 2 seguem sem multiplicador, até o gatilho de cada um ocorrer ([A1, seção 14](#14-pontos-em-aberto)).
 
 ## 11. User stories
 
@@ -324,10 +324,12 @@ As onze user stories do v1 cobrem todas as decisões da [seção 8](#8-frescor-p
 
 ## 14. Pontos em aberto
 
-| #   | Ponto | Situação |
-| --- | --- | --- |
-| A1  | Volume dos estágios 1 e 2 | não definido; o do v1 está na [seção 10](#trajetoria-crescimento) (P28) |
-| A2  | Escolha entre licença própria e parceiro emissor para o cartão (estágio 2) | em aberto, não muda o v1 ([seção 10](#trajetoria-crescimento)) |
+Os dois itens abaixo são decisões registradas 🧭, não validadas: o projeto decidiu manter cada um em aberto, e cada um tem o gatilho que o reabre. Nenhum muda o v1.
+
+| #   | Decisão registrada | Situação | Gatilho que reabre |
+| --- | --- | --- | --- |
+| A1  | Volume dos estágios 1 e 2 | sem multiplicador de volume nos dois estágios; o do v1 está na [seção 10](#trajetoria-crescimento) (P28). O ×10 do [design de infraestrutura](../design/infrastructure-design/componentes-e-custo.md#crescimento-x10) segue só como sensibilidade | estágio 1: contrato com varejista grande ou marketplace como canal de originação. Estágio 2: lançamento de conta digital e cartão |
+| A2  | Escolha entre licença própria e parceiro emissor para o cartão (estágio 2) | em aberto, não muda o v1 ([seção 10](#trajetoria-crescimento)) | o gatilho do estágio 2: lançamento de conta digital e cartão |
 
 O único ponto de guarda ainda sem fonte é o prazo específico do BC para o contrato de crédito em si (distinto do CTN e da Circular 3.978/2020, [seção 13](#13-fontes)).
 
