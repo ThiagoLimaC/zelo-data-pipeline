@@ -83,7 +83,7 @@ Preços conferidos na tabela oficial da AWS para São Paulo: alarme padrão do C
 | Grafana de código aberto no Fargate | 0,5 vCPU e 1 GB, 730 h | R$ 170 |
 | **Total** | | **R$ 288** |
 
-No v1 são ~0,10% do teto base e ~0,3% do conservador. Os tetos são os da data desta decisão, e os vigentes estão no [orçamento](../intention/business-context.md#orcamento-teto-plataforma). O processador ARM leva o Grafana de R$ 170 a R$ 136. O prazo de retenção do log operacional não é fixado aqui: fica para a issue de observabilidade ([security design, ponto 13 da seção 9](../design/security-design/pontos-em-aberto.md#pontos-em-aberto)).
+No v1 são ~0,10% do teto base e ~0,3% do conservador. Os tetos são os da data desta decisão, e os vigentes estão no [orçamento](../intention/business-context.md#orcamento-teto-plataforma). O processador ARM leva o Grafana de R$ 170 a R$ 136. O prazo de retenção do log operacional não é fixado aqui: é de 5 anos (1827 dias), premissa 🧭 do security design ([ponto 13 da seção 9](../design/security-design/pontos-em-aberto.md#pontos-em-aberto)).
 
 ## Mais informações
 
