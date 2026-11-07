@@ -43,7 +43,7 @@ A base legal é a Lei Geral de Proteção de Dados (LGPD, Lei nº 13.709/2018) [
 
 - **Ferramenta, formato e adaptador.** Cada etapa é descrita pelo contrato que cumpre. A ferramenta é decisão de ADR (ingestão: [0006](../../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md); segredos: [0008](../../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md); motor de consulta e consumo por nível: [0010](../../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md); contrato e observabilidade: [0012](../../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md)).
 - **O modelo de provisão.** O v1 não calcula a probabilidade de inadimplência (PD), a perda em caso de inadimplência (LGD) nem a exposição no momento da inadimplência (EAD).
-- **Os papéis de controlador e operador dos terceiros** (parceiros, bureau, assessoria e fundo). Dependem de contrato e ficam como ponto em aberto ([seção 9](./pontos-em-aberto.md#pontos-em-aberto)).
+- **Os papéis de controlador e operador dos terceiros** (parceiros, bureau, assessoria e fundo). O papel de cada um é o que o contrato definir, e o design não o assume antes do contrato ([seção 9, ponto 7](./pontos-em-aberto.md#pontos-em-aberto)).
 - **A validação jurídica.** As bases legais e os prazos aqui são propostas a validar com Compliance e o DPO.
 
 ### 1.4 Premissas
