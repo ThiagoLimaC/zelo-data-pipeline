@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.1
+Versão: 1.2
 Atualizado em: 2026-11-07
 ---
 
@@ -99,7 +99,7 @@ A aprovação da conciliação pela Controladoria chega ao pipeline por uma **ma
 - **Versão 1.** A marca do mês e da versão 1 dispara o fechamento do [HLD, seção 5.2](../system-design-hld.md#52-fechamento-mensal): construção do par, limite de rejeitados, eliminação do HMAC da quarentena, cópia, reexecução e comparação.
 - **Versão n+1.** A construção é disparada pela revisão ([seção 5](#revisao)), e a versão só é publicada no registro de versões com a marca do mês e da versão.
 
-**Descartadas:** parâmetro manual da DAG, porque a aprovação viraria um clique do time de dados. **Plano de volta:** uma linha de aprovação no registro de versões, que pede uma interface que a Controladoria não tem hoje.
+**Descartadas:** parâmetro manual da DAG, porque a aprovação viraria um clique do time de dados. **Até a Controladoria ter ferramenta de escrita** 🧭, a aprovação vale como uma linha de aprovação no registro de versões, que pede uma interface que a Controladoria não tem hoje ([seção 9](#pontos-em-aberto)).
 
 <a name="revisao"></a>
 ## 5. Revisão de mês fechado
@@ -172,16 +172,18 @@ A IA escreve os testes, e o desenvolvedor os roda no ambiente real, com dado sin
 | 6 | Reexecutar um período e comparar contagem e soma de hash com a versão fechada, incluindo a quarentena, um caso de revisão e um caso em que a reprodução falha | diferença zero na reprodução, e parada quando ela falha | a regra "igual" ([seção 6](#igual-na-reproducao)) e o limite da [seção 5.2](#limite-da-revisao) |
 
 <a name="pontos-em-aberto"></a>
-## 9. Pontos em aberto
+## 9. Premissas e pontos em aberto
+
+A linha com 🧭 é premissa do projeto, não validada, com o gatilho que a reabre. As demais são pontos em aberto.
 
 | Ponto | Dono | Gatilho |
 | --- | --- | --- |
 | <a name="ti-02-gravacao-atomica-par"></a>Mecanismo de gravação atômica do par no `int`. O plano de volta segue a ordem A, B, E conforme o teste | desenvolvedor | testes 2 a 4 da seção 8, antes de implementar o `int` |
 | <a name="ti-01-isolamento-redshift"></a>Nível de isolamento padrão do Redshift Serverless. As páginas da AWS divergem: isolamento e `CREATE DATABASE` dizem `SNAPSHOT`, e `BEGIN` diz `SERIALIZABLE` | desenvolvedor | teste 1 da seção 8, no workgroup real |
 | <a name="ti-03-run-operation-call-troca-esquema"></a>Não confirmado nas fontes lidas: o código de `run_operation`, um exemplo oficial de `CALL` em post-hook e padrões de troca de esquema em Redshift. Materialização customizada com duas relações não tem suporte documentado | desenvolvedor | testes 2 e 3 da seção 8 |
-| Prazo mínimo para aceitar uma revisão, menor que a retenção da bruta | Controladoria | a Controladoria fixar o prazo |
-| Como a Controladoria grava a marca de aprovação no S3. Plano de volta: linha de aprovação no registro de versões | Controladoria | definir a ferramenta de escrita |
-| Acesso da Controladoria ao prefixo do N1, e se as versões antigas do mês fechado permanecem no Redshift ou só no S3 | Controladoria e desenvolvedor | antes de implementar o `UNLOAD` |
+| 🧭 Até a Controladoria fixar o prazo mínimo para aceitar uma revisão, o limite é a retenção da bruta, de 5 anos ([ADR 0011](../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)) | Controladoria | a Controladoria fixar o prazo |
+| 🧭 A marca de aprovação é gravada como linha de aprovação no registro de versões, até a Controladoria ter ferramenta para gravá-la no S3 ([seção 4.2](#marca-de-aprovacao)) | Controladoria | definir a ferramenta de escrita |
+| 🧭 A leitura do prefixo do N1 é por papel, e as versões antigas do mês fechado ficam só no S3, com o Redshift guardando a vigente | Controladoria e desenvolvedor | antes de implementar o `UNLOAD` |
 | <a name="ti-04-unload-object-lock"></a>`UNLOAD` com Object Lock, `UNLOAD` dentro de bloco de transação e a forma de copiar a camada tratada para o Parquet (inferência da ADR 0011) | desenvolvedor | teste 5 da seção 8 |
 
 Os pontos herdados seguem nos documentos donos: o roteiro do `check_cols` e o custo de reler a bruta em [camadas e modelo temporal](./modelo-dimensional/camadas-e-modelo-temporal.md#pontos-em-aberto), e a premissa da marca `tardio` em [cargas](./sources/cargas.md#pontos-em-aberto).
