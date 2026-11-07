@@ -1,12 +1,12 @@
 ---
 Status: Em vigor
-Versão: 1.2
+Versão: 1.3
 Atualizado em: 2026-11-07
 ---
 
 # Low-level design (LLD) do modelo dimensional dos marts: dimensões, N1, N0, medidas e rateio
 
-> **Escopo:** define, no nível lógico, as dimensões, os marts N1 e N0, a lista final das medidas com a aditividade de cada uma e o rateio dos custos de grão mais agregado. Cada tabela traz grão, chaves, colunas, tipos, `papel_de_negocio`, `regras_de_negocio`, `origem` e, nas medidas, `aditividade`. É o dono da lista final das medidas e das dimensões. O `int`, os fatos próprios e a lista das colunas que abrem versão estão no [modelo dimensional do `int`](./modelo-dimensional-intermediate.md), que também define a [forma da ficha e da tabela de colunas](./modelo-dimensional-intermediate.md#forma-do-modelo). A matriz de rastreabilidade de K2 a K6 liga cada indicador à coluna do N0 e do `int` de que nasce. 🧭 marca premissa deste documento, listada nos [pontos em aberto](#pontos-em-aberto). A terminologia segue o [glossário](../../../glossario.md).
+> **Escopo:** define, no nível lógico, as dimensões, os marts N1 e N0, a lista final das medidas com a aditividade de cada uma e o rateio dos custos de grão mais agregado. Cada tabela traz grão, chaves, colunas, tipos, `papel_de_negocio`, `regras_de_negocio`, `origem` e, nas medidas, `aditividade`. É o dono da lista final das medidas e das dimensões. O `int`, os fatos próprios e a lista das colunas que abrem versão estão no [modelo dimensional do `int`](./modelo-dimensional-intermediate.md), que também define a [forma da ficha e da tabela de colunas](./modelo-dimensional-intermediate.md#forma-do-modelo). A matriz de rastreabilidade de K2 a K6 liga cada indicador à coluna do N0 e do `int` de que nasce. 🧭 marca premissa deste documento, listada nas [premissas e pontos em aberto](#pontos-em-aberto). A terminologia segue o [glossário](../../../glossario.md).
 
 <a name="escopo-e-nao-metas"></a>
 ## 1. Escopo e não-metas
@@ -39,7 +39,7 @@ As cinco dimensões seguem o mesmo padrão, com uma exceção no membro "não in
 - **Chave da dimensão inteira e sem significado de negócio**, como recomenda o [Kimball Group, chave substituta](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/surrogate-key/). O glossário reserva o termo "chave substituta" para a chave de versão do histórico, e por isso esta chave se chama chave da dimensão.
 - **Tipo 1.** O atributo novo sobrescreve o antigo, e a dimensão guarda só o valor mais recente ([Kimball Group, Tipo 1](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/type-1/)). A reprodutibilidade de um mês fechado não depende do histórico da dimensão, porque o mês fechado é uma cópia imutável ([ADR 0011](../../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)).
 - **Membro "não informado".** A chave 0 é uma linha da dimensão que recebe o fato sem valor para ela, em vez de uma chave nula. O Kimball Group pede uma chave especial para o caso "não sei"; a linha própria na dimensão é decisão deste projeto. A exceção é `dim_mes_referencia`: todo fato tem data e cai em um mês, e por isso ela não tem esse membro ([seção 2.4](#dim-mes-referencia)).
-- **Sem dado pessoal.** Nenhuma dimensão guarda valor pessoal. O cliente é o identificador substituto do [glossário](../../../glossario.md).
+- **Sem identificador direto.** Nenhuma dimensão guarda identificador direto. O cliente é o identificador substituto do [glossário](../../../glossario.md), e o único quase-identificador de uma dimensão é o estado do cliente, generalizado ([seção 2.5](#dim-cliente)).
 
 <a name="dim-produto"></a>
 ### 2.1 `dim_produto`
@@ -114,8 +114,8 @@ As cinco dimensões seguem o mesmo padrão, com uma exceção no membro "não in
 
 | Linha | Ficha |
 | --- | --- |
-| `papel_de_negocio` | o titular do contrato, da proposta ou da consulta, sem identificação, para contar e ligar o que é do mesmo cliente |
-| `regras_de_negocio` | existe só no N1: o N0 não tem cliente. Guarda apenas o identificador substituto. O CPF é trocado pelo identificador substituto na borda e não entra no modelo ([contrato por source, dado pessoal](../sources/contrato-por-source.md#dado-pessoal-e-dono-do-fato)) |
+| `papel_de_negocio` | o titular do contrato, da proposta ou da consulta, sem identificação, para contar e ligar o que é do mesmo cliente e, pelo estado, recortar por região |
+| `regras_de_negocio` | existe só no N1: o N0 não tem cliente. Guarda o identificador substituto e o estado, um atributo generalizado. O CPF é trocado pelo identificador substituto na borda e não entra no modelo ([contrato por source, dado pessoal](../sources/contrato-por-source.md#dado-pessoal-e-dono-do-fato)). O estado é premissa 🧭 do [contrato por source](../sources/contrato-por-source.md#pontos-em-aberto), não é dimensão própria e conta no teste de k-anonimato do [security design](../../security-design/classificacao-e-mascaramento.md#anonimizacao-como-resultado) |
 | Grão | um cliente |
 | Chave natural | `id_cliente` |
 | Chave da dimensão | `chave_cliente` |
@@ -124,6 +124,7 @@ As cinco dimensões seguem o mesmo padrão, com uma exceção no membro "não in
 | --- | --- | --- | --- | --- | --- | --- |
 | `chave_cliente` | inteiro | dimensão | chave da dimensão | 0 é o membro "não informado" | — | gerada |
 | `id_cliente` | texto | natural (1) | identificador substituto do titular | valor aleatório, sem relação matemática com o CPF | 1, 3, 4 | `cpf_cliente` do [contrato](../sources/dicionario-das-sources.md#dicionario-source-1-contratos), `applicantCpf` da [proposta](../sources/dicionario-das-sources.md#dicionario-source-3-propostas), `cpf_consultado` da [consulta](../sources/dicionario-das-sources.md#dicionario-source-4-consultas), trocados pelo substituto na borda |
+| `estado` | texto | não | unidade da federação do titular, atributo generalizado do cliente | quase-identificador: conta no teste de k-anonimato, com k = 4 🧭. Nasce só na source 1, e o cliente que aparece apenas nas sources 3 e 4 fica sem estado. Nulo quando o CEP falta ou não dá uma unidade da federação. Guarda o valor mais recente (Tipo 1), e a granularidade não passa do estado | 1 core | derivada: `cep` do [contrato](../sources/dicionario-das-sources.md#dicionario-source-1-contratos), na extração, antes de o CEP ser descartado. Segue da bruta e da `stg` direto para `dim_cliente`, sem coluna no `int` |
 
 <a name="n1"></a>
 ## 3. O N1
@@ -138,7 +139,7 @@ As cinco dimensões seguem o mesmo padrão, com uma exceção no membro "não in
 | Linha | Ficha |
 | --- | --- |
 | `papel_de_negocio` | o contrato em um mês: o que rendeu, o que custou originá-lo, consultá-lo e cobrá-lo, e o saldo que carregou, a base da rentabilidade por contrato (K3) e da população do K6 |
-| `regras_de_negocio` | periodic snapshot denso: uma linha por contrato da população do mês, tenha ou não movimento ([população do N1](#populacao-do-n1)). Os atributos de cada linha vêm da versão do contrato vigente no último dia do mês de referência, e no mês corrente na data de processamento ([camadas e modelo temporal, junção temporal](./camadas-e-modelo-temporal.md#join-temporal)). O N1 só recebe medida atribuível a um contrato, e o custo sem contrato fica no N0 ([seção 4](#n0)). O contrato cedido mantém a linha, com a marca de cessão. As sources 3, 4, 5, 7 e 8 referenciam o contrato só por `id_contrato`, e a ligação supõe que ele é único entre os bancos 🧭 |
+| `regras_de_negocio` | periodic snapshot denso: uma linha por contrato da população do mês, tenha ou não movimento ([população do N1](#populacao-do-n1)). Os atributos de cada linha vêm da versão do contrato vigente no último dia do mês de referência, e no mês corrente na data de processamento ([camadas e modelo temporal, junção temporal](./camadas-e-modelo-temporal.md#join-temporal)). O N1 só recebe medida atribuível a um contrato, e o custo sem contrato fica no N0 ([seção 4](#n0)). O contrato cedido mantém a linha, com a marca de cessão. As sources 3, 4, 5, 7 e 8 referenciam o contrato só por `id_contrato`, e a ligação supõe que ele é único entre os bancos 🧭, com um teste de dado que falha se o mesmo `id_contrato` aparecer em mais de um banco |
 | Grão | um contrato em um mês de referência, por versão da publicação |
 | Chave natural | (`banco`, `id_contrato`, `chave_mes`, `versao_publicacao`) |
 | Chave de versão | nenhuma |
@@ -162,12 +163,12 @@ As cinco dimensões seguem o mesmo padrão, com uma exceção no membro "não in
 | `fundo` | texto | não | fundo que financia o contrato | nulo quando `cedido` é falso. É o fundo do rateio do funding | 7 funding e cessão | `fp_cessao.fundo` | |
 | `saldo_devedor` | número | não | saldo que o cliente devia no fim do mês | valor do último dia do mês com linha do contrato | 1 core | `int_fato_saldo_diario.saldo_devedor` | semiaditiva: soma entre contratos, não entre meses |
 | `valor_atualizado` | número | não | saldo com os encargos no fim do mês | último dia do mês com linha. Nulo se o contrato não está em atraso | 1 core | `int_fato_saldo_diario.valor_atualizado` | semiaditiva: soma entre contratos, não entre meses |
-| `exposicao_media` | número | não | saldo médio do contrato no mês, o peso do rateio | soma de `saldo_devedor` diário sobre os dias corridos do mês. Dia sem linha conta zero. No mês corrente, os dias corridos vão até a data de processamento 🧭 | 1 core | derivada: soma de `int_fato_saldo_diario.saldo_devedor` no mês | semiaditiva: soma entre contratos, não entre meses |
-| `receita_juros_mes` | número | não | juros reconhecidos no mês | valor do último dia do mês com linha, lido como acumulado do mês 🧭 | 1 core | `int_fato_saldo_diario.receita_juros_mes` | aditiva |
+| `exposicao_media` | número | não | saldo médio do contrato no mês, o peso do rateio | soma de `saldo_devedor` diário sobre os dias corridos do mês. Dia sem linha conta zero. No mês corrente, os dias corridos vão até a data de processamento, igual para todos os contratos | 1 core | derivada: soma de `int_fato_saldo_diario.saldo_devedor` no mês | semiaditiva: soma entre contratos, não entre meses |
+| `receita_juros_mes` | número | não | juros reconhecidos no mês | valor do último dia do mês com linha, lido como acumulado do mês 🧭. O teste de dado falha se o valor cair dentro do mesmo mês | 1 core | `int_fato_saldo_diario.receita_juros_mes` | aditiva |
 | `custo_aquisicao` | número | não | custo de aquisição atribuído ao contrato | soma de `custo_aquisicao` das propostas com `id_contrato` igual ao do contrato, na versão vigente no último dia do mês de origem. Zero fora do mês de origem | 3 parceiros | `int_hist_proposta.custo_aquisicao` | aditiva |
 | `custo_consulta` | número | não | custo de consulta atribuído ao contrato | soma de `custo_consulta` das consultas ligadas ao contrato, direto ou pela proposta que o originou. Todas contam, repetidas ou não. Zero fora do mês de origem | 4 bureaus | `int_fato_consulta.custo_consulta` | aditiva |
 | `custo_cobranca` | número | não | custo de cobrança atribuído ao contrato | soma de `custo_cobranca` dos registros do contrato com `data_registro` no mês | 5 cobrança | `int_fato_registro_cobranca.custo_cobranca` | aditiva |
-| `valor_pago_em_cobranca` | número | não | valor recuperado em contrato em cobrança, a base do K5 | soma de `valor_pago` confirmado no mês dos contratos com registro de cobrança (acordo ou acionamento) no mês. Inclui pagamento que ocorreria sem a cobrança. Base a confirmar com Cobrança 🧭 | 1 core, 5 cobrança | `int_fato_pagamento.valor_pago` | aditiva |
+| `valor_pago_em_cobranca` | número | não | valor recuperado em contrato em cobrança, a base do K5 | soma de `valor_pago` confirmado no mês, com `data_pagamento` depois da `data_registro` do registro de cobrança (acordo ou acionamento) do contrato no mês, a mais antiga se houver mais de um. Reduz o viés do K5 sem eliminá-lo: ainda inclui pagamento que ocorreria sem a cobrança. Base a confirmar com Cobrança 🧭 | 1 core, 5 cobrança | `int_fato_pagamento.valor_pago` | aditiva |
 | `rentabilidade_atribuida` | número | não | rentabilidade líquida atribuída ao contrato (K3) | `receita_juros_mes` menos `custo_aquisicao`, `custo_consulta` e `custo_cobranca`. Nula quando `receita_juros_mes` é nula. Sem funding nem contábil | — | derivada das colunas do N1 | aditiva |
 | `contratos_na_populacao` | inteiro | não | contrato que pertence à população do mês | sempre 1 | — | gerada | aditiva: contagem |
 | `contratos_com_rentabilidade` | inteiro | não | contrato com rentabilidade atribuída | 1 quando `rentabilidade_atribuida` não é nula, e 0 nos demais | — | derivada de `rentabilidade_atribuida` | aditiva: contagem |
@@ -230,7 +231,7 @@ A **versão da publicação** é a prévia gerencial ou uma versão numerada do 
 | `contratos_originados_no_mes` | inteiro | não | contratos concedidos no mês | soma do N1 | 1 core | soma de `n1_contrato_mes.contratos_originados_no_mes` | aditiva: contagem |
 | `funding_rateado` | número | não | custo de funding atribuído à combinação | rateado entre os contratos cedidos ao fundo, por exposição média ([seção 6](#rateio)). A parte de fundo sem contrato cedido com exposição fica na linha 0, 0, 0 | 7 funding e cessão | rateio de `fp_funding.custo_funding` | aditiva |
 | `contabil_rateado` | número | não | custo contábil atribuído à combinação | direto ao contrato do lançamento ou rateado por exposição ([seção 6](#rateio)). Medida à parte: só o K2 a usa, e o K3 não a desconta | 8 financeiro e contábil | rateio de `fp_lancamento.valor_lancamento` | aditiva |
-| `custo_aquisicao_nao_atribuido` | número | não | custo de aquisição que não chegou a um contrato | só na linha 0, 0, 0. Proposta sem contrato, no mês de sua primeira versão, com o custo da última versão conhecida até o corte 🧭 | 3 parceiros | `int_hist_proposta.custo_aquisicao`, das propostas sem contrato | aditiva |
+| `custo_aquisicao_nao_atribuido` | número | não | custo de aquisição que não chegou a um contrato | só na linha 0, 0, 0. Proposta sem contrato, no mês de sua primeira versão, com o custo da última versão conhecida até o corte. Custo que mude depois do fechamento gera revisão do mês ([consistência e mês fechado](../consistencia-mes-fechado.md#gatilho-da-revisao)) | 3 parceiros | `int_hist_proposta.custo_aquisicao`, das propostas sem contrato | aditiva |
 | `custo_consulta_nao_atribuido` | número | não | custo de consulta que não chegou a um contrato | só na linha 0, 0, 0. Consulta sem contrato (sem ligação, ou ligada a proposta que não virou contrato), no mês de `data_consulta`. O recorte por produto e por parceiro não recebe essa parte | 4 bureaus | `int_fato_consulta.custo_consulta`, das consultas sem contrato | aditiva |
 | `custo_cobranca_nao_atribuido` | número | não | custo de cobrança de contrato fora do N1 do mês | só na linha 0, 0, 0, no mês de `data_registro` | 5 cobrança | `int_fato_registro_cobranca.custo_cobranca`, dos contratos fora do N1 | aditiva |
 | `rateio_estimado` | booleano | não | indica custo rateado a partir de dado estimado | verdadeiro quando o funding ou o contábil da combinação vem do último dado conhecido, como na prévia | 7, 8 | derivada: `estimado` dos fatos próprios | |
@@ -258,30 +259,30 @@ Esta é a lista final das medidas e de como cada uma soma. A coluna de que cada 
 | Contábil rateado | `contabil_rateado` | só N0 | aditiva | entre combinações e entre meses. Só o K2 |
 | Custo não atribuído | `custo_aquisicao_nao_atribuido`, `custo_consulta_nao_atribuido`, `custo_cobranca_nao_atribuido` | só N0 | aditiva | entre meses. Só a linha 0, 0, 0 |
 
-Os percentuais, como o K6 e a margem, não são aditivos e não ficam em tabela: guardam-se o numerador e o denominador, somam-se e divide-se por último. Os custos não atribuídos são três colunas separadas, e não uma só 🧭, porque o K4 precisa do custo de consulta sem ligação e porque assim as medidas do N0 que existem no N1 continuam batendo com a soma dele.
+Os percentuais, como o K6 e a margem, não são aditivos e não ficam em tabela: guardam-se o numerador e o denominador, somam-se e divide-se por último. Os custos não atribuídos são três colunas separadas, e não uma só, por decisão do projeto, porque o K4 precisa do custo de consulta sem ligação e porque assim as medidas do N0 que existem no N1 continuam batendo com a soma dele.
 
 <a name="rateio"></a>
 ## 6. Rateio dos custos de grão mais agregado
 
 O rateio leva o custo do grão em que a source o entrega até as combinações de safra, produto e parceiro do N0. Não chega ao contrato, e o N1 só recebe medida atribuível ao contrato por mês. Um custo de grão mais agregado, como o funding da source 7 por fundo e o contábil da source 8 por conta, não se mistura na mesma tabela: entra no N0 por fato próprio, com as dimensões conformadas ([seção 2](#dimensoes)), e o custo sem contrato vai para a linha "não informado". A regra de alocação é do negócio: a [alocação de fatos de grão mais agregado](http://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/allocated-fact) é técnica do Kimball Group, mas o critério de partilha vem da Tesouraria e da Controladoria.
 
-**Peso.** O peso de um contrato é a sua `exposicao_media` no N1 do mês: a soma dos saldos diários de `int_fato_saldo_diario` sobre os dias corridos do mês. A fórmula do saldo médio é raciocínio deste projeto, sem fonte lida 🧭. A soma dos pesos da base é o divisor, e por isso o divisor comum do mês não muda o rateio.
+**Peso.** O peso de um contrato é a sua `exposicao_media` no N1 do mês: a soma dos saldos diários de `int_fato_saldo_diario` sobre os dias corridos do mês. A fórmula do saldo médio é decisão deste projeto, sem fonte lida, e só precisa ser determinística. A soma dos pesos da base é o divisor, e por isso o divisor comum do mês não muda o rateio.
 
-**Funding.** O custo de `fp_funding` de um fundo em um mês é rateado só entre os contratos cedidos a esse fundo, os de `cedido` verdadeiro e `fundo` igual ao do custo. A cessão é a única prova de que o fundo financia o contrato. A parte de cada contrato é `custo_funding` vezes o peso dele sobre a soma dos pesos dos cedidos do fundo, e as partes somam por combinação de safra, produto e parceiro. O contrato não cedido não recebe funding, e a marca é `cedido` falso no N1. A parte do saldo que o fundo não financia não tem regra de partilha, e por isso não entra 🧭.
+**Funding.** O custo de `fp_funding` de um fundo em um mês é rateado só entre os contratos cedidos a esse fundo, os de `cedido` verdadeiro e `fundo` igual ao do custo. A cessão é a única prova de que o fundo financia o contrato. A parte de cada contrato é `custo_funding` vezes o peso dele sobre a soma dos pesos dos cedidos do fundo, e as partes somam por combinação de safra, produto e parceiro. O contrato não cedido não recebe funding, e a marca é `cedido` falso no N1. A parte do saldo que o fundo não financia não tem regra de partilha no v1, e por isso fica fora do rateio 🧭.
 
 **Contábil.** Cada lançamento de `fp_lancamento` segue uma de duas rotas:
 
 - **Com contrato no N1 do mês.** O lançamento vai direto à safra, ao produto e ao parceiro do contrato, sem rateio.
 - **Sem contrato, ou com contrato fora do N1 do mês.** O valor entra no conjunto do mês e é rateado por exposição entre todos os contratos do N1 do mês, cedidos ou não.
 
-O contábil rateado é medida à parte, e não entra no K3. O K2 compara o resultado gerencial com o contábil, e o contábil dentro do K3 tiraria o sentido da comparação. Não há plano de contas por natureza, e por isso o rateio não separa as contas de custo 🧭.
+O contábil rateado é medida à parte, e não entra no K3. O K2 compara o resultado gerencial com o contábil, e o contábil dentro do K3 tiraria o sentido da comparação. Não há plano de contas por natureza no v1, e por isso o rateio não separa as contas de custo 🧭.
 
 **Custo sem contrato ou sem exposição.** Vai para a linha de chaves 0, 0 e 0 (safra, produto e parceiro "não informado") do mês, e o total fecha:
 
 - o custo de aquisição de proposta sem contrato, o custo de consulta sem contrato (sem ligação, ou de proposta que não virou contrato) e o custo de cobrança de contrato fora do N1 do mês vão para as três colunas `_nao_atribuido`;
 - o funding de um fundo sem contrato cedido com exposição, e o contábil de um mês sem exposição, vão para `funding_rateado` e `contabil_rateado` da mesma linha.
 
-**Arredondamento.** Cada rateio é feito em centavos. A parte exata de cada combinação recebe o piso em centavos, e os centavos que sobram para fechar o total vão, um a um, às combinações de maior resto. O empate se desfaz pela ordem da chave do N0 (`chave_safra`, `chave_produto`, `chave_parceiro`, crescente), que é decisão deste projeto 🧭. O piso vale também para valor negativo, e por isso o total do lançamento com sinal fecha. Com a mesma entrada, o resultado é o mesmo, como pede a [regra 1](../../engineering-guidelines.md#regra-determinismo-idempotencia).
+**Arredondamento.** Cada rateio é feito em centavos. A parte exata de cada combinação recebe o piso em centavos, e os centavos que sobram para fechar o total vão, um a um, às combinações de maior resto. O empate se desfaz pela ordem da chave do N0 (`chave_safra`, `chave_produto`, `chave_parceiro`, crescente), que é decisão deste projeto. O piso vale também para valor negativo, e por isso o total do lançamento com sinal fecha. Com a mesma entrada, o resultado é o mesmo, como pede a [regra 1](../../engineering-guidelines.md#regra-determinismo-idempotencia).
 
 **Prévia.** Na prévia, o funding e o contábil são o último dado conhecido, marcado como estimado, e `rateio_estimado` fica verdadeiro nas combinações que os recebem. No fechamento, só o dado real entra.
 
@@ -318,7 +319,7 @@ O K3 não tem subseção porque a fórmula é uma soma e uma subtração de medi
   - `contabil_rateado` é medida à parte: entra só no K2 e fica fora do K3, porque o contábil dentro da rentabilidade tiraria o sentido da comparação.
   - O contábil soma o que a source 8 informa: não há plano de contas por natureza, e por isso o rateio não separa as contas de custo.
   - A medida vale no mês fechado, em que o funding e o contábil são dado real. Na prévia, `rateio_estimado` marca o que vem do último dado conhecido.
-  - A fórmula (denominador e uso da mesma receita nos dois lados) é premissa deste documento 🧭, a confirmar com a Controladoria.
+  - A fórmula (denominador igual ao resultado contábil e a mesma receita de juros nos dois lados) é premissa deste documento 🧭, a confirmar com a Controladoria ([premissas](#pontos-em-aberto)).
 
 <a name="matriz-k4"></a>
 ### 7.3 K4
@@ -334,9 +335,9 @@ O K3 não tem subseção porque a fórmula é uma soma e uma subtração de medi
 ### 7.4 K5
 
 - **Numerador.** Todo o custo de cobrança do mês: a soma de `custo_cobranca` do N1, no mês de `data_registro`, e `custo_cobranca_nao_atribuido`, dos contratos fora do N1 do mês.
-- **Denominador.** `valor_pago_em_cobranca`: o `valor_pago` confirmado no mês, dos contratos com registro de cobrança (acordo ou acionamento) no mês.
+- **Denominador.** `valor_pago_em_cobranca`: o `valor_pago` confirmado no mês, depois da data do registro de cobrança (acordo ou acionamento) do contrato no mês.
 - **Ressalvas.**
-  - O "real recuperado" inclui o pagamento que ocorreria sem a cobrança, e por isso o denominador fica maior do que o efeito da cobrança, e o K5 parece melhor do que é. A base é premissa a confirmar com Cobrança 🧭.
+  - O "real recuperado" conta só o pago depois do registro de cobrança, o que reduz o viés do K5 sem eliminá-lo: o pago depois do registro ainda inclui o pagamento que ocorreria sem a cobrança, e por isso o denominador fica maior do que o efeito da cobrança e o K5 pode parecer melhor do que é. A base é premissa a confirmar com Cobrança 🧭.
   - Só o pagamento com situação `confirmado` conta, e o estornado fica fora.
   - O valor dos acordos fechados e dos acordos quitados não é a base, e por isso `valor_acordo` não entra na fórmula.
 
@@ -346,26 +347,24 @@ O K3 não tem subseção porque a fórmula é uma soma e uma subtração de medi
 - **Numerador.** `contratos_com_rentabilidade`: o contrato com `rentabilidade_atribuida` não nula, ou seja, com `receita_juros_mes` conhecida.
 - **Denominador.** `contratos_na_populacao`: todo contrato da população do mês, tenha ou não movimento.
 - **Ressalvas.**
-  - O contrato cedido mantém a linha no N1 e, por isso, está no denominador. Se ele deve sair do denominador é decisão de Risco, em aberto nos [pontos em aberto](#pontos-em-aberto) deste documento.
+  - O contrato cedido mantém a linha no N1 e, por isso, permanece no denominador, com a marca `cedido`. É premissa 🧭 de Risco ([premissas](#pontos-em-aberto)).
   - A rentabilidade atribuída é a do N1, sem funding nem contábil, e por isso o K6 mede a cobertura da atribuição e não a rentabilidade líquida.
 
 <a name="pontos-em-aberto"></a>
-## 8. Pontos em aberto
+## 8. Premissas e pontos em aberto
 
-| Ponto | Dono | Gatilho |
+Cada linha é uma premissa 🧭 do projeto, não validada, com o gatilho que a reabre. Nenhum ponto desta seção segue sem premissa.
+
+| Premissa | Dono | Gatilho |
 | --- | --- | --- |
-| Se `receita_juros_mes` é o acumulado do mês, como o N1 a lê | dono do core | primeira carga real |
-| Base do `valor_pago_em_cobranca` (pagamento confirmado dos contratos com registro de cobrança no mês), que inclui o que seria pago sem a cobrança | Cobrança | revisão do K5 |
-| Fórmula do saldo médio (`exposicao_media`) e desempate do maior resto pela ordem da chave: raciocínio do projeto, sem fonte | desenvolvedor | revisão do rateio |
-| Regra de partilha do saldo que os fundos não financiam e plano de contas por natureza: não existem, e por isso não entram no rateio | Tesouraria e Controladoria | decisão de negócio que os crie |
-| `id_contrato` único entre os bancos, que a ligação das sources 3, 4, 5, 7 e 8 supõe | dono do core | conflito de `id_contrato` entre bancos |
-| Custos não atribuídos em três colunas, por tipo, e não em uma só: leitura do projeto, que o K4 e o teste de soma pedem | desenvolvedor | revisão do N0 na implementação |
-| Mês e custo da proposta sem contrato: o mês de sua primeira versão e o custo da última versão conhecida | desenvolvedor | indicador de aquisição que o peça |
-| Exposição média do mês corrente: dias corridos até a data de processamento | desenvolvedor | revisão do N1 na implementação |
-| Fórmula do K2: denominador (resultado contábil) e uso da mesma receita nos dois lados, premissa da [matriz](#matriz-k2) | Controladoria | primeiro fechamento com o K2 medido |
-| Se o contrato cedido entra no denominador do K6 (hoje entra, com a marca de cessão) | Risco | revisão do N1 na implementação |
+| `receita_juros_mes` é o acumulado do mês até o dia, e o último dia do mês com linha dá o valor do mês. O teste de dado falha se o valor cair dentro do mesmo mês | dono do core | primeira carga real |
+| A base do `valor_pago_em_cobranca` é o `valor_pago` confirmado depois da data do registro de cobrança do contrato. Reduz o viés do K5, sem eliminá-lo | Cobrança | revisão do K5 |
+| `id_contrato` é único entre os bancos, que a ligação das sources 3, 4, 5, 7 e 8 supõe. O teste de dado falha se o mesmo `id_contrato` aparecer em mais de um banco | dono do core | conflito de `id_contrato` entre bancos |
+| Fórmula do K2: denominador igual ao resultado contábil e a mesma receita de juros nos dois lados ([matriz](#matriz-k2)) | Controladoria | primeiro fechamento com o K2 medido |
+| O contrato cedido permanece no denominador do K6, com a marca `cedido` ([matriz](#matriz-k6)) | Risco | revisão do N1 na implementação |
+| A partilha do saldo que os fundos não financiam e o plano de contas por natureza não existem e ficam fora do rateio no v1 ([seção 6](#rateio)) | Tesouraria e Controladoria | decisão de negócio que crie as regras |
 
-A região derivada do endereço ou do CEP, que poderia virar dimensão conformada ao lado das cinco da [seção 2](#dimensoes), é ponto em aberto do [contrato por source](../sources/contrato-por-source.md#pontos-em-aberto).
+O estado do cliente, derivado do CEP, é premissa do [contrato por source](../sources/contrato-por-source.md#pontos-em-aberto) e conta no teste de k-anonimato do [security design](../../security-design/classificacao-e-mascaramento.md#anonimizacao-como-resultado).
 
 <a name="fontes"></a>
 ## 9. Fontes
