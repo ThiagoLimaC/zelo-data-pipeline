@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.9
-Atualizado em: 2026-11-06
+Versão: 1.10
+Atualizado em: 2026-11-07
 ---
 
 # Security design doc: classificação de dados e mascaramento
@@ -30,7 +30,7 @@ O contexto de negócio descreve cada source só pelo comportamento, e o [dicion�
 | Família de campo | Campos típicos | Categoria |
 | --- | --- | --- |
 | Identificação | nome, CPF, número de documento, data de nascimento | identificador direto (a data de nascimento é quase-identificador) |
-| Contato e endereço | e-mail, telefone, endereço, CEP | identificador direto (o CEP é quase-identificador) |
+| Contato e endereço | e-mail, telefone, endereço, CEP | identificador direto (o CEP é quase-identificador). O estado derivado do CEP é o único dado da família que o pipeline guarda, generalizado e como quase-identificador 🧭 ([técnica por família](#42-técnica-por-família-de-campo)) |
 | Renda e vínculo | renda declarada, ocupação, empregador | quase-identificador e financeiro |
 | Contrato, parcela e pagamento | identificador do contrato, valores, datas, status, forma de pagamento | financeiro |
 | Consulta e score de bureau | resultado e versão do score, restrições, data da consulta | financeiro |
@@ -102,7 +102,7 @@ A ANPD, no Estudo Preliminar de Anonimização e Pseudonimização (versão 1.0,
 | Família de campo | Técnica no conjunto reproduzido | Observação |
 | --- | --- | --- |
 | Identificação | substituída pelo identificador substituto. Data de nascimento em faixa etária | o identificador direto só existe na tabela de mapeamento |
-| Contato e endereço | descartado na borda de entrada, fora do conjunto reproduzido. A região é derivada do endereço ou do CEP antes do descarte, quando a análise precisar | o contato do devedor continua nos sistemas de origem, como o de cobrança, fora do pipeline e da tabela de mapeamento |
+| Contato e endereço | descartado na borda de entrada, fora do conjunto reproduzido. O estado é derivado do CEP da source 1 antes do descarte e fica no cliente como atributo generalizado, quase-identificador, sem o CEP 🧭 ([contrato por source](../lld/sources/contrato-por-source.md#pontos-em-aberto)) | o contato do devedor continua nos sistemas de origem, como o de cobrança, fora do pipeline e da tabela de mapeamento |
 | Renda e vínculo | renda em faixa. Ocupação e empregador fora, salvo necessidade registrada | generaliza o quase-identificador |
 | Contrato, parcela e pagamento | valores e datas ficam, ligados só ao identificador substituto | sozinhos não identificam o titular, mas contam como quase-identificador em carteira pequena |
 | Consulta e score de bureau | só os campos necessários à decisão e ao custo por contrato aprovado (K4) | ver [seção 4.3](#43-bureau) |
@@ -138,4 +138,4 @@ A quarentena continua entrando no que se reproduz no mês fechado ([seção 4.5 
 <a name="anonimizacao-como-resultado"></a>
 ### 4.5 Anonimização como resultado
 
-Mascarar não é anonimizar. A anonimização é o resultado de um processo que exige teste de reidentificação, porque safras ou parceiros pequenos ainda reidentificam por combinação de quase-identificadores. O Instituto Nacional de Padrões e Tecnologia dos Estados Unidos (NIST) descreve técnicas e a governança de desidentificação [15], e o Estudo Preliminar da ANPD afirma que não há técnica de anonimização com eficácia plena (item 61 da p. 18) [12]. A confirmar no PDF. O método é o k-anonimato sobre os quase-identificadores, com um único k mínimo igual a 4 🧭. O k é o número mínimo de registros que partilham a mesma combinação de quase-identificadores, e o teste falha se algum grupo tiver menos de 4. O valor é o do exemplo do NIST SP 800-188 [15], que o usa só como exemplo, sem recomendá-lo, e a publicação foi lida só até o subitem 3.2.3. O teste roda no fim do último prazo aplicável ([seção 5.4](./retencao-e-exclusao.md#54-ciclo-de-vida-do-dado), item 3). Ficam descartados a probabilidade de reidentificação, o estudo de ataque simulado e deixar só a premissa sem método. O k reabre quando a ANPD publicar o guia de anonimização ([seção 9, pontos 11 e 15](./pontos-em-aberto.md#9-pontos-em-aberto-e-sujeitos-a-revisão)).
+Mascarar não é anonimizar. A anonimização é o resultado de um processo que exige teste de reidentificação, porque safras ou parceiros pequenos ainda reidentificam por combinação de quase-identificadores. O Instituto Nacional de Padrões e Tecnologia dos Estados Unidos (NIST) descreve técnicas e a governança de desidentificação [15], e o Estudo Preliminar da ANPD afirma que não há técnica de anonimização com eficácia plena (item 61 da p. 18) [12]. A confirmar no PDF. O método é o k-anonimato sobre os quase-identificadores, entre eles o estado do cliente, com um único k mínimo igual a 4 🧭. O k é o número mínimo de registros que partilham a mesma combinação de quase-identificadores, e o teste falha se algum grupo tiver menos de 4. O valor é o do exemplo do NIST SP 800-188 [15], que o usa só como exemplo, sem recomendá-lo, e a publicação foi lida só até o subitem 3.2.3. O teste roda no fim do último prazo aplicável ([seção 5.4](./retencao-e-exclusao.md#54-ciclo-de-vida-do-dado), item 3). Ficam descartados a probabilidade de reidentificação, o estudo de ataque simulado e deixar só a premissa sem método. O k reabre quando a ANPD publicar o guia de anonimização ([seção 9, pontos 11 e 15](./pontos-em-aberto.md#9-pontos-em-aberto-e-sujeitos-a-revisão)).
