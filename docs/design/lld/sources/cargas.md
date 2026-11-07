@@ -167,7 +167,7 @@ A janela completa do mês corrente e do anterior evita um campo de atualização
 
 A API tem limite de chamadas e indisponibilidades. A extração respeita o limite da source ([regra 15](../../engineering-guidelines.md#regra-limite-e-cache-respeitam-source)) e repete a chamada só quando ela é idempotente, com espera exponencial, jitter e teto ([regra 13](../../engineering-guidelines.md#regra-retry-so-com-idempotencia)).
 
-**Premissa 🧭:** a API de Parcerias não filtra por data, e por isso a source 3 usa a janela deslizante de N dias, em vez de uma carga incremental. A premissa reabre com o contrato real da API ([seção 5](#pontos-em-aberto)).
+**Premissa 🧭:** a API de Parcerias não filtra por data, e por isso a source 3 usa a janela deslizante de N dias, em vez de uma carga incremental. O volume bruto das propostas cresce com N, sem N fixado ([volume do v1](../../../intention/business-context.md#trajetoria-crescimento)). A premissa reabre com o contrato real da API ([seção 5](#pontos-em-aberto)).
 
 | Perfil conferível | Classe |
 | --- | --- |
@@ -192,10 +192,10 @@ A API tem limite de chamadas e indisponibilidades. A extração respeita o limit
 | Chave natural | `id_consulta`, campo obrigatório do contrato e chave do [dicionário](./dicionario-das-sources.md#dicionario-source-4-consultas) |
 | Grão | uma consulta paga |
 | Deduplicação | critério da [seção 2.2](#igual-e-deduplicacao), dentro do lote |
-| Marca derivada | `consulta_repetida`, no `int`: mesmo cliente, mesmo bureau e mesmo produto dentro de uma janela |
+| Marca derivada | `consulta_repetida`, no `int`: mesmo cliente, mesmo bureau e mesmo produto dentro de uma janela. Não é calculada no v1 🧭 ([seção 5](#pontos-em-aberto)) |
 | Atraso e dado tardio | pela janela de extração |
 
-A bruta fica fiel ao que foi cobrado: duas consultas iguais na prática são duas linhas, cada uma com o seu `id_consulta`. A marca `consulta_repetida` deixa o custo redundante visível ao K4 e à US6, sem colapsar nada. A ausência do `id_consulta` é violação de contrato e aborta o lote ([regra 12](../../engineering-guidelines.md#regra-contrato-aborta-qualidade-quarentena)).
+A bruta fica fiel ao que foi cobrado: duas consultas iguais na prática são duas linhas, cada uma com o seu `id_consulta`. A marca `consulta_repetida`, quando for calculada, deixa o custo redundante visível ao K4 e à US6, sem colapsar nada. A ausência do `id_consulta` é violação de contrato e aborta o lote ([regra 12](../../engineering-guidelines.md#regra-contrato-aborta-qualidade-quarentena)).
 
 A bruta guarda só o necessário: o payload existe em memória até o mascaramento ([regra 6](../../engineering-guidelines.md#regra-dado-pessoal-mascarado-na-borda)).
 
@@ -210,7 +210,7 @@ No custo estimado, a tentativa que falhou no bureau conta como cobrada 🧭. A p
 | o formato do CPF, se vem, é válido | qualidade |
 | a contagem diária está na faixa que corresponde a 400 a 600 mil consultas por mês | qualidade |
 
-**Comportamento no tempo.** A consulta feita não muda, e o que varia é o score devolvido em consultas diferentes. A janela da repetição é parâmetro, sem valor no v1 🧭 ([seção 5](#pontos-em-aberto)).
+**Comportamento no tempo.** A consulta feita não muda, e o que varia é o score devolvido em consultas diferentes. A janela da repetição é parâmetro, sem valor no v1, e a marca não é calculada 🧭 ([seção 5](#pontos-em-aberto)).
 
 <a name="ficha-source-5"></a>
 ### 3.4 Source 5: cobrança
@@ -307,7 +307,7 @@ Cada defeito do [comportamento das sources](../../../intention/business-context.
 | 3 | schema alterado sem aviso | borda | coluna nova não declarada é descartada e alertada. Coluna declarada que some ou muda de tipo aborta ([seção 2.3](#mudanca-de-esquema)) | log com o nome da coluna e alerta, ou aborto com todas as violações | coluna nova, coluna removida e tipo trocado |
 | 3 | reenvio da mesma proposta | `int` e quarentena | duplicata exata deduplicada e registrada em log. Conflitante vai para a quarentena. Entre dias, conteúdo diferente é atualização ([seção 2.2](#igual-e-deduplicacao)) | log ou quarentena | proposta repetida igual e proposta repetida divergente |
 | 3 | campos opcionais que somem | borda | campo `required: false` que some entra com valor nulo, e a carga segue ([seção 2.3](#mudanca-de-esquema)) | nenhum aborto | campo opcional ausente |
-| 4 | consulta repetida | `int` | o grão é uma consulta paga, e a marca `consulta_repetida` identifica a repetição na janela | a marca no `int` | duas consultas do mesmo cliente, bureau e produto |
+| 4 | consulta repetida | `int` | o grão é uma consulta paga, e a marca `consulta_repetida` identificaria a repetição na janela, mas não é calculada no v1 🧭 ([seção 5](#pontos-em-aberto)) | nenhum no v1 | duas consultas do mesmo cliente, bureau e produto |
 | 4 | score de versões diferentes | bruta e `int` | cada consulta é uma linha com a sua versão de score, sem colapso. O valor do score está fora do contrato no v1 🧭 ([seção 5](#pontos-em-aberto)) | a versão do score em cada linha | mesma consulta com duas versões de score |
 | 4 | indisponibilidade | extração | a folga de 1 dia da janela recolhe a consulta no dia seguinte. A repetição da chamada só ocorre se for idempotente ([regra 13](../../engineering-guidelines.md#regra-retry-so-com-idempotencia)). Passado o limite de 1 dia, alerta | alerta e partição do dia seguinte | dia sem resposta da API |
 | 5 | retorno com dias de atraso | bruta e `int` | vale o último arquivo recebido até D+1. O que chega depois entra na partição do dia do processamento e a junção temporal escolhe pela data de referência ([seção 2.4](#dado-tardio)) | `processamento_origem` e alerta além da defasagem | arquivo que chega depois de D+1 |
@@ -329,7 +329,7 @@ Cada linha é uma premissa 🧭 do projeto, não validada, com o gatilho que a r
 | A API de Parcerias não filtra por data, e a source 3 usa janela deslizante de N dias ([ficha da source 3](#ficha-source-3)) | Parcerias | contrato real da API |
 | No custo estimado, a tentativa que falhou no bureau conta como cobrada ([ficha da source 4](#ficha-source-4)) | Risco | contrato comercial do bureau |
 | O valor do score da source 4 fica fora do contrato no v1, que guarda só a versão do score e o custo. Ele volta por versão nova do contrato | Risco | indicador que use o score |
-| A janela da marca `consulta_repetida` é parâmetro, sem valor no v1 | Risco | indicador ou limite de custo que a peça |
+| A janela da marca `consulta_repetida` é parâmetro, sem valor no v1, e a marca não é calculada no v1, como a `tardio` | Risco | indicador ou limite de custo que a peça |
 | A marca `tardio` por registro não é calculada no v1 ([dado tardio](#dado-tardio)) | Risco | indicador que peça a medida |
 
 O roteiro do teste de `check_cols` e o custo de reler a bruta continuam nos [pontos em aberto de camadas e modelo temporal](../modelo-dimensional/camadas-e-modelo-temporal.md#pontos-em-aberto).
