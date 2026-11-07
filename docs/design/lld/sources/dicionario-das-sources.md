@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.3
+Versão: 1.4
 Atualizado em: 2026-11-07
 ---
 
@@ -97,7 +97,7 @@ O core tem dois bancos PostgreSQL. O banco de crédito tem as tabelas de contrat
 | `telefone` | texto | não | sim | telefone de contato do titular | descartada na borda |
 | `email` | texto | não | sim | e-mail de contato do titular | descartada na borda |
 | `endereco` | texto | não | sim | endereço residencial do titular | descartada na borda |
-| `cep` | texto | não | sim | CEP do endereço do titular | descartada na borda |
+| `cep` | texto | não | sim | CEP do endereço do titular | descartada na borda, depois de derivar o estado do cliente ([contrato por source](./contrato-por-source.md#pontos-em-aberto)) |
 | `renda_mensal` | número | não | sim | renda mensal declarada pelo titular | descartada na borda |
 
 <a name="dicionario-source-1-parcelas"></a>
@@ -308,7 +308,7 @@ O ERP e a planilha da Controladoria entregam o fechamento mensal. O contrato cor
 As premissas e os pontos em aberto que tocam este dicionário têm dono em outro documento e não se repetem aqui:
 
 - o valor do score da source 4 (`score`) e as marcas derivadas `consulta_repetida` e `tardio`: [cargas](./cargas.md#pontos-em-aberto);
-- a região derivada do endereço ou do CEP, que seria coluna derivada e por isso não pertence a este dicionário: [contrato por source](./contrato-por-source.md#pontos-em-aberto).
+- o estado do cliente, derivado do CEP, que é coluna derivada e por isso não pertence a este dicionário: [contrato por source](./contrato-por-source.md#pontos-em-aberto).
 
 <a name="fontes"></a>
 ## 10. Fontes
