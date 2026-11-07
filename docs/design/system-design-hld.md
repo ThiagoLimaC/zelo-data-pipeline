@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.11
-Atualizado em: 2026-11-04
+Versão: 1.12
+Atualizado em: 2026-11-07
 ---
 
 # System design doc (HLD) do pipeline v1
@@ -252,7 +252,7 @@ A coluna "Operado pelo time" é o principal risco da [restrição 5](../intentio
 Só decisões de design. O que é detalhe de implementação fica fora deste documento.
 
 - **Rede e chegada dos arquivos:** o teste do refresh agendado do Power BI e os demais pontos de rede estão nos [pontos em aberto do documento de infraestrutura](./infrastructure-design/pontos-em-aberto.md#pontos-em-aberto-rede-e-chegada).
-- **Consistência e mês fechado:** o mecanismo de gravação atômica do par, o isolamento padrão do Redshift Serverless, a ferramenta com que a Controladoria grava a marca de aprovação e o prazo mínimo de uma revisão têm dono e gatilho nos [pontos em aberto do LLD](./lld/consistencia-mes-fechado.md#pontos-em-aberto).
+- **Consistência e mês fechado:** o mecanismo de gravação atômica do par e o isolamento padrão do Redshift Serverless têm dono e gatilho nos [pontos em aberto do LLD](./lld/consistencia-mes-fechado.md#pontos-em-aberto). A ferramenta com que a Controladoria grava a marca de aprovação, o prazo mínimo de uma revisão e a leitura do prefixo do N1 são premissas 🧭 na mesma seção.
 
 ## 8. Fontes
 

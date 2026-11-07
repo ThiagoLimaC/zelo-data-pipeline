@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.10
+Versão: 1.11
 Atualizado em: 2026-11-07
 ---
 
@@ -92,7 +92,7 @@ A marca `tardio` por registro não é calculada no v1 🧭 ([seção 5](#pontos-
 <a name="fichas"></a>
 ## 3. Fichas das sources
 
-Todas as extrações das sources 1, 3, 4, 5, 7 e 8 passam pela função de extração: a borda valida o contrato, descarta em memória a coluna não declarada ([seção 2.3](#mudanca-de-esquema)) e mascara o CPF quando ele vem. O dlt só grava a partição, atrás da porta. A origem de `valid_from` de cada source segue a regra do [modelo temporal](../modelo-dimensional/camadas-e-modelo-temporal.md#scd2-derivado): a data de início de vigência da versão, quando a source a informa, e a data de processamento em que a versão apareceu, quando não informa.
+Todas as extrações das sources 1, 3, 4, 5, 7 e 8 passam pela função de extração: a borda valida o contrato, descarta em memória a coluna não declarada ([seção 2.3](#mudanca-de-esquema)), mascara o CPF quando ele vem e, na source 1, deriva o estado do cliente do `cep` antes de descartá-lo ([contrato por source](./contrato-por-source.md#pontos-em-aberto)). O dlt só grava a partição, atrás da porta. A origem de `valid_from` de cada source segue a regra do [modelo temporal](../modelo-dimensional/camadas-e-modelo-temporal.md#scd2-derivado): a data de início de vigência da versão, quando a source a informa, e a data de processamento em que a versão apareceu, quando não informa.
 
 <a name="ficha-source-1"></a>
 ### 3.1 Source 1: core de empréstimos
