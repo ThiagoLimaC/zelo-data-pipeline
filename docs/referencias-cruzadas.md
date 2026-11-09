@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.6
-Atualizado em: 2026-11-06
+Versão: 1.7
+Atualizado em: 2026-11-09
 ---
 
 # Política de referências cruzadas
@@ -173,7 +173,7 @@ O script `scripts/gate_citacoes.py` é o gate que bloqueia o merge. Ele roda no 
 python3 scripts/gate_citacoes.py
 ```
 
-Ele lê `docs/**/*.md` e os `.md` da raiz, a mesma lista do gate de links, e ignora código inline e bloco cercado. Reprova:
+Ele lê `docs/**/*.md` e os `.md` da raiz, a lista do gate de links sem `plan/` (a pasta `plan/` cita `docs/` por link com âncora, e `docs/` não cita `plan/`). O `impacto` tem a mesma lista e por isso não lista dependente que more em `plan/`: quem muda um alvo citado no plano confere com `grep -rn <alvo> plan/`, e ignora código inline e bloco cercado. Reprova:
 
 - `regra N` e `restrição N` (e `restrição de negócio #N`) sem um link com âncora, na mesma linha, para o documento em que o item mora;
 - `seção N` sem link, quando o próprio documento não tem a seção N;
