@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.7
-Atualizado em: 2026-11-04
+Versão: 1.8
+Atualizado em: 2026-11-09
 ---
 
 # Documentação do zelo-data-pipeline
@@ -14,7 +14,6 @@ Organização da pasta `docs/` e onde cada tipo de documento vive.
 |---|---|
 | [`intention/`](./intention/) | Documentos de intenção e contexto de negócio, a fonte de verdade do "porquê" do projeto |
 | [`design/`](./design/) | Documentos de design técnico: arquitetura, modelagem e as engineering guidelines que regem como o projeto é construído |
-| `plan/` | Documentos de planejamento e roadmap  |
 | [`assets/`](./assets/) | Imagens e diagramas usados pelos documentos, em subpastas por formato: `svg/` (imagens), `drawio/` (fonte editável do draw.io) e `mmd/` (fonte em Mermaid) |
 | [`decisions/`](./decisions/) | ADRs (Architecture Decision Records): decisões de arquitetura registradas com status, contexto, alternativas e consequências. Pool único, numeração sequencial, independentemente de a decisão ser sobre intenção, design ou plano. Para mudar uma decisão, cria-se uma ADR nova e a antiga passa a `Depreciada` (antes da implementação, a ADR pode ser reescrita no lugar, com a `Versão` subida) |
 
@@ -56,4 +55,4 @@ Atualizado em: 2026-10-09
 
 ## Verificação de links
 
-Um gate na CI confere os links internos e as âncoras dos documentos, sem acesso à rede ([engineering guidelines, seção 5.2](./design/engineering-guidelines.md#gates)). Para rodar localmente, use o [lychee](https://lychee.cli.rs/) com `--offline --include-fragments` sobre `docs/` e os `.md` da raiz.
+Um gate na CI confere os links internos e as âncoras dos documentos, sem acesso à rede ([engineering guidelines, seção 5.2](./design/engineering-guidelines.md#gates)). Para rodar localmente, use o [lychee](https://lychee.cli.rs/) com `--offline --include-fragments` sobre `docs/`, `plan/` e os `.md` da raiz. O job `links` da CI lê as mesmas três listas.
