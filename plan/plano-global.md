@@ -1,0 +1,127 @@
+---
+Status: Em vigor
+Versão: 1.0
+Atualizado em: 2026-11-09
+---
+
+# Plano global de implementação do pipeline v1
+
+> **Escopo:** a sequência macro em que o pipeline é construído: as etapas, as dependências entre elas, o pronto de uma fatia, as milestones, os pontos de medição e os itens adiados. É a parte do plano que muda a cada etapa. Os níveis de planejamento, o ritmo e as regras de pronto estão na [metodologia](./metodologia.md), e o fluxo de trabalho da IA, no [`prompt.md`](./prompt.md). Os termos seguem o [glossário](../docs/glossario.md). Este plano não decide design: cada etapa aponta para o design que a sustenta.
+>
+> **Convenção:** a marca 🧭 indica proposta do plano sem fonte direta, a confirmar na rodada curta de design da etapa. A ligação de uma etapa às user stories é essa proposta, porque nenhum documento de design atribui user stories a sources.
+
+<a name="principio-de-sequencia"></a>
+## 1. Princípio de sequência
+
+- **Fatias verticais.** Cada etapa constrói uma fatia de ponta a ponta (fonte, bruta, tratada, mart e consumo), e não uma camada por vez. Uma fatia termina com algo consumível que o negócio consegue conferir.
+- **Uma etapa por source.** Uma source é um processo de negócio, e é essa a unidade da etapa. As user stories consolidadas (US1, US2 e US11) dependem de várias sources e vêm depois das sources de que dependem.
+- **Primeiro o maior risco.** A source 1 (core de empréstimos) vem primeiro como a fatia de maior risco técnico. As demais seguem por valor e viabilidade. A ordem decidida é: sources 8, 3, 5, 7 e 4.
+- **Esqueleto antes das fatias.** A etapa 0 monta a base compartilhada e prova, na AWS, um fluxo sintético completo. Assim os pontos que o design marca como "a confirmar em ambiente real" são exercitados cedo.
+
+O fundamento é a prática de fatiamento vertical, de processo de negócio como unidade (modelagem dimensional) e de esqueleto e tracer bullet (desenvolvimento incremental). A aplicação ao Zelo é leitura do projeto 🧭, e o material de pesquisa não vive neste repositório.
+
+<a name="etapas"></a>
+## 2. Etapas
+
+| Etapa | Escopo | User stories 🧭 | Componentes do HLD | Depende de | Termina com |
+| --- | --- | --- | --- | --- | --- |
+| 0 | Base compartilhada e esqueleto: infraestrutura mínima, integração contínua (CI), gates e fluxo sintético | nenhuma | [contêineres da base, em versão mínima, sem Grafana, Power BI e Excel](../docs/design/system-design-hld.md#3-contêineres) | nenhuma | fluxo sintético na AWS, da borda ao mês fechado, com reexecução de diferença zero |
+| 1 | Source 1, core de empréstimos | US3, US8, US10 e a base da US4 (carteira por safra e produto) | função de extração, camada bruta, mapa de identificadores, transformação, Redshift, quarentena, mês fechado e Power BI | 0 | a carteira do core consumível no Power BI, com mês fechado reproduzível |
+| 2 | Source 8, financeiro e contábil | US7 e alimenta a US2 (core contra o contábil) | bucket de entrada, camada bruta, transformação e mês fechado | 1 | a conciliação do core com o contábil conferível pela Controladoria |
+| 3 | Source 3, parceiros de originação | US5 | função de extração (API), NAT, camada bruta e transformação | 1 | a rentabilidade-base por parceiro, conferível por Parcerias |
+| 4 | Source 5, cobrança | US9 | bucket de entrada, camada bruta e transformação | 1 | o custo de cobrança por real recuperado, conferível por Cobrança |
+| 5 | Source 7, funding e cessão | alimenta a US1 | bucket de entrada, camada bruta e transformação | 1 | a visão de funding e cessão conferível pela Tesouraria |
+| 6 | Source 4, bureaus | US6 | função de extração (API), NAT, camada bruta e transformação | 1 | o custo de bureau por contrato aprovado, conferível por Risco |
+| 7 | Consolidação | US1, US2 (completa) e US11 | transformação, Redshift, mês fechado e Power BI | 2, 3, 4, 5 e 6 | a rentabilidade líquida do mês e o resumo em texto das causas da variação |
+
+As user stories estão na [tabela do produto](../docs/intention/user-stories.md#2-user-stories-v1), e os contêineres estão no [HLD](../docs/design/system-design-hld.md#3-contêineres). A etapa 0 não tem user story: ela entrega a base que todas as outras usam.
+
+**Dependências.** As etapas de 2 a 6 dependem só da etapa 1 e podem trocar de ordem entre si sem quebrar o plano. A etapa 7 depende de todas as sources de que as consolidadas precisam.
+
+**Experimento de paralelismo.** A partir da etapa 3 (numeração deste plano) e depois de uma source fechada, o desenvolvedor pode testar um implementador por source, com uma cópia de trabalho (worktree) por agente. A métrica é o tempo ganho contra os conflitos resolvidos.
+
+<a name="pronto-de-uma-fatia"></a>
+## 3. Pronto de uma fatia
+
+Uma etapa de source só fecha quando a fatia atende as quatro condições, todas verificáveis por comando, teste ou gate:
+
+- **Mês fechado reproduzível:** reexecutar o período dá o mesmo resultado ([consistência do mês fechado](../docs/design/lld/consistencia-mes-fechado.md#igual-na-reproducao)).
+- **Gate de qualidade:** o contrato aborta o lote e a qualidade vai para a quarentena ([regra do erro de registro](../docs/design/engineering-guidelines.md#regra-contrato-aborta-qualidade-quarentena)).
+- **Dado pessoal mascarado:** o mascaramento vale na borda de entrada ([regra do dado pessoal](../docs/design/engineering-guidelines.md#regra-dado-pessoal-mascarado-na-borda)).
+- **Fonte faltante sinalizada:** a prévia sai marcada onde falta dado ([fonte faltante](../docs/design/lld/consistencia-mes-fechado.md#fonte-faltante)).
+
+A etapa 0 tem pronto próprio, no seu tópico, porque o fluxo dela é sintético.
+
+<a name="topicos-a-criar"></a>
+## 4. Planos de tópico a criar
+
+| Etapa | Arquivo | Estado |
+| --- | --- | --- |
+| 0 | [`topicos/etapa-00-base-e-esqueleto.md`](./topicos/etapa-00-base-e-esqueleto.md) | escrito com este plano |
+| 1 | `topicos/etapa-01-core-emprestimos.md` | nasce quando a etapa 0 fecha |
+| 2 | `topicos/etapa-02-financeiro-contabil.md` | nasce quando a etapa 1 fecha |
+| 3 | `topicos/etapa-03-parceiros-originacao.md` | nasce quando a etapa 2 fecha |
+| 4 | `topicos/etapa-04-cobranca.md` | nasce quando a etapa 3 fecha |
+| 5 | `topicos/etapa-05-funding-cessao.md` | nasce quando a etapa 4 fecha |
+| 6 | `topicos/etapa-06-bureaus.md` | nasce quando a etapa 5 fecha |
+| 7 | `topicos/etapa-07-consolidacao.md` | nasce quando a etapa 6 fecha |
+
+Os nomes das etapas 1 a 7 são provisórios e entram quando cada tópico nasce. Cada tópico nasce do aprendizado da etapa anterior, e por isso não é escrito antes.
+
+<a name="milestones"></a>
+## 5. Milestones
+
+Cada etapa é uma milestone do GitHub (tópico, etapa e milestone, 1 para 1 para 1), e o prazo acompanha a etapa, conforme a [metodologia](./metodologia.md#ritmo). Só a primeira tem prazo completo.
+
+| Milestone | Etapa | Período | Prazo e justificativa |
+| --- | --- | --- | --- |
+| Etapa 0, base e esqueleto | 0 | 2026-11-09 a 2026-11-20 (valor inicial) | ver abaixo |
+| Etapas 1 a 7 | 1 a 7 | definido ao abrir cada etapa | sem medição de tempo de implementação, qualquer prazo seria um palpite sem base |
+
+**Justificativa do prazo da etapa 0 🧭.** A etapa 0 tem sete tarefas ([lista no tópico](./topicos/etapa-00-base-e-esqueleto.md#tarefas)). O período dá nove dias úteis, porque 2026-11-20 é feriado nacional (Consciência Negra), para sete tarefas pequenas, com folga para o que o desenvolvedor executa na AWS e para a rodada curta de design de cada tarefa. A meta de trabalho é um PR por dia 🧭 (issues pequenas, [engineering guidelines](../docs/design/engineering-guidelines.md#62-issue-pequena)), o que cabe em nove dias com as tarefas de infraestrutura levando mais de um dia. O prazo é hipótese: o tempo real de cada tarefa entra no tópico e calibra o prazo da etapa 1.
+
+**Plano da etapa 0.** Primeiro a rodada de design da ferramenta de infraestrutura como código (IaC, em escopo mínimo), depois a infraestrutura, a CI e os gates, o fluxo sintético, a reexecução com diferença zero e a medição dos pontos `ti-`. A ordem exata está na [lista de tarefas do tópico](./topicos/etapa-00-base-e-esqueleto.md#tarefas).
+
+**Critério de saída da fase de planejamento.** O plano global está aprovado, o tópico da etapa 0 está escrito e o `CLAUDE.md` aponta para o [`prompt.md`](./prompt.md), de modo que a primeira tarefa pode ser aberta sem decisão de planejamento pendente.
+
+<a name="pontos-ti"></a>
+## 6. Pontos de medição por etapa
+
+Os 24 pontos `ti-` não geram issue. Cada um mora na âncora do documento dono, e o tópico da etapa o lista em "Pontos de medição". A tabela mostra em que etapa cada ponto é exercitado 🧭, e a rodada curta de design da etapa pode mudar a atribuição.
+
+| Etapa | Pontos |
+| --- | --- |
+| 0 | [`ti-01`](../docs/design/lld/consistencia-mes-fechado.md#ti-01-isolamento-redshift), [`ti-02`](../docs/design/lld/consistencia-mes-fechado.md#ti-02-gravacao-atomica-par), [`ti-03`](../docs/design/lld/consistencia-mes-fechado.md#ti-03-run-operation-call-troca-esquema), [`ti-04`](../docs/design/lld/consistencia-mes-fechado.md#ti-04-unload-object-lock), [`ti-06`](../docs/design/lld/modelo-dimensional/camadas-e-modelo-temporal.md#ti-06-reler-bruta-tabela-externa), [`ti-08`](../docs/design/infrastructure-design/pontos-em-aberto.md#ti-08-sobrescrita-data-modificacao), [`ti-09`](../docs/design/infrastructure-design/pontos-em-aberto.md#ti-09-ecs-exec), [`ti-10`](../docs/design/infrastructure-design/pontos-em-aberto.md#ti-10-trafego-nat), [`ti-11`, `ti-12`, `ti-13` e `ti-14`](../docs/decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md#ti-11-soda-aviso-erro), [`ti-19`](../docs/design/infrastructure-design/componentes-e-custo.md#ti-19-capacidade-redshift-64gb) |
+| 1 | [`ti-05`](../docs/design/infrastructure-design/pontos-em-aberto.md#ti-05-power-bi-refresh-gateway), [`ti-07`](../docs/design/infrastructure-design/pontos-em-aberto.md#ti-07-papeis-replica), [`ti-15` e `ti-16`](../docs/decisions/0013-manipular-o-lote-da-extracao-em-polars.md#ti-15-polars-coluna-nula), [`ti-18`](../docs/design/infrastructure-design/pontos-em-aberto.md#ti-18-medicao-rpo-rto-n), [`ti-24`](../docs/design/lld/modelo-dimensional/camadas-e-modelo-temporal.md#ti-24-check-cols-corte-anterior) |
+| Quando houver gatilho | [`ti-17`](../docs/decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md#ti-17-cosmos-mapeamento) (o time precisar de repetição por modelo dbt), [`ti-20`](../docs/design/infrastructure-design/componentes-e-custo.md#ti-20-precos-sao-paulo) (a ADR do motor de consulta ser reaberta), [`ti-21`](../docs/design/engineering-guidelines.md#ti-21-retarget-pr-empilhado) (primeira pilha real de PR), [`ti-22`](../docs/design/engineering-guidelines.md#ti-22-botao-revert) (primeiro revert) e [`ti-23`](../docs/design/engineering-guidelines.md#ti-23-gh-stack) (o GitHub documentar o comportamento sob squash) |
+
+<a name="itens-adiados"></a>
+## 7. Itens adiados
+
+Cada item adiado tem a pré-condição que o libera. As pré-condições são propostas do plano 🧭, a confirmar quando o item for aberto.
+
+| Item | Pré-condição |
+| --- | --- |
+| Banca de revisão antes do PR (lentes distintas, somente leitura) e implementador por tarefa (sem commit, sem push, sem dado real) | a etapa 0 pronta e a definição de escopo, lentes, permissões e formato de relatório de cada um. Entram como experimento, com a justificativa escrita da [regra de entrada](./metodologia.md#multiagente) |
+| Paralelismo entre sources, com um implementador por source | a etapa 3 em andamento e uma source fechada; métrica de tempo ganho contra conflitos resolvidos |
+| `impacto.py` listar também os dependentes em `plan/`, só para listagem, sem mudar a lista do gate de citações | issue própria, com revisão por subagente porque altera um script que o gate reaproveita. Enquanto não existe, vale o `grep -rn <alvo> plan/` da [metodologia](./metodologia.md#citacao-e-rastro) |
+| Runbook | a etapa 1 fechada, quando houver uma operação real a registrar |
+| Playbook de incidente | o primeiro fechamento mensal real executado |
+| Enforcement automático das guidelines além dos hooks da etapa 0 | a CI da etapa 0 rodando os gates e duas etapas medidas |
+| Acesso a metadados da transformação | o primeiro projeto de transformação existir e a necessidade aparecer em medição |
+| Revisão automática de PR | a banca de revisão definida |
+| Workflow de criação de componentes | dois componentes do mesmo tipo criados à mão, com o padrão repetido |
+| ID estável por user story e por contêiner do HLD | as tarefas apontam hoje para a tabela ou para o título da seção. A issue própria muda alvo citado e roda o `impacto.py` antes |
+| Critério de tamanho das issues de implementação | a etapa 0 medida: o tempo por tarefa mostra se o tamanho cabe em um PR de um dia |
+
+<a name="pontos-em-aberto"></a>
+## 8. Pontos em aberto
+
+- **IaC na v1.** O design trata a infraestrutura como código como evolução da v2, e a etapa 0 precisa de infraestrutura reproduzível na AWS. A T1 da etapa 0 resolve: decide a IaC mínima e corrige os trechos do design numa ADR. Até lá, o conflito fica registrado aqui e no [tópico da etapa 0](./topicos/etapa-00-base-e-esqueleto.md#componentes).
+- **Hooks adicionais.** Além do hook mínimo que guarda os limites, outros hooks podem entrar depois, conforme o uso mostrar a necessidade.
+- **Testes de formato.** Os critérios de avaliação dos três testes de formato estão na [metodologia](./metodologia.md#testes-de-formato) e se aplicam ao fechar a etapa 0.
+
+<a name="hipotese-e-tempo"></a>
+## 9. Hipótese e tempo real
+
+A hipótese de que um design longo acelera a implementação é provada pelo tempo real de cada etapa, registrado no tópico. A etapa 0 é a primeira medida, e o registro começa nela.

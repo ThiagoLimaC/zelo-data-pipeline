@@ -17,7 +17,7 @@ jobs:
         uses: lycheeverse/lychee-action@v2.9.0
         with:
           lycheeVersion: v0.24.2
-          args: --offline --include-fragments --no-progress 'docs/**/*.md' '*.md'
+          args: --offline --include-fragments --no-progress 'docs/**/*.md' 'plan/**/*.md' '*.md'
           fail: true
   citacoes:
     runs-on: ubuntu-latest

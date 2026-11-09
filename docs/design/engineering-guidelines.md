@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.7
-Atualizado em: 2026-10-29
+Versão: 1.8
+Atualizado em: 2026-11-09
 ---
 
 # Engineering guidelines
@@ -199,7 +199,7 @@ Um gate bloqueia ou avisa.
 | links e âncoras internos dos documentos 🧭 | |
 | citação por número a outro documento fora de link com âncora ([política](../referencias-cruzadas.md#3-como-citar)) | |
 
-Os gates de dados que rodam na execução (contrato na entrada, qualidade e fechamento mensal) não são gates de merge: o efeito de cada um está na [seção 2.3](#limite-rejeitados-e-fechamento-mensal). Dependências ficam como aviso por posição de projeto, sem fonte lida. Na fase de documentação não há código, então os gates de dados descrevem o princípio e entram em vigor com o primeiro código. O gate de links e âncoras vale desde já, porque a documentação é o artefato desta fase: ele confere só os links internos de `docs/` e dos `.md` da raiz, sem acesso à rede, e não valida URL externa. O gate de citações vale desde já pelo mesmo motivo: ele reprova "seção N" a outro documento, "regra N" e "restrição N" sem link com âncora, sem acesso à rede, e não detecta outras formas de citação, como "art." de norma de terceiros ([política](../referencias-cruzadas.md#6-medir-o-impacto-de-uma-mudança)).
+Os gates de dados que rodam na execução (contrato na entrada, qualidade e fechamento mensal) não são gates de merge: o efeito de cada um está na [seção 2.3](#limite-rejeitados-e-fechamento-mensal). Dependências ficam como aviso por posição de projeto, sem fonte lida. Na fase de documentação não há código, então os gates de dados descrevem o princípio e entram em vigor com o primeiro código. O gate de links e âncoras vale desde já, porque a documentação é o artefato desta fase: ele confere só os links internos de `docs/`, de `plan/` e dos `.md` da raiz, sem acesso à rede, e não valida URL externa. O gate de citações vale desde já pelo mesmo motivo: ele reprova "seção N" a outro documento, "regra N" e "restrição N" sem link com âncora, sem acesso à rede, e não detecta outras formas de citação, como "art." de norma de terceiros ([política](../referencias-cruzadas.md#6-medir-o-impacto-de-uma-mudança)).
 
 <a name="onde-os-gates-rodam"></a>
 ### 5.3 Onde os gates rodam

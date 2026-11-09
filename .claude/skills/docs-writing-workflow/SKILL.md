@@ -14,10 +14,10 @@ Este skill padroniza o processo de escrita de documentação técnica usando IA.
 ### 1.0 Sessões e arquivos de handoff (vale para Claude.ai e Claude Code)
 Sessão longa piora a qualidade: o modelo perde o fio e o desenvolvedor também. Por isso o fluxo roda em sessões curtas e objetivas, ligadas por arquivos de handoff, e você sugere trocar de sessão sem cerimônia. A meta é pelo menos um PR por dia, com issues pequenas e incrementais.
 
-**Sessões de uma issue.** Até três, usando só as que a issue precisar. Todas são da mesma issue, e o PR sai no fim da última:
-- **Intenção:** o que o documento precisa dizer e por quê (escopo, premissas, fatos de negócio, critérios de aceitação). Só roda quando a issue está vaga ou tem decisão de negócio por fechar. Termina gravando `01-intencao.md`.
-- **Design:** Etapas 1 e 2 do prompt base (decisões em aberto e entrevista). Termina gravando `02-design.md`.
-- **Escrita:** da Etapa 3 em diante (1.4 a 1.8), incluindo as correções incrementais que o desenvolvedor pedir depois de ler o diff (1.7). Só materializa o que os arquivos de handoff registram.
+**Sessões de uma issue.** Até três, usando só as que a issue precisar. Todas são da mesma issue, e o PR sai no fim da última. O desenho do fluxo está em [fluxo-de-sessoes.drawio](fluxo-de-sessoes.drawio). Cada sessão tem um ambiente e uma fronteira:
+- **Intenção (Claude.ai):** o que o documento precisa dizer e por quê (escopo, premissas, fatos de negócio, critérios de aceitação). Só roda quando a issue está vaga ou tem decisão de negócio por fechar. Quando uma decisão pede fundamento, traga-o para a mesa (ver "Fundamento na discussão", em 1.3). Termina gravando `01-intencao.md`.
+- **Design (Claude Code):** Etapas 1 e 2 do prompt base (perguntas de design e de estrutura). Quando uma decisão pede fundamento, traga-o para a mesa (ver "Fundamento na discussão", em 1.3). Termina no plan mode, que é obrigatório no fim desta sessão: o desenvolvedor aceita o plano e só então você grava `02-design.md`. Sem aceitação, volte às perguntas.
+- **Implementação aninhada (Claude Code):** sessão aberta a partir da de design, que só materializa o que os arquivos de handoff registram. Em documentação, é a escrita: da Etapa 3 em diante (1.4 a 1.8), incluindo as correções incrementais que o desenvolvedor pedir depois de ler o diff (1.7). Em código, é a implementação, que segue o fluxo do dono dele (`plan/prompt.md`, quando o repositório tiver), sem duplicá-lo aqui.
 
 **Quantas sessões** (valores iniciais, a calibrar com o uso):
 - Até 3 decisões em aberto: uma sessão só, e o fluxo corre sem troca.
@@ -211,6 +211,19 @@ Molde:
 - Desenho de mudança e de arquitetura na mesma opção.
 - Fazer a próxima pergunta antes de o usuário fechar a decisão da atual.
 
+#### Fundamento na discussão
+
+Vale no Claude.ai e no Claude Code, nas sessões de intenção e de design (1.0).
+
+Quando uma decisão depende de uma prática, de um padrão ou do consenso de uma área (como fatiar um projeto, onde guardar um dado, qual critério de pronto), traga o fundamento para a mesa antes de pedir a decisão, em vez de decidir só com a opinião da sessão. Há dois gatilhos: o usuário pede ("pesquise antes", "qual a base disso") ou você percebe que a opção que recomenda não tem fonte. Nos dois casos, pesquise e volte com uma síntese curta.
+
+- **Fontes de peso primeiro:** documentação oficial, livros e guias de referência da área, playbooks de empresas reconhecidas. Marque cada fonte como lida direto ou como resumo de terceiro, e diga o que não conseguiu ler.
+- **A síntese diz três coisas:** o que as fontes sustentam, onde elas divergem e o que isso faz com cada opção da pergunta, incluindo a sua recomendação anterior. Se a pesquisa a enfraquecer, diga isso com todas as letras.
+- **Confronto com a experiência:** depois da síntese, abra espaço para o usuário confrontar o fundamento com a vivência dele. Fundamento e experiência entram na decisão juntos, e nenhum dos dois fecha a decisão sozinho.
+- **Pesquisa longa** vai para subagente (como em 1.3), mas a síntese que volta mantém o nível de detalhe acima.
+
+Ao fim, quando o conhecimento tiver valor além da issue, ofereça em uma frase transformá-lo em artefato: documento do Project no Claude para consulta e reflexão, ou arquivo no repositório se virar fato com documento dono. A sugestão pode vir do usuário ou de você. Não crie nada sem ele aceitar, e o que entra no repositório segue o fluxo da issue.
+
 **Etapa 3 — Estrutura do documento**
 > Proponha a estrutura do documento e mapeie cada critério de aceitação a uma seção.
 
@@ -299,7 +312,7 @@ Quando a sessão estiver em um modo que exibe a lista de tarefas (task list) —
 - Diff lido por inteiro pelo desenvolvedor; commit, push e PR executados por ele, com base no texto sugerido pela IA.
 
 ### 1.14 Ao concluir a issue
-Registre um plano de tópicos (follow-ups, dívidas, próximas issues sugeridas) para o usuário — ele decide se descarta ou aproveita. Cada follow-up que mereça trabalho vira sugestão de issue pequena, que caiba em um PR de um dia (1.2). Lembre o usuário de apagar a pasta `issue-<N>-<slug>/` depois do merge.
+Registre um plano de tópicos (follow-ups, dívidas, próximas issues sugeridas) para o usuário — ele decide se descarta ou aproveita. Se houve pesquisa de fundamento na sessão e ela ainda não virou artefato, ofereça isso agora (ver "Fundamento na discussão", em 1.3). Cada follow-up que mereça trabalho vira sugestão de issue pequena, que caiba em um PR de um dia (1.2). Lembre o usuário de apagar a pasta `issue-<N>-<slug>/` depois do merge.
 
 ## 2. Claude Code
 
@@ -318,10 +331,10 @@ A verificação de bloqueios e a sugestão de branch seguem 1.2.
 Ferramentas como as de plan mode e a de título da sessão podem aparecer como diferidas e só funcionam depois de carregadas com `ToolSearch`. Carregue de uma vez todas as que o fluxo vai usar. As de desenho (`show_widget`, `read_me`) não entram: a entrevista é só ASCII (1.3).
 
 ### 2.3 Etapa 2 (entrevista)
-O conteúdo da Etapa 2 não muda: skill `grilling`, perguntas sobre as decisões em aberto, dimensionamento prévio e uma pergunta por vez, como em 1.3. O formato é o de 1.3, só em ASCII: blocos de código com as citadas, o desenho de mudança nas perguntas documentais e o de arquitetura nas técnicas. O texto das caixas vem de arquivo lido com `Read` nesta sessão. Espere a resposta antes da pergunta seguinte e diga no início quantas perguntas espera fazer.
+O conteúdo da Etapa 2 não muda: skill `grilling`, perguntas sobre as decisões em aberto, dimensionamento prévio e uma pergunta por vez, como em 1.3. O formato é o de 1.3, só em ASCII: blocos de código com as citadas, o desenho de mudança nas perguntas documentais e o de arquitetura nas técnicas. O texto das caixas vem de arquivo lido com `Read` nesta sessão. Espere a resposta antes da pergunta seguinte e diga no início quantas perguntas espera fazer. O fundamento de 1.3 ("Fundamento na discussão") se traz com `WebSearch` e `WebFetch` (2.9) e, se a pesquisa for longa, com subagente (2.6). O artefato oferecido no fim vai para o repositório só se virar fato com documento dono; se a sessão estiver ligada a um Project do Claude, o documento de consulta vai para lá.
 
 ### 2.4 Plan mode
-No lugar de simular o plan mode (1.4), entre nele de verdade quando as ferramentas `EnterPlanMode` e `ExitPlanMode` estiverem disponíveis. O plano tem o mesmo conteúdo de 1.4 (seções, ordem, decisões que ficam em aberto e, em documento público, tipo Diátaxis e glossário), e a saída do plan mode só acontece com a aprovação do usuário. Sem essas ferramentas, simule como em 1.4.
+Na sessão de design, o plan mode é obrigatório no fim (1.0): a aceitação do plano pelo desenvolvedor é o que libera a sessão aninhada de implementação. No lugar de simular o plan mode (1.4), entre nele de verdade quando as ferramentas `EnterPlanMode` e `ExitPlanMode` estiverem disponíveis. O plano tem o mesmo conteúdo de 1.4 (seções, ordem, decisões que ficam em aberto e, em documento público, tipo Diátaxis e glossário), e a saída do plan mode só acontece com a aprovação do usuário. Sem essas ferramentas, simule como em 1.4.
 
 ### 2.5 Repositório, git e diff
 - A pasta do repositório é o diretório de trabalho da sessão (ou está conectada pela ponte do app). Leia e edite os arquivos ali mesmo (1.11). Um arquivo editado nesse diretório já está entregue: não use `SendUserFile` para devolvê-lo. Ao fim, diga quais arquivos mudaram.
@@ -350,7 +363,7 @@ O output style Explanatory do Claude Code acrescenta blocos `★ Insight` às re
 ### 2.11 Sessões e handoff no Claude Code
 A localização do arquivo de handoff (1.0) usa as ferramentas da sessão: `git ls-files --others` (git só para leitura, 2.5) filtrado pelo número da issue e `Glob` na pasta do repositório. Os arquivos são gravados com `Write` no diretório de trabalho, e gravar ali já os entrega (2.5). Para trocar de sessão, o usuário abre uma sessão nova (ou roda `/clear`) e cola a frase de abertura que a skill entregou: o arquivo substitui a memória da conversa anterior.
 
-No Claude Code, nomeie a sessão de design (1.0) com a ferramenta `set_session_title` (`mcp__ccd_session_mgmt__set_session_title`, carregada por `ToolSearch`, 2.2), passando `session_id` `"self"`. O app pode pedir aprovação ao usuário se ele já tiver dado outro título.
+No Claude Code, a sessão de design termina com o plano aceito e o handoff gravado, e a implementação roda numa sessão aninhada, aberta a partir dela com o handoff como tarefa. A sessão aninhada não reabre decisão do handoff. Nomeie a sessão de design (1.0) com a ferramenta `set_session_title` (`mcp__ccd_session_mgmt__set_session_title`, carregada por `ToolSearch`, 2.2), passando `session_id` `"self"`. O app pode pedir aprovação ao usuário se ele já tiver dado outro título.
 
 ## 3. Qualidade textual (compartilhada entre ambientes)
 
