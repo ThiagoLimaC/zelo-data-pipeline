@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.16
-Atualizado em: 2026-11-07
+Versão: 1.17
+Atualizado em: 2026-11-09
 ---
 
 # Glossário do projeto
@@ -100,6 +100,13 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | Service tag | grupo de faixas de IP que a Microsoft publica e atualiza toda semana; o v1 usa a tag regional `PowerBI.BrazilSouth` na lista de permissão | etiqueta de serviço |
 | ECS Exec | recurso do ECS que abre um shell ou roda um comando em contêiner Fargate; é como o engenheiro de dados roda o backfill sem expor a interface do Airflow ([documento de infraestrutura](./design/infrastructure-design/rede-e-chegada-dos-arquivos.md#acesso-grafana-airflow)) | acesso por SSH, shell remoto |
 | VPC | rede virtual privada da AWS; o v1 usa uma só, na conta única, com sub-redes por ambiente | rede privada, rede virtual |
+| Etapa | fatia vertical do plano de implementação, de uma source (ou da base ou da consolidação), que termina com algo consumível; cada etapa tem um plano de tópico e uma milestone | fase, camada, sprint |
+| Plano de tópico | plano de uma etapa: componentes, contratos e dados, pontos de medição, pronto, fora de escopo e a lista de tarefas; um arquivo por etapa, que nasce quando a etapa anterior fecha | plano da etapa |
+| Tarefa (de implementação) | item da lista do plano de tópico, que vira uma issue pequena de implementação, com pronto verificável e linha "Rastro:"; imutável depois de aprovada | ticket, story técnica |
+| Milestone | marco de entrega no GitHub, uma por etapa do plano de implementação, com prazo justificado e plano; o tempo real é medido para calibrar as seguintes | sprint, marco |
+| Esqueleto | a menor fatia vertical que percorre o pipeline de ponta a ponta na AWS, com dado sintético, para provar a base antes das sources reais (etapa 0) | protótipo, prova de conceito |
+| Disjuntor | regra que para o trabalho de uma etapa e abre uma sessão curta de design quando há dois desvios, ou um desvio que muda o pronto da etapa | trava, pausa |
+| Ponto de medição (`ti-`) | ponto de passagem que pede um teste ou uma medição antes de uma decisão; mora numa âncora com o prefixo `ti-` no documento dono e não é critério de pronto | ponto de teste, item de teste |
 
 ## Siglas de mercado e regulação
 
