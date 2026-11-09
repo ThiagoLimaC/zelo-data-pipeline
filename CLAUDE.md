@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Resumo para a inteligência artificial (IA) que trabalha neste repositório. Cada item aponta para a seção das [engineering guidelines](docs/design/engineering-guidelines.md) que o define. Em caso de dúvida, vale o documento, não este resumo. Os termos seguem o [glossário](docs/glossario.md).
+Resumo para a inteligência artificial (IA) que trabalha neste repositório. Cada item aponta para a seção das [engineering guidelines](docs/design/engineering-guidelines.md) ou da [metodologia do plano](plan/metodologia.md) que o define. Em caso de dúvida, vale o documento, não este resumo. Os termos seguem o [glossário](docs/glossario.md).
 
 ## Limites da IA
 
@@ -15,6 +15,10 @@ Resumo para a inteligência artificial (IA) que trabalha neste repositório. Cad
 - Violação de contrato aborta o lote, e violação de qualidade vai para a quarentena. [Regra 12](docs/design/engineering-guidelines.md#regra-contrato-aborta-qualidade-quarentena)
 - Retry só em operação idempotente, com espera exponencial, jitter e teto. [Regra 13](docs/design/engineering-guidelines.md#regra-retry-so-com-idempotencia)
 - A carga incremental publica os registros bons, e o dado fica provisório. Só o fechamento mensal aborta pelo limite de rejeitados. [Seção 2.3](docs/design/engineering-guidelines.md#limite-rejeitados-e-fechamento-mensal)
+
+## Ao implementar uma tarefa
+
+- Siga o fluxo de [`plan/prompt.md`](plan/prompt.md), que é o dono dele: leitura obrigatória, rodada curta de design, gate local, e parar antes do commit.
 
 ## Testes e revisão
 
