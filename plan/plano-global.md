@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.0
+Versão: 1.1
 Atualizado em: 2026-11-09
 ---
 
@@ -117,7 +117,7 @@ Cada item adiado tem a pré-condição que o libera. As pré-condições são pr
 <a name="pontos-em-aberto"></a>
 ## 8. Pontos em aberto
 
-- **IaC na v1.** O design trata a infraestrutura como código como evolução da v2, e a etapa 0 precisa de infraestrutura reproduzível na AWS. A T1 da etapa 0 resolve: decide a IaC mínima e corrige os trechos do design numa ADR. Até lá, o conflito fica registrado aqui e no [tópico da etapa 0](./topicos/etapa-00-base-e-esqueleto.md#componentes).
+- **IaC na v1.** O design tratava a infraestrutura como código como evolução da v2, e a etapa 0 precisa de infraestrutura reproduzível na AWS. A T1 da etapa 0 resolveu: a [ADR 0016](../docs/decisions/0016-adotar-terraform-como-iac-minima-da-v1.md#decisão) decide a IaC mínima e os trechos do design foram corrigidos. O [tópico da etapa 0](./topicos/etapa-00-base-e-esqueleto.md#componentes) tem o detalhe.
 - **Hooks adicionais.** Além do hook mínimo que guarda os limites, outros hooks podem entrar depois, conforme o uso mostrar a necessidade.
 - **Testes de formato.** Os critérios de avaliação dos três testes de formato estão na [metodologia](./metodologia.md#testes-de-formato) e se aplicam ao fechar a etapa 0.
 
