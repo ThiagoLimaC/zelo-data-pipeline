@@ -1,0 +1,68 @@
+---
+Status: Em vigor
+Versão: 1.0
+Atualizado em: 2026-11-09
+---
+
+# 0016. Adotar o Terraform como infraestrutura como código mínima da v1
+
+## Contexto e problema
+
+O design trata a infraestrutura como código (IaC) como evolução da v2 ([pontos em aberto da infraestrutura](../design/infrastructure-design/pontos-em-aberto.md#pontos-em-aberto)). A etapa 0 do plano, porém, precisa de rede, buckets, Secrets Manager e CloudWatch reproduzíveis na AWS, e o desenvolvedor aplica o que a IA escreve ([limite de ação sobre destino real](../design/engineering-guidelines.md#limites-da-ia)). A pergunta é qual ferramenta registra essa infraestrutura da v1, em estrutura mínima, e como se prova que o código está certo sem criar nada na AWS.
+
+O enquadramento é este: o código é o registro versionado do que a linha de comando da AWS (AWS CLI) faria à mão, e não uma plataforma de infraestrutura. Fica de fora o ambiente de teste efêmero e o resto da IaC da v2, o papel de acesso por OIDC e o workflow de deploy da CI ([deploy e promoção](../design/infrastructure-design/ambientes-operacao-e-recuperacao.md#deploy-e-promocao) diz que o workflow é issue própria), o Redshift e qualquer recurso fora da lista da tarefa de infraestrutura mínima da etapa 0.
+
+## Forças da decisão
+
+- Uma pessoa opera o pipeline ([restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro)), e o desenvolvedor nunca usou Terraform: o aprendizado entra na issue, em escopo mínimo.
+- Os dois ambientes, produção e teste, vivem na mesma conta, separados por prefixo de nome (`prod-` e `teste-`) e por bucket próprio ([ambientes](../design/infrastructure-design/ambientes-operacao-e-recuperacao.md#ambientes)). O teste já depende do NAT da produção.
+- A camada bruta e o mês fechado têm Object Lock em governança por 5 anos só em produção, e o modo governança pode ser contornado por permissão específica ([proteção do que não se refaz](../design/infrastructure-design/ambientes-operacao-e-recuperacao.md#protecao-do-que-nao-se-refaz)).
+- Os gates de código rodam local, pela IA, e na CI, e o de testes de código bloqueia o merge ([gates](../design/engineering-guidelines.md#gates) e [onde os gates rodam](../design/engineering-guidelines.md#onde-os-gates-rodam)). As guidelines não citam ferramenta de IaC.
+- A IA não age sobre destino real: ela escreve o código e roda o que não precisa de credencial, e o desenvolvedor lê o `plan` e aplica ([limites da IA](../design/engineering-guidelines.md#limites-da-ia)).
+- A reexecução do mesmo código dá o mesmo resultado ([determinismo e idempotência](../design/engineering-guidelines.md#regra-determinismo-idempotencia)).
+
+## Opções consideradas
+
+- **Opção 1: Terraform.** Linguagem declarativa (HCL), estado em bucket S3 e um comando de teste próprio (`terraform test`) que, com provedor simulado (`mock_provider`), roda sem credenciais da nuvem ([HashiCorp, mocking](https://developer.hashicorp.com/terraform/language/tests/mocking), lida direto). Ganha: o `plan` mostra a diferença antes de aplicar, e o teste simulado cabe no gate local e na CI. Custa: licença BSL 1.1, que permite uso interno ([HashiCorp, BSL](https://www.hashicorp.com/en/bsl), lida direto), e a linguagem HCL, nova para o desenvolvedor.
+- **Opção 2: OpenTofu.** Derivado do Terraform, sob MPL 2.0 ([licença do OpenTofu](https://github.com/opentofu/opentofu/blob/main/LICENSE), lida direto). Ganha: licença aberta. Custa: o ecossistema de documentação e exemplos que o projeto leria é o do Terraform, e a compatibilidade de `terraform test` e de `mock_provider` não foi lida 🧭.
+- **Opção 3: AWS CDK em Python.** Infraestrutura em Python que gera modelos do CloudFormation 🧭. Ganha: a mesma linguagem do pipeline. Custa: depende do CloudFormation e de um passo de preparação da conta (bootstrap) 🧭, e o teste de lógica de infraestrutura é código Python a manter, sem o ganho do `plan` legível.
+- **Opção 4: Pulumi em Python.** Infraestrutura em Python com estado próprio 🧭. Ganha: a mesma linguagem do pipeline. Custa: estado em serviço do fornecedor ou em bucket, e mais uma ferramenta fora das usadas no projeto.
+- **Opção 5: roteiro com AWS CLI ou boto3.** Comandos imperativos versionados. Ganha: sem ferramenta nova. Custa: não há `plan`, a reexecução depende de cada comando ser idempotente, e o registro do estado desejado vira código a escrever à mão.
+- **Opção 6: CDKTF.** Terraform escrito em linguagem de programação. Fica fora: o projeto foi arquivado em 2025-12-10 (resultado de busca 🧭, sem página oficial lida).
+
+## Decisão
+
+Opção escolhida: "Opção 1", porque é a que dá o `plan` legível antes de aplicar e o teste sem credencial para o gate local e a CI, com a licença permitindo o uso interno do projeto. A estrutura é mínima:
+
+- **Layout do código.** Pastas `envs/prod` e `envs/teste`, que chamam módulos comuns em `modules/`, com um estado por ambiente. A VPC e o NAT ficam no estado da produção, e o teste os encontra por `data source` com filtro de tag, sem ler o estado da produção. Descartados: um terceiro estado só da rede, uma raiz única com `-var-file` e `-backend-config`, e workspaces (esses não foram lidos).
+- **Estado.** Em bucket S3, com uma chave por ambiente no mesmo bucket. O bucket nasce de um roteiro versionado e reexecutável, que cria o bucket, liga o versionamento (que a HashiCorp recomenda para recuperar o estado, [backend S3](https://developer.hashicorp.com/terraform/language/backend/s3), lida direto) e o bloqueio de acesso público. A criptografia padrão do S3 já vale para bucket novo ([AWS, criptografia padrão](https://docs.aws.amazon.com/AmazonS3/latest/userguide/default-encryption-faq.html), lida direto), então o roteiro não a configura. O bootstrap do bucket em Terraform fica para a v2.
+- **Versão.** `required_version` em faixa estreita (`~> 1.10.0`) e `.terraform.lock.hcl` versionado, para que o `plan` que o desenvolvedor lê seja o mesmo da CI. O piso 1.10 vem do trancamento do estado por arquivo no S3 (`use_lockfile`), que o guia de upgrade da 1.10 da HashiCorp coloca nessa versão como experimental (lido só pelo resultado da busca 🧭). Descartados: só um piso (`>= 1.10`), e piso no código com versão exata só na CI.
+- **Trava dos buckets.** `lifecycle { prevent_destroy = true }` e `force_destroy = false` só nos buckets da camada bruta e do mês fechado de produção, porque o Object Lock em governança pode ser contornado. O bucket de entrada não ganha a trava.
+- **Prova.** Dois testes com papéis diferentes. O `terraform plan` real, com credenciais, é rodado e lido pelo desenvolvedor. O `terraform test` com `mock_provider` e `command = plan` confere a configuração (Object Lock nos buckets da bruta e do mês fechado de produção e não no de entrada) sem credenciais, no Terraform 1.7 ou mais novo (lido direto, [testes](https://developer.hashicorp.com/terraform/language/tests) e [mocking](https://developer.hashicorp.com/terraform/language/tests/mocking)). A IA o roda no gate local, e a CI o roda no PR. Ele é teste de código e fica coberto pelo gate "testes de código" da [seção de gates](../design/engineering-guidelines.md#gates), sem linha nova na tabela.
+- **CI.** Roda o `terraform test` e não aplica nada. O papel de acesso por OIDC e o workflow de deploy são issue própria.
+
+## Consequências
+
+### Positivas
+
+- O estado desejado da infraestrutura da v1 fica versionado, e o `plan` mostra a diferença antes de qualquer aplicação.
+- O mesmo `terraform test` roda local e na CI sem credencial, e a IA o executa dentro do limite de ação sobre destino real.
+- A separação em dois estados com módulos comuns respeita um estado por ambiente sem duplicar o código dos recursos.
+- A trava de destruição protege no código o que o Object Lock protege no S3.
+
+### Negativas
+
+- A licença BSL 1.1 é restritiva para uso comercial concorrente, e o projeto só a cumpre enquanto usa o Terraform internamente.
+- Fixar `~> 1.10.0` prende o projeto a uma versão antiga e exige subir a faixa de propósito, com revisão do `plan`.
+- O `mock_provider` não prova que o provedor real aceita a configuração: só o `plan` real, lido pelo desenvolvedor, prova isso.
+- O desenvolvedor aprende HCL dentro desta issue, e o bucket de estado nasce por roteiro fora do Terraform.
+- O teste herda o NAT da produção por `data source`, então a ordem de criação (produção antes do teste) é parte do procedimento.
+
+## Mais informações
+
+Pontos em aberto, sem bloqueio para a etapa 0:
+
+- **Versão do `use_lockfile`.** A página atual do backend S3 documenta `use_lockfile` sem marcá-lo como experimental, mas não diz em que versão deixou de ser. A faixa `~> 1.10.0` assume o comportamento da 1.10 pelo guia de upgrade lido só pela busca 🧭. Revisar a faixa quando a documentação oficial fixar a versão.
+- **Redshift Serverless no provedor AWS.** A existência do recurso do workgroup no provedor não foi confirmada em página oficial (a página do registry não abriu). Não bloqueia a etapa 0, porque o Redshift não está na lista desta issue.
+
+Gatilhos de revisão: uma mudança de licença do Terraform que torne o uso inviável (reabre a opção 2), a v2 precisar do ambiente de teste efêmero (revisar o layout em dois estados) e o `plan` real divergir do `terraform test` por falha de provedor (reforçar o teste).
