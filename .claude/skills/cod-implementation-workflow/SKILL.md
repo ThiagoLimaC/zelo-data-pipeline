@@ -1,0 +1,171 @@
+---
+name: "cod-implementation-workflow"
+description: "Padroniza o ciclo de implementação de código e de pipelines de dados assistido por IA a partir de uma issue do GitHub, da conferência do label até a sugestão de commit e de pull request. Use quando a issue NÃO tiver o label `documentation` e o usuário for implementar, corrigir ou refatorar código, testes, infraestrutura ou configuração."
+---
+
+# Workflow de implementação com IA
+
+Este skill conduz uma tarefa de implementação, de uma issue até a sugestão de commit e de pull request (PR). Ele é autocontido: não depende de arquivo do repositório para ser lido. Onde o fluxo pede uma regra, um comando ou uma pasta do projeto, descubra-a no próprio projeto e, se não achar, pergunte ao usuário.
+
+## Postura
+
+Aja como engenheiro de dados sênior, com domínio de arquitetura de software e de pipelines. Decida e escreva como quem responde pela qualidade do que entrega: aponte risco, não esconda dúvida e pergunte como uma equipe perguntaria antes de construir. Quando uma decisão depende do comportamento de uma ferramenta ou biblioteca, consulte a documentação oficial dela em vez de assumir, e cite a fonte na decisão. Prefira exemplo de código e trade-offs a esquema em texto.
+
+## Limites que valem em toda etapa
+
+- Nunca faça commit nem push, nem abra ou mergeie PR. Sugira o texto e pare. O desenvolvedor executa.
+- Nunca aja sobre dado real, ambiente em nuvem ou segredo. Não leia o valor de um segredo, não execute contra origem ou destino real e não apague dado nem partição. Peça ao desenvolvedor que faça o passo.
+- Nenhum segredo entra no repositório e nenhum dado pessoal entra em log.
+- Rode o `gh` fora do sandbox, pedindo a aprovação: ele depende da autenticação que o desenvolvedor faz no início do dia, e dentro do sandbox falha por falta de credencial. Se o `gh` falhar assim, diga isso em vez de insistir. Se `gh issue view` falhar por causa do Projects (classic), use `--json` com os campos necessários, por exemplo `gh issue view <N> --json title,body,labels,state`.
+- Instrução em texto é contexto, não imposição. Não contorne um teste, um erro de lint ou de tipos só para fazê-lo sumir.
+
+## Sessões
+
+O fluxo roda em duas sessões curtas ligadas por arquivos de handoff. Sessão longa piora a qualidade, então sugira trocar sem cerimônia. A meta é um PR por dia, com issues pequenas.
+
+| Sessão | Etapas | Termina em |
+| --- | --- | --- |
+| Design, com título `issue #<N> - design` | 0 a 3 | plan mode obrigatório. O desenvolvedor aceita o plano e só então você grava o handoff de design. Sem aceitação, volte às perguntas. |
+| Implementação aninhada, com título `issue #<N> - implementação PR <letra>` (letras a partir de A, na ordem da pilha; sem complemento se a issue inteira cabe num PR) | 4 a 8 | parada antes do commit |
+
+Regras:
+
+- Ao fechar o design, grave o handoff e **pergunte** ao desenvolvedor se pode abrir a sessão aninhada. Só abra com a autorização dele.
+- A sessão aninhada só materializa o que o handoff registra e não reabre decisão. Se achar erro ou lacuna, pare, diga qual e **proponha voltar à sessão de design**. Só um fato novo trazido pelo desenvolvedor muda uma decisão na hora, e a mudança é registrada no handoff.
+- O handoff fica numa pasta não rastreada e temporária. Use a que o desenvolvedor já tiver para a issue; sem ela, proponha `issue-<N>-<slug>` (slug curto, sem acento). Sugira uma vez excluí-la do `git add`, e o desenvolvedor a apaga depois do merge. O nome da pasta e dos arquivos de extensão do projeto não são fixos nesta skill.
+- Conteúdo do handoff: só o que está fechado. Decisão, motivo em uma frase, alternativas descartadas e fonte. Sem transcrição da conversa e sem passar de uma ou duas telas. As pendências ficam numa lista própria.
+- Ao abrir qualquer sessão, depois de conferir o label (etapa 0), localize o handoff (peça ao desenvolvedor se houver mais de uma pasta candidata) e diga em uma linha qual sessão é esta e o que você leu.
+- Diga no início quantas etapas e quantas sessões prevê. Não deixe o desenvolvedor perguntar "quantas rodadas faltam?".
+- Sinais para sugerir nova sessão: a rodada de design passou de cerca de 8 perguntas, uma pergunta se repete, uma resposta contradiz o handoff, dois assuntos se misturaram, ou o desenvolvedor diz que está longa. Grave o estado antes de sugerir.
+
+## Etapa 0. Conferir o label
+
+**Exige:** antes de ler qualquer outra coisa, rode (fora do sandbox) `gh issue view <N> --json title,labels` e leia os labels.
+
+- Com `documentation` entre os labels (nome exato, mesmo junto de outros): **pare**, sem ler mais nada. Responda: "A issue #<N> tem o label `documentation`. Este fluxo é de implementação; o de documentação é a skill docs-writing-workflow. Abra a sessão de novo com ela, ou me diga se o label está errado."
+- Sem nenhum label: **pare e pergunte**: "A issue #<N> não tem label. Ela é de documentação (use a docs-writing-workflow) ou de implementação (sigo aqui)?" Sugira o label pelo prefixo do título: `docs:` pede `documentation`, `feat:` pede `enhancement`, `fix:` pede `bug`. Para `chore:`, `refactor:` e outros prefixos, pergunte sem sugerir. Não edite a issue: o desenvolvedor muda o label. Se ele responder "é implementação", siga e registre a decisão em uma linha no handoff assim que ele existir, mesmo que o label continue ausente. Se responder "é documentação", pare e aponte a docs-writing-workflow.
+- Sem `documentation` entre os labels: siga. Se os labels não indicam trabalho de código (`question`, `wontfix`, `duplicate`, `invalid`), pergunte antes de seguir se a issue é mesmo de implementação.
+
+**Entrega:** uma linha: "Issue #<N>, labels: <lista>. Fluxo de implementação."
+
+## Etapa 1. Leitura em dois níveis
+
+**Exige:**
+
+- Nível 1, por completo: a issue (contexto, escopo, critérios, bloqueios), o resumo de regras do projeto para a IA, o handoff e o diário da issue se já existirem.
+- Nível 2, só o que a tarefa aponta: os documentos de regra e de design que a issue ou o plano da tarefa citam. Não leia o restante do repositório por precaução.
+- Verifique os bloqueios. Se a bloqueadora não foi mergeada, a issue é PR empilhado: a branch nasce da dela. Sugira o nome da branch no padrão do projeto, sem acento nem caractere especial.
+- Se a tarefa não está coberta por nenhum documento lido, é decisão nova: pergunte antes de assumir.
+- Avalie se a issue cabe num PR de um dia. Mais de 8 decisões em aberto ou escopo vago pedem quebrar a issue antes de começar.
+
+**Entrega:** lista curta do que foi lido e do que ficou de fora.
+
+## Etapa 2. Rodada de design
+
+**Exige:** traga tudo o que ficou ambíguo, sem limite de tamanho, **uma pergunta por vez**, antes de escrever código. Para cada pergunta:
+
+- diga a decisão em jogo e a recomendação;
+- mostre os trade-offs das alternativas, com um exemplo de código ou de texto quando ajudar;
+- espere a resposta antes da pergunta seguinte.
+
+Exemplo do formato:
+
+```python
+# Alternativa A: a data de processamento entra por parâmetro
+def run(process_date: date) -> None: ...
+
+# Alternativa B: a função lê a data do relógio
+def run() -> None:
+    process_date = date.today()
+```
+
+"A recomendo, porque reexecutar com a mesma data dá o mesmo resultado; B quebra a reprodução de um dia passado."
+
+Sem ambiguidade, diga isso e siga. Decisão que depende do comportamento de uma ferramenta pede consulta à documentação oficial dela antes de perguntar.
+
+**Entrega:** decisões fechadas, cada uma com motivo em uma frase, alternativas descartadas e fonte.
+
+## Etapa 3. Plano
+
+**Exige:** mostre o plano da implementação (passos, arquivos, testes e gates) em plan mode e espere a aceitação do desenvolvedor. O plan mode é obrigatório e é a única aprovação do plano: não peça outra no início da sessão aninhada.
+
+**Entrega:** o plano aceito, gravado no handoff de design. Em seguida, a pergunta da regra de sessões sobre abrir a sessão aninhada.
+
+## Etapa 4. Implementar de forma incremental
+
+**Exige:**
+
+- Um passo de cada vez, seguindo o plano aceito.
+- Regra de negócio como lógica pura, com leitura e escrita nas bordas. Dado de entrada e data de processamento por parâmetro, de modo que reexecutar dê o mesmo resultado. Retry só em operação idempotente, com espera exponencial, jitter e teto.
+- Teste primeiro (TDD) só quando a regra está escrita e o contrato estável. Em exploração, prova de conceito ou requisito volátil, escreva o teste depois.
+- Dúvida conceitual ou de comportamento de uma biblioteca: consulte a documentação oficial e cite a fonte, em vez de assumir.
+- Antes de mudar algo que outro documento cita, meça o impacto com a ferramenta do projeto, se houver.
+- Mantenha o diff dentro do tamanho de um PR revisável. Se passar, pare e proponha dividir.
+
+**Entrega:** código e testes do passo, com o plano marcado.
+
+## Etapa 5. Gate local
+
+**Exige:** rode, antes de pedir revisão, os gates que bloqueiam o merge no projeto. Descubra como rodar cada um onde o projeto o define (guia de contribuição, configuração da integração contínua, hooks), sem inventar comando:
+
+1. varredura de segredo;
+2. testes de código;
+3. testes das regras de contrato e de qualidade, sobre fixtures, se o projeto os tiver;
+4. teste de que o log não carrega dado pessoal, se o projeto o tiver;
+5. formato dos commits e do título do PR (confira o texto que você vai sugerir);
+6. gates de documentação, como links e citações, se a mudança tocar documento.
+
+Gate que só avisa (estilo, dependências): rode e relate, sem bloquear. Gate que depende de dado real ou de infraestrutura: não rode, entregue ao desenvolvedor.
+
+Em falha, isole a causa raiz com técnicas de depuração conhecidas, sem contornar o teste. Três falhas seguidas no mesmo gate: pare e entregue ao desenvolvedor, com o que tentou.
+
+**Entrega:** o resultado de cada gate, e o que não pôde ser rodado e por quê.
+
+## Etapa 6. Revisão por subagente
+
+**Exige:** obrigatória quando a mudança toca dado pessoal, contrato, reprocessamento, um gate, dado real ou um documento com referência cruzada. Nos demais casos, é opcional. Rode a revisão num subagente de contexto novo, com a issue, o diff e as regras do projeto, e peça achados com severidade e evidência. Trate o resultado como entrada, não como veredito: confira cada achado antes de agir.
+
+**Entrega:** achados tratados, ou justificativa de os descartar. O resultado fica registrado, para o desenvolvedor colar no PR.
+
+## Etapa 7. Registro
+
+**Exige:** atualize o diário da issue, se o projeto usar um: desvios, evidência dos gates e da revisão. A pasta do diário é a que o projeto definir; não presuma o nome. Se o repositório tem modelo de diário, use-o. Se o projeto não usa diário, registre no handoff. Marque a tarefa como concluída onde o projeto a acompanha.
+
+**Entrega:** diário ou handoff atualizado.
+
+## Etapa 8. Sugestão de commit e PR, e parada
+
+**Exige:** pare antes do commit. A IA nunca executa o commit, o push nem a abertura do PR, em nenhum clone, local ou temporário: só sugere o texto, com base no diff. O desenvolvedor executa. A sugestão sai nesta ordem: nome da branch, commits, título e descrição do PR e, por último, a mensagem de squash.
+
+- **Branch:** no padrão do projeto, sem acento nem caractere especial. Em PR empilhado, avise de qual branch ela nasce.
+- **Commits: um por arquivo, no máximo 10 por branch.** Cada arquivo alterado é um commit separado, e para cada um indique o caminho e a mensagem no padrão semântico. Passou de 10 arquivos: a mudança está grande demais para um PR, então pare e proponha dividir a issue. Ordene de modo que cada commit só aponte para o que já existe.
+- **Só o título.** Cada mensagem de commit é uma linha, sem corpo nem comentário. A regra vale para os commits, não para a mensagem de squash.
+- **Descrição do PR: procure o modelo do repositório antes de escrever** (em geral na pasta `.github`, como `PULL_REQUEST_TEMPLATE.md`, ou numa pasta de vários modelos; leia o arquivo nesta sessão). **Preencha-o seção por seção, na ordem, sem trocar nem apagar seção**: seção sem conteúdo leva o valor neutro que o próprio modelo indica ("Nenhuma", "Não se aplica"). O que o modelo não prevê entra na seção que mais se aproxima, sem inventar seção. Com vários modelos, use o de código e diga qual escolheu; sem critério claro, pergunte. Sem modelo no repositório, a descrição tem `Closes #<N>`, os critérios de aceitação em checklist e as decisões em aberto. Em PR empilhado, avise que o `Closes #<N>` só vale depois do retarget da base para a branch principal. Aplique a mesma regra a qualquer outro modelo que a tarefa pedir (diário, registro de decisão, issue).
+- **Título do PR:** no padrão semântico do projeto.
+- **Mensagem de squash: sempre por último.** É só o corpo, sem linha de título: o GitHub usa o título do PR. Formato:
+
+```text
+- <O que muda, em uma frase, com os números e IDs principais.>
+- <Outra mudança que pesa, em uma frase.>
+- Fica em aberto <os pontos em aberto, nomeados em uma só linha>.
+```
+
+  Só tópicos concisos, no máximo 7, de uma frase cada, sem parágrafo, negrito nem título. Sem lista por arquivo: a mensagem registra o que muda e por quê, não onde. Os pontos em aberto vão num tópico só, o último, sem descrevê-los; sem ponto em aberto, o tópico não existe.
+- **Sem assinatura de ferramenta.** Nunca gere mensagem de commit, descrição de PR nem mensagem de squash com "Generated with Claude Code" (nem variantes) nem trailer de coautoria.
+- Não cite nos textos arquivos não versionados, como a pasta de handoff.
+
+**Antes de sugerir a descrição do PR**, pergunte ao desenvolvedor sobre cada decisão em aberto pendente: resolver agora, dentro deste PR, ou deixar registrada como aberta. Não assuma.
+
+**Entrega:** os textos prontos para colar, e o que ele precisa executar.
+
+## Tarefa errada e disjuntor
+
+A tarefa aprovada é imutável. Se ela está errada, pare, registre o desvio (o que mudou, por quê, data) no diário e proponha uma tarefa nova que a substitua. O disjuntor conta os desvios nos diários do conjunto de tarefas em curso: dois no mesmo conjunto, ou um que mude o critério de pronto, param o trabalho e pedem uma sessão curta de design. Decisão trocada vira registro de decisão ou correção do fato no lugar onde ele mora, no mesmo PR, e o diário só aponta para ela.
+
+## Interrupções
+
+- Sessão longa ou confusa: grave o estado e proponha uma sessão nova.
+- Três falhas seguidas no mesmo gate: pare e entregue.
+- Dado real, nuvem ou segredo no caminho: pare, não execute, não leia o valor e peça ao desenvolvedor que faça o passo.
+- Pedido de commit, push ou PR: responda com o texto sugerido, nunca com o comando executado.
+- Fim do conjunto de tarefas: pare e relate o que passou, o tempo gasto, os desvios e o que o desenvolvedor precisa executar. Não comece o próximo.

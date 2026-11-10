@@ -16,9 +16,10 @@ Resumo para a inteligência artificial (IA) que trabalha neste repositório. Cad
 - Retry só em operação idempotente, com espera exponencial, jitter e teto. [Regra 13](docs/design/engineering-guidelines.md#regra-retry-so-com-idempotencia)
 - A carga incremental publica os registros bons, e o dado fica provisório. Só o fechamento mensal aborta pelo limite de rejeitados. [Seção 2.3](docs/design/engineering-guidelines.md#limite-rejeitados-e-fechamento-mensal)
 
-## Ao implementar uma tarefa
+## Ao abrir uma sessão de issue
 
-- Siga o fluxo de [`plan/prompt.md`](plan/prompt.md), que é o dono dele: leitura obrigatória, rodada curta de design, gate local, e parar antes do commit.
+- Leia a issue e o label dela (`gh issue view <N> --json title,labels`, fora do sandbox) antes de qualquer outra coisa. Com `documentation` entre os labels, siga a skill `.claude/skills/docs-writing-workflow`. Sem ele, siga a skill `.claude/skills/cod-implementation-workflow`. Issue sem label: pare e pergunte. Cada skill confere o label de novo e para se ele não for o dela.
+- A skill de implementação é a versão portátil do fluxo de [`plan/prompt.md`](plan/prompt.md), que é o dono dele (leitura obrigatória, rodada de design, gate local, e parar antes do commit). Em conflito entre os dois, vale o `plan/prompt.md`.
 
 ## Testes e revisão
 
@@ -26,7 +27,7 @@ Resumo para a inteligência artificial (IA) que trabalha neste repositório. Cad
 - A revisão por subagente é obrigatória quando a mudança toca dado pessoal, contrato, reprocessamento, um gate, dado real ou um documento com referência cruzada, e o resultado vai colado no PR. [Seção 3.1](docs/design/engineering-guidelines.md#revisao-tres-camadas)
 - Um documento cita outro por link com âncora para um ID estável, e cada fato tem um documento dono. Antes de mudar um alvo citado, rode `python3 scripts/impacto.py`. [Política de referências cruzadas](docs/referencias-cruzadas.md)
 - Rode o gate local antes de pedir revisão. [Seção 5.3](docs/design/engineering-guidelines.md#onde-os-gates-rodam)
-- Ao escrever documentação a partir de uma issue, siga a skill `.claude/skills/docs-writing-workflow` e releia as seções 1.6 e 1.8 antes de sugerir commit e PR, inclusive depois de uma compactação de contexto.
+- Ao escrever documentação a partir de uma issue com o label `documentation`, siga a skill `.claude/skills/docs-writing-workflow` e releia as seções 1.6 e 1.8 antes de sugerir commit e PR, inclusive depois de uma compactação de contexto.
 
 ## Git
 

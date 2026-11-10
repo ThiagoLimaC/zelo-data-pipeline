@@ -250,6 +250,14 @@ Agrupe em uma única rodada de perguntas objetivas sempre que possível:
    título: `fix` → `bug`; `docs` → `documentation`; `feat` → `enhancement`; demais tipos
    (`chore`, `refactor`, `test`, `perf`, `build`, `ci`) não têm correspondência direta — avalie pelo
    conteúdo, não só pelo tipo.
+   **O label decide o fluxo de trabalho da issue.** `documentation` entre os labels manda a sessão
+   usar a skill `docs-writing-workflow`; sem ele, manda usar a `cod-implementation-workflow`. Por
+   isso o label é decisivo, não decorativo: escolha-o pelo que a issue entrega (documentação ou
+   código/configuração), não só pelo prefixo do título. Issue de `chore`, `refactor`, `test`, `ci`
+   ou `build` que muda código ou configuração não leva `documentation`. Issue de `docs` que só
+   escreve ou atualiza documento leva `documentation`. Uma issue sem label cai numa pergunta no
+   início da sessão, então nunca a crie sem label.
+
    Só proponha uma label nova quando o tema da issue for claramente diferente de tudo isso **e**
    a nova label for reutilizável (não específica de uma única issue) — nesse caso, proponha um nome
    coerente com o padrão já usado no repo e sinalize que é uma label nova, não existente.
