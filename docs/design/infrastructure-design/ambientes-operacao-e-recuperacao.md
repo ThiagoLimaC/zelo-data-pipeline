@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.5
+Versão: 1.6
 Atualizado em: 2026-11-09
 ---
 
@@ -91,7 +91,7 @@ O monitoramento em si (alarmes, métricas e o painel por papel) é o da [ADR 001
 <a name="deploy-e-promocao"></a>
 ### 5.2 Deploy e promoção
 
-A CI faz o deploy no teste e, com a aprovação do desenvolvedor, em produção. O ambiente de produção na CI exige aprovação manual, e o acesso à AWS é por OIDC, sem chave guardada: a CI assume um papel de vida curta, e o papel de cada ambiente está restrito por recurso e por prefixo ([seção 4.1](#ambientes)). O papel OIDC aparece no [security design](../security-design/acesso-segredos-e-logs.md#81-segredos-e-credenciais). A implementação do workflow é issue própria, e este documento descreve o procedimento e o desenho da CI. A ferramenta de infraestrutura como código é a da [ADR 0016](../../decisions/0016-adotar-terraform-como-iac-minima-da-v1.md).
+A CI faz o deploy no teste e, com a aprovação do desenvolvedor, em produção. O ambiente de produção na CI exige aprovação manual, e o acesso à AWS é por OIDC, sem chave guardada: a CI assume um papel de vida curta, e o papel de cada ambiente está restrito por recurso e por prefixo ([seção 4.1](#ambientes)). O papel OIDC aparece no [security design](../security-design/acesso-segredos-e-logs.md#81-segredos-e-credenciais). O papel OIDC e o workflow de deploy são a T8 da etapa 0 do plano, e este documento descreve o procedimento e o desenho da CI. A ferramenta de infraestrutura como código é a da [ADR 0016](../../decisions/0016-adotar-terraform-como-iac-minima-da-v1.md).
 
 O procedimento de base, para cada alteração:
 
