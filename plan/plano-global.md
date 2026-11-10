@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.1
+Versão: 1.2
 Atualizado em: 2026-11-09
 ---
 
@@ -78,9 +78,9 @@ Cada etapa é uma milestone do GitHub (tópico, etapa e milestone, 1 para 1 para
 | Etapa 0, base e esqueleto | 0 | 2026-11-09 a 2026-11-20 (valor inicial) | ver abaixo |
 | Etapas 1 a 7 | 1 a 7 | definido ao abrir cada etapa | sem medição de tempo de implementação, qualquer prazo seria um palpite sem base |
 
-**Justificativa do prazo da etapa 0 🧭.** A etapa 0 tem sete tarefas ([lista no tópico](./topicos/etapa-00-base-e-esqueleto.md#tarefas)). O período dá nove dias úteis, porque 2026-11-20 é feriado nacional (Consciência Negra), para sete tarefas pequenas, com folga para o que o desenvolvedor executa na AWS e para a rodada curta de design de cada tarefa. A meta de trabalho é um PR por dia 🧭 (issues pequenas, [engineering guidelines](../docs/design/engineering-guidelines.md#62-issue-pequena)), o que cabe em nove dias com as tarefas de infraestrutura levando mais de um dia. O prazo é hipótese: o tempo real de cada tarefa entra no tópico e calibra o prazo da etapa 1.
+**Justificativa do prazo da etapa 0 🧭.** A etapa 0 tem oito tarefas ([lista no tópico](./topicos/etapa-00-base-e-esqueleto.md#tarefas)). O período dá nove dias úteis, porque 2026-11-20 é feriado nacional (Consciência Negra), para oito tarefas pequenas: a folga é de um dia, para o que o desenvolvedor executa na AWS e para a rodada curta de design de cada tarefa. A meta de trabalho é um PR por dia 🧭 (issues pequenas, [engineering guidelines](../docs/design/engineering-guidelines.md#62-issue-pequena)), e com oito tarefas a folga é nominal: ela só absorve uma tarefa de infraestrutura que passe de um dia, e não se afirma que o prazo cabe se várias passarem. O prazo é hipótese a medir: o tempo real de cada tarefa entra no tópico e calibra o prazo da etapa 1.
 
-**Plano da etapa 0.** Primeiro a rodada de design da ferramenta de infraestrutura como código (IaC, em escopo mínimo), depois a infraestrutura, a CI e os gates, o fluxo sintético, a reexecução com diferença zero e a medição dos pontos `ti-`. A ordem exata está na [lista de tarefas do tópico](./topicos/etapa-00-base-e-esqueleto.md#tarefas).
+**Plano da etapa 0.** Primeiro a rodada de design da ferramenta de infraestrutura como código (IaC, em escopo mínimo), depois a infraestrutura, a CI e os gates, o papel de acesso por OIDC e o deploy da CI (a T8, que executa depois da CI mas fica ao fim da lista), o fluxo sintético, a reexecução com diferença zero e a medição dos pontos `ti-`. A ordem exata está na [lista de tarefas do tópico](./topicos/etapa-00-base-e-esqueleto.md#tarefas).
 
 **Critério de saída da fase de planejamento.** O plano global está aprovado, o tópico da etapa 0 está escrito e o `CLAUDE.md` aponta para o [`prompt.md`](./prompt.md), de modo que a primeira tarefa pode ser aberta sem decisão de planejamento pendente.
 
