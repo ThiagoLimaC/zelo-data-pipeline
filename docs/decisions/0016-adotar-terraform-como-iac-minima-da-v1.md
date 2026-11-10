@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.0
+Versão: 1.1
 Atualizado em: 2026-11-09
 ---
 
@@ -10,7 +10,7 @@ Atualizado em: 2026-11-09
 
 O design trata a infraestrutura como código (IaC) como evolução da v2 ([pontos em aberto da infraestrutura](../design/infrastructure-design/pontos-em-aberto.md#pontos-em-aberto)). A etapa 0 do plano, porém, precisa de rede, buckets, Secrets Manager e CloudWatch reproduzíveis na AWS, e o desenvolvedor aplica o que a IA escreve ([limite de ação sobre destino real](../design/engineering-guidelines.md#limites-da-ia)). A pergunta é qual ferramenta registra essa infraestrutura da v1, em estrutura mínima, e como se prova que o código está certo sem criar nada na AWS.
 
-O enquadramento é este: o código é o registro versionado do que a linha de comando da AWS (AWS CLI) faria à mão, e não uma plataforma de infraestrutura. Fica de fora o ambiente de teste efêmero e o resto da IaC da v2, o papel de acesso por OIDC e o workflow de deploy da CI ([deploy e promoção](../design/infrastructure-design/ambientes-operacao-e-recuperacao.md#deploy-e-promocao) diz que o workflow é issue própria), o Redshift e qualquer recurso fora da lista da tarefa de infraestrutura mínima da etapa 0.
+O enquadramento é este: o código é o registro versionado do que a linha de comando da AWS (AWS CLI) faria à mão, e não uma plataforma de infraestrutura. Fica de fora o ambiente de teste efêmero e o resto da IaC da v2, o Redshift e qualquer recurso fora da lista da tarefa de infraestrutura mínima da etapa 0. O papel de acesso por OIDC e o workflow de deploy da CI ([deploy e promoção](../design/infrastructure-design/ambientes-operacao-e-recuperacao.md#deploy-e-promocao)) não entram nesta decisão: são a T8 da etapa 0 do plano, com desenho próprio.
 
 ## Forças da decisão
 
@@ -39,7 +39,7 @@ Opção escolhida: "Opção 1", porque é a que dá o `plan` legível antes de a
 - **Versão.** `required_version` em faixa estreita (`~> 1.10.0`) e `.terraform.lock.hcl` versionado, para que o `plan` que o desenvolvedor lê seja o mesmo da CI. O piso 1.10 vem do trancamento do estado por arquivo no S3 (`use_lockfile`), que o guia de upgrade da 1.10 da HashiCorp coloca nessa versão como experimental (lido só pelo resultado da busca 🧭). Descartados: só um piso (`>= 1.10`), e piso no código com versão exata só na CI.
 - **Trava dos buckets.** `lifecycle { prevent_destroy = true }` e `force_destroy = false` só nos buckets da camada bruta e do mês fechado de produção, porque o Object Lock em governança pode ser contornado. O bucket de entrada não ganha a trava.
 - **Prova.** Dois testes com papéis diferentes. O `terraform plan` real, com credenciais, é rodado e lido pelo desenvolvedor. O `terraform test` com `mock_provider` e `command = plan` confere a configuração (Object Lock nos buckets da bruta e do mês fechado de produção e não no de entrada) sem credenciais, no Terraform 1.7 ou mais novo (lido direto, [testes](https://developer.hashicorp.com/terraform/language/tests) e [mocking](https://developer.hashicorp.com/terraform/language/tests/mocking)). A IA o roda no gate local, e a CI o roda no PR. Ele é teste de código e fica coberto pelo gate "testes de código" da [seção de gates](../design/engineering-guidelines.md#gates), sem linha nova na tabela.
-- **CI.** Roda o `terraform test` e não aplica nada. O papel de acesso por OIDC e o workflow de deploy são issue própria.
+- **CI.** Nesta decisão, roda o `terraform test` e não aplica nada. O papel de acesso por OIDC e o workflow de deploy passam a ser a T8 da etapa 0 do plano, e o conteúdo deles fica para a rodada de design dessa tarefa.
 
 ## Consequências
 
@@ -59,6 +59,8 @@ Opção escolhida: "Opção 1", porque é a que dá o `plan` legível antes de a
 - O teste herda o NAT da produção por `data source`, então a ordem de criação (produção antes do teste) é parte do procedimento.
 
 ## Mais informações
+
+**Revisão 1.1 (2026-11-09).** O papel de acesso por OIDC e o workflow de deploy da CI deixaram de ficar sem tarefa definida e passaram a ser a T8 da etapa 0 do plano, porque a etapa 1 fica inviável sem a CI fazer o deploy. A decisão sobre a ferramenta e a estrutura do código não mudou. A ADR foi reescrita no lugar porque a decisão ainda não foi implementada, e o desenho do papel e do workflow fica para a rodada de design da T8.
 
 Pontos em aberto, sem bloqueio para a etapa 0:
 
