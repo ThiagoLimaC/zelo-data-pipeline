@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.0
+Versão: 1.1
 Atualizado em: 2026-11-09
 ---
 
@@ -40,7 +40,7 @@ Todos em versão mínima, a ampliar nas etapas seguintes. O dono do desenho é o
 | Mês fechado | cópia em Parquet por mês e versão ([ADR 0011](../../docs/decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md#decisão)) |
 | CI e gates | os gates de código da CI, ao lado dos de links e de citações que já existem ([gates](../../docs/design/engineering-guidelines.md#gates)) |
 
-A ferramenta de infraestrutura como código (IaC) não está escolhida, e o design trata a IaC como evolução da v2 ([ambientes e recuperação](../../docs/design/infrastructure-design/ambientes-operacao-e-recuperacao.md#ambientes), [pontos em aberto](../../docs/design/infrastructure-design/pontos-em-aberto.md#pontos-em-aberto)). Esse conflito com a etapa 0 é resolvido pela T1, que decide a IaC mínima, isto é, só o que a etapa 0 precisa, e corrige os trechos do design numa ADR no PR da própria T1.
+A ferramenta de infraestrutura como código (IaC) é o Terraform, em escopo mínimo, decidido na [ADR 0016](../../docs/decisions/0016-adotar-terraform-como-iac-minima-da-v1.md). O design tratava a IaC como evolução da v2 ([ambientes e recuperação](../../docs/design/infrastructure-design/ambientes-operacao-e-recuperacao.md#ambientes), [pontos em aberto](../../docs/design/infrastructure-design/pontos-em-aberto.md#pontos-em-aberto)), e a T1 corrigiu esses trechos para apontar para a ADR.
 
 <a name="contratos-e-dados"></a>
 ## 3. Contratos e dados
@@ -95,10 +95,10 @@ Cada tarefa é uma issue pequena, com uma branch e um PR com squash, e o PR que 
 
 - [ ] **T1. Decidir a IaC mínima da v1.** Rodada de design curta e ADR nova que decide a ferramenta de infraestrutura como código, em escopo mínimo (só o que a etapa 0 precisa, sem ambiente de teste efêmero nem o resto da IaC da v2), com as opções descartadas e a estrutura do código. A ADR corrige os três trechos do design que tratam a IaC como v2 (a evolução registrada em [pontos em aberto](../../docs/design/infrastructure-design/pontos-em-aberto.md#pontos-em-aberto), o teste efêmero em [ambientes](../../docs/design/infrastructure-design/ambientes-operacao-e-recuperacao.md#ambientes) e o deploy por CI em [deploy e promoção](../../docs/design/infrastructure-design/ambientes-operacao-e-recuperacao.md#deploy-e-promocao)), no PR da T1. Nada é criado na AWS.
   Pronto: a ADR existe em `docs/decisions/` no padrão do `TEMPLATE.md`, `python3 scripts/impacto.py` sobre os trechos corrigidos não deixa dependente desatualizado, `grep -rn <alvo> plan/` não acha dependente desatualizado (o `impacto.py` não lê `plan/`), e os gates de links e de citações passam.
-  Rastro: [implantação no HLD](../../docs/design/system-design-hld.md#4-implantação), [ambientes](../../docs/design/infrastructure-design/ambientes-operacao-e-recuperacao.md#ambientes), [pontos em aberto da infraestrutura](../../docs/design/infrastructure-design/pontos-em-aberto.md#pontos-em-aberto), [ADR 0008](../../docs/decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md#decisão).
+  Rastro: [implantação no HLD](../../docs/design/system-design-hld.md#4-implantação), [ambientes](../../docs/design/infrastructure-design/ambientes-operacao-e-recuperacao.md#ambientes), [pontos em aberto da infraestrutura](../../docs/design/infrastructure-design/pontos-em-aberto.md#pontos-em-aberto), [ADR 0008](../../docs/decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md#decisão), [ADR 0016](../../docs/decisions/0016-adotar-terraform-como-iac-minima-da-v1.md#decisão).
 
 - [ ] **T2. Infraestrutura mínima de rede, armazenamento e segredos.** Código da VPC com as sub-redes e o NAT, dos buckets de entrada (sem Object Lock), bruta e mês fechado (estes com Object Lock), do Secrets Manager e do CloudWatch. A IA escreve; o desenvolvedor aplica.
-  Pronto: o plano de aplicação da ferramenta escolhida (`plan` ou equivalente) roda sem erro, e o teste de configuração do repositório confere que os buckets da bruta e do mês fechado têm Object Lock e o de entrada não.
+  Pronto: o `terraform plan` roda sem erro (rodado e lido pelo desenvolvedor), e o `terraform test` com `mock_provider` confere que os buckets da bruta e do mês fechado têm Object Lock e o de entrada não.
   Rastro: [implantação no HLD](../../docs/design/system-design-hld.md#4-implantação), [rede e acesso](../../docs/design/infrastructure-design/rede-e-chegada-dos-arquivos.md#rede-e-acesso), [ADR 0005](../../docs/decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md#decisão), [ADR 0014](../../docs/decisions/0014-receber-arquivos-das-sources-5-7-8-em-bucket-de-pouso-com-expiracao.md#decisão), [`ti-08`](../../docs/design/infrastructure-design/pontos-em-aberto.md#ti-08-sobrescrita-data-modificacao), [`ti-10`](../../docs/design/infrastructure-design/pontos-em-aberto.md#ti-10-trafego-nat).
 
 - [ ] **T3. Redshift Serverless e orquestração.** Código do workgroup do Redshift com esquemas por nível de acesso, e do Airflow em contêiner com o banco de metadados. Inclui o acesso por ECS Exec ao contêiner.
