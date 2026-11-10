@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.4
-Atualizado em: 2026-11-06
+Versão: 1.5
+Atualizado em: 2026-11-09
 ---
 
 # Infrastructure design doc do pipeline v1: pontos em aberto
@@ -22,7 +22,7 @@ Atualizado em: 2026-11-06
 | **Retenção do RDS e RTO do orquestrador:** o período de retenção é parâmetro registrado (faixa de 0 a 35 dias na API), e o RTO de 1 dia útil do orquestrador segue premissa 🧮. O padrão de 7 dias do console não foi confirmado em página lida. | desenvolvedor | sem gatilho, revisar se aparecer caso real |
 | **Fonte da matriz de falhas:** não foi localizada uma página da AWS sobre análise de modos de falha (REL12-BP04 trata de engenharia do caos). A matriz se apoia nas práticas 6.2 a 6.4 do Data Analytics Lens, e o formato das colunas é proposta do projeto. | desenvolvedor | sem gatilho, revisar se aparecer caso real |
 | **Ensaio de restauração:** o Data Analytics Lens recomenda testar o backup restaurando-o periodicamente (BP 6.5, sugestão 6.5.3). O v1 não tem ensaio agendado, que foi descartado junto com o RTO de 4 horas úteis. | desenvolvedor | sem gatilho, revisar se aparecer caso real |
-| **Evolução registrada:** a cópia SRR da bruta, a DAG de reprocesso própria e a infraestrutura como código da v2 ficam como gatilhos de revisão, sem decisão tomada. | desenvolvedor | sem gatilho, revisar se aparecer caso real |
+| **Evolução registrada:** a cópia SRR da bruta, a DAG de reprocesso própria e o resto da infraestrutura como código da v2 (o teste efêmero entre eles) ficam como gatilhos de revisão, sem decisão tomada. A IaC mínima da v1 está decidida na [ADR 0016](../../decisions/0016-adotar-terraform-como-iac-minima-da-v1.md). | desenvolvedor | sem gatilho, revisar se aparecer caso real |
 
 <a name="pontos-em-aberto-rede-e-chegada"></a>
 ### 9.2 Rede e chegada dos arquivos

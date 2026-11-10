@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.4
-Atualizado em: 2026-11-06
+Versão: 1.5
+Atualizado em: 2026-11-09
 ---
 
 # Infrastructure design doc do pipeline v1: ambientes, operação e recuperação
@@ -13,7 +13,7 @@ Atualizado em: 2026-11-06
 <a name="ambientes"></a>
 ### 4.1 Dois ambientes em uma conta
 
-O v1 tem dois ambientes, produção e teste, na mesma conta AWS e na região de São Paulo (é um projeto de portfólio). A AWS recomenda uma conta por ambiente, porque a conta é a fronteira de isolamento mais forte ([AWS, benefícios de várias contas](https://docs.aws.amazon.com/whitepapers/latest/organizing-your-aws-environment/benefits-of-using-multiple-aws-accounts.html)). A conta única custa menos operação para um engenheiro ([restrição 5](../../intention/business-context.md#restricao-operavel-por-um-engenheiro)), e o isolamento mais fraco é compensado por política. O Data Analytics Lens da AWS não traz orientação de ambientes de desenvolvimento e de homologação, então as alternativas desta seção são inferência 🧭.
+O v1 tem dois ambientes, produção e teste, na mesma conta AWS e na região de São Paulo. A AWS recomenda uma conta por ambiente, porque a conta é a fronteira de isolamento mais forte ([AWS, benefícios de várias contas](https://docs.aws.amazon.com/whitepapers/latest/organizing-your-aws-environment/benefits-of-using-multiple-aws-accounts.html)). A conta única custa menos operação para um engenheiro ([restrição 5](../../intention/business-context.md#restricao-operavel-por-um-engenheiro)), e o isolamento mais fraco é compensado por política. O Data Analytics Lens da AWS não traz orientação de ambientes de desenvolvimento e de homologação, então as alternativas desta seção são inferência 🧭.
 
 | Recurso | Produção | Teste | Como se separa |
 | --- | --- | --- | --- |
@@ -31,7 +31,7 @@ A mitigação do isolamento fraco tem três partes, e a implementação as confe
 - **Limite de RPU no workgroup de teste.** Um teste que fuja do controle não consome o orçamento de produção.
 - **Papel da CI restrito por recurso e por prefixo.** O papel de teste não alcança produção, e o de produção só é assumido depois da aprovação ([seção 5.2](#deploy-e-promocao)).
 
-Duas alternativas ficam fora: uma conta por ambiente, que a AWS recomenda e que custa mais operação, e o teste efêmero sob demanda, que exige um procedimento repetível de criação e remoção, tarefa da infraestrutura como código prevista para a v2.
+Duas alternativas ficam fora: uma conta por ambiente, que a AWS recomenda e que custa mais operação, e o teste efêmero sob demanda, que exige um procedimento repetível de criação e remoção. A infraestrutura como código mínima da v1 está na [ADR 0016](../../decisions/0016-adotar-terraform-como-iac-minima-da-v1.md), e o teste efêmero fica com o resto da IaC da v2.
 
 <a name="origem-do-dado-do-teste"></a>
 ### 4.2 Origem do dado do teste
@@ -91,7 +91,7 @@ O monitoramento em si (alarmes, métricas e o painel por papel) é o da [ADR 001
 <a name="deploy-e-promocao"></a>
 ### 5.2 Deploy e promoção
 
-A CI faz o deploy no teste e, com a aprovação do desenvolvedor, em produção. O ambiente de produção na CI exige aprovação manual, e o acesso à AWS é por OIDC, sem chave guardada: a CI assume um papel de vida curta, e o papel de cada ambiente está restrito por recurso e por prefixo ([seção 4.1](#ambientes)). O papel OIDC aparece no [security design](../security-design/acesso-segredos-e-logs.md#81-segredos-e-credenciais). A implementação do workflow é issue própria, e este documento descreve o procedimento e o desenho da CI sem escolher ferramenta de infraestrutura como código.
+A CI faz o deploy no teste e, com a aprovação do desenvolvedor, em produção. O ambiente de produção na CI exige aprovação manual, e o acesso à AWS é por OIDC, sem chave guardada: a CI assume um papel de vida curta, e o papel de cada ambiente está restrito por recurso e por prefixo ([seção 4.1](#ambientes)). O papel OIDC aparece no [security design](../security-design/acesso-segredos-e-logs.md#81-segredos-e-credenciais). A implementação do workflow é issue própria, e este documento descreve o procedimento e o desenho da CI. A ferramenta de infraestrutura como código é a da [ADR 0016](../../decisions/0016-adotar-terraform-como-iac-minima-da-v1.md).
 
 O procedimento de base, para cada alteração:
 
