@@ -1,6 +1,6 @@
 ---
 name: "docs-writing-workflow"
-description: "Padroniza o workflow de escrita/atualização de documentação técnica assistida por IA a partir de uma issue do GitHub, do levantamento de decisões até o PR revisado. Use quando o usuário for escrever ou atualizar documentação ligada a uma issue."
+description: "Padroniza o workflow de escrita/atualização de documentação técnica assistida por IA a partir de uma issue do GitHub, do levantamento de decisões até o PR revisado. Use quando o usuário for escrever ou atualizar documentação ligada a uma issue com o label `documentation`. Issue sem esse label usa a cod-implementation-workflow."
 ---
 
 # Workflow de escrita de documentação com IA
@@ -8,6 +8,14 @@ description: "Padroniza o workflow de escrita/atualização de documentação t�
 Este skill padroniza o processo de escrita de documentação técnica usando IA. Foi pensado para escalar entre ambientes: a seção **1. Claude.ai** traz o fluxo completo, a seção **2. Claude Code** herda esse fluxo e lista só as diferenças, e a seção **3. Qualidade textual** é compartilhada entre os ambientes. Nos dois ambientes, o fluxo roda em sessões curtas ligadas por arquivos de handoff (1.0).
 
 **Princípio geral — dimensionamento de etapas:** sempre que você for iniciar qualquer trecho do fluxo com múltiplas etapas ou rodadas (o fluxo como um todo, a entrevista da Etapa 2, uma revisão iterativa etc.), diga ao usuário, antes de começar, uma dimensão aproximada de quantas etapas/rodadas estão previstas — mesmo sabendo que o número pode variar. Nunca deixe o usuário perguntar "quantas rodadas faltam?" no meio do processo; isso significa que a dimensão não foi dada quando devia.
+
+## 0. Conferir o label da issue (antes de qualquer outra coisa)
+
+Esta skill é só para issues com o label `documentation`. Ao abrir, antes de ler a issue por completo, rode (fora do sandbox, pedindo a aprovação) `gh issue view <N> --json title,labels` e leia os labels.
+
+- Com `documentation` entre os labels (nome exato, mesmo junto de outros): siga, e diga em uma linha: "Issue #<N>, labels: <lista>. Fluxo de documentação."
+- Com outro label, sem `documentation`: **pare**, sem ler mais nada. Responda: "A issue #<N> não tem o label `documentation`. Este fluxo é de documentação; o de implementação é a skill cod-implementation-workflow. Abra a sessão de novo com ela, ou me diga se o label está errado."
+- Sem nenhum label: **pare e pergunte** se a issue é de documentação (sigo aqui) ou de implementação (use a cod-implementation-workflow). Sugira o label pelo prefixo do título: `docs:` pede `documentation`, `feat:` pede `enhancement`, `fix:` pede `bug`; para os demais prefixos, pergunte sem sugerir. Não edite a issue: o desenvolvedor muda o label. Se ele responder "é documentação", siga e registre a decisão em uma linha no handoff assim que ele existir. Se responder "é implementação", pare e aponte a cod-implementation-workflow.
 
 ## 1. Claude.ai
 
