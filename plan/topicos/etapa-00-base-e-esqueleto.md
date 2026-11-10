@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.1
+Versão: 1.2
 Atualizado em: 2026-11-09
 ---
 
@@ -39,6 +39,7 @@ Todos em versão mínima, a ampliar nas etapas seguintes. O dono do desenho é o
 | Qualidade | verificação de qualidade e quarentena ([ADR 0012](../../docs/decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md#decisão)) |
 | Mês fechado | cópia em Parquet por mês e versão ([ADR 0011](../../docs/decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md#decisão)) |
 | CI e gates | os gates de código da CI, ao lado dos de links e de citações que já existem ([gates](../../docs/design/engineering-guidelines.md#gates)) |
+| Acesso da CI e deploy | papel de acesso à AWS por OIDC, de vida curta e restrito por recurso e por prefixo, e o workflow de deploy no teste e em produção com aprovação manual ([deploy e promoção](../../docs/design/infrastructure-design/ambientes-operacao-e-recuperacao.md#deploy-e-promocao), [segredos e credenciais](../../docs/design/security-design/acesso-segredos-e-logs.md#81-segredos-e-credenciais)) |
 
 A ferramenta de infraestrutura como código (IaC) é o Terraform, em escopo mínimo, decidido na [ADR 0016](../../docs/decisions/0016-adotar-terraform-como-iac-minima-da-v1.md). O design tratava a IaC como evolução da v2 ([ambientes e recuperação](../../docs/design/infrastructure-design/ambientes-operacao-e-recuperacao.md#ambientes), [pontos em aberto](../../docs/design/infrastructure-design/pontos-em-aberto.md#pontos-em-aberto)), e a T1 corrigiu esses trechos para apontar para a ADR.
 
@@ -74,6 +75,7 @@ Todos os critérios se verificam por comando, teste ou gate. A etapa termina com
 
 - A infraestrutura da etapa é reproduzível a partir do repositório (código ou roteiro versionado, conforme a ADR da primeira tarefa), e o plano de aplicação roda sem erro.
 - A CI roda os gates de código e bloqueia o merge quando um falha.
+- O deploy da CI dispara sozinho no ambiente de teste e termina com o run verde, e o de produção para na aprovação manual, sem ser aprovado ([deploy e promoção](../../docs/design/infrastructure-design/ambientes-operacao-e-recuperacao.md#deploy-e-promocao)).
 - O fluxo sintético percorre borda, bruta, tratada, mart e mês fechado na AWS.
 - O lote que viola o contrato aborta e lista todas as violações; o registro que viola a qualidade vai para a quarentena e o lote segue.
 - O campo pessoal fictício sai mascarado da borda, e nenhum log contém seu valor ([regra do log sem dado pessoal](../../docs/design/engineering-guidelines.md#regra-log-sem-dado-pessoal)).
@@ -120,4 +122,8 @@ Cada tarefa é uma issue pequena, com uma branch e um PR com squash, e o PR que 
 - [ ] **T7. Registrar o resultado dos pontos `ti-` e o tempo da etapa.** Resultado de cada ponto da etapa nos documentos donos, pelo fluxo normal de documentação com `impacto.py`, e o tempo real informado pelo desenvolvedor, na linha "Tempo gasto" do tópico.
   Pronto: `python3 scripts/impacto.py` sobre os alvos alterados não deixa dependente desatualizado, `grep -rn <alvo> plan/` também não, os gates de links e de citações passam, e a linha "Tempo gasto" do tópico não contém mais "a registrar".
   Rastro: [pontos de medição](#pontos-de-medicao), [pontos em aberto da consistência](../../docs/design/lld/consistencia-mes-fechado.md#pontos-em-aberto), [dono dos fatos da infraestrutura](../../docs/design/infrastructure-design/README.md#donos-dos-fatos).
+
+- [ ] **T8. Papel OIDC e workflow de deploy da CI.** Executa depois da T4, que cria a CI, e fica ao fim da lista porque a lista é imutável. Código do papel de acesso à AWS por OIDC, de vida curta e restrito por recurso e por prefixo, e do workflow de deploy no teste e em produção com aprovação manual. O desenho do papel e do workflow sai da rodada curta de design da própria issue. A IA escreve; o desenvolvedor aplica. Ponto em aberto 🧭: o repositório é privado, e revisor obrigatório em ambiente de repositório privado pode não existir no plano da conta (a documentação do GitHub sobre ambientes e deployments diverge por plano, e a API não expõe o plano); a rodada de design confere e, se faltar, decide como a produção para na aprovação.
+  Pronto: o deploy dispara sozinho no ambiente de teste e termina com o run verde, e o de produção para na aprovação manual, sem ser aprovado. O comando que prova a parada na aprovação sai da rodada de design.
+  Rastro: [deploy e promoção](../../docs/design/infrastructure-design/ambientes-operacao-e-recuperacao.md#deploy-e-promocao), [segredos e credenciais](../../docs/design/security-design/acesso-segredos-e-logs.md#81-segredos-e-credenciais), [ADR 0016](../../docs/decisions/0016-adotar-terraform-como-iac-minima-da-v1.md#decisão), [onde os gates rodam](../../docs/design/engineering-guidelines.md#onde-os-gates-rodam).
 
