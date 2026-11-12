@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.0
+Versão: 1.1
 Atualizado em: 2026-11-12
 ---
 
@@ -21,7 +21,7 @@ A [ADR 0003](./0003-admitir-padrao-de-arquitetura-so-com-fato-do-contexto.md) ex
 - O custo cabe no teto ([restrição 4](../intention/business-context.md#restricao-custo-previsivel-dentro-do-teto)). O teto base é de ~R$ 301 mil por mês e o conservador, de ~R$ 95 mil, no total da plataforma (valores da data desta decisão; os vigentes estão no [orçamento](../intention/business-context.md#orcamento-teto-plataforma)).
 - Dado pessoal é minimizado e mascarado ([restrição 2](../intention/business-context.md#restricao-dado-bureau-minimizado-mascarado)), e o acesso é por nível: N0 (agregado) para CFO, Parcerias e Compliance, e N1 (por contrato, com identificador substituto) para Risco, Controladoria, Cobrança e Time de dados ([níveis de acesso do security design](../design/security-design/acesso-segredos-e-logs.md#71-níveis-de-acesso)).
 - Operável por um engenheiro de dados mais o time atual ([restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro)): um motor reduz a lista de componentes que o time opera e deixa o acesso por nível numa superfície só. O consumidor usa Power BI e Excel.
-- A camada tratada é tabela nativa do motor ([ADR 0005](./0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md)), a transformação é dbt ([ADR 0009](./0009-transformar-com-dbt-core-no-redshift.md)), e o processamento é batch diário ([ADR 0007](./0007-processar-em-batch-diario-com-sql-serverless.md)).
+- A camada tratada é tabela nativa do motor ([ADR 0005](./0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md)), a transformação é dbt ([ADR 0009](./0009-transformar-com-dbt-core.md)), e o processamento é batch diário ([ADR 0007](./0007-processar-em-batch-diario-com-sql-serverless.md)).
 - Nenhuma decisão do v1 exige frescor menor que um dia ([calendário de entrega esperado](../intention/business-context.md#calendario-entrega-esperado-sources)), então o consumo não pede consulta interativa em tempo real.
 - Dado e processamento ficam no Brasil por padrão ([ADR 0004](./0004-manter-dado-e-processamento-no-brasil-por-padrao.md)), e a ferramenta fica atrás de porta, com troca barata ([guidelines, agnosticismo de ferramenta](../design/engineering-guidelines.md#agnosticismo-de-ferramenta)).
 
@@ -121,11 +121,12 @@ No v1 são ~0,35% do teto base e ~1,1% do conservador. Os tetos e os valores de 
 - Fontes: Service Consumption Table da Snowflake de 2026-11-09 (PDF, lido direto); documentação do Snowflake sobre [metadados](https://docs.snowflake.com/en/sql-reference/metadata), [regiões](https://docs.snowflake.com/en/user-guide/intro-regions) e [transações](https://docs.snowflake.com/en/sql-reference/transactions) (lidas direto); mapa de [edições](https://docs.snowflake.com/en/user-guide/intro-editions) (lido por resumo da página 🧭).
 - Gatilho de revisão desta ADR: qualquer um dos gatilhos acima.
 - Pontos em aberto, a verificar na implementação:
-  - <a name="ti-25-isolamento-e-transacao"></a>**Isolamento e transação entre tabelas:** confirmar READ COMMITTED e a transação de contrato e parcelas em tabelas nativas, no ponto de teste do [LLD de consistência e mês fechado](../design/lld/consistencia-mes-fechado.md#ti-01-isolamento-redshift).
+  - <a name="ti-25-isolamento-e-transacao"></a>**Isolamento e transação entre tabelas:** confirmar READ COMMITTED e a transação de contrato e parcelas em tabelas nativas, no ponto de teste do [LLD de consistência e mês fechado](../design/lld/consistencia-mes-fechado.md#ti-34-gravacao-atomica-do-par) (`ti-34`).
   - <a name="ti-26-xs-e-esquema"></a>**XS e esquema:** conferir o tamanho XS e o esquema real de contratos e parcelas contra os limites do Snowflake.
   - <a name="ti-27-edicoes-em-sao-paulo"></a>**Edições em São Paulo:** confirmar que a edição Standard está disponível na região, já que o mapa de edições foi lido por resumo.
   - <a name="ti-28-trial"></a>**Trial:** conferir região, crédito e edição do trial de 30 dias, que não foram verificados.
   - <a name="ti-29-metadados-e-telemetria"></a>**Metadados e telemetria:** confirmar com a Snowflake e com Compliance que metadados e telemetria ficam em `sa-east-1`, ou que a premissa de residência basta.
   - <a name="ti-30-gateway-do-power-bi"></a>**Gateway do Power BI:** confirmar se o refresh agendado do conector do Snowflake exige gateway.
-  - <a name="ti-31-autenticacao-do-dbt-e-segredo"></a>**Autenticação do dbt e segredo:** definir par de chaves e a passagem do segredo, que toca as ADRs 0008 e 0009.
+  - <a name="ti-31-autenticacao-do-dbt-e-segredo"></a>**Autenticação do dbt e segredo:** a [ADR 0009](./0009-transformar-com-dbt-core.md) decide o par de chaves de um usuário de serviço do dbt, e a passagem do segredo (guarda, rotação e entrega ao contêiner) está no [`ti-36`](./0009-transformar-com-dbt-core.md#ti-36-segredo-do-par-de-chaves) dela, com ponteiro à [ADR 0008](./0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md).
 - Substituição da ADR 0010: a [ADR 0010](./0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md) escolhia o Redshift Serverless. Está no histórico do git.
+- Revisão de 2026-11-12 (adaptação das ADRs 0009 e 0012): os pontos `ti-25` e `ti-31` passam a apontar as decisões que os fecham.
