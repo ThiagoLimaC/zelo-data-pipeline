@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.7
-Atualizado em: 2026-11-07
+Versão: 1.8
+Atualizado em: 2026-11-12
 ---
 
 # Low-level design (LLD) de dados do pipeline v1
@@ -48,7 +48,7 @@ O dado passa por seis camadas, da entrada ao consumo, mais o mês fechado. A **c
 | `int` | quatro históricos versionados (contrato, parcela, acordo e proposta) e cinco fatos atômicos (saldo diário, pagamento, parcela, consulta e registro de cobrança) | o histórico é descartável e se reconstrói da bruta ([seção 4.2](#scd2-derivado)); o fato atômico segue a bruta | chave de versão no histórico; chave natural do evento no fato atômico | uma linha por versão no histórico; uma linha por evento no fato atômico | dbt | este documento, as tabelas em [modelo dimensional](./modelo-dimensional-intermediate.md#int), [ADR 0009](../../../decisions/0009-transformar-com-dbt-core-no-redshift.md) |
 | N1 | medidas por contrato e mês, com identificador substituto do cliente | recalculado a cada carga no mês corrente (provisório); o mês fechado não muda | contrato, mês de referência e versão da publicação | definido no [modelo dimensional dos marts](./modelo-dimensional-marts.md#n1-contrato-mes) | dbt | [ADR 0010](../../../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md) |
 | N0 | medidas agregadas, sem dado pessoal, derivadas do N1 e do rateio dos fatos próprios | igual ao N1 | mês de referência, safra, produto, parceiro e versão da publicação | definido no [modelo dimensional dos marts](./modelo-dimensional-marts.md#n0) | dbt | [ADR 0010](../../../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md) |
-| Mês fechado | cópia em Parquet, por versão, a partir da camada tratada: N1, N0, o par contrato e parcelas do `int` e a quarentena do mês ([consistência e mês fechado](../consistencia-mes-fechado.md#copia-do-mes-fechado)) | não: uma versão nova nasce de correção, nunca de sobrescrita | mês de referência e número da versão | o das tabelas publicadas do mês | `UNLOAD` | [ADR 0011](../../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md) |
+| Mês fechado | cópia em Parquet, por versão, a partir da camada tratada: N1, N0, o par contrato e parcelas do `int` e a quarentena do mês ([consistência e mês fechado](../consistencia-mes-fechado.md#copia-do-mes-fechado)) | não: uma versão nova nasce de correção, nunca de sobrescrita | mês de referência e número da versão | o das tabelas publicadas do mês | `COPY INTO <location>` | [ADR 0011](../../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md) |
 
 **O `int` guarda o fato atômico.** O saldo diário, o pagamento, a parcela, a consulta e o registro de cobrança ficam no `int` no grão em que acontecem. O N1 é um resumo por mês e se reconstrói a partir deles, de modo que uma pergunta nova ou uma revisão de regra nunca depende de dado que o N1 já descartou.
 
@@ -173,7 +173,7 @@ A linha com 🧭 é premissa do projeto, não validada, com o gatilho que a reab
 
 | Ponto | Dono | Gatilho |
 | --- | --- | --- |
-| <a name="ti-06-reler-bruta-tabela-externa"></a>Custo e viabilidade de reler a bruta por tabela externa a cada derivação do `int` (registro de partições, suporte do dbt a source externa no Redshift, preço por volume em São Paulo). Como os snapshots diários são quase todo o volume da bruta (premissa de volume do contexto de negócio), a releitura precisa ser incremental por partição. | desenvolvedor | teste no ambiente real, antes da implementação do `int` |
+| <a name="ti-06-reler-bruta-tabela-externa"></a>Substituído pelo [`ti-32`](../../../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md#ti-32-leitura-da-bruta) da ADR 0005: versionamento, refresh e custo, poda de partição e `source()` de tabela externa. Como os snapshots diários são quase todo o volume da bruta (premissa de volume do contexto de negócio), a releitura precisa ser incremental por partição. | desenvolvedor | teste no ambiente real, antes da implementação do `int` |
 | Medição de custo e desempenho da camada tratada e dos marts (RPU-hora, latência, capacidade), que o LLD não faz | desenvolvedor | implementação, contra os gatilhos da [ADR 0010](../../../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md) |
 | 🧭 Sem bitemporal completo no v1: "o que sabíamos em tal data" segue pelo corte de conhecimento ([seção 4.4](#join-temporal)) | Controladoria | a Controladoria passar a pedir "o que sabíamos em tal data" |
 | <a name="ti-24-check-cols-corte-anterior"></a>Mudança retroativa e corte anterior: se o teste da [seção 4.5](#roteiro-check-cols) mostrar evento sem versão, o `valid_to` passa a ser calculado na consulta, entre as versões conhecidas no corte | desenvolvedor | resultado do teste da seção 4.5 |
