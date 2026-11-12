@@ -1,7 +1,7 @@
 ---
-Status: Em vigor
-Versão: 1.4
-Atualizado em: 2026-10-23
+Status: Depreciada
+Versão: 1.5
+Atualizado em: 2026-11-12
 ---
 
 # 0010. Escolher o motor de consulta e organizar os marts por nível de acesso
