@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.5
-Atualizado em: 2026-11-07
+Versão: 1.6
+Atualizado em: 2026-11-12
 ---
 
 # Infrastructure design doc do pipeline v1: componentes e custo
@@ -19,7 +19,6 @@ A tabela lista os componentes que o [HLD](../system-design-hld.md#3-contêineres
 | Réplica de leitura (source 1) | recebe a leitura do snapshot noturno, para a extração nunca tocar o banco primário | [0006](../../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md), [HLD, implantação](../system-design-hld.md#4-implantação) | gerenciado |
 | Mapa de identificadores | guarda a correspondência entre o CPF e o identificador substituto, com acesso restrito; o local está em aberto 🧭 | [0006](../../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md), [security design](../security-design/classificacao-e-mascaramento.md#identificador-substituto-e-mapeamento) | time 🧭 |
 | Camada bruta (S3) | Parquet já mascarado, nunca reescrito, guardado por pelo menos 5 anos | [0005](../../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md) | gerenciado |
-| Glue Data Catalog | cataloga as tabelas externas sobre a camada bruta 🧭 | [HLD, contêineres](../system-design-hld.md#3-contêineres) | gerenciado |
 | Verificação de qualidade (Soda Core) | mede volume, frescor, validade e reconciliação | [0012](../../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | time |
 | Quarentena | tabela só com inserção, com o registro mascarado e a regra violada | [0012](../../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | time |
 | Transformação (dbt Core) | histórico SCD Type 2 e marts, em SQL, com versão fixada | [0009](../../decisions/0009-transformar-com-dbt-core-no-redshift.md) | time |
