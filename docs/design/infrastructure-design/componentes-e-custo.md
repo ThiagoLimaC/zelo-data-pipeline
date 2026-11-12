@@ -111,7 +111,7 @@ As linhas de rede somam R$ 649,00 (NAT R$ 408,00, Redshift R$ 20,00 e balanceado
 
 ### 3.3 Custo lido contra os dois tetos
 
-**Folga.** O v1 cabe nos dois tetos com folga. A [restrição 4](../../intention/business-context.md#restricao-custo-previsivel-dentro-do-teto) deixou de ser a que decide a escolha de ferramenta: ela continua exigindo previsibilidade, garantida pela computação cobrada só enquanto roda e pelo [gatilho de custo](../../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md#gatilho-custo-120-horas) de 120 horas de uso por mês do Redshift Serverless.
+**Folga.** O v1 cabe nos dois tetos com folga. A [restrição 4](../../intention/business-context.md#restricao-custo-previsivel-dentro-do-teto) deixou de ser a que decide a escolha de ferramenta: ela continua exigindo previsibilidade, garantida pela computação cobrada só enquanto roda e pelo [gatilho de custo](../../decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md#gatilho-custo-120-creditos) de 120 horas de uso por mês do Redshift Serverless.
 
 | | Teto base | Teto conservador |
 | --- | --- | --- |
@@ -155,7 +155,7 @@ Os 511 GB inteiros custariam R$ 121 por mês no mesmo preço. O snapshot do Reds
 - As duas maiores linhas são as réplicas de leitura (R$ 2.690) e o Airflow (R$ 1.062, a soma das quatro linhas dele), juntas ~61% do total.
 - O motor é a terceira maior linha (R$ 812), e o Redshift Serverless custa R$ 317 por mês a mais que o Athena (R$ 495 na premissa de 10 TB lidos). O Snowflake Standard no mesmo uso custaria ~R$ 1.045 e levaria o total a ~R$ 6.425, e o Enterprise, ~R$ 1.557, a ~R$ 6.937. Os preços do Snowflake não foram conferidos em São Paulo.
 - O custo também não exclui o MWAA, o Airflow gerenciado da AWS (o ambiente pequeno custa R$ 3.383 por mês em São Paulo, só o ambiente, contra R$ 1.062 do Airflow em contêiner; o micro, R$ 2.002). A [ADR 0008](../../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md) mantém o Airflow em contêiner e registra o ponto a reconfirmar.
-- O Redshift Serverless a 60 horas por mês (R$ 812) fica abaixo do [gatilho de custo](../../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md#gatilho-custo-120-horas) de 120 horas (~R$ 1.578 de computação a 4 RPU), com folga de duas vezes na premissa.
+- O Redshift Serverless a 60 horas por mês (R$ 812) fica abaixo do [gatilho de custo](../../decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md#gatilho-custo-120-creditos) de 120 horas (~R$ 1.578 de computação a 4 RPU), com folga de duas vezes na premissa.
 - O benefício das horas (R$ 453,6 mil por ano, P12 em 600 h) cobre o engenheiro (R$ 216 mil por ano) sozinho, então o teto é positivo mesmo sem captura de vazamento (~R$ 20 mil/mês, dos quais o total usa ~28%). O vazamento (P17), a premissa mais incerta, define os tetos acima desse piso ([contexto, seção 9](../../intention/business-context.md#orcamento-teto-plataforma)).
 
 **Alavancas de custo, sem necessidade hoje.** O processador ARM (arquitetura de menor custo da AWS) no Fargate leva o plano de controle do Airflow de R$ 681 a R$ 546 e o Grafana de R$ 170 a R$ 136. O painel no Power BI em vez do Grafana (ADR 0012) corta mais R$ 136. A réplica de leitura restaurada por noite numa instância temporária também reduziria a maior linha, e não foi avaliada (ADR 0006).
@@ -170,7 +170,7 @@ O dimensionamento do design usa o volume do v1 (P28). O volume em linhas e GB po
 | Componente | Comportamento no ×10 | Ponto de mudança 🧮 | R$ por mês no ×10 |
 | --- | --- | --- | --- |
 | Camada bruta e mês fechado (S3) | escala com o volume | nenhum, o S3 não muda de degrau | R$ 3.080,00 (R$ 300,00 e R$ 8,00 viram R$ 3.000,00 e R$ 80,00) |
-| Redshift Serverless | horas e armazenamento escalam com o volume (60 h viram 600 h; 100 GB viram 1.000 GB) | a base de 4 RPU, que suporta até 32 TB de armazenamento e 64 GB de memória (16 GB por RPU), longe dos 1.000 GB do ×10; o [gatilho de 120 horas](../../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md#gatilho-custo-120-horas) dispara antes, com o volume dobrado | R$ 8.125,00 |
+| Redshift Serverless | horas e armazenamento escalam com o volume (60 h viram 600 h; 100 GB viram 1.000 GB) | a base de 4 RPU, que suporta até 32 TB de armazenamento e 64 GB de memória (16 GB por RPU), longe dos 1.000 GB do ×10; o [gatilho de 120 horas](../../decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md#gatilho-custo-120-creditos) dispara antes, com o volume dobrado | R$ 8.125,00 |
 | Réplicas de leitura | degrau por banco (cada banco soma uma réplica de R$ 1.345), e não por volume analítico | o tamanho do banco do core, que nenhum documento do projeto traz; o disco de 200 GB por réplica é premissa da ADR 0006 | R$ 2.690,00 |
 | Tarefas em contêiner | escalam com as horas de execução (90 h viram 900 h) | nenhum | R$ 1.980,00 |
 | Airflow, plano de controle e banco de metadados | degrau: ficam fixos até o escalonador não dar conta das tarefas simultâneas | o escalonador de 1 vCPU, sem medição | R$ 842,00 (R$ 681,00 e R$ 161,00) |
