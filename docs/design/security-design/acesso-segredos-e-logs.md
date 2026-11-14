@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.9
-Atualizado em: 2026-11-06
+Versão: 1.10
+Atualizado em: 2026-11-13
 ---
 
 # Security design doc: acesso por papel, segredos e logs
@@ -21,7 +21,7 @@ Os níveis são convenção interna do projeto 🧭.
 | N2 | caso do N3 com finalidade fixa: exclusão | a tabela de mapeamento (nome e CPF), só para executar o fluxo de exclusão ([seção 6.2](./retencao-e-exclusao.md#62-fluxo)). Herda os controles do N3 ([seção 7.3](#73-acesso-excepcional)) |
 | N3 | acesso excepcional | dado em claro, com justificativa, segundo aprovador, janela curta e trilha |
 
-Na camada de consumo, o N0 e o N1 viram dois marts, um esquema por nível, e o N0 é derivado do N1. A convenção, o teste de soma e o consumo em Power BI e Excel estão na [ADR 0010](../../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md), e a permissão de cada nível é por esquema do motor. O N2 e o N3 não têm mart: o acesso em claro é pela tabela de mapeamento, na forma da [seção 7.3](#73-acesso-excepcional).
+Na camada de consumo, o N0 e o N1 viram dois marts, um esquema por nível, e o N0 é derivado do N1. A convenção, o teste de soma e o consumo em Power BI e Excel estão na [ADR 0017](../../decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md), e a permissão de cada nível é por esquema do motor. O N2 e o N3 não têm mart: o acesso em claro é pela tabela de mapeamento, na forma da [seção 7.3](#73-acesso-excepcional).
 
 ### 7.2 Matriz de papéis
 
@@ -67,13 +67,14 @@ A LGPD exige medidas de segurança aptas a proteger de acesso não autorizado (a
 ### 8.1 Segredos e credenciais
 
 1. Nenhum segredo entra no repositório. A varredura de segredo é gate de merge ([seção 5.2 das guidelines](../engineering-guidelines.md#gates)).
-2. As credenciais têm acesso mínimo e, quando possível, vida curta com rotação automática. Cada acesso a um segredo é registrado (quem, quando e de onde) [18] 🔗.
+2. As credenciais têm acesso mínimo e, quando possível, vida curta com rotação automática. A exceção é o par de chaves do Snowflake (item 9), que não expira e se rotaciona à mão. Cada acesso a um segredo é registrado (quem, quando e de onde) [18] 🔗.
 3. A credencial chega à execução por injeção do ambiente, a partir de um gerenciador de segredos. A ferramenta é o AWS Secrets Manager ([ADR 0008](../../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md)). A injeção por variável de ambiente só é aceitável se a origem for esse gerenciador [20].
 4. Em caso de vazamento, revoga-se a credencial e remove-se o segredo do histórico do repositório e dos logs [18] 🔗.
 5. A CI acessa a AWS por OIDC, assumindo um papel de vida curta, sem chave guardada no repositório nem na CI. O papel de cada ambiente é restrito por recurso e por prefixo, e o de produção só é assumido depois da aprovação do desenvolvedor ([documento de infraestrutura, deploy e promoção](../infrastructure-design/ambientes-operacao-e-recuperacao.md#deploy-e-promocao)) 🧭.
 6. A credencial da extração da source 1 é um usuário somente leitura, com a senha no gerenciador de segredos, e a rede só a deixa alcançar a réplica de leitura, nunca o banco primário ([documento de infraestrutura, credencial da extração](../infrastructure-design/rede-e-chegada-dos-arquivos.md#credencial-da-extracao)) 🧭.
 7. Quem entrega arquivo das sources 5, 7 e 8 grava com um papel restrito ao prefixo da sua source no bucket de entrada, sem acesso a outro prefixo nem à camada bruta ([documento de infraestrutura, chegada dos arquivos](../infrastructure-design/rede-e-chegada-dos-arquivos.md#bucket-de-entrada)).
-8. O workgroup de produção do Redshift Serverless é público, com lista de permissão para o Power BI Service, exige conexão com SSL e dá ao Power BI um usuário que lê só os marts ([documento de infraestrutura, Power BI](../infrastructure-design/rede-e-chegada-dos-arquivos.md#power-bi-workgroup-publico)) 🧭.
+8. O Snowflake de produção é alcançado pelo endpoint público, e uma network policy admite só a origem do Power BI Service (service tag regional) e o IP fixo do NAT, de onde roda o dbt. O Power BI usa um usuário do tipo `SERVICE`, que lê só os marts e não aceita senha ([documento de infraestrutura, Power BI](../infrastructure-design/rede-e-chegada-dos-arquivos.md#power-bi-workgroup-publico)) 🧭.
+9. A autenticação do dbt e a do Power BI no Snowflake é por par de chaves, cada uma num usuário `SERVICE` próprio. A chave privada fica no Secrets Manager e chega à tarefa por injeção do ambiente (item 3). A chave pública fica no Snowflake ([ADR 0009](../../decisions/0009-transformar-com-dbt-core.md#ti-36-segredo-do-par-de-chaves), que decide o par do dbt, e [ADR 0008](../../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md)). O Soda e o Great Expectations reaproveitam o desenho. A rotação é manual, a cada 12 meses e em caso de vazamento, e usa a segunda chave pública do usuário (`RSA_PUBLIC_KEY_2`) para trocar sem parar o refresh. O prazo de 12 meses é premissa do projeto 🧮, e a decisão reabre se Compliance fixar outro prazo. Os dois pares somam 2 segredos à [tabela de custo](../infrastructure-design/componentes-e-custo.md#custo-mensal) 🧭.
 
 ### 8.2 Logs
 
