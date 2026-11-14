@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.10
-Atualizado em: 2026-11-07
+Versão: 1.11
+Atualizado em: 2026-11-13
 ---
 
 # Security design doc: classificação de dados e mascaramento
@@ -123,7 +123,7 @@ O bureau é a source em que a minimização pesa mais ([contexto de negócio, se
 <a name="quarentena-registro-mascarado"></a>
 ### 4.4 Quarentena
 
-A quarentena guarda o registro já mascarado, a regra violada e a versão da regra. A ordem das etapas é contrato, mascaramento e qualidade. A violação de contrato aborta o lote. A violação de qualidade manda o registro para a quarentena, e o lote segue. Como o mascaramento vem antes da validação de qualidade, a quarentena nunca tem dado pessoal em claro. Isso torna coerentes a [regra 6](../engineering-guidelines.md#regra-dado-pessoal-mascarado-na-borda) e a [regra 12](../engineering-guidelines.md#regra-contrato-aborta-qualidade-quarentena) das guidelines 🧭.
+A quarentena guarda o registro já mascarado, a regra violada e a versão da regra. A ordem das etapas é contrato, mascaramento e qualidade. A violação de contrato aborta o lote. A violação de qualidade manda o registro para a quarentena, e o lote segue. Como o mascaramento vem antes da validação de qualidade, a quarentena nunca tem dado pessoal em claro. No Snowflake ela é um esquema `TRANSIENT` com retenção de Time Travel 0, para que o `UPDATE` que elimina o HMAC não deixe o valor no Time Travel nem no fail-safe ([retenção e exclusão, seção 6.4](./retencao-e-exclusao.md#64-quarentena-e-backup)) 🧭. Isso torna coerentes a [regra 6](../engineering-guidelines.md#regra-dado-pessoal-mascarado-na-borda) e a [regra 12](../engineering-guidelines.md#regra-contrato-aborta-qualidade-quarentena) das guidelines 🧭.
 
 **Campo omitido.** Quando o defeito está no próprio campo de identificação, o valor é retirado do registro, e no lugar fica só o motivo da rejeição. O exemplo é o CPF malformado. O formato do CPF é validado no mascaramento, que é a única etapa a lê-lo em claro, e um valor malformado não gera um substituto confiável. O registro vai então para a quarentena com o CPF omitido e sem substituto, e o resto do registro segue mascarado como nos demais casos 🧭.
 
