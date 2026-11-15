@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.1
-Atualizado em: 2026-11-09
+Versão: 1.2
+Atualizado em: 2026-11-13
 ---
 
 # 0016. Adotar o Terraform como infraestrutura como código mínima da v1
@@ -10,7 +10,7 @@ Atualizado em: 2026-11-09
 
 O design trata a infraestrutura como código (IaC) como evolução da v2 ([pontos em aberto da infraestrutura](../design/infrastructure-design/pontos-em-aberto.md#pontos-em-aberto)). A etapa 0 do plano, porém, precisa de rede, buckets, Secrets Manager e CloudWatch reproduzíveis na AWS, e o desenvolvedor aplica o que a IA escreve ([limite de ação sobre destino real](../design/engineering-guidelines.md#limites-da-ia)). A pergunta é qual ferramenta registra essa infraestrutura da v1, em estrutura mínima, e como se prova que o código está certo sem criar nada na AWS.
 
-O enquadramento é este: o código é o registro versionado do que a linha de comando da AWS (AWS CLI) faria à mão, e não uma plataforma de infraestrutura. Fica de fora o ambiente de teste efêmero e o resto da IaC da v2, o Redshift e qualquer recurso fora da lista da tarefa de infraestrutura mínima da etapa 0. O papel de acesso por OIDC e o workflow de deploy da CI ([deploy e promoção](../design/infrastructure-design/ambientes-operacao-e-recuperacao.md#deploy-e-promocao)) não entram nesta decisão: são a T8 da etapa 0 do plano, com desenho próprio.
+O enquadramento é este: o código é o registro versionado do que a linha de comando da AWS (AWS CLI) faria à mão, e não uma plataforma de infraestrutura. Fica de fora o ambiente de teste efêmero e o resto da IaC da v2, o Snowflake (fornecedor fora da AWS, com conta, usuários e papéis próprios, que o provedor AWS não cobre) e qualquer recurso fora da lista da tarefa de infraestrutura mínima da etapa 0. O papel de acesso por OIDC e o workflow de deploy da CI ([deploy e promoção](../design/infrastructure-design/ambientes-operacao-e-recuperacao.md#deploy-e-promocao)) não entram nesta decisão: são a T8 da etapa 0 do plano, com desenho próprio.
 
 ## Forças da decisão
 
@@ -60,11 +60,13 @@ Opção escolhida: "Opção 1", porque é a que dá o `plan` legível antes de a
 
 ## Mais informações
 
+**Revisão 1.2 (2026-11-13).** O escopo passa a deixar de fora o Snowflake, e o ponto em aberto do provedor passa a ser o do Snowflake. A decisão sobre a ferramenta e a estrutura do código não mudou.
+
 **Revisão 1.1 (2026-11-09).** O papel de acesso por OIDC e o workflow de deploy da CI deixaram de ficar sem tarefa definida e passaram a ser a T8 da etapa 0 do plano, porque a etapa 1 fica inviável sem a CI fazer o deploy. A decisão sobre a ferramenta e a estrutura do código não mudou. A ADR foi reescrita no lugar porque a decisão ainda não foi implementada, e o desenho do papel e do workflow fica para a rodada de design da T8.
 
 Pontos em aberto, sem bloqueio para a etapa 0:
 
 - **Versão do `use_lockfile`.** A página atual do backend S3 documenta `use_lockfile` sem marcá-lo como experimental, mas não diz em que versão deixou de ser. A faixa `~> 1.10.0` assume o comportamento da 1.10 pelo guia de upgrade lido só pela busca 🧭. Revisar a faixa quando a documentação oficial fixar a versão.
-- **Redshift Serverless no provedor AWS.** A existência do recurso do workgroup no provedor não foi confirmada em página oficial (a página do registry não abriu). Não bloqueia a etapa 0, porque o Redshift não está na lista desta issue.
+- **Snowflake na IaC.** Não há decisão sobre registrar a conta, os papéis e os warehouses do Snowflake em código, e a existência e a maturidade do provedor do Snowflake para o Terraform não foram lidas 🧭. Não bloqueia a etapa 0, porque o Snowflake não está na lista desta issue.
 
 Gatilhos de revisão: uma mudança de licença do Terraform que torne o uso inviável (reabre a opção 2), a v2 precisar do ambiente de teste efêmero (revisar o layout em dois estados) e o `plan` real divergir do `terraform test` por falha de provedor (reforçar o teste).

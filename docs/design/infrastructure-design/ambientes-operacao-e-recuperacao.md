@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.6
-Atualizado em: 2026-11-09
+Versão: 1.7
+Atualizado em: 2026-11-13
 ---
 
 # Infrastructure design doc do pipeline v1: ambientes, operação e recuperação
@@ -19,7 +19,7 @@ O v1 tem dois ambientes, produção e teste, na mesma conta AWS e na região de 
 | --- | --- | --- | --- |
 | Camada bruta e mês fechado (S3) | buckets de produção, com Object Lock | bucket de teste, sem Object Lock | bucket próprio: a retenção padrão do Object Lock vale para o bucket inteiro, e o teste não pode herdar os 5 anos ([seção 6.2](#protecao-do-que-nao-se-refaz)) |
 | Arquivos de entrada (S3) | bucket de entrada de produção, sem Object Lock | bucket de entrada de teste, sem Object Lock | bucket próprio por ambiente, com a mesma política por prefixo de source e a mesma expiração ([seção 8.1](./rede-e-chegada-dos-arquivos.md#bucket-de-entrada)) |
-| Camada tratada e marts (Redshift Serverless) | namespace e workgroup de produção, públicos com lista de permissão para o Power BI ([seção 7.5](./rede-e-chegada-dos-arquivos.md#power-bi-workgroup-publico)) | namespace e workgroup de teste, privados, com limite de RPU | namespace e workgroup distintos ([AWS, namespace e workgroup](https://docs.aws.amazon.com/redshift/latest/mgmt/serverless-workgroup-namespace.html)) |
+| Camada tratada e marts (Snowflake) | database, warehouse XS e papéis de produção, com network policy para o Power BI e o dbt ([seção 7.5](./rede-e-chegada-dos-arquivos.md#power-bi-workgroup-publico)) | database, warehouse e papel de teste próprios, na mesma conta Snowflake, com resource monitor como teto de créditos | objetos e papéis distintos na mesma conta; conta separada fica descartada, por custo de operação e por duplicar a configuração de rede e de segurança |
 | Rede | sub-redes de produção, o NAT e o balanceador do Grafana | sub-redes de teste, que usam o NAT da produção | uma VPC compartilhada, com sub-redes e security groups por ambiente ([seção 7.3](./rede-e-chegada-dos-arquivos.md#saida-de-rede)) |
 | Computação | Airflow, tarefas em contêiner e Grafana | Airflow e tarefas em contêiner (as tarefas reduzidas), mais o gerador-de-dados; sem Grafana | recursos nomeados com prefixo de ambiente (`prod-` e `teste-`) |
 | Banco de metadados do Airflow | RDS | RDS micro | instâncias distintas |
@@ -27,8 +27,8 @@ O v1 tem dois ambientes, produção e teste, na mesma conta AWS e na região de 
 
 A mitigação do isolamento fraco tem três partes, e a implementação as confere:
 
-- **Política de IAM por prefixo de nome e por recurso.** O papel de execução de teste só alcança o bucket e o workgroup de teste e os recursos `teste-`. O de produção só alcança os de produção. Os segredos seguem a mesma divisão, e a regra de segredos e credenciais está no [security design](../security-design/acesso-segredos-e-logs.md#81-segredos-e-credenciais), sem repetir valor aqui.
-- **Limite de RPU no workgroup de teste.** Um teste que fuja do controle não consome o orçamento de produção.
+- **Política de IAM por prefixo de nome e por recurso.** O papel de execução de teste só alcança o bucket de teste, o database e o warehouse de teste do Snowflake e os recursos `teste-`. O de produção só alcança os de produção. Os segredos seguem a mesma divisão, e a regra de segredos e credenciais está no [security design](../security-design/acesso-segredos-e-logs.md#81-segredos-e-credenciais), sem repetir valor aqui.
+- **Resource monitor no warehouse de teste.** É o teto de créditos do teste: um teste que fuja do controle não consome o orçamento de produção. Que o monitor suspenda o warehouse ao atingir o teto não foi confirmado em página lida 🧭 ([`ti-38`](./pontos-em-aberto.md#ti-38-resource-monitor-teste)).
 - **Papel da CI restrito por recurso e por prefixo.** O papel de teste não alcança produção, e o de produção só é assumido depois da aprovação ([seção 5.2](#deploy-e-promocao)).
 
 Duas alternativas ficam fora: uma conta por ambiente, que a AWS recomenda e que custa mais operação, e o teste efêmero sob demanda, que exige um procedimento repetível de criação e remoção. A infraestrutura como código mínima da v1 está na [ADR 0016](../../decisions/0016-adotar-terraform-como-iac-minima-da-v1.md), e o teste efêmero fica com o resto da IaC da v2.
@@ -50,20 +50,20 @@ O ddf não roda em ambiente nenhum: continua ferramenta do desenvolvedor, e rod�
 <a name="custo-nao-producao"></a>
 ### 4.4 Custo dos ambientes não produtivos
 
-O teste do v1 é reduzido (RDS micro, tarefas em Fargate mínimo, Airflow no tamanho de produção, Redshift na base) e fica ligado N horas por mês. O valor de N é premissa 🧮: 20 horas, uma hora de execução por dia útil. O cenário pessimista liga tudo o mês inteiro. O Redshift Serverless cobra só pelo uso, então "ligado o mês inteiro" vale, para ele, o mesmo uso de produção (60 h, [uso do Redshift](./componentes-e-custo.md#premissa-uso-redshift)). As tarefas em contêiner do teste vão a 90 h, como as de produção. Em R$ por mês, com os preços da [seção 3.1](./componentes-e-custo.md#31-premissas-de-custo) e o câmbio de R$ 5,50:
+O teste do v1 é reduzido (RDS micro, tarefas em Fargate mínimo, Airflow no tamanho de produção, Snowflake em XS) e fica ligado N horas por mês. O valor de N é premissa 🧮: 20 horas, uma hora de execução por dia útil. O cenário pessimista liga tudo o mês inteiro. O Snowflake cobra o warehouse só enquanto ele roda, então "ligado o mês inteiro" vale, para ele, o mesmo uso de produção (60 h, 60 créditos, [uso do Snowflake](./componentes-e-custo.md#premissa-uso-snowflake)). As tarefas em contêiner do teste vão a 90 h, como as de produção. Em R$ por mês, com os preços da [seção 3.1](./componentes-e-custo.md#31-premissas-de-custo) e o câmbio de R$ 5,50:
 
 | Linha | Premissa 🧮 | Conta | N = 20 h | Ligado o mês inteiro |
 | --- | --- | --- | --- | --- |
-| Redshift Serverless, computação | 4 RPU na base; 20 h, ou 60 h | 4 × 0,5976 × h × 5,50 | R$ 263,00 | R$ 789,00 |
-| Redshift Serverless, armazenamento | 10 GB | 10 × 0,043 × 5,50 | R$ 2,00 | R$ 2,00 |
+| Snowflake, computação | XS, 1 crédito por hora; 20 h, ou 60 h | 3,10 × h × 5,50 | R$ 341,00 | R$ 1.023,00 |
+| Snowflake, armazenamento | 10 GB | 0,01 × 40,50 × 5,50 | R$ 2,00 | R$ 2,00 |
 | Airflow, plano de controle | 2 vCPU e 4 GB; 20 h, ou 730 h | (2 × 0,0696 + 4 × 0,0076) × h × 5,50 | R$ 19,00 | R$ 681,00 |
 | Banco de metadados do Airflow | db.t4g.micro e 20 GB; 20 h, ou 730 h | (0,034 × h + 20 × 0,219) × 5,50 | R$ 28,00 | R$ 161,00 |
 | Banco sintético (papel da réplica) | db.t4g.micro e 20 GB; 20 h, ou 730 h | (0,034 × h + 20 × 0,219) × 5,50 | R$ 28,00 | R$ 161,00 |
 | Tarefas em contêiner e gerador-de-dados | 1 vCPU e 4 GB; 20 h, ou 90 h | (0,0696 + 4 × 0,0076) × h × 5,50 | R$ 11,00 | R$ 50,00 |
-| Secrets Manager | 10 segredos | 10 × 0,40 × 5,50 | R$ 22,00 | R$ 22,00 |
+| Secrets Manager | 10 segredos; o par de chaves do dbt no teste não está contado 🧮 | 10 × 0,40 × 5,50 | R$ 22,00 | R$ 22,00 |
 | Bucket de teste (S3) | 5 GB | 5 × 0,0405 × 5,50 | R$ 1,00 | R$ 1,00 |
 | CloudWatch | 5 alarmes e 1 GB de log | (5 × 0,135 + 1 × 0,90) × 5,50 | R$ 9,00 | R$ 9,00 |
-| **Total** | | | **R$ 383,00** | **R$ 1.876,00** |
+| **Total** | | | **R$ 461,00** | **R$ 2.110,00** |
 
 O primeiro total entra na [tabela 3.2](./componentes-e-custo.md#custo-mensal), e o segundo, no [cenário pessimista](./componentes-e-custo.md#custo-pessimista). O teste não roda Grafana: a conferência do painel é feita em produção ([seção 5.1](#papeis-e-rotinas)). O disco dos bancos conta o mês inteiro nas duas colunas. O teste usa o NAT da produção, sem linha de custo própria ([seção 7.3](./rede-e-chegada-dos-arquivos.md#saida-de-rede)), e o bucket de entrada de teste cabe nos 5 GB do bucket de teste. Como ligar e desligar o teste (parar o banco, subir a tarefa sob demanda) é detalhe de implementação.
 
@@ -133,7 +133,7 @@ O RPO (recovery point objective) é a quantidade de dado que se aceita perder, m
 | Camada | RPO | RTO | Como se cumpre |
 | --- | --- | --- | --- |
 | Bruta | 0 | 1 dia útil | dado já gravado, imutável e com Object Lock, depois que a retenção por versão cobrir os objetos já gravados ([6.2](#protecao-do-que-nao-se-refaz)) |
-| Tratada | 1 dia | 1 dia útil | recovery points de 24 h do Redshift Serverless e reexecução do período sobre a bruta; sem snapshot agendado |
+| Tratada | 1 dia | 1 dia útil | Time Travel de 1 dia do Snowflake e reexecução do período sobre a bruta; sem cópia agendada |
 | Mês fechado | 0 | 1 dia útil | cópia versionada com Object Lock ([ADR 0011](../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)) |
 | Orquestrador (Airflow) | cerca de 5 minutos no banco de metadados | 1 dia útil | recriado do código; o RDS envia os logs de transação a cada 5 minutos, e sem o backup o histórico de execuções se perde |
 
@@ -146,7 +146,7 @@ Duas coisas não se refazem do código: o dado já gravado na camada bruta e no 
 
 - **Object Lock na camada bruta**, em modo governança com retenção de 5 anos, o mesmo modo da [ADR 0011](../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md). Ele impede a exclusão permanente de uma versão protegida, e só uma permissão específica contorna o bloqueio ([AWS, S3 Object Lock](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock-overview.html)). A retenção padrão do bucket vale para as versões novas. Os objetos já gravados recebem retenção por versão (`PutObjectRetention`) pelo procedimento de ativação. A cópia em outro bucket (replicação na mesma região, SRR) é evolução, sem gatilho definido. O Object Lock é compatível com a exclusão por titular, porque a bruta só tem dado mascarado e a exclusão remove o elo 🧭. A compatibilidade depende do teste de k-anonimato com k = 4 e está no [security design, seção 6.5](../security-design/retencao-e-exclusao.md#object-lock-e-exclusao).
 - **Backup automático do RDS** do banco de metadados do Airflow, com recuperação em ponto no tempo dentro do período de retenção ([AWS, backups do RDS](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.html)). O RDS envia os logs de transação ao S3 a cada 5 minutos ([AWS, recuperação em ponto no tempo](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PIT.html)). O período de retenção é parâmetro registrado: o padrão da API é 1 dia, com faixa de 0 a 35 ([AWS, CreateDBInstance](https://docs.aws.amazon.com/AmazonRDS/latest/APIReference/API_CreateDBInstance.html)).
-- **Camada tratada sem snapshot agendado.** Valem os recovery points de 24 horas e a reexecução sobre a bruta ([AWS, recovery points e snapshots](https://docs.aws.amazon.com/redshift/latest/mgmt/serverless-snapshots-recovery-points.html)), como a [ADR 0005](../../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md) já aponta.
+- **Camada tratada sem cópia agendada.** Valem o Time Travel de 1 dia (retenção padrão da edição Standard 🧭) e a reexecução sobre a bruta. O Snowflake mantém ainda um fail-safe de 7 dias, que só a própria Snowflake recupera e que o projeto não conta no RPO ([Snowflake, Time Travel](https://docs.snowflake.com/en/user-guide/data-time-travel) e [fail-safe](https://docs.snowflake.com/en/user-guide/data-failsafe), lidas na revisão da ADR 0009). O [security design, seção 6.4](../security-design/retencao-e-exclusao.md#64-quarentena-e-backup) registra as duas janelas. A [ADR 0005](../../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md) já aponta a reexecução sobre a bruta.
 
 O RDS cria a réplica a partir de um snapshot da origem ([AWS, réplicas de leitura](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html)), então a réplica se recria e a documentação lida não precisa dizer nada sobre o backup dela. O mapa de identificadores segue com o [security design](../security-design/classificacao-e-mascaramento.md#identificador-substituto-e-mapeamento), inclusive o backup dele e a reaplicação das eliminações ([seção 6.4](../security-design/retencao-e-exclusao.md#64-quarentena-e-backup)).
 
@@ -160,7 +160,7 @@ Uma linha por cenário de ponta a ponta. A coluna "Meta" aponta para a camada at
 | Source atrasada (5, 7 ou 8) | prévia gerencial e mês fechado | alarme de atraso até o fim do dia útil e painel ([HLD, alerta de atraso](../system-design-hld.md#53-alerta-de-atraso)) | a prévia sai com a source estimada; o time de dados cobra o responsável pela source | time de dados | nenhuma camada perde dado; vale o prazo da régua |
 | Carga que falha no meio | lote do dia (bruta e tratada) | falha da tarefa no Airflow e alarme no CloudWatch | o Airflow repete com espera exponencial ([regra 13](../engineering-guidelines.md#regra-retry-so-com-idempotencia)); persistindo, backfill do dia ([5.4](#backfill)) | engenheiro de dados | tratada |
 | Réplica de leitura da source 1 indisponível | extração da source 1 | falha da tarefa de extração | recriar a réplica do snapshot da origem e reexecutar o dia; o core não é tocado | engenheiro de dados | bruta (dado já gravado segue intacto) |
-| Redshift Serverless indisponível ou com dado perdido | camada tratada, marts e consumo no Power BI; o painel segue de pé | falha da tarefa do dbt e alarme | esperar o serviço; se houver perda, restaurar o recovery point de 24 h e refazer o período sobre a bruta | engenheiro de dados | tratada |
+| Snowflake indisponível ou com dado perdido | camada tratada, marts e consumo no Power BI; o painel segue de pé | falha da tarefa do dbt e alarme | esperar o serviço; se houver perda, recuperar pelo Time Travel (até 1 dia) e refazer o período sobre a bruta | engenheiro de dados | tratada |
 | Banco de metadados do Airflow perdido | agenda e histórico de execuções; o dado não | scheduler fora do ar e alarme | restaurar do backup em ponto no tempo; sem ele, recriar o Airflow do código e aceitar perder o histórico | engenheiro de dados | orquestrador |
 | Camada bruta apagada ou corrompida | reprodutibilidade e backfill | conferência de contagem e soma de verificação na reexecução do período | o Object Lock mantém a versão protegida; restaurar a versão anterior do objeto. Sem cópia fora do bucket, o dado de uma versão não protegida se perde | engenheiro de dados, com a Controladoria informada | bruta |
 | Mês fechado apagado ou trocado | mês fechado | conferência de contagem e soma de verificação no fechamento | o Object Lock mantém a versão publicada; restaurar a versão, ou reexecutar o período sobre a bruta | engenheiro de dados, com a Controladoria informada | mês fechado |

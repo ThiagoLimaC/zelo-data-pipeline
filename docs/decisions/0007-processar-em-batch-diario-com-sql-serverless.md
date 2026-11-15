@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.3
-Atualizado em: 2026-10-27
+Versão: 1.4
+Atualizado em: 2026-11-13
 ---
 
 # 0007. Processar em batch diário, com SQL serverless
@@ -21,7 +21,7 @@ O pipeline precisa decidir com que cadência o dado é processado e com que tipo
 
 ## Opções consideradas
 
-- **Opção 1: batch diário, com a transformação em SQL no motor serverless da camada tratada.** Uma execução por dia, depois da carga noturna. Sem cluster nem processo contínuo. A transformação escala com o motor de consulta, que cobra por hora de uso.
+- **Opção 1: batch diário, com a transformação em SQL no motor serverless da camada tratada.** Uma execução por dia, depois da carga noturna. Sem cluster nem processo contínuo. A transformação escala com o motor de consulta, que cobra por crédito só enquanto o warehouse roda.
 - **Opção 2: micro-batch (horário).** Dá dado mais fresco que o pedido por qualquer decisão, ao custo de 24 execuções por dia, mais leituras de snapshot e mais alertas a tratar.
 - **Opção 3: streaming com captura de mudança do core.** A resposta ao frescor de minutos do estágio 2. Exige replicação lógica no core, um componente contínuo e o tratamento de ordem e de reprocessamento, sem fato do v1 que a peça.
 - **Opção 4: batch diário com Spark (Glue, EMR ou Databricks).** Cobre volumes bem maiores. No Athena, o Apache Spark custa US$ 0,35 por DPU-hora em São Paulo (preço conferido), e um job só vale quando a transformação em SQL não cabe, o que nenhum número do v1 indica.
@@ -39,7 +39,7 @@ Opção escolhida: "Opção 1", porque o contexto não exige frescor menor que u
 ### Positivas
 
 - Uma execução por dia: um alerta, um log e uma reexecução por mês fechado a testar, sem processo contínuo.
-- Não há cluster para dimensionar, patchear nem pagar parado.
+- Não há cluster para dimensionar nem patchear, e a computação não é cobrada com o warehouse parado.
 - O teste de reprodutibilidade de mês fechado reexecuta um batch determinístico, com a data de processamento como parâmetro ([guidelines, regra 1](../design/engineering-guidelines.md#regra-determinismo-idempotencia)).
 
 ### Negativas
@@ -50,9 +50,10 @@ Opção escolhida: "Opção 1", porque o contexto não exige frescor menor que u
 
 ## Custo mensal
 
-Esta decisão não tem linha própria. A computação da execução diária está nas decisões de orquestração e de consulta, e o armazenamento está na decisão de plataforma. Se o Apache Spark do Athena substituísse a transformação em SQL, uma execução de 20 DPU por 1 hora por dia custaria 20 × 1 × 30 × US$ 0,35 = US$ 210, ou R$ 1.155 por mês (preço conferido de São Paulo, câmbio de R$ 5,50, premissa 🧮 de DPU e de duração), contra a computação do SQL no Redshift Serverless de ~R$ 812 por mês (premissa 🧮 de 60 horas a 4 RPU e 100 GB). Câmbio, horas, RPU e armazenamento são os da data desta decisão, e os vigentes estão na [linha do câmbio](../design/infrastructure-design/componentes-e-custo.md#premissa-cambio) e na [linha do uso do Redshift](../design/infrastructure-design/componentes-e-custo.md#premissa-uso-redshift) do documento de infraestrutura. Esse é o motivo de a opção 4 não entrar sem um fato que a peça.
+Esta decisão não tem linha própria. A computação da execução diária está nas decisões de orquestração e de consulta, e o armazenamento está na decisão de plataforma. Se o Apache Spark do Athena substituísse a transformação em SQL, uma execução de 20 DPU por 1 hora por dia custaria 20 × 1 × 30 × US$ 0,35 = US$ 210, ou R$ 1.155 por mês (preço conferido de São Paulo, câmbio de R$ 5,50, premissa 🧮 de DPU e de duração), contra o SQL no Snowflake Standard de ~R$ 1.045 por mês (premissa 🧮 de 60 horas em XS, 60 créditos e 100 GB, da [ADR 0017](./0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md)). Câmbio, créditos e armazenamento são os da data desta revisão, e os vigentes estão na [linha do câmbio](../design/infrastructure-design/componentes-e-custo.md#premissa-cambio) e na [linha do uso do Snowflake](../design/infrastructure-design/componentes-e-custo.md#premissa-uso-snowflake) do documento de infraestrutura. Esse é o motivo de a opção 4 não entrar sem um fato que a peça.
 
 ## Mais informações
 
 - Gatilhos de revisão: (1) uma decisão de negócio com frescor menor que um dia (hoje só o estágio 2, com fraude em tempo real); (2) o snapshot noturno da source 1 não terminar antes do horário comercial do core, o que aponta para a captura de mudança ([ADR 0006](./0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md), opção C); (3) a transformação em SQL não caber na janela entre a carga noturna e a prévia, caso em que o Spark volta à mesa.
 - A duração real da execução diária no v1 não foi medida e vira issue de implementação.
+- Revisão de 2026-11-13: a comparação de custo do SQL passa a usar o Snowflake, com o uso lido na linha do documento de infraestrutura. A decisão não muda.
