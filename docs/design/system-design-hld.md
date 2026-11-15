@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.13
-Atualizado em: 2026-11-13
+Versão: 1.14
+Atualizado em: 2026-11-14
 ---
 
 # System design doc (HLD) do pipeline v1
@@ -86,22 +86,22 @@ Cada linha diz onde está o fato, sem copiar valor. O que o v1 não cobre e o qu
 
 *Figura 2. Contêineres do v1: só o que roda ou guarda dado, com a tecnologia entre colchetes. Seta cheia é o caminho do dado, tracejada azul é o Airflow disparando a tarefa e tracejada verde é a verificação de qualidade. Região, ECS ou EC2, banco de metadados do Airflow e Glue Data Catalog estão na Figura 3. Fonte editável: [`hld-conteineres.drawio`](../assets/drawio/design/hld-conteineres.drawio).*
 
-A tabela dá, por elemento do diagrama, a responsabilidade, a ADR que o justifica e quem o opera. O mapa das restrições a mecanismos está na seção 6, e não se repete aqui. "Operado pelo time" é a evidência honesta da [restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro), e não um argumento a favor dela. Dois valores: **time** é o que o time mantém (código, imagem, versão fixada ou configuração, mesmo quando roda em tarefa em contêiner); **gerenciado** é serviço da AWS que o time só configura (S3, Redshift Serverless, CloudWatch).
+A tabela dá, por elemento do diagrama, a responsabilidade, a ADR que o justifica e quem o opera. O mapa das restrições a mecanismos está na seção 6, e não se repete aqui. "Operado pelo time" é a evidência honesta da [restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro), e não um argumento a favor dela. Dois valores: **time** é o que o time mantém (código, imagem, versão fixada ou configuração, mesmo quando roda em tarefa em contêiner); **gerenciado** é serviço da AWS que o time só configura (S3, CloudWatch); o serviço gerenciado de terceiro leva o qualificador "fora da AWS" (o Snowflake).
 
 | Elemento | Responsabilidade | ADR | Operado pelo time |
 | --- | --- | --- | --- |
 | Função de extração | lê o lote de todas as sources do v1 (1, 3, 4, 5, 7 e 8), valida o contrato, descarta em memória a coluna não declarada, troca o CPF pelo identificador substituto, quando ele vem ([contrato por source, dado pessoal](./lld/sources/contrato-por-source.md#dado-pessoal-e-dono-do-fato)), e entrega só linha mascarada ao dlt, atrás da porta "ler um lote e gravar a partição"; manipula o lote em Polars | [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md), [0013](../decisions/0013-manipular-o-lote-da-extracao-em-polars.md) | time |
 | Mapa de identificadores | guarda a correspondência entre o CPF e o identificador substituto, em armazenamento de acesso restrito; o local fica em aberto 🧭 ([security design, seção 4.1](./security-design/classificacao-e-mascaramento.md#identificador-substituto-e-mapeamento)) | [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md) | time 🧭 |
-| Camada bruta | Parquet já mascarado, particionado pela data de processamento, nunca reescrito, guardado por pelo menos 5 anos ([security design, camada bruta](./security-design/retencao-e-exclusao.md#retencao-camada-bruta)), lido pelo Redshift por tabelas externas catalogadas no Glue Data Catalog 🧭 | [0005](../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md) | gerenciado (S3) |
+| Camada bruta | Parquet já mascarado, particionado pela data de processamento, nunca reescrito, guardado por pelo menos 5 anos ([security design, camada bruta](./security-design/retencao-e-exclusao.md#retencao-camada-bruta)), lido pelo Snowflake por tabelas externas diretamente sobre o S3, sem catálogo no Glue 🧭 | [0005](../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md) | gerenciado (S3) |
 | Verificação de qualidade (Soda Core) | mede volume, frescor, validade e reconciliação atrás da porta "medir a qualidade", com o Great Expectations como segundo adaptador | [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | time (regras e versão) [6] |
 | Quarentena | tabela própria, só com inserção, com o registro mascarado, a regra violada e a versão da regra | [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | time (esquema e regras) |
 | Transformação (dbt Core) | transforma em SQL, com versão fixada, em tarefa em contêiner: histórico SCD Type 2 derivado dos snapshots diários da bruta ([LLD](./lld/modelo-dimensional/camadas-e-modelo-temporal.md#scd2-derivado)), marts e testes de estrutura | [0009](../decisions/0009-transformar-com-dbt-core.md) | time (projeto e versão fixada) [5] |
-| Redshift Serverless | camada tratada em tabelas nativas, com SCD Type 2 para contratos e parcelas, e os marts: um esquema por nível de acesso, N0 agregado e N1 por contrato com identificador substituto | [0005](../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md), [0010](../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md) | gerenciado |
+| Snowflake | camada tratada em tabelas nativas, com SCD Type 2 para contratos e parcelas, e os marts: um esquema por nível de acesso, N0 agregado e N1 por contrato com identificador substituto | [0005](../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md), [0017](../decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md) | gerenciado, fora da AWS |
 | Mês fechado | cópia em Parquet, por mês e versão, com Object Lock e o commit do código nos metadados | [0011](../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md) | gerenciado (S3) |
 | Airflow | agenda, repete e passa a data de processamento; scheduler, API server, processador de DAG e banco de metadados | [0007](../decisions/0007-processar-em-batch-diario-com-sql-serverless.md), [0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md) | time |
 | CloudWatch | logs, métricas e alarmes, atrás da porta de observabilidade, e o estado de cada source | [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | gerenciado |
-| Grafana | painel de operação por papel, lendo o CloudWatch, que continua de pé se o consumo ou o Redshift falharem | [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | time |
-| Power BI e Excel | consumo em modo de importação, um modelo e um workspace por nível, pelo workgroup público com lista de permissão; o gateway é o plano B 🧭; o Excel consome o modelo do Power BI 🧭 | [0010](../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md), [documento de infraestrutura](./infrastructure-design/rede-e-chegada-dos-arquivos.md#power-bi-workgroup-publico) | cliente (o gateway, se o refresh o exigir, seria do time) |
+| Grafana | painel de operação por papel, lendo o CloudWatch, que continua de pé se o consumo ou o Snowflake falharem | [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | time |
+| Power BI e Excel | consumo em modo de importação, um modelo e um workspace por nível, pelo endpoint público do Snowflake com network policy; o gateway é o plano B 🧭; o Excel consome o modelo do Power BI 🧭 | [0017](../decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md), [documento de infraestrutura](./infrastructure-design/rede-e-chegada-dos-arquivos.md#power-bi-workgroup-publico) | cliente (o gateway, se o refresh o exigir, seria do time) |
 
 Ficam fora do diagrama, cada um no lugar indicado:
 
@@ -111,13 +111,12 @@ Ficam fora do diagrama, cada um no lugar indicado:
 | Conversor do ODCS | rótulo da função de extração e da transformação; [ADR 0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) |
 | Verificação de atraso | componente do Airflow; fluxo 5.3 |
 | Secrets Manager | Figura 3 |
-| Glue Data Catalog | Figura 3 |
 | Bucket de entrada (S3), NAT e balanceador do Grafana | Figura 3; [documento de infraestrutura](./infrastructure-design/rede-e-chegada-dos-arquivos.md#rede-e-acesso) |
 | Great Expectations | segundo adaptador da porta de qualidade, fora do v1; [ADR 0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) |
 
 Duas ressalvas sobre o desenho:
 
-- **Quarentena no Redshift:** a ADR 0012 fixa a tabela em um esquema próprio do Redshift Serverless, por ser o único motor de dados do fluxo. O [LLD](./lld/modelo-dimensional/camadas-e-modelo-temporal.md#camadas) mostra a camada.
+- **Quarentena no Snowflake:** a ADR 0012 fixa a tabela em um esquema transitório próprio do Snowflake, por ser o único motor de dados do fluxo. O [LLD](./lld/modelo-dimensional/camadas-e-modelo-temporal.md#camadas) mostra a camada.
 - **Verificação de qualidade:** o diagrama mostra o que o Soda Core lê (a camada bruta) e para onde manda os reprovados (a quarentena). A ordem contrato, mascaramento e qualidade está no [security design, seção 4.4](./security-design/classificacao-e-mascaramento.md#quarentena-registro-mascarado) e no fluxo 5.1, e o ponto exato em que o Soda Core roda no dia é leitura do desenho 🧭.
 
 ## 4. Implantação
@@ -129,7 +128,7 @@ Duas ressalvas sobre o desenho:
 - **Região:** dado e processamento ficam em São Paulo (`sa-east-1`), por padrão ([ADR 0004](../decisions/0004-manter-dado-e-processamento-no-brasil-por-padrao.md)).
 - **Réplica:** a extração da source 1 lê só da réplica, nunca do banco primário ([ADR 0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md)). O core roda na mesma conta e VPC do pipeline, então a réplica nasce ao lado do primário e não há ligação de rede a desenhar ([documento de infraestrutura](./infrastructure-design/rede-e-chegada-dos-arquivos.md#ligacao-core-aws)).
 - **Contêineres:** o Airflow roda em contêiner próprio na AWS, em ECS com Fargate ou em EC2, e a escolha fica para a implementação ([ADR 0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md)).
-- **Power BI e workgroup:** o conector do Power BI para Amazon Redshift existe e aceita os modos Importação e DirectQuery [4]. A documentação oficial lida não afirma se o gateway é obrigatório para o refresh agendado. O caminho de partida é o workgroup de produção público, com lista de permissão dos IPs do Power BI Service, e o gateway de dados padrão é o plano B 🧭. A decisão e o teste do refresh agendado estão no [documento de infraestrutura](./infrastructure-design/rede-e-chegada-dos-arquivos.md#power-bi-workgroup-publico), e o endpoint público segue o [security design](./security-design/acesso-segredos-e-logs.md#81-segredos-e-credenciais).
+- **Power BI e endpoint do Snowflake:** o Snowflake é um serviço fora da AWS e já tem endpoint público. O caminho de partida é esse endpoint, com uma network policy que admite só a origem do Power BI Service (a service tag regional) e o IP fixo do NAT, que é a origem do dbt. O refresh usa um usuário de serviço com par de chaves ([4]). A documentação lida por resumo não confirma que o par de chaves valha no refresh agendado nem que a tag regional cubra a origem do conector, e o gateway de dados padrão é o plano B 🧭. A decisão e o teste do refresh ([`ti-37`](./infrastructure-design/pontos-em-aberto.md#ti-37-power-bi-refresh-snowflake)) estão no [documento de infraestrutura](./infrastructure-design/rede-e-chegada-dos-arquivos.md#power-bi-workgroup-publico), e o endpoint público segue o [security design](./security-design/acesso-segredos-e-logs.md#81-segredos-e-credenciais).
 - **Rede de saída e acesso:** as tarefas saem para as APIs das sources 3 e 4 por um NAT, e o Grafana fica atrás de um balanceador. O Airflow não é exposto ([documento de infraestrutura](./infrastructure-design/rede-e-chegada-dos-arquivos.md#rede-e-acesso)).
 
 ## 5. Fluxos
@@ -151,7 +150,7 @@ sequenceDiagram
   participant S3 as Camada bruta (S3)
   participant QA as Soda Core
   participant DBT as dbt Core
-  participant RS as Redshift Serverless
+  participant SF as Snowflake
   participant CW as CloudWatch
   AF->>EX: inicia a tarefa com a data de processamento
   EX->>RP: lê o snapshot noturno (nunca o primário)
@@ -160,10 +159,10 @@ sequenceDiagram
   EX->>EX: mascara o CPF (identificador substituto)
   EX->>S3: grava Parquet já mascarado
   AF->>QA: inicia a verificação de qualidade
-  QA->>RS: lê o lote pela tabela externa 🧭
-  QA->>RS: registros reprovados vão para a quarentena
+  QA->>SF: lê o lote pela tabela externa 🧭
+  QA->>SF: registros reprovados vão para a quarentena
   AF->>DBT: inicia a transformação
-  DBT->>RS: histórico SCD Type 2 e marts N0 e N1
+  DBT->>SF: histórico SCD Type 2 e marts N0 e N1
   AF->>CW: grava o estado de cada source e do lote
 ```
 
@@ -179,16 +178,16 @@ sequenceDiagram
   participant CT as Controladoria
   participant AF as Airflow
   participant DBT as dbt Core
-  participant RS as Redshift Serverless
+  participant SF as Snowflake
   participant S3 as Mês fechado (S3)
   CT->>AF: grava a marca de aprovação no S3, e o sensor a detecta
   AF->>DBT: constrói contrato e parcelas na mesma execução
-  DBT->>RS: grava o par por unidade de consistência
+  DBT->>SF: grava o par por unidade de consistência
   AF->>AF: aplica o limite de rejeitados do fechamento (guidelines 2.3)
   Note over AF: acima do limite aborta, salvo exceção justificada pelo desenvolvedor
-  AF->>RS: elimina o HMAC da quarentena do mês
-  AF->>RS: copia a camada tratada e a quarentena em Parquet 🧭
-  RS->>S3: grava a versão por mês, com Object Lock e metadados
+  AF->>SF: elimina o HMAC da quarentena do mês
+  AF->>SF: copia a camada tratada e a quarentena em Parquet 🧭
+  SF->>S3: grava a versão por mês, com Object Lock e metadados
   AF->>AF: reexecuta o período sobre a camada bruta
   AF->>S3: compara contagem e soma de verificação (diferença zero)
 ```
@@ -229,7 +228,7 @@ O que o desenho já faz quando algo falha, com o dono de cada mecanismo. A matri
 | Camada bruta imutável e reexecução do período sobre ela | refazer a camada tratada e conferir contagem e soma de verificação | [ADR 0005](../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md), [guidelines, seção 4.5](./engineering-guidelines.md#reprodutibilidade-mes-fechado) |
 | Carga idempotente por data de processamento, com repetição e espera exponencial | falha de tarefa ou de source sem duplicar dado | [ADR 0007](../decisions/0007-processar-em-batch-diario-com-sql-serverless.md), [ADR 0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md) |
 | Mês fechado com Object Lock | perda ou troca do mês já fechado | [ADR 0011](../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md) |
-| Grafana lendo o CloudWatch | o painel de operação segue de pé se o Redshift ou o consumo falharem | [ADR 0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) |
+| Grafana lendo o CloudWatch | o painel de operação segue de pé se o Snowflake ou o consumo falharem | [ADR 0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) |
 
 O backfill (reprocessar um intervalo fora do fechamento) usa o mesmo caminho do fechamento, com o período como parâmetro, e um período que toca mês fechado gera uma versão nova ([LLD](./lld/consistencia-mes-fechado.md#reexecucao-e-backfill)).
 
@@ -239,11 +238,11 @@ Cada linha diz como a arquitetura cumpre a restrição, em que ADR está a decis
 
 | Restrição | Como a arquitetura cumpre | ADRs | Como se verifica |
 | --- | --- | --- | --- |
-| 1. Um mês fechado é sempre reproduzível | camada bruta imutável em Parquet e camada tratada em tabelas nativas do Redshift Serverless; batch diário determinístico com a data como parâmetro; dbt com versão fixada; mês fechado como cópia imutável e versionada, com trava de exclusão e o commit do código nos metadados; regras de qualidade e quarentena com versão; contrato e parcelas fecham juntos por unidade de consistência ([guidelines, seção 4.2](./engineering-guidelines.md#unidade-de-consistencia)), com leitura pelo ponto único da versão publicada e o mecanismo de gravação provisório, a confirmar no teste em ambiente real ([LLD](./lld/consistencia-mes-fechado.md#unidade-de-consistencia)) | [0005](../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md), [0007](../decisions/0007-processar-em-batch-diario-com-sql-serverless.md), [0009](../decisions/0009-transformar-com-dbt-core.md), [0011](../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md), [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | reexecutar o período sobre a camada bruta e comparar contagem e soma de verificação por unidade de consistência, com diferença zero ([guidelines, seção 4.5](./engineering-guidelines.md#reprodutibilidade-mes-fechado)) |
-| 2. Dado pessoal de bureau é minimizado e mascarado | dado e processamento no Brasil; troca do CPF pelo identificador substituto dentro da função de extração, antes de o dlt receber a linha; camada bruta já mascarada; exclusão pela tabela de mapeamento; segredos no Secrets Manager; marts N0 e N1 por esquema; contrato que barra identificador direto no N1; validação de borda; log sem dado pessoal | [0004](../decisions/0004-manter-dado-e-processamento-no-brasil-por-padrao.md), [0005](../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md), [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md), [0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md), [0010](../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md), [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | teste de log sem dado pessoal (gate de merge); teste de que o N1 não tem coluna de identificador direto; teste de soma N0 igual a N1 ([security design, seção 7](./security-design/acesso-segredos-e-logs.md#7-acesso-por-papel)) |
+| 1. Um mês fechado é sempre reproduzível | camada bruta imutável em Parquet e camada tratada em tabelas nativas do Snowflake; batch diário determinístico com a data como parâmetro; dbt com versão fixada; mês fechado como cópia imutável e versionada, com trava de exclusão e o commit do código nos metadados; regras de qualidade e quarentena com versão; contrato e parcelas fecham juntos por unidade de consistência ([guidelines, seção 4.2](./engineering-guidelines.md#unidade-de-consistencia)), com leitura pelo ponto único da versão publicada e o mecanismo de gravação provisório, a confirmar no teste em ambiente real ([LLD](./lld/consistencia-mes-fechado.md#unidade-de-consistencia)) | [0005](../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md), [0007](../decisions/0007-processar-em-batch-diario-com-sql-serverless.md), [0009](../decisions/0009-transformar-com-dbt-core.md), [0011](../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md), [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | reexecutar o período sobre a camada bruta e comparar contagem e soma de verificação por unidade de consistência, com diferença zero ([guidelines, seção 4.5](./engineering-guidelines.md#reprodutibilidade-mes-fechado)) |
+| 2. Dado pessoal de bureau é minimizado e mascarado | dado e processamento no Brasil, com o dado de negócio no Snowflake em `sa-east-1` por premissa da ADR 0017, sem dado pessoal em nome de objeto, comentário, literal de consulta ou política, e com metadados e telemetria a confirmar ([`ti-29`](../decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md#ti-29-metadados-e-telemetria)) 🧭; troca do CPF pelo identificador substituto dentro da função de extração, antes de o dlt receber a linha; camada bruta já mascarada; exclusão pela tabela de mapeamento; segredos no Secrets Manager; marts N0 e N1 por esquema; contrato que barra identificador direto no N1; validação de borda; log sem dado pessoal | [0004](../decisions/0004-manter-dado-e-processamento-no-brasil-por-padrao.md), [0005](../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md), [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md), [0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md), [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md), [0017](../decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md) | teste de log sem dado pessoal (gate de merge); teste de que o N1 não tem coluna de identificador direto; teste de soma N0 igual a N1 ([security design, seção 7](./security-design/acesso-segredos-e-logs.md#7-acesso-por-papel)) |
 | 3. A extração nunca degrada o core | extração só da réplica de leitura, nunca do primário; snapshot noturno; captura de mudança só por gatilho | [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md), [0007](../decisions/0007-processar-em-batch-diario-com-sql-serverless.md) | a extração da source 1 só aponta para a réplica, e o snapshot termina antes do horário comercial do core (gatilho da ADR 0006); a credencial da extração é de leitura e o security group só alcança a réplica ([documento de infraestrutura](./infrastructure-design/rede-e-chegada-dos-arquivos.md#credencial-da-extracao)), proposta a confirmar na implementação 🧭 |
-| 4. O custo mensal cabe no teto | preço de São Paulo conferido onde há tabela oficial (réplica e banco de metadados são premissa 🧮); computação cobrada só enquanto roda (Redshift Serverless e Fargate por hora), com [gatilho de custo](../decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md#gatilho-custo-120-creditos) de 120 horas de uso do Redshift Serverless por mês; sem licença paga nas ferramentas; base do Redshift Serverless dimensionada na [linha do uso do Redshift](./infrastructure-design/componentes-e-custo.md#premissa-uso-snowflake) do [documento de infraestrutura](./infrastructure-design/README.md) | [0004](../decisions/0004-manter-dado-e-processamento-no-brasil-por-padrao.md) a [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | tabela de custo consolidado no [documento de infraestrutura](./infrastructure-design/README.md), conferida pela [regra de revisão do custo](./infrastructure-design/componentes-e-custo.md#revisao-do-custo) |
-| 5. O sistema é operável por um engenheiro de dados mais o time atual | SQL como linguagem de transformação; Redshift Serverless sem cluster para dimensionar, com um motor e um formato na camada tratada; dlt no lugar de código próprio de extração; tarefas em contêiner portáveis; componentes operados listados na seção 3 | [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md), [0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md), [0009](../decisions/0009-transformar-com-dbt-core.md), [0010](../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md), [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | a coluna "Operado pelo time" da seção 3 e o gatilho de revisão da ADR 0008 (horas de operação por mês) |
+| 4. O custo mensal cabe no teto | preço de São Paulo conferido onde há tabela oficial (réplica e banco de metadados são premissa 🧮); computação cobrada só enquanto roda (Snowflake por crédito e Fargate por hora), com [gatilho de custo](../decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md#gatilho-custo-120-creditos) de 120 créditos de uso do Snowflake por mês; sem licença paga nas ferramentas; base do Snowflake dimensionada na [linha do uso do Snowflake](./infrastructure-design/componentes-e-custo.md#premissa-uso-snowflake) do [documento de infraestrutura](./infrastructure-design/README.md) | [0004](../decisions/0004-manter-dado-e-processamento-no-brasil-por-padrao.md) a [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | tabela de custo consolidado no [documento de infraestrutura](./infrastructure-design/README.md), conferida pela [regra de revisão do custo](./infrastructure-design/componentes-e-custo.md#revisao-do-custo) |
+| 5. O sistema é operável por um engenheiro de dados mais o time atual | SQL como linguagem de transformação; Snowflake com um só warehouse XS para dimensionar, com um motor e um formato na camada tratada; dlt no lugar de código próprio de extração; tarefas em contêiner portáveis; componentes operados listados na seção 3 | [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md), [0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md), [0009](../decisions/0009-transformar-com-dbt-core.md), [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md), [0017](../decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md) | a coluna "Operado pelo time" da seção 3 e o gatilho de revisão da ADR 0008 (horas de operação por mês) |
 
 A coluna "Operado pelo time" é o principal risco da [restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro). É o motivo de o MWAA continuar em aberto: o custo não o exclui, e a [ADR 0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md) registra o ponto a reconfirmar.
 
@@ -252,13 +251,13 @@ A coluna "Operado pelo time" é o principal risco da [restrição 5](../intentio
 Só decisões de design. O que é detalhe de implementação fica fora deste documento.
 
 - **Rede e chegada dos arquivos:** o teste do refresh agendado do Power BI e os demais pontos de rede estão nos [pontos em aberto do documento de infraestrutura](./infrastructure-design/pontos-em-aberto.md#pontos-em-aberto-rede-e-chegada).
-- **Consistência e mês fechado:** o mecanismo de gravação atômica do par e o isolamento padrão do Redshift Serverless têm dono e gatilho nos [pontos em aberto do LLD](./lld/consistencia-mes-fechado.md#pontos-em-aberto). A ferramenta com que a Controladoria grava a marca de aprovação, o prazo mínimo de uma revisão e a leitura do prefixo do N1 são premissas 🧭 na mesma seção.
+- **Consistência e mês fechado:** o mecanismo de gravação atômica do par ([`ti-34`](./lld/consistencia-mes-fechado.md#ti-34-gravacao-atomica-do-par)) tem dono e gatilho nos [pontos em aberto do LLD](./lld/consistencia-mes-fechado.md#pontos-em-aberto), e o isolamento e a transação entre tabelas do Snowflake, no [`ti-25` da ADR 0017](../decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md#ti-25-isolamento-e-transacao). A ferramenta com que a Controladoria grava a marca de aprovação, o prazo mínimo de uma revisão e a leitura do prefixo do N1 são premissas 🧭 na mesma seção.
 
 ## 8. Fontes
 
 1. C4 model, [Diagrams](https://c4model.com/diagrams): níveis de diagrama (contexto, contêineres, componentes e código) e o diagrama de implantação. Site do autor do modelo.
 2. Mermaid, [diagrama C4](https://mermaid.js.org/syntax/c4.html) e [sequenceDiagram](https://mermaid.js.org/syntax/sequenceDiagram.html): documentação oficial. O diagrama C4 é marcado como experimental, e o `sequenceDiagram` é a sintaxe usada nos fluxos.
 3. GitHub Docs, [Creating diagrams](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams): documentação oficial. Mermaid em bloco de código renderiza no GitHub.
-4. Microsoft Learn, [Amazon Redshift connector](https://learn.microsoft.com/power-query/connectors/amazon-redshift): documentação oficial. O conector existe e aceita Importação e DirectQuery. Não afirma se o gateway é obrigatório.
-5. dbt Docs, páginas `redshift-changes`, `model-contracts` e `check_cols`: `check_cols` suportado no snapshot, `contract: enforced` só em modelos e `autocommit` padrão desde o dbt-redshift 1.5.
-6. Soda Docs, v4, `amazon-redshift`: pacote `soda-redshift`. Great Expectations Docs, `connect_to_data/sql_data`: Redshift listado no Core 1.x.
+4. Microsoft Learn, [Snowflake connector](https://learn.microsoft.com/en-us/power-query/connectors/snowflake): documentação oficial do conector do Power Query, lida por resumo 🧭. Base das opções de autenticação do Power BI. Não confirma o par de chaves no refresh agendado do Power BI Service.
+5. dbt Docs, [configurações do Snowflake](https://docs.getdbt.com/reference/resource-configs/snowflake-configs), [estratégias incrementais](https://docs.getdbt.com/docs/build/incremental-strategy) e snapshots: documentação oficial, lida. Base da transformação no Snowflake, detalhada na [ADR 0009](../decisions/0009-transformar-com-dbt-core.md).
+6. Soda Docs, v4, fonte de dados do Snowflake: pacote `soda-snowflake`. Great Expectations Docs, [`connect_to_data/sql_data`](https://docs.greatexpectations.io/docs/core/connect_to_data/sql_data/): Snowflake listado no Core 1.x, com a conexão pelo SQLAlchemy. A instalação vigente do Soda é o [`ti-35`](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md#ti-35-soda-snowflake-instalacao).
