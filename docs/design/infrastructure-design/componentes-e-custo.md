@@ -21,7 +21,7 @@ A tabela lista os componentes que o [HLD](../system-design-hld.md#3-contêineres
 | Camada bruta (S3) | Parquet já mascarado, nunca reescrito, guardado por pelo menos 5 anos | [0005](../../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md) | gerenciado |
 | Verificação de qualidade (Soda Core) | mede volume, frescor, validade e reconciliação | [0012](../../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | time |
 | Quarentena | tabela só com inserção, com o registro mascarado e a regra violada | [0012](../../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | time |
-| Transformação (dbt Core) | histórico SCD Type 2 e marts, em SQL, com versão fixada | [0009](../../decisions/0009-transformar-com-dbt-core-no-redshift.md) | time |
+| Transformação (dbt Core) | histórico SCD Type 2 e marts, em SQL, com versão fixada | [0009](../../decisions/0009-transformar-com-dbt-core.md) | time |
 | Redshift Serverless | camada tratada em tabelas nativas e marts por nível de acesso | [0005](../../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md), [0010](../../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md) | gerenciado |
 | Mês fechado (S3) | cópia em Parquet, por mês e versão, com Object Lock | [0011](../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md) | gerenciado |
 | Airflow (plano de controle) | agenda, repete e passa a data de processamento | [0007](../../decisions/0007-processar-em-batch-diario-com-sql-serverless.md), [0008](../../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md) | time |
