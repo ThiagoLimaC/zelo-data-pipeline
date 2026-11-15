@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.17
-Atualizado em: 2026-11-09
+Versão: 1.18
+Atualizado em: 2026-11-14
 ---
 
 # Glossário do projeto
@@ -62,7 +62,7 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | Campo omitido | campo cujo valor foi retirado do registro enviado à quarentena, que guarda no lugar o motivo da rejeição e, até o fechamento do mês ou o reprocessamento, o HMAC do valor como evidência | campo redigido, campo tarjado |
 | Contêiner (C4) | parte do sistema que roda código ou guarda dado e precisa estar de pé para ele funcionar, como uma tarefa, um banco ou um bucket; é a unidade do diagrama de nível 2 do HLD. Não é o contêiner Docker, que o texto chama de "tarefa em contêiner" | container sem qualificar, componente |
 | Camada bruta | dado de cada source como chegou, já mascarado na borda de entrada, em Parquet imutável e nunca reescrito; é a entrada do teste de reprodutibilidade de mês fechado | raw, landing, bronze |
-| Camada tratada | tabelas nativas do Redshift Serverless com histórico (SCD Type 2) e a regra de negócio aplicada, de onde saem os marts e o mês fechado; divide-se em `stg` (views 1:1 sobre a camada bruta, só com tipagem e nomes) e `int` (histórico derivado e fatos atômicos), definidos no [LLD](./design/lld/modelo-dimensional/camadas-e-modelo-temporal.md#camadas) | silver, curated |
+| Camada tratada | tabelas nativas do Snowflake com histórico (SCD Type 2) e a regra de negócio aplicada, de onde saem os marts e o mês fechado; divide-se em `stg` (views 1:1 sobre a camada bruta, só com tipagem e nomes) e `int` (histórico derivado e fatos atômicos), definidos no [LLD](./design/lld/modelo-dimensional/camadas-e-modelo-temporal.md#camadas) | silver, curated |
 | Grão | o que uma linha de uma tabela de fato representa, como "um contrato em um mês de referência"; é definido antes das dimensões e das medidas ([LLD](./design/lld/modelo-dimensional/modelo-dimensional-marts.md#grao-do-n1)) | granularidade (como sinônimo solto), nível de detalhe |
 | Tempo válido | intervalo semiaberto `[valid_from, valid_to)` em que uma versão de contrato ou de parcela vale no negócio ([LLD](./design/lld/modelo-dimensional/camadas-e-modelo-temporal.md#eixos-de-tempo)) | período de vigência, data efetiva (sem qualificar) |
 | Processamento de origem | coluna `processamento_origem`: a data de processamento da partição bruta em que uma versão apareceu pela primeira vez ([LLD](./design/lld/modelo-dimensional/camadas-e-modelo-temporal.md#eixos-de-tempo)) | data de carga |
@@ -82,10 +82,11 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | Dimensão conformada | dimensão com os mesmos nomes e domínios em mais de um mart, desenhada uma vez e ligada ao N1 e ao N0 (produto, parceiro, safra e mês de referência) ([LLD](./design/lld/modelo-dimensional/modelo-dimensional-marts.md#dimensoes); [Kimball Group](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/conformed-dimension/)) | dimensão compartilhada |
 | Dimensão degenerada | identificador ou atributo que fica no fato e não tem tabela de dimensão própria (por exemplo, `fundo` no N1); as cinco dimensões do modelo não são degeneradas, cada uma é uma tabela ([LLD](./design/lld/modelo-dimensional/modelo-dimensional-marts.md#dimensoes)) | dimensão sem tabela |
 | Custo não atribuído | custo que não chegou a um contrato do N1 do mês e fica na linha "não informado" do N0 ([LLD](./design/lld/modelo-dimensional/modelo-dimensional-marts.md#n0-tabela)) | custo órfão, custo sem dono |
-| Redshift Serverless | warehouse gerenciado da AWS, cobrado por RPU-hora enquanto roda e por armazenamento, que é o motor da camada tratada e dos marts ([ADR 0010](./decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md)) | Redshift provisionado, cluster |
-| Tabela nativa | tabela guardada pelo próprio Redshift, em oposição à tabela Iceberg no S3; é onde vivem a camada tratada e os marts | tabela local, tabela interna |
+| Snowflake | warehouse gerenciado de terceiro, fora da AWS, cobrado por crédito enquanto o warehouse roda e por armazenamento, que é o motor da camada tratada e dos marts ([ADR 0017](./decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md)) | warehouse (sozinho, para o produto) |
+| Crédito | unidade de computação do Snowflake: o warehouse XS consome 1 crédito por hora enquanto roda, e o gatilho de custo é medido em créditos ([ADR 0017](./decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md#gatilho-custo-120-creditos)). O crédito financeiro (concessão de crédito ao cliente) se distingue pelo contexto | hora de warehouse (como unidade de custo) |
+| Tabela nativa | tabela guardada pelo próprio Snowflake, em oposição à tabela Iceberg no S3; é onde vivem a camada tratada e os marts | tabela local, tabela interna |
 | Mart | tabela de consumo derivada da camada tratada, com um esquema por nível de acesso (N0 ou N1) | data mart sem nível, cubo |
-| Snapshot diário | cópia de uma tabela da source num dia, completa ou, nos pagamentos da source 1, só da janela ([LLD](./design/lld/sources/cargas.md#ficha-source-1-pagamentos)); o diff entre dois snapshots revela exclusão e mudança retroativa. Não é o snapshot do dbt nem o de backup do Redshift | dump, foto |
+| Snapshot diário | cópia de uma tabela da source num dia, completa ou, nos pagamentos da source 1, só da janela ([LLD](./design/lld/sources/cargas.md#ficha-source-1-pagamentos)); o diff entre dois snapshots revela exclusão e mudança retroativa. Não é o snapshot do dbt nem uma cópia de backup | dump, foto |
 | Réplica de leitura | cópia somente leitura de um banco da source 1 (uma por banco), de onde a extração lê para não competir com o core | espelho, standby |
 | Gatilho | condição com número escrito antes da medição que reabre a decisão de uma ADR | threshold, limiar (quando for o de uma ADR) |
 | Teto base e teto conservador | tetos mensais de gasto da plataforma da [seção 9 do contexto de negócio](./intention/business-context.md#orcamento-teto-plataforma): o base dimensiona o design e o conservador testa a sensibilidade do mesmo design | orçamento, budget |
@@ -96,15 +97,15 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | Custo por contrato ativo | custo mensal total da plataforma dividido pelos contratos ativos do mês; o valor derivado do v1 está no [documento de infraestrutura](./design/infrastructure-design/componentes-e-custo.md#custo-por-contrato-ativo) | custo unitário, unit cost |
 | Bucket de entrada | bucket do S3, sem Object Lock, onde caem os arquivos das sources 5, 7 e 8 antes da validação do contrato; cada source tem um prefixo, e um papel do IAM restringe a escrita a ele ([documento de infraestrutura](./design/infrastructure-design/rede-e-chegada-dos-arquivos.md#bucket-de-entrada)); não é a camada bruta | landing, área de pouso |
 | NAT | serviço da AWS (tradução de endereço de rede) que dá às tarefas em sub-rede privada a saída para a internet, com um endereço IPv4 público fixo; no v1 serve às APIs das sources 3 e 4 ([documento de infraestrutura](./design/infrastructure-design/rede-e-chegada-dos-arquivos.md#saida-de-rede)) | NAT Gateway, gateway de saída |
-| Lista de permissão | regra de security group que aceita conexão só de faixas de IP indicadas; no v1 libera o Power BI Service ao workgroup público do Redshift Serverless ([documento de infraestrutura](./design/infrastructure-design/rede-e-chegada-dos-arquivos.md#power-bi-workgroup-publico)) | whitelist, allowlist |
-| Service tag | grupo de faixas de IP que a Microsoft publica e atualiza toda semana; o v1 usa a tag regional `PowerBI.BrazilSouth` na lista de permissão | etiqueta de serviço |
+| Network policy | regra do Snowflake que aceita conexão só de faixas de IP indicadas; no v1 libera a origem do Power BI Service (pela service tag regional) e o IP do NAT, origem do dbt, ao endpoint público do Snowflake ([documento de infraestrutura](./design/infrastructure-design/rede-e-chegada-dos-arquivos.md#power-bi-workgroup-publico)) | lista de permissão (sozinho), whitelist, allowlist |
+| Service tag | grupo de faixas de IP que a Microsoft publica e atualiza toda semana; o v1 usa a tag regional `PowerBI.BrazilSouth` na network policy | etiqueta de serviço |
 | ECS Exec | recurso do ECS que abre um shell ou roda um comando em contêiner Fargate; é como o engenheiro de dados roda o backfill sem expor a interface do Airflow ([documento de infraestrutura](./design/infrastructure-design/rede-e-chegada-dos-arquivos.md#acesso-grafana-airflow)) | acesso por SSH, shell remoto |
 | VPC | rede virtual privada da AWS; o v1 usa uma só, na conta única, com sub-redes por ambiente | rede privada, rede virtual |
 | Etapa | fatia vertical do plano de implementação, de uma source (ou da base ou da consolidação), que termina com algo consumível; cada etapa tem um plano de tópico e uma milestone | fase, camada, sprint |
 | Plano de tópico | plano de uma etapa: componentes, contratos e dados, pontos de medição, pronto, fora de escopo e a lista de tarefas; um arquivo por etapa, que nasce quando a etapa anterior fecha | plano da etapa |
 | Tarefa (de implementação) | item da lista do plano de tópico, que vira uma issue pequena de implementação, com pronto verificável e linha "Rastro:"; imutável depois de aprovada | ticket, story técnica |
 | Milestone | marco de entrega no GitHub, uma por etapa do plano de implementação, com prazo justificado e plano; o tempo real é medido para calibrar as seguintes | sprint, marco |
-| Esqueleto | a menor fatia vertical que percorre o pipeline de ponta a ponta na AWS, com dado sintético, para provar a base antes das sources reais (etapa 0) | protótipo, prova de conceito |
+| Esqueleto | a menor fatia vertical que percorre o pipeline de ponta a ponta na AWS e no Snowflake, com dado sintético, para provar a base antes das sources reais (etapa 0) | protótipo, prova de conceito |
 | Disjuntor | regra que para o trabalho de uma etapa e abre uma sessão curta de design quando há dois desvios, ou um desvio que muda o pronto da etapa | trava, pausa |
 | Ponto de medição (`ti-`) | ponto de passagem que pede um teste ou uma medição antes de uma decisão; mora numa âncora com o prefixo `ti-` no documento dono e não é critério de pronto | ponto de teste, item de teste |
 
@@ -154,7 +155,7 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | ODCS | Open Data Contract Standard, padrão aberto de contrato de dados em YAML | formato do contrato de dados, [ADR 0012](./decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) |
 | CDC | captura de mudança (change data capture) a partir do log do banco | alternativa ao snapshot diário, com gatilho ([ADR 0006](./decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md)) |
 | BI | inteligência de negócio (business intelligence), o consumo em painel e planilha | usuários e premissas P29 e P30 |
-| DPU e RPU | unidades de capacidade cobradas pelo Athena (DPU) e pelo Redshift Serverless (RPU), por hora | RPU: motor da [ADR 0010](./decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md); DPU: Spark do Athena, alternativa descartada na [ADR 0007](./decisions/0007-processar-em-batch-diario-com-sql-serverless.md) |
+| DPU | unidade de capacidade cobrada pelo Athena, por hora | Spark do Athena, alternativa descartada na [ADR 0007](./decisions/0007-processar-em-batch-diario-com-sql-serverless.md) |
 | DML | linguagem de manipulação de dados (inserir, atualizar, apagar) | cota de consultas DML ativas do Athena, gatilho de concorrência da [ADR 0010](./decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md), removido na revisão de 2026-10-13 |
 
 ## Siglas de documentação
