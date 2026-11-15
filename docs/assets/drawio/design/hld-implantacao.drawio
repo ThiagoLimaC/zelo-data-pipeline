@@ -34,9 +34,6 @@
                 <mxCell id="nat" parent="pub" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" value="&lt;b&gt;NAT&lt;/b&gt;&lt;br&gt;&lt;small&gt;IP fixo de saída&lt;/small&gt;" vertex="1">
                     <mxGeometry height="60" width="170" x="35" y="45" as="geometry"/>
                 </mxCell>
-                <mxCell id="rs" parent="pub" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=8;whiteSpace=wrap;html=1;fontSize=13;fillColor=#d5e8d4;strokeColor=#82b366;" value="&lt;b&gt;Redshift Serverless&lt;/b&gt;&lt;br&gt;&lt;small&gt;público, lista de permissão&lt;/small&gt;" vertex="1">
-                    <mxGeometry height="60" width="250" x="480" y="45" as="geometry"/>
-                </mxCell>
                 <mxCell id="priv" parent="vpc" style="swimlane;startSize=26;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=0;html=1;" value="&lt;b&gt;Sub-rede privada&lt;/b&gt;" vertex="1">
                     <mxGeometry height="270" width="1120" x="20" y="190" as="geometry"/>
                 </mxCell>
@@ -76,8 +73,8 @@
                 <mxCell id="cw" parent="svc" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=12;" value="&lt;b&gt;CloudWatch&lt;/b&gt;&lt;br&gt;&lt;small&gt;logs, métricas e alarmes&lt;/small&gt;" vertex="1">
                     <mxGeometry height="70" width="200" x="720" y="45" as="geometry"/>
                 </mxCell>
-                <mxCell id="glue" parent="svc" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;" value="&lt;b&gt;Glue Data Catalog&lt;/b&gt;&lt;br&gt;&lt;small&gt;tabelas externas da bruta&lt;/small&gt;" vertex="1">
-                    <mxGeometry height="70" width="200" x="950" y="45" as="geometry"/>
+                <mxCell id="sf" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;fillColor=#f5f5f5;strokeColor=#666666;" value="&lt;b&gt;Snowflake&lt;/b&gt;&lt;br&gt;&lt;small&gt;conta única [fora da AWS]&lt;/small&gt;" vertex="1">
+                    <mxGeometry height="90" width="200" x="1520" y="380" as="geometry"/>
                 </mxCell>
                 <mxCell id="leg" parent="1" style="text;html=1;align=left;verticalAlign=top;whiteSpace=wrap;fontSize=11;strokeColor=#666666;fillColor=#ffffff;spacing=6;" value="&lt;b&gt;Legenda&lt;/b&gt;&lt;br&gt;Seta: caminho de rede que cruza uma fronteira&lt;br&gt;Caixa cinza: externo à AWS&lt;br&gt;O que o Airflow dispara e o fluxo do dado estão na Figura 4 e na seção 5" vertex="1">
                     <mxGeometry height="110" width="200" x="-40" y="420" as="geometry"/>
@@ -87,15 +84,6 @@
                 </mxCell>
                 <mxCell id="n2" edge="1" parent="1" source="alb" style="edgeStyle=orthogonalEdgeStyle;html=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="graf" value="">
                     <mxGeometry relative="1" as="geometry"/>
-                </mxCell>
-                <mxCell id="n3" edge="1" parent="1" source="pbi" style="edgeStyle=orthogonalEdgeStyle;html=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;entryPerimeter=0;" target="rs" value="refresh, lista de permissão">
-                    <mxGeometry relative="1" x="0.413" as="geometry">
-                        <mxPoint as="offset"/>
-                        <Array as="points">
-                            <mxPoint x="1140" y="40"/>
-                            <mxPoint x="1140" y="265"/>
-                        </Array>
-                    </mxGeometry>
                 </mxCell>
                 <mxCell id="n4" edge="1" parent="1" source="nat" style="edgeStyle=orthogonalEdgeStyle;html=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="apis" value="chamada de API">
                     <mxGeometry relative="1" x="0.2941" as="geometry">
@@ -120,6 +108,32 @@
                         <Array as="points">
                             <mxPoint x="420" y="640"/>
                             <mxPoint x="640" y="640"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="n3" edge="1" parent="1" source="pbi" style="edgeStyle=orthogonalEdgeStyle;html=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="sf" value="refresh, network policy">
+                    <mxGeometry relative="1" x="-0.6" as="geometry">
+                        <mxPoint as="offset"/>
+                        <Array as="points">
+                            <mxPoint x="1620" y="40"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="n10" edge="1" parent="1" source="nat" style="edgeStyle=orthogonalEdgeStyle;html=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.2;entryY=0;entryDx=0;entryDy=0;" target="sf" value="dbt e Soda, IP do NAT na policy">
+                    <mxGeometry relative="1" x="0.5" as="geometry">
+                        <mxPoint as="offset"/>
+                        <Array as="points">
+                            <mxPoint x="420" y="85"/>
+                            <mxPoint x="1560" y="85"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="n11" edge="1" parent="1" source="s3" style="edgeStyle=orthogonalEdgeStyle;html=1;fontSize=11;labelBackgroundColor=#ffffff;startArrow=classic;startFill=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.9;entryY=1;entryDx=0;entryDy=0;" target="sf" value="tabela externa lê a bruta, COPY INTO grava o mês fechado">
+                    <mxGeometry relative="1" x="0.2" as="geometry">
+                        <mxPoint as="offset"/>
+                        <Array as="points">
+                            <mxPoint x="640" y="810"/>
+                            <mxPoint x="1700" y="810"/>
                         </Array>
                     </mxGeometry>
                 </mxCell>
