@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.2
-Atualizado em: 2026-11-07
+Versão: 1.3
+Atualizado em: 2026-11-12
 ---
 
 # Low-level design (LLD) de consistência e mês fechado
@@ -88,7 +88,7 @@ O par entra porque a [ADR 0011](../../decisions/0011-congelar-o-mes-fechado-como
 
 Os pagamentos ficam de fora, porque a bruta guarda a origem pelo prazo de retenção do [security design](../security-design/retencao-e-exclusao.md#retencao-camada-bruta).
 
-A saída para o Parquet é por `UNLOAD`, com `MANIFEST VERBOSE`, que grava no manifesto a contagem de linhas por arquivo ([AWS, `UNLOAD`](https://docs.aws.amazon.com/redshift/latest/dg/r_UNLOAD.html)). O `PARTITION BY` e o `CLEANPATH` existem, mas o comportamento deles com Object Lock não está documentado 🧭 (teste 5 da seção 8).
+A saída para o Parquet é por `COPY INTO <location>` direto no bucket final, um comando por nível (N1, N0, par e quarentena), sem `PARTITION BY`, com `INCLUDE_QUERY_ID = TRUE`, `HEADER = TRUE` e `DETAILED_OUTPUT = TRUE`, que devolve a contagem de linhas por arquivo ([Snowflake, `COPY INTO <location>`](https://docs.snowflake.com/en/sql-reference/sql/copy-into-location)). O bucket não tem retenção padrão: o pipeline aplica a retenção em cada objeto depois que a contagem por arquivo bate, e só publica a versão depois de conferir a retenção ([ADR 0011](../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)). Se o unload falha, o pipeline apaga os arquivos antes de travar. O comportamento do `COPY INTO` com Object Lock não está documentado 🧭 (teste 5 da seção 8).
 
 <a name="marca-de-aprovacao"></a>
 ### 4.2 Marca de aprovação
@@ -168,7 +168,7 @@ A IA escreve os testes, e o desenvolvedor os roda no ambiente real, com dado sin
 | 2 | Para cada candidata (A, B, E), forçar uma falha entre a gravação do contrato e a das parcelas, e ler com outro leitor | nenhum estado parcial visível ao leitor | a candidata da [seção 2.2](#gravacao-atomica) |
 | 3 | Testar o `RENAME` de esquema como publicação | o leitor vê estado inexistente ou parcial | a exclusão da candidata C |
 | 4 | Ler contrato e parcelas na mesma query e na mesma transação, e confirmar que o registro de versões esconde a versão pendente | o leitor nunca vê a versão pendente | o ponto único de leitura ([seção 2.1](#ponto-unico-de-leitura)) |
-| 5 | `UNLOAD` de N1, N0, do par e da quarentena (com o HMAC já eliminado) para Parquet, por prefixo, com `MANIFEST VERBOSE`, com e sem Object Lock, e dentro de bloco de transação | arquivos, manifesto e contagem por prefixo conferem | a cópia da [seção 4.1](#copia-do-mes-fechado) |
+| 5 | `COPY INTO <location>` de N1, N0, do par e da quarentena (com o HMAC já eliminado) para Parquet, por prefixo, com `DETAILED_OUTPUT = TRUE`, com e sem Object Lock, com a retenção por objeto aplicada depois da conferência, com a limpeza de um unload falho e dentro de bloco de transação | arquivos, contagem por arquivo e retenção por prefixo conferem | a cópia da [seção 4.1](#copia-do-mes-fechado) |
 | 6 | Reexecutar um período e comparar contagem e soma de hash com a versão fechada, incluindo a quarentena, um caso de revisão e um caso em que a reprodução falha | diferença zero na reprodução, e parada quando ela falha | a regra "igual" ([seção 6](#igual-na-reproducao)) e o limite da [seção 5.2](#limite-da-revisao) |
 
 <a name="pontos-em-aberto"></a>
@@ -184,7 +184,7 @@ A linha com 🧭 é premissa do projeto, não validada, com o gatilho que a reab
 | 🧭 Até a Controladoria fixar o prazo mínimo para aceitar uma revisão, o limite é a retenção da bruta, de 5 anos ([ADR 0011](../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)) | Controladoria | a Controladoria fixar o prazo |
 | 🧭 A marca de aprovação é gravada como linha de aprovação no registro de versões, até a Controladoria ter ferramenta para gravá-la no S3 ([seção 4.2](#marca-de-aprovacao)) | Controladoria | definir a ferramenta de escrita |
 | 🧭 A leitura do prefixo do N1 é por papel, e as versões antigas do mês fechado ficam só no S3, com o Redshift guardando a vigente | Controladoria e desenvolvedor | antes de implementar o `UNLOAD` |
-| <a name="ti-04-unload-object-lock"></a>`UNLOAD` com Object Lock, `UNLOAD` dentro de bloco de transação e a forma de copiar a camada tratada para o Parquet (inferência da ADR 0011) | desenvolvedor | teste 5 da seção 8 |
+| <a name="ti-04-unload-object-lock"></a>Substituído pelo [`ti-33`](../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md#ti-33-saida-do-mes-fechado) da ADR 0011: `COPY INTO` com Object Lock, retenção por objeto, `DeleteObject`, unload falho e unload dentro de bloco de transação | desenvolvedor | teste 5 da seção 8 |
 
 Os pontos herdados seguem nos documentos donos: o roteiro do `check_cols` e o custo de reler a bruta em [camadas e modelo temporal](./modelo-dimensional/camadas-e-modelo-temporal.md#pontos-em-aberto), e a premissa da marca `tardio` em [cargas](./sources/cargas.md#pontos-em-aberto).
 

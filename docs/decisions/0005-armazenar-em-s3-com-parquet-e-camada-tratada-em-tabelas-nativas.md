@@ -1,10 +1,10 @@
 ---
 Status: Em vigor
-Versão: 1.7
-Atualizado em: 2026-11-04
+Versão: 1.8
+Atualizado em: 2026-11-12
 ---
 
-# 0005. Armazenar em S3 com Parquet e a camada tratada em tabelas nativas do Redshift
+# 0005. Armazenar em S3 com Parquet e a camada tratada em tabelas nativas do Snowflake
 
 ## Contexto e problema
 
@@ -20,27 +20,30 @@ O volume dimensiona a decisão: ~269 GB brutos em 12 meses no v1 (P28, [contexto
 - Renegociação reescreve o contrato mantendo o ID, e o status muda retroativamente. Esses são os fatos que exigem histórico do tipo SCD Type 2 ([ADR 0003](./0003-admitir-padrao-de-arquitetura-so-com-fato-do-contexto.md), tabela de padrões).
 - Dado e processamento ficam no Brasil por padrão ([ADR 0004](./0004-manter-dado-e-processamento-no-brasil-por-padrao.md)).
 - Um contrato e suas parcelas precisam fechar juntos: é a unidade de consistência por entidade ([engineering guidelines, seção 4.2](../design/engineering-guidelines.md#unidade-de-consistencia)), e a garantia entre as duas tabelas é transação.
-- O motor de consulta é o Redshift Serverless ([ADR 0010](./0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md)).
+- O motor de consulta é o Snowflake ([ADR 0017](./0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md)). A camada bruta é a única cópia do dado de origem e fica no bucket com versionamento e Object Lock ([ADR 0011](./0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md) e [ADR 0014](./0014-receber-arquivos-das-sources-5-7-8-em-bucket-de-pouso-com-expiracao.md)).
 
 ## Opções consideradas
 
 - **Opção 1: Parquet puro em todas as camadas, com tabelas registradas no catálogo.** O formato mais simples e portável. O SCD Type 2 e a correção de registro viram reescrita de partição feita por código nosso, e uma partição reescrita perde a garantia de leitura consistente.
-- **Opção 2: Iceberg em todas as camadas.** Dá transação por tabela, evolução de esquema e viagem no tempo em qualquer camada. A camada bruta e o mês fechado deixam de ser arquivos imutáveis e passam a depender de manutenção do formato (expiração de snapshots, compactação), que pode apagar o que o mês fechado precisa guardar. Não dá transação entre tabelas, o `dbt-redshift` não documenta o uso com Iceberg e o Redshift não oferece viagem no tempo sobre tabela Iceberg.
+- **Opção 2: Iceberg em todas as camadas.** Dá transação por tabela, evolução de esquema e viagem no tempo em qualquer camada. A camada bruta e o mês fechado deixam de ser arquivos imutáveis e passam a depender de manutenção do formato (expiração de snapshots, compactação), que pode apagar o que o mês fechado precisa guardar. Não dá transação entre tabelas. O uso do Iceberg com catálogo do Snowflake não foi pesquisado 🧭, e a escolha de tabela nativa abaixo dispensa a comparação.
 - **Opção 3: Parquet puro na camada bruta e no mês fechado, Iceberg só na camada tratada.** A camada bruta e o mês fechado são arquivos imutáveis, e o Iceberg fica onde a mudança acontece. É a decisão anterior desta ADR. O commit do Iceberg é por tabela, então contrato e parcelas dependem de um registro de controle de publicação, e o projeto opera dois formatos e a compactação do Iceberg.
 - **Opção 4: Parquet puro na camada bruta e no mês fechado, camada tratada e marts em tabelas nativas do warehouse.** A camada bruta e o mês fechado são arquivos imutáveis, e a camada tratada fica no motor, com transação entre tabelas. O valor do Iceberg era o formato aberto entre motores, e com um motor só ele deixa de ser necessário.
 
-O Delta Lake e o Hudi não foram comparados: o motor escolhido na [ADR 0010](./0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md) é um warehouse com tabela nativa, e a comparação reabre se o motor mudar.
+O Delta Lake e o Hudi não foram comparados: o motor escolhido na [ADR 0017](./0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md) é um warehouse com tabela nativa, e a comparação reabre se o motor mudar.
 
 ## Decisão
 
 Opção escolhida: "Opção 4", porque a [restrição 1](../intention/business-context.md#restricao-mes-fechado-reproduzivel) pede arquivo imutável nas camadas que alimentam o fechamento, e o fato de contrato e parcelas fecharem juntos pede transação entre tabelas, que a tabela nativa do motor dá e o Iceberg não dá. É também a opção de menor operação: some o registro de controle e a compactação do Iceberg.
 
 - **Camada bruta:** Parquet no S3, já mascarada (o payload só existe em memória até o mascaramento, [security design, seção 2](../design/security-design/README.md#2-princípios)), particionada pela data de processamento e nunca reescrita, guardada por pelo menos 5 anos (piso de guarda da trilha, [security design, linha da camada bruta](../design/security-design/retencao-e-exclusao.md#retencao-camada-bruta) e [seção 5.5](../design/security-design/retencao-e-exclusao.md#55-donos-dos-prazos-copiados)).
-- **Camada tratada:** tabelas nativas do Redshift Serverless, com SCD Type 2 para contratos e parcelas, derivado dos snapshots diários da camada bruta por um modelo do dbt ([ADR 0009](./0009-transformar-com-dbt-core-no-redshift.md) e [LLD](../design/lld/modelo-dimensional/camadas-e-modelo-temporal.md#scd2-derivado)).
-- **Leitura da bruta pelo motor:** o dbt e o Soda Core leem o Parquet por tabelas externas do Redshift sobre o S3, catalogadas no Glue Data Catalog, sem copiar a camada bruta para dentro do Redshift 🧭. A escolha mantém uma só cópia da bruta, imutável no S3, e troca a duplicação por um catálogo a operar.
+- **Camada tratada:** tabelas nativas do Snowflake, com SCD Type 2 para contratos e parcelas, derivado dos snapshots diários da camada bruta por um modelo do dbt ([ADR 0009](./0009-transformar-com-dbt-core-no-redshift.md) e [LLD](../design/lld/modelo-dimensional/camadas-e-modelo-temporal.md#scd2-derivado)).
+- **Leitura da bruta pelo motor:** o dbt e o Soda Core leem o Parquet por tabela externa do Snowflake direto sobre o S3, sem catálogo e sem copiar a camada bruta para dentro do Snowflake 🧭. A escolha mantém uma só cópia da bruta, imutável no S3. Três passos a fixam:
+  - **Criação:** a definição (DDL) da tabela externa fica no repositório e se cria uma vez. O dbt a lê como `source()` comum 🧭.
+  - **Partições:** depois da carga de cada data, uma task do DAG roda `ALTER EXTERNAL TABLE ... REFRESH` sobre o subcaminho da data de processamento. O registro vira passo explícito antes do dbt, e reexecutar uma data repete o mesmo passo ([regra 1 das guidelines](../design/engineering-guidelines.md#regra-determinismo-idempotencia)).
+  - **Plano de volta:** se o teste do [ponto em aberto de leitura da bruta](#ti-32-leitura-da-bruta) falhar, a camada bruta é copiada com `COPY INTO` para tabela nativa do Snowflake, ao custo de uma segunda cópia da bruta.
 - **Mês fechado:** Parquet imutável e versionado. O mecanismo de imutabilidade e de versão é objeto de decisão própria ([ADR 0011](./0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)).
 - **Exclusão LGPD:** a eliminação de um titular remove a linha da tabela de mapeamento e não reescreve arquivo bruto nem mês fechado ([security design, seção 6.3](../design/security-design/retencao-e-exclusao.md#63-mês-fechado)).
-- **Unidade de consistência por entidade:** contrato e parcelas fecham juntos por transação do motor 🧭. O teste de invariante entre as tabelas roda sobre o par gravado ([guidelines, seção 4.2](../design/engineering-guidelines.md#unidade-de-consistencia)). O mecanismo no dbt (o dbt não abre transação que cubra dois modelos, e o `TRUNCATE` faz commit) é ponto em aberto.
+- **Unidade de consistência por entidade:** contrato e parcelas fecham juntos por transação do motor 🧭. O teste de invariante entre as tabelas roda sobre o par gravado ([guidelines, seção 4.2](../design/engineering-guidelines.md#unidade-de-consistencia)). O mecanismo no dbt (o dbt não abre transação que cubra dois modelos) é ponto em aberto do [LLD de consistência e mês fechado](../design/lld/consistencia-mes-fechado.md#ti-02-gravacao-atomica-par).
 
 ## Consequências
 
@@ -53,10 +56,10 @@ Opção escolhida: "Opção 4", porque a [restrição 1](../intention/business-c
 
 ### Negativas
 
-- Dois locais para operar e testar, com fronteira entre eles: arquivo no S3 e tabela no Redshift.
-- A camada tratada fica presa ao formato do Redshift. A portabilidade depende da camada bruta em Parquet e do SQL do dbt.
-- O armazenamento da camada tratada em 5 anos no Redshift não foi dimensionado.
-- O custo do Glue Data Catalog foi conferido em São Paulo no [documento de infraestrutura](../design/infrastructure-design/componentes-e-custo.md#31-premissas-de-custo) e é desprezível para o volume do v1.
+- Dois locais para operar e testar, com fronteira entre eles: arquivo no S3 e tabela no Snowflake.
+- A camada tratada fica presa ao formato do Snowflake. A portabilidade depende da camada bruta em Parquet e do SQL do dbt.
+- O armazenamento da camada tratada em 5 anos no Snowflake não foi dimensionado.
+- A tabela externa não tem a transação do motor nem suporte documentado a bucket versionado, e a camada bruta é guardada com versionamento. O custo do refresh e da leitura por volume não foi conferido em São Paulo. Os dois entram no [ponto em aberto de leitura da bruta](#ti-32-leitura-da-bruta) 🧭.
 
 ## Custo mensal
 
@@ -66,14 +69,16 @@ Preço conferido na tabela oficial da AWS para São Paulo: S3 Standard US$ 0,040
 | --- | --- | --- |
 | Armazenamento da camada bruta | 5 anos (piso de guarda da trilha), 1.345 GB | **R$ 300** |
 
-O v1 usa ~0,1% do teto base (~R$ 301 mil) e ~0,3% do conservador (~R$ 95 mil). Os tetos são os da data desta decisão, e os vigentes estão no [orçamento](../intention/business-context.md#orcamento-teto-plataforma). O armazenamento da camada tratada no Redshift (100 GB em 12 meses) está na linha do motor, na [ADR 0010](./0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md). As requisições e o Glue Data Catalog ficam fora da linha por serem desprezíveis na premissa, e a medição os confirma.
+O v1 usa ~0,1% do teto base (~R$ 301 mil) e ~0,3% do conservador (~R$ 95 mil). Os tetos são os da data desta decisão, e os vigentes estão no [orçamento](../intention/business-context.md#orcamento-teto-plataforma). O armazenamento da camada tratada no Snowflake (100 GB em 12 meses) está na linha do motor, na [ADR 0017](./0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md). As requisições ficam fora da linha por serem desprezíveis na premissa, e a medição as confirma. O custo do refresh e da leitura da tabela externa não foi calculado e vai para a medição ([ponto em aberto de leitura da bruta](#ti-32-leitura-da-bruta)).
 
 ## Mais informações
 
-- Fontes: documentação do dbt sobre snapshots e documentação da AWS sobre consulta e escrita em Iceberg no Redshift e sobre semântica transacional (sem link anexado nesta versão). A decisão anterior usava [dbt-athena, configurações](https://docs.getdbt.com/reference/resource-configs/athena-configs) e [AWS, conflitos de escrita no Iceberg com o Glue](https://aws.amazon.com/blogs/big-data/manage-concurrent-write-conflicts-in-apache-iceberg-on-the-aws-glue-data-catalog) (concorrência otimista por tabela).
-- Gatilho de revisão: o limite de capacidade da base (ADR 0010).
+- Fontes: documentação do Snowflake sobre [tabelas externas](https://docs.snowflake.com/en/user-guide/tables-external-intro), [tabelas externas no S3](https://docs.snowflake.com/en/user-guide/tables-external-s3) e [`CREATE EXTERNAL TABLE`](https://docs.snowflake.com/en/sql-reference/sql/create-external-table) (lidas em texto bruto; a página de introdução diz que tabela externa não suporta versionamento de armazenamento, como o versionamento do S3). Documentação do dbt sobre snapshots. A decisão anterior usava [dbt-athena, configurações](https://docs.getdbt.com/reference/resource-configs/athena-configs) e [AWS, conflitos de escrita no Iceberg com o Glue](https://aws.amazon.com/blogs/big-data/manage-concurrent-write-conflicts-in-apache-iceberg-on-the-aws-glue-data-catalog) (concorrência otimista por tabela).
+- Alternativas registradas para a tabela externa, não adotadas: o pacote `dbt-external-tables` (README lido direto), que cria e atualiza a tabela pelo dbt e acrescenta uma dependência; o `AUTO_REFRESH` por notificação SQS, que o Snowflake cobra como Snowpipe e limita a 100 notificações por bucket, e cujo registro assíncrono não garante a ordem antes do dbt 🧭; e a partição `USER_SPECIFIED` com `ADD PARTITION`, que fixa o modo na criação. O Parquet Direct, em preview na nota de 2026-10-16, fica fora por não ser estável.
+- Gatilhos de revisão: os da [ADR 0017](./0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md), e o teste do ponto em aberto de leitura da bruta, se ele falhar.
 - Pontos em aberto, a verificar na implementação:
-  - **Tabelas externas sobre a bruta:** o registro de partições a cada data de processamento, o suporte do dbt a source em tabela externa no Redshift e o custo da leitura por volume (não conferido em São Paulo) não foram verificados 🧭. A leitura por tabela externa não tem a transação do motor, então o contrato e as parcelas continuam fechando na camada tratada.
-  - **Backup:** recovery points guardam 24 horas e snapshots manuais, de 1 a 3.653 dias. O agendamento do snapshot por cron não foi lido. A política de backup da camada tratada passou a ser a do [documento de infraestrutura](../design/infrastructure-design/ambientes-operacao-e-recuperacao.md#protecao-do-que-nao-se-refaz): sem snapshot agendado, valem os recovery points de 24 horas e a reexecução sobre a camada bruta (revisão de 2026-11-04).
+  - <a name="ti-32-leitura-da-bruta"></a>**Leitura da bruta por tabela externa:** testar no ambiente real (a) o comportamento da tabela externa sobre bucket com versionamento, que a documentação não descreve 🧭; (b) o custo e o tempo do `REFRESH` por data de processamento e da leitura por volume em São Paulo; (c) a poda de partição pelo subcaminho da data; (d) a leitura da tabela externa pelo dbt como `source()` comum 🧭, já que a página de sources do dbt não menciona tabela externa. Substitui o `ti-06` do [LLD de camadas e modelo temporal](../design/lld/modelo-dimensional/camadas-e-modelo-temporal.md#ti-06-reler-bruta-tabela-externa).
+  - **Backup:** a política de backup da camada tratada é a do [documento de infraestrutura](../design/infrastructure-design/ambientes-operacao-e-recuperacao.md#protecao-do-que-nao-se-refaz). Como Time Travel e fail-safe do Snowflake protegem a tabela nativa, o que eles cobrem e por quanto tempo não foi pesquisado nesta revisão 🧭. A reexecução sobre a camada bruta segue como recuperação.
   - **Armazenamento da tratada em 5 anos:** não dimensionado. A 100 GB em 12 meses, a tratada em 5 anos seria ~511 GB.
-- Revisão de 2026-10-13 (issue #26): a versão anterior mantinha a camada tratada em Iceberg com um registro de controle de publicação. Está no histórico do git.
+- Revisão de 2026-11-12 (troca do Redshift pelo Snowflake): a versão 1.7 mantinha a camada tratada em tabelas nativas do Redshift e lia a bruta por tabelas externas do Redshift com o Glue Data Catalog. Está no histórico do git.
+- Revisão de 2026-10-13 (troca do Iceberg pela tabela nativa): a versão anterior mantinha a camada tratada em Iceberg com um registro de controle de publicação. Está no histórico do git.
