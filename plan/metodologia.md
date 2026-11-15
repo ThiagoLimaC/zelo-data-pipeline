@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.0
-Atualizado em: 2026-11-09
+Versão: 1.1
+Atualizado em: 2026-11-14
 ---
 
 # Metodologia de planejamento da implementação
@@ -60,7 +60,7 @@ Todo critério de pronto se verifica por comando, teste ou gate. Um critério qu
 | Etapa | o pronto do tópico passa; a etapa termina com algo consumível, isto é, algo que o negócio ou o time de dados consegue conferir sem ler código | na seção "Pronto da etapa" do tópico. Uma etapa de source inclui sempre o [pronto de uma fatia](./plano-global.md#pronto-de-uma-fatia) |
 | Projeto | todas as sources do v1 fechadas e as user stories consolidadas consumíveis, conforme o [plano global](./plano-global.md#etapas) | no plano global |
 
-**Pontos `ti-` não são critério de pronto.** Os 24 pontos de medição levantados no design (âncoras com o prefixo `ti-`, nos documentos donos) são pontos de passagem: pedem um teste ou uma medição antes de uma decisão. O tópico da etapa os lista em "Pontos de medição", e o plano de tópico os acha por busca do prefixo. O resultado de um ponto entra no documento dono pelo fluxo normal de documentação, e um ponto não vira issue por si só. Registrar o resultado é uma tarefa, mas o resultado não é critério de pronto da etapa.
+**Pontos `ti-` não são critério de pronto.** Os 38 pontos de medição levantados no design (âncoras com o prefixo `ti-`, nos documentos donos) são pontos de passagem: pedem um teste ou uma medição antes de uma decisão. O tópico da etapa os lista em "Pontos de medição", e o plano de tópico os acha por busca do prefixo. O resultado de um ponto entra no documento dono pelo fluxo normal de documentação, e um ponto não vira issue por si só. Registrar o resultado é uma tarefa, mas o resultado não é critério de pronto da etapa.
 
 <a name="tarefa-errada"></a>
 ## 5. Tarefa errada e disjuntor
