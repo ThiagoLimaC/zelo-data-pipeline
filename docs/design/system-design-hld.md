@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.14
-Atualizado em: 2026-11-14
+Versão: 1.15
+Atualizado em: 2026-11-15
 ---
 
 # System design doc (HLD) do pipeline v1
@@ -82,9 +82,9 @@ Cada linha diz onde está o fato, sem copiar valor. O que o v1 não cobre e o qu
 
 ## 3. Contêineres
 
-![Diagrama de contêineres: três sistemas externos (sources 1, 3, 4 e 5; sources 7 e 8; Power BI e Excel) e, dentro da plataforma, o Airflow, a função de extração (em Polars, com o dlt que só grava a partição), o mapa de identificadores, a camada bruta, a verificação de qualidade, a quarentena, a transformação com dbt, o Redshift Serverless, o mês fechado, o CloudWatch e o Grafana](../assets/svg/design/hld-conteineres.svg)
+![Diagrama de contêineres: três sistemas externos (sources 1, 3, 4 e 5; sources 7 e 8; Power BI e Excel) e, dentro da plataforma, o Airflow, a função de extração (em Polars, com o dlt que só grava a partição), o mapa de identificadores, a camada bruta, a verificação de qualidade, a quarentena, a transformação com dbt, o Snowflake, o mês fechado, o CloudWatch e o Grafana](../assets/svg/design/hld-conteineres.svg)
 
-*Figura 2. Contêineres do v1: só o que roda ou guarda dado, com a tecnologia entre colchetes. Seta cheia é o caminho do dado, tracejada azul é o Airflow disparando a tarefa e tracejada verde é a verificação de qualidade. Região, ECS ou EC2, banco de metadados do Airflow e Glue Data Catalog estão na Figura 3. Fonte editável: [`hld-conteineres.drawio`](../assets/drawio/design/hld-conteineres.drawio).*
+*Figura 2. Contêineres do v1: só o que roda ou guarda dado, com a tecnologia entre colchetes. Seta cheia é o caminho do dado, tracejada azul é o Airflow disparando a tarefa e tracejada verde é a verificação de qualidade. Região, ECS ou EC2 e banco de metadados do Airflow estão na Figura 3. Fonte editável: [`hld-conteineres.drawio`](../assets/drawio/design/hld-conteineres.drawio).*
 
 A tabela dá, por elemento do diagrama, a responsabilidade, a ADR que o justifica e quem o opera. O mapa das restrições a mecanismos está na seção 6, e não se repete aqui. "Operado pelo time" é a evidência honesta da [restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro), e não um argumento a favor dela. Dois valores: **time** é o que o time mantém (código, imagem, versão fixada ou configuração, mesmo quando roda em tarefa em contêiner); **gerenciado** é serviço da AWS que o time só configura (S3, CloudWatch); o serviço gerenciado de terceiro leva o qualificador "fora da AWS" (o Snowflake).
 
@@ -121,9 +121,9 @@ Duas ressalvas sobre o desenho:
 
 ## 4. Implantação
 
-![Diagrama de implantação: na AWS Cloud, uma VPC com a sub-rede pública (balanceador do Grafana, NAT e Redshift Serverless com acesso público e lista de permissão) e a sub-rede privada (Grafana, Airflow e tarefas, banco de metadados e o core de empréstimos com a réplica de leitura), e os serviços regionais fora da VPC (bucket de entrada, S3, Secrets Manager, CloudWatch e Glue Data Catalog); fora da AWS, o time de dados e a Controladoria, o Power BI Service, as APIs das sources 3 e 4 e os remetentes das sources 5, 7 e 8](../assets/svg/design/hld-implantacao.svg)
+![Diagrama de implantação: na AWS Cloud, uma VPC com a sub-rede pública (balanceador do Grafana, NAT) e a sub-rede privada (Grafana, Airflow e tarefas, banco de metadados e o core de empréstimos com a réplica de leitura), e os serviços regionais fora da VPC (bucket de entrada, S3, Secrets Manager, CloudWatch); fora da AWS, o time de dados e a Controladoria, o Power BI Service, o Snowflake (com setas do Power BI, do NAT e do S3), as APIs das sources 3 e 4 e os remetentes das sources 5, 7 e 8](../assets/svg/design/hld-implantacao.svg)
 
-*Figura 3. Implantação do v1, só com os caminhos de rede que cruzam uma fronteira, aninhados por VPC e sub-rede. O que o Airflow dispara e o fluxo do dado estão na Figura 4 e na seção 5. As sources 3 e 4 entram por chamada de API, pelo NAT. Os arquivos das sources 5, 7 e 8 caem no bucket de entrada, gravados por quem entrega. O Power BI Service alcança o workgroup pelo endereço público, com lista de permissão. Fonte editável: [`hld-implantacao.drawio`](../assets/drawio/design/hld-implantacao.drawio).*
+*Figura 3. Implantação do v1, só com os caminhos de rede que cruzam uma fronteira, aninhados por VPC e sub-rede. O que o Airflow dispara e o fluxo do dado estão na Figura 4 e na seção 5. As sources 3 e 4 entram por chamada de API, pelo NAT. Os arquivos das sources 5, 7 e 8 caem no bucket de entrada, gravados por quem entrega. O Snowflake fica fora da AWS. O Power BI Service o alcança pelo endpoint público, com network policy, e o dbt e o Soda Core chegam pelo NAT, cujo IP fica na policy. O S3 e o Snowflake trocam dado nos dois sentidos: a tabela externa lê a camada bruta, e o `COPY INTO` grava o mês fechado. Fonte editável: [`hld-implantacao.drawio`](../assets/drawio/design/hld-implantacao.drawio).*
 
 - **Região:** dado e processamento ficam em São Paulo (`sa-east-1`), por padrão ([ADR 0004](../decisions/0004-manter-dado-e-processamento-no-brasil-por-padrao.md)).
 - **Réplica:** a extração da source 1 lê só da réplica, nunca do banco primário ([ADR 0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md)). O core roda na mesma conta e VPC do pipeline, então a réplica nasce ao lado do primário e não há ligação de rede a desenhar ([documento de infraestrutura](./infrastructure-design/rede-e-chegada-dos-arquivos.md#ligacao-core-aws)).
