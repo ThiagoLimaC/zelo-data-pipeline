@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.9
-Atualizado em: 2026-11-14
+Versão: 1.10
+Atualizado em: 2026-11-15
 ---
 
 # Low-level design (LLD) de dados do pipeline v1
@@ -36,9 +36,9 @@ O LLD já é uma pasta de documentos por tema, e o critério para dividir um doc
 
 O dado passa por seis camadas, da entrada ao consumo, mais o mês fechado. A **camada tratada** do [glossário](../../../glossario.md) se divide em duas: `stg` e `int`. O `stg` e o `int` não existem nas ADRs nem no HLD, e este documento os define.
 
-![Camadas do pipeline: as sources alimentam a camada bruta no S3 pela função de extração e pelo dlt. Do Redshift Serverless, a camada tratada (stg e int, escritos pelo dbt) lê a bruta por tabela externa, o mart N1 sai do int e o N0 sai do N1. O Soda Core envia os registros reprovados da bruta para a quarentena, em um esquema próprio do Redshift. Da camada tratada, o UNLOAD grava o mês fechado em Parquet imutável no S3, e o consumo no Power BI e no Excel lê por nível.](../../../assets/svg/design/lld/lld-camadas.svg)
+![Camadas do pipeline: as sources alimentam a camada bruta no S3 pela função de extração e pelo dlt. Do Snowflake, a camada tratada (stg e int, escritos pelo dbt) lê a bruta por tabela externa, o mart N1 sai do int e o N0 sai do N1. O Soda Core envia os registros reprovados da bruta para a quarentena, em um esquema transitório do Snowflake. Da camada tratada, o `COPY INTO` grava o mês fechado em Parquet imutável no S3, e o consumo no Power BI e no Excel lê por nível.](../../../assets/svg/design/lld/lld-camadas.svg)
 
-*Camadas e as ferramentas que escrevem em cada uma: extração e dlt na bruta, Soda Core na quarentena, dbt em `stg`, `int` e marts, `UNLOAD` no mês fechado. Dentro do Redshift, as setas entre `stg`, `int` e marts são transformações do dbt. A linha tracejada é a cópia imutável. Fonte editável: [`lld-camadas.drawio`](../../../assets/drawio/design/lld/lld-camadas.drawio).*
+*Camadas e as ferramentas que escrevem em cada uma: extração e dlt na bruta, Soda Core na quarentena, dbt em `stg`, `int` e marts, `COPY INTO` no mês fechado. Dentro do Snowflake, as setas entre `stg`, `int` e marts são transformações do dbt. A linha tracejada é a cópia imutável. Fonte editável: [`lld-camadas.drawio`](../../../assets/drawio/design/lld/lld-camadas.drawio).*
 
 | Camada | Guarda | Muda? | Chave | Grão | Quem escreve | Decisão |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -139,7 +139,7 @@ join historico v
 5. mudança retroativa de status, descoberta depois;
 6. contrato que some da source e volta.
 
-![Árvore de decisão do roteiro do teste de check_cols: a fixture sintética leva a quatro ramos. Nos casos 1 a 4 e 6, se o snapshot do dbt e o histórico derivado têm as mesmas versões e intervalos, o teste passa; senão, falha e vira ponto em aberto. Na reconstrução, se apagar a tabela e refazer da fixture dá o mesmo resultado, passa; senão, falha e o histórico volta ao snapshot do dbt. No caso 5, anota-se se a consulta com corte anterior à mudança deixa o evento sem versão. A medição registra linhas lidas, tempo e custo em RPU-hora.](../../../assets/svg/design/lld/lld-roteiro-check-cols.svg)
+![Árvore de decisão do roteiro do teste de check_cols: a fixture sintética leva a quatro ramos. Nos casos 1 a 4 e 6, se o snapshot do dbt e o histórico derivado têm as mesmas versões e intervalos, o teste passa; senão, falha e vira ponto em aberto. Na reconstrução, se apagar a tabela e refazer da fixture dá o mesmo resultado, passa; senão, falha e o histórico volta ao snapshot do dbt. No caso 5, anota-se se a consulta com corte anterior à mudança deixa o evento sem versão. A medição registra linhas lidas, tempo e custo em créditos.](../../../assets/svg/design/lld/lld-roteiro-check-cols.svg)
 
 *Critério de resultado do teste. Verde passa, vermelho falha e amarelo só registra. Fonte editável: [`lld-roteiro-check-cols.drawio`](../../../assets/drawio/design/lld/lld-roteiro-check-cols.drawio).*
 
@@ -162,7 +162,7 @@ join historico v
 
 O grão do N1 e do N0, a população do N1, as dimensões, as medidas e o custo de outro grão estão no [modelo dimensional dos marts](./modelo-dimensional-marts.md), que é o dono desses fatos. Os dois marts seguem a convenção de um esquema por nível da [ADR 0017](../../../decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md), e o N0 é derivado do N1.
 
-![Grão dos marts no Redshift Serverless: na camada tratada, o fato próprio (funding da source 7 e contábil da source 8), os fatos atômicos do int (saldo, pagamento, parcela, consulta e cobrança) e os históricos (contrato, parcela, acordo e proposta). Nos marts, o N1 (um contrato em um mês de referência) resume os fatos atômicos e o histórico por contrato e mês, e o N0 (um mês, safra, produto e parceiro, por versão) soma o N1 e recebe o fato próprio por rateio. Produto e parceiro são dimensões conformadas entre o N1 e o N0.](../../../assets/svg/design/lld/lld-grao-dos-marts.svg)
+![Grão dos marts no Snowflake: na camada tratada, o fato próprio (funding da source 7 e contábil da source 8), os fatos atômicos do int (saldo, pagamento, parcela, consulta e cobrança) e os históricos (contrato, parcela, acordo e proposta). Nos marts, o N1 (um contrato em um mês de referência) resume os fatos atômicos e o histórico por contrato e mês, e o N0 (um mês, safra, produto e parceiro, por versão) soma o N1 e recebe o fato próprio por rateio. Produto e parceiro são dimensões conformadas entre o N1 e o N0.](../../../assets/svg/design/lld/lld-grao-dos-marts.svg)
 
 *Grão dos marts. Seta é a transformação do dbt, e a linha pontilhada é a dimensão conformada. O grão de cada mart está em [N1](./modelo-dimensional-marts.md#n1-contrato-mes) e [N0](./modelo-dimensional-marts.md#n0). Fonte editável: [`lld-grao-dos-marts.drawio`](../../../assets/drawio/design/lld/lld-grao-dos-marts.drawio).*
 
