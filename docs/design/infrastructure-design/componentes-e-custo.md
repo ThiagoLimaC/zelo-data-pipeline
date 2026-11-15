@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.7
-Atualizado em: 2026-11-13
+Versão: 1.8
+Atualizado em: 2026-11-14
 ---
 
 # Infrastructure design doc do pipeline v1: componentes e custo
@@ -11,7 +11,7 @@ Atualizado em: 2026-11-13
 ## 2. Componentes e justificativa
 
 <a name="componentes"></a>
-A tabela lista os componentes que o [HLD](../system-design-hld.md#3-contêineres) já tem, cada um com a ADR ou a seção do HLD que o justifica. "Operado" segue o HLD: **time** é o que o time mantém, e **gerenciado** é serviço da AWS que o time só configura.
+A tabela lista os componentes que o [HLD](../system-design-hld.md#3-contêineres) já tem, cada um com a ADR ou a seção do HLD que o justifica. "Operado" segue o HLD: **time** é o que o time mantém, e **gerenciado** é serviço da AWS que o time só configura, e o serviço gerenciado de terceiro leva o qualificador "fora da AWS".
 
 | Componente | O que faz | ADR ou seção do HLD | Operado |
 | --- | --- | --- | --- |
@@ -60,7 +60,7 @@ Um item pode entrar na tabela, e ainda não entra porque a decisão não é dest
 
 Preços de São Paulo conferidos nas ADRs: Athena US$ 9 por TB lido; Athena Spark US$ 0,35 por DPU-hora (unidade de processamento de dados, a unidade de cobrança do Spark no Athena); Snowflake Standard em São Paulo US$ 3,10 por crédito e US$ 40,50 por TB por mês de armazenamento (Service Consumption Table de 2026-11-09, lida direto, [ADR 0017](../../decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md)); S3 Standard US$ 0,0405 por GB por mês; Fargate US$ 0,0696 por vCPU-hora e US$ 0,0076 por GB-hora (x86), US$ 0,0557 e US$ 0,00612 (ARM); Secrets Manager US$ 0,40 por segredo e US$ 0,000005 por chamada; CloudWatch US$ 0,135 por alarme padrão, US$ 0,90 por GB de log ingerido e US$ 0,0408 por GB armazenado. RDS (banco relacional gerenciado) para PostgreSQL, sob demanda, instância única: db.t4g.large US$ 0,275 por hora, db.t4g.micro US$ 0,034 por hora e disco de uso geral US$ 0,219 por GB por mês. O Amazon Managed Grafana não existe em São Paulo.
 
-Preços de São Paulo conferidos em 2026-11-03 na lista de preços pública da AWS (publicada entre 2026-09-11 e 2026-11-03), páginas de [VPC e NAT Gateway](https://aws.amazon.com/vpc/pricing/), [Elastic Load Balancing](https://aws.amazon.com/elasticloadbalancing/pricing/), [KMS](https://aws.amazon.com/kms/pricing/), [Glue](https://aws.amazon.com/glue/pricing/), e [MWAA](https://aws.amazon.com/managed-workflows-for-apache-airflow/pricing/):
+Preços de São Paulo conferidos em 2026-11-03 na lista de preços pública da AWS (publicada entre 2026-09-11 e 2026-11-03), páginas de [VPC e NAT Gateway](https://aws.amazon.com/vpc/pricing/), [Elastic Load Balancing](https://aws.amazon.com/elasticloadbalancing/pricing/), [KMS](https://aws.amazon.com/kms/pricing/) e [MWAA](https://aws.amazon.com/managed-workflows-for-apache-airflow/pricing/):
 
 | Item | Preço em São Paulo |
 | --- | --- |
@@ -69,10 +69,9 @@ Preços de São Paulo conferidos em 2026-11-03 na lista de preços pública da A
 | KMS, chave gerenciada pelo cliente | US$ 1 por chave por mês e US$ 0,03 por 10 mil requisições |
 | Endereço IPv4 público | US$ 0,005 por endereço por hora |
 | Endpoint de rede (interface) | US$ 0,021 por hora e US$ 0,01 por GB processado |
-| Glue Data Catalog | US$ 1 por 100 mil objetos por mês e US$ 1 por 1 mi de requisições |
 | Amazon Managed Workflows for Apache Airflow (MWAA), ambiente pequeno | US$ 0,84249 por hora (micro: US$ 0,498617); nós de trabalho e servidor web adicionais à parte |
 
-O Glue Data Catalog segue desprezível: poucas tabelas externas ficam muito abaixo de 100 mil objetos. O preço do Snowflake não está na lista da AWS: vem da Service Consumption Table da Snowflake, citada acima.
+O preço do Snowflake não está na lista da AWS: vem da Service Consumption Table da Snowflake, citada acima.
 
 ### 3.2 Custo mensal por componente
 

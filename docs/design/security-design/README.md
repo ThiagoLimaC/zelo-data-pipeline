@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.9
-Atualizado em: 2026-11-06
+Versão: 1.10
+Atualizado em: 2026-11-15
 ---
 
 # Security design doc: dado pessoal e LGPD
@@ -41,7 +41,7 @@ A base legal é a Lei Geral de Proteção de Dados (LGPD, Lei nº 13.709/2018) [
 
 ### 1.3 O que o documento não decide
 
-- **Ferramenta, formato e adaptador.** Cada etapa é descrita pelo contrato que cumpre. A ferramenta é decisão de ADR (ingestão: [0006](../../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md); segredos: [0008](../../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md); motor de consulta e consumo por nível: [0010](../../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md); contrato e observabilidade: [0012](../../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md)).
+- **Ferramenta, formato e adaptador.** Cada etapa é descrita pelo contrato que cumpre. A ferramenta é decisão de ADR (ingestão: [0006](../../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md); segredos: [0008](../../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md); motor de consulta e consumo por nível: [0017](../../decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md); contrato e observabilidade: [0012](../../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md)).
 - **O modelo de provisão.** O v1 não calcula a probabilidade de inadimplência (PD), a perda em caso de inadimplência (LGD) nem a exposição no momento da inadimplência (EAD).
 - **Os papéis de controlador e operador dos terceiros** (parceiros, bureau, assessoria e fundo). O papel de cada um é o que o contrato definir, e o design não o assume antes do contrato ([seção 9, ponto 7](./pontos-em-aberto.md#pontos-em-aberto)).
 - **A validação jurídica.** As bases legais e os prazos aqui são propostas a validar com Compliance e o DPO.

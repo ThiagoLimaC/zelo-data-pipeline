@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.3
-Atualizado em: 2026-11-07
+Versão: 1.4
+Atualizado em: 2026-11-14
 ---
 
 # Low-level design (LLD) do modelo dimensional dos marts: dimensões, N1, N0, medidas e rateio
@@ -189,7 +189,7 @@ O denominador do K6 é a população do N1. Um contrato tem linha em um mês de 
 <a name="versao-da-publicacao"></a>
 ### 3.3 Versão da publicação
 
-A **versão da publicação** é a prévia gerencial ou uma versão numerada do mês fechado (v1, v2 e seguintes, como na [ADR 0011](../../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)). O mês corrente é provisório e recalculado a cada carga. O N1 e o N0 compartilham a mesma versão, para o teste de soma valer. A versão entra na chave dos dois marts, então a prévia e o mês fechado do mesmo mês convivem no Redshift, e todo consumo filtra a versão.
+A **versão da publicação** é a prévia gerencial ou uma versão numerada do mês fechado (v1, v2 e seguintes, como na [ADR 0011](../../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)). O mês corrente é provisório e recalculado a cada carga. O N1 e o N0 compartilham a mesma versão, para o teste de soma valer. A versão entra na chave dos dois marts, então a prévia e o mês fechado do mesmo mês convivem no Snowflake, e todo consumo filtra a versão.
 
 <a name="n0"></a>
 ## 4. O N0
@@ -239,7 +239,7 @@ A **versão da publicação** é a prévia gerencial ou uma versão numerada do 
 <a name="medidas"></a>
 ## 5. Medidas
 
-Esta é a lista final das medidas e de como cada uma soma. A coluna de que cada medida nasce está nas tabelas das seções 3 e 4, e o teste "a soma do N0 é igual à soma do N1" ([ADR 0010](../../../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md)) vale só para a medida aditiva que existe nos dois marts. Para a semiaditiva, vale dentro de um mesmo mês. A aditividade segue o [Kimball Group](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/additive-semi-additive-non-additive-fact/).
+Esta é a lista final das medidas e de como cada uma soma. A coluna de que cada medida nasce está nas tabelas das seções 3 e 4, e o teste "a soma do N0 é igual à soma do N1" ([ADR 0017](../../../decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md)) vale só para a medida aditiva que existe nos dois marts. Para a semiaditiva, vale dentro de um mesmo mês. A aditividade segue o [Kimball Group](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/additive-semi-additive-non-additive-fact/).
 
 | Medida | Coluna | Onde | Aditividade | Como soma |
 | --- | --- | --- | --- | --- |
