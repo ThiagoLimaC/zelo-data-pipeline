@@ -44,10 +44,18 @@ variable "nat_gateway_id_existente" {
   type        = string
   default     = null
 
+  # Com vpc_id_existente e nat_ligado, o id do NAT é obrigatório. Com o NAT
+  # desligado (ou sem vpc_id_existente), ele deve ficar nulo.
   validation {
-    condition     = (var.vpc_id_existente == null) == (var.nat_gateway_id_existente == null)
-    error_message = "vpc_id_existente e nat_gateway_id_existente vão juntos: informe os dois ou nenhum."
+    condition     = (var.vpc_id_existente != null && var.nat_ligado) == (var.nat_gateway_id_existente != null)
+    error_message = "nat_gateway_id_existente só vale com vpc_id_existente e nat_ligado: informe o id nesse caso e deixe nulo nos demais."
   }
+}
+
+variable "nat_ligado" {
+  description = "Liga o NAT, que cobra por hora. Desligado, o NAT e a rota de saída somem e o endereço IPv4 fica alocado, para o IP não mudar. Com vpc_id_existente (teste), liga só a rota para o NAT da produção, que precisa estar ligado."
+  type        = bool
+  default     = true
 }
 
 variable "tags" {
@@ -59,8 +67,11 @@ variable "tags" {
 locals {
   cria_vpc = var.vpc_id_existente == null
   vpc_id   = local.cria_vpc ? aws_vpc.this[0].id : var.vpc_id_existente
-  nat_id   = local.cria_vpc ? aws_nat_gateway.this[0].id : var.nat_gateway_id_existente
-  zonas    = slice(data.aws_availability_zones.disponiveis.names, 0, 2)
+  # Há NAT a usar quando nat_ligado: criado aqui, ou o da produção visto pelo
+  # teste. É valor conhecido no plan.
+  tem_nat = var.nat_ligado
+  nat_id  = local.cria_vpc ? one(aws_nat_gateway.this[*].id) : var.nat_gateway_id_existente
+  zonas   = slice(data.aws_availability_zones.disponiveis.names, 0, 2)
 }
 
 data "aws_availability_zones" "disponiveis" {
@@ -117,6 +128,8 @@ resource "aws_route_table_association" "publica" {
   route_table_id = aws_route_table.publica[0].id
 }
 
+# O endereço fica alocado mesmo com o NAT desligado (cerca de US$ 3,60 por mês),
+# para o IP da network policy do Snowflake não mudar a cada ciclo.
 resource "aws_eip" "nat" {
   count = local.cria_vpc ? 1 : 0
 
@@ -126,9 +139,9 @@ resource "aws_eip" "nat" {
 }
 
 # NAT zonal (padrão do provedor), na sub-rede pública. A tag Name é a chave que
-# o ambiente de teste usa para achá-lo por data source.
+# o ambiente de teste usa para achá-lo por data source. Só existe ligado.
 resource "aws_nat_gateway" "this" {
-  count = local.cria_vpc ? 1 : 0
+  count = local.cria_vpc && var.nat_ligado ? 1 : 0
 
   allocation_id = aws_eip.nat[0].id
   subnet_id     = aws_subnet.publica[0].id
@@ -151,12 +164,16 @@ resource "aws_subnet" "privada" {
 resource "aws_route_table" "privada" {
   vpc_id = local.vpc_id
 
-  route {
-    cidr_block     = "0.0.0.0/0"
-    nat_gateway_id = local.nat_id
-  }
-
   tags = merge(var.tags, { Name = "${var.nome}-privada" })
+}
+
+# Rota de saída pelo NAT, em recurso próprio para sumir com o NAT desligado.
+resource "aws_route" "privada_saida" {
+  count = local.tem_nat ? 1 : 0
+
+  route_table_id         = aws_route_table.privada.id
+  destination_cidr_block = "0.0.0.0/0"
+  nat_gateway_id         = local.nat_id
 }
 
 resource "aws_route_table_association" "privada" {
