@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.2
-Atualizado em: 2026-11-13
+Versão: 1.3
+Atualizado em: 2026-11-16
 ---
 
 # 0016. Adotar o Terraform como infraestrutura como código mínima da v1
@@ -36,7 +36,7 @@ Opção escolhida: "Opção 1", porque é a que dá o `plan` legível antes de a
 
 - **Layout do código.** Pastas `envs/prod` e `envs/teste`, que chamam módulos comuns em `modules/`, com um estado por ambiente. A VPC e o NAT ficam no estado da produção, e o teste os encontra por `data source` com filtro de tag, sem ler o estado da produção. Descartados: um terceiro estado só da rede, uma raiz única com `-var-file` e `-backend-config`, e workspaces (esses não foram lidos).
 - **Estado.** Em bucket S3, com uma chave por ambiente no mesmo bucket. O bucket nasce de um roteiro versionado e reexecutável, que cria o bucket, liga o versionamento (que a HashiCorp recomenda para recuperar o estado, [backend S3](https://developer.hashicorp.com/terraform/language/backend/s3), lida direto) e o bloqueio de acesso público. A criptografia padrão do S3 já vale para bucket novo ([AWS, criptografia padrão](https://docs.aws.amazon.com/AmazonS3/latest/userguide/default-encryption-faq.html), lida direto), então o roteiro não a configura. O bootstrap do bucket em Terraform fica para a v2.
-- **Versão.** `required_version` em faixa estreita (`~> 1.10.0`) e `.terraform.lock.hcl` versionado, para que o `plan` que o desenvolvedor lê seja o mesmo da CI. O piso 1.10 vem do trancamento do estado por arquivo no S3 (`use_lockfile`), que o guia de upgrade da 1.10 da HashiCorp coloca nessa versão como experimental (lido só pelo resultado da busca 🧭). Descartados: só um piso (`>= 1.10`), e piso no código com versão exata só na CI.
+- **Versão.** `required_version` em faixa estreita (`~> 1.17.0`) e `.terraform.lock.hcl` versionado, para que o `plan` que o desenvolvedor lê seja o mesmo da CI. A faixa sobe da 1.10 porque a 1.17 é a série atual e o desenvolvedor a adotou. O trancamento do estado por arquivo no S3 (`use_lockfile`) entrou na 1.10.0 e é estável desde a 1.11.0, e a faixa 1.17 o cobre ([HashiCorp, changelog da 1.11](https://github.com/hashicorp/terraform/blob/v1.11/CHANGELOG.md), lido direto). Descartados: só um piso (`>= 1.17`), e piso no código com versão exata só na CI.
 - **Trava dos buckets.** `lifecycle { prevent_destroy = true }` e `force_destroy = false` só nos buckets da camada bruta e do mês fechado de produção, porque o Object Lock em governança pode ser contornado. O bucket de entrada não ganha a trava.
 - **Prova.** Dois testes com papéis diferentes. O `terraform plan` real, com credenciais, é rodado e lido pelo desenvolvedor. O `terraform test` com `mock_provider` e `command = plan` confere a configuração (Object Lock nos buckets da bruta e do mês fechado de produção e não no de entrada) sem credenciais, no Terraform 1.7 ou mais novo (lido direto, [testes](https://developer.hashicorp.com/terraform/language/tests) e [mocking](https://developer.hashicorp.com/terraform/language/tests/mocking)). A IA o roda no gate local, e a CI o roda no PR. Ele é teste de código e fica coberto pelo gate "testes de código" da [seção de gates](../design/engineering-guidelines.md#gates), sem linha nova na tabela.
 - **CI.** Nesta decisão, roda o `terraform test` e não aplica nada. O papel de acesso por OIDC e o workflow de deploy passam a ser a T8 da etapa 0 do plano, e o conteúdo deles fica para a rodada de design dessa tarefa.
@@ -53,12 +53,14 @@ Opção escolhida: "Opção 1", porque é a que dá o `plan` legível antes de a
 ### Negativas
 
 - A licença BSL 1.1 é restritiva para uso comercial concorrente, e o projeto só a cumpre enquanto usa o Terraform internamente.
-- Fixar `~> 1.10.0` prende o projeto a uma versão antiga e exige subir a faixa de propósito, com revisão do `plan`.
+- Fixar `~> 1.17.0` prende o projeto a uma série e exige subir a faixa de propósito, com revisão do `plan`.
 - O `mock_provider` não prova que o provedor real aceita a configuração: só o `plan` real, lido pelo desenvolvedor, prova isso.
 - O desenvolvedor aprende HCL dentro desta issue, e o bucket de estado nasce por roteiro fora do Terraform.
 - O teste herda o NAT da produção por `data source`, então a ordem de criação (produção antes do teste) é parte do procedimento.
 
 ## Mais informações
+
+**Revisão 1.3 (2026-11-16).** A faixa de versão do Terraform sobe de `~> 1.10.0` para `~> 1.17.0`, e o ponto em aberto da versão do `use_lockfile` se fecha pelo changelog (entrou na 1.10.0, estável na 1.11.0). A decisão sobre a ferramenta e a estrutura do código não mudou. O changelog da 1.15 à 1.17 não traz mudança que quebre o `terraform test` com `mock_provider`, e a `override_during` vem da 1.11.0.
 
 **Revisão 1.2 (2026-11-13).** O escopo passa a deixar de fora o Snowflake, e o ponto em aberto do provedor passa a ser o do Snowflake. A decisão sobre a ferramenta e a estrutura do código não mudou.
 
@@ -66,7 +68,7 @@ Opção escolhida: "Opção 1", porque é a que dá o `plan` legível antes de a
 
 Pontos em aberto, sem bloqueio para a etapa 0:
 
-- **Versão do `use_lockfile`.** A página atual do backend S3 documenta `use_lockfile` sem marcá-lo como experimental, mas não diz em que versão deixou de ser. A faixa `~> 1.10.0` assume o comportamento da 1.10 pelo guia de upgrade lido só pela busca 🧭. Revisar a faixa quando a documentação oficial fixar a versão.
+- **Provedor AWS na 1.17.** A página do provedor (versão 6.73.0) não declara versão mínima do Terraform, e a compatibilidade com a 1.17 não foi lida como afirmação 🧭. O `terraform init` e o `terraform test` na implementação da T2 a confirmam.
 - **Snowflake na IaC.** Não há decisão sobre registrar a conta, os papéis e os warehouses do Snowflake em código, e a existência e a maturidade do provedor do Snowflake para o Terraform não foram lidas 🧭. Não bloqueia a etapa 0, porque o Snowflake não está na lista desta issue.
 
 Gatilhos de revisão: uma mudança de licença do Terraform que torne o uso inviável (reabre a opção 2), a v2 precisar do ambiente de teste efêmero (revisar o layout em dois estados) e o `plan` real divergir do `terraform test` por falha de provedor (reforçar o teste).
