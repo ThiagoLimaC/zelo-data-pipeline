@@ -37,10 +37,22 @@ locals {
   nome = "prod"
 }
 
+# O NAT cobra por hora (US$ 0,045 em Ohio). Padrão desligado: liga só para usar.
+#   terraform apply -var nat_ligado=true    # antes de trabalhar
+#   terraform apply -var nat_ligado=false   # ao terminar
+# O resto da base (VPC, buckets, segredos, logs) fica ligado, porque os buckets
+# com Object Lock não se destroem.
+variable "nat_ligado" {
+  description = "Liga o NAT da produção. O endereço IPv4 fica alocado de qualquer forma."
+  type        = bool
+  default     = false
+}
+
 module "rede" {
   source = "../../modules/rede"
 
-  nome = local.nome
+  nome       = local.nome
+  nat_ligado = var.nat_ligado
 }
 
 # Os dois segredos da etapa 0. Os demais entram com a T9.
@@ -61,6 +73,10 @@ module "observabilidade" {
 
 output "vpc_id" {
   value = module.rede.vpc_id
+}
+
+output "nat_ligado" {
+  value = var.nat_ligado
 }
 
 output "subnet_ids_privadas" {
