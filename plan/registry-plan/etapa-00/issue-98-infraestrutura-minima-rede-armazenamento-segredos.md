@@ -37,6 +37,8 @@ O roteiro do estado passou por `bash -n` e por `shellcheck`, sem avisos.
 
 - Segunda revisão cega (parte de documentação): gates verdes e três achados. Tratados: a ADR 0018 marca como inferência 🧭 que a trilha CMN 4.893 não se aplica ao portfólio, e o diário corrigido. Em aberto: `plan/metodologia.md:71` ainda diz "no mesmo PR" para a correção de decisão trocada, contra a regra nova da skill e do `plan/prompt.md`.
 
+- NAT desligável: o PR B depende dos commits do PR A que trazem a variável `nat_ligado` do módulo `rede` (padrão `true` no módulo, `false` em `envs/prod`) e a rota de saída em `aws_route.privada_saida`. Depois que o PR A entrar, o PR B precisa de rebase com `--onto` sobre eles. O `envs/teste` ganha `nat_ligado` (padrão `false`), a busca do NAT da produção com `count = var.nat_ligado ? 1 : 0` e `nat_gateway_id_existente = one(data.aws_nat_gateway.prod[*].id)`. O `terraform test` do teste cobre os dois casos (`false` sem erro de validação, `true` com o id do NAT por `override_data`). Validado numa cópia com o módulo `rede` novo; os testes de prod passam com o padrão `false`.
+
 ## Decisões que viraram ADR ou correção
 - Faixa do Terraform `~> 1.17.0` e fechamento do ponto do `use_lockfile`: [ADR 0016, versão](../../../docs/decisions/0016-adotar-terraform-como-iac-minima-da-v1.md#decisão), revista neste PR (revisão 1.3), por decisão registrada em Desvios.
 - Região us-east-2 como adaptação de portfólio: [ADR 0018](../../../docs/decisions/0018-fixar-us-east-2-como-regiao-da-etapa-0-no-portfolio.md#decisão), escrita neste PR, e a [seção 10 do plano global](../../plano-global.md#execucao-do-portfolio).
