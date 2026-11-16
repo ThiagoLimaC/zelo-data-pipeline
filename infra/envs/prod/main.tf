@@ -33,8 +33,12 @@ provider "aws" {
   }
 }
 
+data "aws_caller_identity" "atual" {}
+
 locals {
   nome = "prod"
+  # O nome do bucket é único no mundo: o sufixo é a conta.
+  sufixo = data.aws_caller_identity.atual.account_id
 }
 
 # O NAT cobra por hora (US$ 0,045 em Ohio). Padrão desligado: liga só para usar.
@@ -69,6 +73,35 @@ module "observabilidade" {
 
   nome          = local.nome
   retencao_dias = 1827
+}
+
+# Entrada: sem Object Lock, com expiração de 7 dias (ADR 0014, premissa 🧭).
+module "bucket_entrada" {
+  source = "../../modules/bucket-simples"
+
+  bucket         = "zelo-${local.nome}-entrada-${local.sufixo}"
+  expiracao_dias = 7
+}
+
+# Bruta e mês fechado: Object Lock em GOVERNANCE por 5 anos (ADR 0016).
+module "bucket_bruta" {
+  source = "../../modules/bucket-travado"
+
+  bucket = "zelo-${local.nome}-bruta-${local.sufixo}"
+}
+
+module "bucket_mes_fechado" {
+  source = "../../modules/bucket-travado"
+
+  bucket = "zelo-${local.nome}-mes-fechado-${local.sufixo}"
+}
+
+output "buckets" {
+  value = {
+    entrada     = module.bucket_entrada.bucket
+    bruta       = module.bucket_bruta.bucket
+    mes_fechado = module.bucket_mes_fechado.bucket
+  }
 }
 
 output "vpc_id" {
