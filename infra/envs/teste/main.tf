@@ -36,6 +36,15 @@ provider "aws" {
 
 data "aws_caller_identity" "atual" {}
 
+# O NAT da produção cobra por hora e fica desligado por padrão. Com nat_ligado,
+# o teste acha o NAT da produção e roteia a saída das sub-redes privadas por ele
+# (a produção precisa estar com nat_ligado = true).
+variable "nat_ligado" {
+  description = "Liga a rota do teste para o NAT da produção."
+  type        = bool
+  default     = false
+}
+
 # Os nomes vêm das tags Name do módulo rede da produção.
 data "aws_vpc" "prod" {
   tags = {
@@ -44,6 +53,8 @@ data "aws_vpc" "prod" {
 }
 
 data "aws_nat_gateway" "prod" {
+  count = var.nat_ligado ? 1 : 0
+
   state = "available"
 
   tags = {
@@ -61,7 +72,8 @@ module "rede" {
 
   nome                     = local.nome
   vpc_id_existente         = data.aws_vpc.prod.id
-  nat_gateway_id_existente = data.aws_nat_gateway.prod.id
+  nat_ligado               = var.nat_ligado
+  nat_gateway_id_existente = one(data.aws_nat_gateway.prod[*].id)
   # CIDRs próprios dentro da VPC da produção (10.0.0.0/16), sem colidir com os dela.
   cidrs_privadas = ["10.0.20.0/24", "10.0.21.0/24"]
 }
