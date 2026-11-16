@@ -30,12 +30,13 @@ override_data {
 }
 
 override_data {
-  target = data.aws_nat_gateway.prod
+  target = data.aws_nat_gateway.prod[0]
   values = {
     id = "nat-0123456789abcdef0"
   }
 }
 
+# Padrão (NAT desligado): a busca do NAT some e a validação do módulo rede passa.
 run "nenhum_bucket_travado" {
   command = plan
 
@@ -52,5 +53,24 @@ run "nenhum_bucket_travado" {
   assert {
     condition     = module.bucket_mes_fechado.object_lock == false
     error_message = "O bucket do mês fechado do teste não pode ter Object Lock."
+  }
+}
+
+# NAT ligado: a busca acha o NAT da produção e o módulo rede recebe o id dele.
+run "nat_ligado_com_o_id_do_nat_da_producao" {
+  command = plan
+
+  variables {
+    nat_ligado = true
+  }
+
+  assert {
+    condition     = module.rede.nat_gateway_id == "nat-0123456789abcdef0"
+    error_message = "Com nat_ligado, o módulo rede deve usar o NAT da produção."
+  }
+
+  assert {
+    condition     = module.bucket_bruta.object_lock == false
+    error_message = "Ligar o NAT não pode mudar o Object Lock dos buckets."
   }
 }
