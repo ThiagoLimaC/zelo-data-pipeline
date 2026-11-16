@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.3
-Atualizado em: 2026-11-15
+Versão: 1.4
+Atualizado em: 2026-11-16
 ---
 
 # Plano global de implementação do pipeline v1
@@ -133,6 +133,7 @@ O projeto é a adaptação de um cenário real para um portfólio. O design nasc
 
 Esta seção vale só para a etapa 0. O projeto é de portfólio: a conta AWS não tem o warehouse anterior, e o pipeline roda uma vez, não em carga contínua. O custo da empresa, que segue dimensionado em 60 horas de uso por mês, é outro assunto e está na [linha do uso do Snowflake](../docs/design/infrastructure-design/componentes-e-custo.md#premissa-uso-snowflake).
 
+- **Região.** A conta de portfólio só acessa us-east-2 (Ohio), e São Paulo exige um upgrade que não foi ativado ([conta AWS e custo da janela](./topicos/etapa-00-base-e-esqueleto.md#conta-aws)). A etapa 0 fixa us-east-2 como adaptação, no código da infraestrutura e nos recursos que ela abre, pela [ADR 0018](../docs/decisions/0018-fixar-us-east-2-como-regiao-da-etapa-0-no-portfolio.md#decisão). Isso desvia da [ADR 0004](../docs/decisions/0004-manter-dado-e-processamento-no-brasil-por-padrao.md#decisão) (dado e processamento em `sa-east-1`) só enquanto o projeto for de portfólio, com dado sintético e sem dado pessoal real. O design de produção segue em São Paulo, e voltar a ele é trocar a região no código 🧭.
 - **Janela.** A execução cabe em uma janela de até 2 horas, premissa do desenvolvedor 🧮.
 - **Dado.** Só dado sintético de semente fixa, sem dado pessoal real ([contratos e dados da etapa 0](./topicos/etapa-00-base-e-esqueleto.md#contratos-e-dados)).
 - **Trial.** O trial do Snowflake dura 30 dias, informado pelo desenvolvedor, e o crédito e a região ainda não foram verificados 🧭 ([`ti-28`](../docs/decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md#ti-28-trial)). Ele abre na T9, e não antes, e as tarefas T5 a T7 ficam dentro dos 30 dias.
