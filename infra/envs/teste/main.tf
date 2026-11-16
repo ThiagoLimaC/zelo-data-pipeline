@@ -1,0 +1,115 @@
+# Ambiente de teste (ADR 0016): exercita o desenho com os mesmos módulos da
+# produção, sem Object Lock. Não cria VPC nem NAT: acha os da produção por tag
+# Name, então o plan real do teste só roda depois do apply da produção.
+# O bucket do estado nasce de scripts/bootstrap-estado.sh e entra por -backend-config:
+#   terraform init -backend-config="bucket=zelo-tfstate-<conta>"
+
+terraform {
+  required_version = "~> 1.17.0"
+
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 6.73.0"
+    }
+  }
+
+  backend "s3" {
+    key          = "teste/terraform.tfstate"
+    region       = "us-east-2"
+    encrypt      = true
+    use_lockfile = true
+  }
+}
+
+# Adaptação de portfólio: a conta só acessa us-east-2 (plano global, seção 10).
+provider "aws" {
+  region = "us-east-2"
+
+  default_tags {
+    tags = {
+      Projeto  = "zelo"
+      Ambiente = "teste"
+    }
+  }
+}
+
+data "aws_caller_identity" "atual" {}
+
+# Os nomes vêm das tags Name do módulo rede da produção.
+data "aws_vpc" "prod" {
+  tags = {
+    Name = "prod-vpc"
+  }
+}
+
+data "aws_nat_gateway" "prod" {
+  state = "available"
+
+  tags = {
+    Name = "prod-nat"
+  }
+}
+
+locals {
+  nome   = "teste"
+  sufixo = data.aws_caller_identity.atual.account_id
+}
+
+module "rede" {
+  source = "../../modules/rede"
+
+  nome                     = local.nome
+  vpc_id_existente         = data.aws_vpc.prod.id
+  nat_gateway_id_existente = data.aws_nat_gateway.prod.id
+  # CIDRs próprios dentro da VPC da produção (10.0.0.0/16), sem colidir com os dela.
+  cidrs_privadas = ["10.0.20.0/24", "10.0.21.0/24"]
+}
+
+# Retenção curta de 30 dias, premissa 🧭.
+module "observabilidade" {
+  source = "../../modules/observabilidade"
+
+  nome          = local.nome
+  retencao_dias = 30
+}
+
+# Três buckets simples: nenhum com Object Lock. force_destroy deixa o teste
+# ser desfeito sem esvaziar à mão.
+module "bucket_entrada" {
+  source = "../../modules/bucket-simples"
+
+  bucket         = "zelo-${local.nome}-entrada-${local.sufixo}"
+  expiracao_dias = 7
+  force_destroy  = true
+}
+
+module "bucket_bruta" {
+  source = "../../modules/bucket-simples"
+
+  bucket        = "zelo-${local.nome}-bruta-${local.sufixo}"
+  force_destroy = true
+}
+
+module "bucket_mes_fechado" {
+  source = "../../modules/bucket-simples"
+
+  bucket        = "zelo-${local.nome}-mes-fechado-${local.sufixo}"
+  force_destroy = true
+}
+
+output "buckets" {
+  value = {
+    entrada     = module.bucket_entrada.bucket
+    bruta       = module.bucket_bruta.bucket
+    mes_fechado = module.bucket_mes_fechado.bucket
+  }
+}
+
+output "subnet_ids_privadas" {
+  value = module.rede.subnet_ids_privadas
+}
+
+output "grupos_de_log" {
+  value = module.observabilidade.grupos_de_log
+}
