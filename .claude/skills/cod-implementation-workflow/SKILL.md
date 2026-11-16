@@ -160,7 +160,19 @@ Em falha, isole a causa raiz com técnicas de depuração conhecidas, sem contor
 
 ## Tarefa errada e disjuntor
 
-A tarefa aprovada é imutável. Se ela está errada, pare, registre o desvio (o que mudou, por quê, data) no diário e proponha uma tarefa nova que a substitua. O disjuntor conta os desvios nos diários do conjunto de tarefas em curso: dois no mesmo conjunto, ou um que mude o critério de pronto, param o trabalho e pedem uma sessão curta de design. Decisão trocada vira registro de decisão ou correção do fato no lugar onde ele mora, no mesmo PR, e o diário só aponta para ela.
+A tarefa aprovada é imutável. Se ela está errada, pare, registre o desvio (o que mudou, por quê, data) no diário e proponha uma tarefa nova que a substitua. O disjuntor conta os desvios nos diários do conjunto de tarefas em curso: dois no mesmo conjunto, ou um que mude o critério de pronto, param o trabalho e pedem uma sessão curta de design. Decisão trocada vira registro de decisão ou correção do fato no lugar onde ele mora, e o diário só aponta para ela. Se esse lugar é a pasta `docs/`, vale a seção seguinte.
+
+## Correção em `docs/` durante a implementação
+
+Qualquer mudança na pasta `docs/` (correção de fato, edição de documento ou ADR nova) pede uma issue de documentação, com o label `documentation`. Ela não entra no PR de implementação.
+
+Quando a necessidade surge no meio de uma sessão de implementação:
+
+1. Pare a edição em `docs/`. Diga qual correção é, em qual documento e por quê, e se ela bloqueia a implementação.
+2. Proponha a issue ao desenvolvedor. Só com o aval dele, abra-a no GitHub pela skill `github-issue`, com as perguntas dela, e ligue-a como **filha** (sub-issue) da issue em curso.
+3. Registre no diário (em Desvios) e na descrição do PR (em Decisões em Aberto e Mudanças em relação ao escopo) o ponteiro para a issue filha.
+4. Siga a implementação sem a edição. Se a correção bloqueia o trabalho, pare e diga o que fica esperando.
+5. A issue filha é escrita numa sessão própria, pela skill `docs-writing-workflow`.
 
 ## Interrupções
 
