@@ -11,6 +11,8 @@ Etapa: 00. Tarefa: T2. Data de abertura: 2026-11-16.
 ## Desvios
 - 2026-11-16: toda mudança em `docs/` sai deste PR e vai para uma issue de documentação filha da #98: a revisão 1.3 da ADR 0016 (faixa `~> 1.17.0`), a seção 10 do plano global (região us-east-2), a linha 31 do tópico da etapa 0 e uma ADR nova sobre a região. Motivo: correção em `docs/` pede issue de documentação, e com elas o PR passaria de 10 arquivos. Substitui: as edições de `docs/` e do plano global que o plano previa no PR A. Até o merge da filha (#125, que vem depois do PR B), a ADR 0016 na `main` ainda diz `~> 1.10.0`.
 
+- 2026-11-16: o módulo `rede` ganha a variável `nat_ligado`, e `envs/prod` a expõe com padrão `false`. Com ela desligada, o NAT e a rota de saída somem, e o endereço IPv4 fica alocado para o IP não mudar. Motivo: o NAT cobra por hora e o projeto é de portfólio, então a infraestrutura só liga quando em uso, e o resto não se destrói por causa do Object Lock. Substitui: a rota de saída inline, que passa a ser o recurso `aws_route.privada_saida`. O `envs/teste` do PR B ainda procura o NAT da produção por tag, então com o NAT desligado o `plan` do teste falha até ele ganhar a mesma chave. Ajuste do PR B pendente.
+
 ## Evidência da revisão
 Revisão cega por subagente com o pedido padrão de `docs/referencias-cruzadas.md`, sobre a árvore de trabalho. Gates: `terraform fmt -check`, `init -backend=false` e `validate` (Terraform 1.17.0, provedor AWS 6.73.0), `gate_citacoes.py` e links offline, todos verdes. Quatro achados, três tratados no PR:
 - Médio: segredos e grupos de log usavam `prod/...` contra o prefixo `prod-` da ADR 0016. Corrigido para `<ambiente>-<nome>`.
