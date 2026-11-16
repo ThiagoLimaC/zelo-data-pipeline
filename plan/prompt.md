@@ -52,7 +52,7 @@ O fluxo roda em duas sessões da mesma issue, ligadas por um handoff de design. 
 <a name="tarefa-errada"></a>
 ## 5. Tarefa errada e disjuntor
 
-A tarefa aprovada é imutável. Se ela está errada, pare, registre o desvio (o que mudou, por quê, data) no diário da issue e proponha uma tarefa nova que a substitua ([tarefa errada](./metodologia.md#tarefa-errada)). O disjuntor conta os desvios nos diários da etapa: dois na mesma etapa, ou um que mude o pronto da etapa, param o trabalho e pedem uma sessão curta de design. Decisão trocada vira ADR ou correção do fato em `docs/`, no mesmo PR, e o diário só aponta para ela.
+A tarefa aprovada é imutável. Se ela está errada, pare, registre o desvio (o que mudou, por quê, data) no diário da issue e proponha uma tarefa nova que a substitua ([tarefa errada](./metodologia.md#tarefa-errada)). O disjuntor conta os desvios nos diários da etapa: dois na mesma etapa, ou um que mude o pronto da etapa, param o trabalho e pedem uma sessão curta de design. Decisão trocada vira ADR ou correção do fato em `docs/`, e o diário só aponta para ela. Qualquer mudança em `docs/` (correção, edição ou ADR nova) pede uma issue de documentação, com o label `documentation`, e não entra no PR de implementação. Se a necessidade surge no meio de uma sessão de implementação, pare a edição, diga qual correção é e se ela bloqueia, e proponha a issue ao desenvolvedor. Com o aval dele, abra-a pela skill `github-issue` e ligue-a como filha (sub-issue) da issue em curso. Registre o ponteiro no diário e na descrição do PR, e siga sem a edição. A issue filha é escrita numa sessão própria, pela skill `docs-writing-workflow`.
 
 <a name="interrupcoes"></a>
 ## 6. Interrupções
