@@ -78,7 +78,18 @@ module "rede" {
   cidrs_privadas = ["10.0.20.0/24", "10.0.21.0/24"]
 }
 
-# Retenção curta de 30 dias, premissa 🧭.
+# Só o segredo do par de chaves do dbt (T9): o teste não tem Airflow. O valor
+# o desenvolvedor grava fora do código. Janela de recuperação 0, como o teste
+# se desfaz.
+module "segredos" {
+  source = "../../modules/segredos"
+
+  nome             = local.nome
+  segredos         = ["dbt-chave"]
+  dias_recuperacao = 0
+}
+
+# Retenção curta de 30 dias, premissa.
 module "observabilidade" {
   source = "../../modules/observabilidade"
 
@@ -124,4 +135,8 @@ output "subnet_ids_privadas" {
 
 output "grupos_de_log" {
   value = module.observabilidade.grupos_de_log
+}
+
+output "segredos_arns" {
+  value = module.segredos.arns
 }
