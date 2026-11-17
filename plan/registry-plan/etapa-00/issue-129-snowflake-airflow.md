@@ -38,3 +38,33 @@ Não tratados, por escopo (pendências abertas):
 - Médio: o `ti-26` não usa o identificador substituto nem as colunas de versão do `int`, que não existem ainda. Refazer o passo quando o `int` existir (T5 ou T6).
 - Baixo: `rsa_public_key_2` (rotação), network policy e resource monitor. Escopo do PR B ou de issue própria.
 Decisão questionável, sem contar como defeito: o papel do Soda (só `INSERT` na quarentena) e o papel que elimina o HMAC não foram criados, porque a T9 não inclui o Soda nem a exclusão.
+
+## PR B: infraestrutura do Airflow na AWS
+
+PR empilhado sobre o PR A (depende dele para a imagem do Airflow, a DAG e a tarefa de teste). Escopo: módulo `infra/modules/airflow`, módulo ligado em `infra/envs/prod` atrás de `airflow_ligado` (padrão `false`), segredo `dbt-chave` em `infra/envs/teste`, `terraform test` nos dois ambientes e checkbox da T9 no tópico da etapa 0.
+
+### Desvios do PR B
+- 2026-11-17: o Airflow 3.3.2 exige o mesmo `jwt_secret` no scheduler e no API server (referência de configuração do Airflow 3.3.2, seção `[api_auth]`), e o handoff só previa os segredos `dbt-chave` e `airflow-banco-senha`. O desenvolvedor aprovou o terceiro segredo `airflow-jwt` em `envs/prod` (só o nome nasce no código, o valor entra fora dele).
+- 2026-11-17: o Airflow 3.4.0 saiu em 2026-11-06 (PyPI), depois da ADR 0008, que fixa 3.3.2. O desenvolvedor manteve a 3.3.2. O provedor AWS 6.73.0 já é o mais recente no registro.
+- 2026-11-17: o teste recebe só o segredo `dbt-chave` (o teste não tem Airflow), com janela de recuperação 0. O handoff diz "só os segredos", e li como os segredos que o teste usa 🧭.
+- 2026-11-17: duas variáveis além do previsto em `envs/prod`: `airflow_servico_ligado` (o serviço só sobe depois do push das imagens, e exige NAT ligado) e `snowflake_conta` (o desenvolvedor informa depois de abrir a conta).
+- Decisões sem documento dono 🧭: banco sem snapshot final nem proteção contra exclusão (os metadados se refazem reexecutando as DAGs); `db.t4g.micro` com 20 GB gp3 e PostgreSQL 17; backup de 7 dias; imagens do ECR imutáveis, com as dez mais recentes.
+- Issue `documentation` filha da #129, aberta em 2026-11-17 com o aval do desenvolvedor ([#131](https://github.com/ThiagoLimaC/zelo-data-pipeline/issues/131)): corrige a ADR 0016 (Snowflake na IaC e raiz própria) e fixa os nomes dos esquemas e papéis (PR A), o `airflow-jwt` e a regra da senha do banco. Falta ligá-la à #129 como sub-issue (o hook de limites bloqueia a escrita na API do GitHub, então é com o desenvolvedor).
+- 2026-11-17: por pedido do desenvolvedor, a senha do banco passou a ter validador (`postcondition` no recurso efêmero: só letras e números, 16 caracteres ou mais, sem mostrar o valor) e a rotação foi exposta em `envs/prod` como `airflow_versao_senha_banco`.
+
+### Evidência dos gates do PR B
+Terraform 1.17.0, provedor `hashicorp/aws` 6.73.0, sem credencial, em 2026-11-17: `terraform fmt -check -recursive` sem diferença; `init -backend=false` e `validate` válidos em `prod`, `teste` e `snowflake`; `terraform test`: `prod` com `object_lock` e `airflow` (ligado, desligado, validações de `snowflake_conta`, de `airflow_ligado` e de `nat_ligado`, três contêineres, JWT e senha do banco pelo `secrets`, `dependsOn` do scheduler, healthcheck, chave do dbt só pelo `secrets`), `teste` 3 de 3 e `snowflake` 7 de 7; varredura de segredo sem acertos; `gate_citacoes.py` com saída 0; `lychee` offline sem erro; `impacto.py` sobre o tópico sem alvo citado alterado além da âncora da T9.
+
+### Evidência da revisão do PR B
+Revisão cega por subagente de contexto novo, sobre a árvore de trabalho (13 achados, nenhum de segredo no estado). Tratados:
+- Alto: o healthcheck do scheduler é processo à parte e não via a URL do banco exportada só no comando, então nunca ficaria saudável e travaria a subida. Corrigido: o healthcheck repete o `export`, e o `terraform test` prova isso. Para a sessão de ECS Exec vale o mesmo: o `export` é repetido na sessão (`airflow backfill create` roda contra o banco só depois dele).
+- Médio: o `reattach` da DAG usa `ListTasks`. Concedido com a condição `ecs:cluster`.
+- Médio: um papel de execução para o Airflow e para a tarefa de teste. Separado em dois: o do Airflow lê o banco e o JWT, o da tarefa lê só a `dbt-chave`, e o `PassRole` do Airflow cobre só o da tarefa. Quem escreve DAG ainda pode rodar `RunTask` com `containerOverrides` na tarefa de teste, o que é inerente ao desenho 🧭.
+- Médio: sem NAT (padrão `false`) a tarefa não baixa a imagem nem lê segredo. `airflow_servico_ligado` passou a exigir `nat_ligado`.
+- Médio: asserts fracos. Adicionados: JWT e senha do banco nos três contêineres, `dependsOn` HEALTHY, cinco `ECS_*` nos três contêineres, comando e healthcheck do scheduler, `SNOWFLAKE_*` da tarefa de teste, um papel de execução por task definition. Os mocks dão o mesmo ARN a todos os segredos, então o teste não distingue a troca entre eles (limite do mock).
+- Médio: o serviço reiniciava sem fim com imagem ausente. Adicionado `deployment_circuit_breaker` (sem rollback, que exige uma implantação anterior).
+- Baixo: `depends_on` do serviço nas políticas e na regra do banco; `runtime_platform` x86_64 explícito.
+Não tratados, por escopo (pendências abertas):
+- Baixo, tratado depois a pedido do desenvolvedor: a senha do banco precisa ser alfanumérica (vai na URL sem codificação). Validada por `postcondition` no recurso efêmero, e a versão da senha é exposta em `envs/prod`. A prova é parcial: com o mock de 8 caracteres o `terraform test` falhou com "Resource postcondition failed", mas o `terraform test` não aceita `expect_failures` sobre recurso efêmero de módulo, então não há caso de falha permanente no teste. Trocar a senha ainda não reinicia o serviço (reiniciar com `airflow_servico_ligado` em `false` e depois `true`).
+- Baixo: o `SimpleAuthManager` do Airflow 3 imprime a senha do admin gerada no log do API server, que o CloudWatch retém por 5 anos. A interface não é exposta, e o gerenciador de autenticação fica para a issue do acesso das pessoas.
+- Baixo: `AIRFLOW__CORE__FERNET_KEY` não definida (não há conexão nem variável cifrada hoje); ECR sem `force_delete` bloqueia o `destroy` com imagens; o segredo com janela de 7 dias em produção bloqueia recriar o mesmo nome; o grupo de segurança das tarefas é origem do banco, então outra tarefa futura nele alcança o RDS.
