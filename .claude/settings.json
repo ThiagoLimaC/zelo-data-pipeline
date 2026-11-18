@@ -3,15 +3,17 @@
   "permissions": {
     "allow": [
       "Bash(git branch)",
-      "Bash(git branch -a:*)",
-      "Bash(git branch -r:*)",
-      "Bash(git branch -v:*)",
-      "Bash(git branch -vv:*)",
+      "Bash(git branch -a)",
+      "Bash(git branch -r)",
+      "Bash(git branch -v)",
+      "Bash(git branch -vv)",
       "Bash(git branch --list:*)",
-      "Bash(git branch --show-current:*)",
+      "Bash(git branch --show-current)",
       "Bash(git branch --merged:*)",
       "Bash(git branch --no-merged:*)",
       "Bash(git branch --contains:*)",
+      "Bash(git branch -d:*)",
+      "Bash(git branch -D:*)",
       "Bash(git stash list:*)",
       "Bash(git stash show:*)"
     ],
@@ -39,7 +41,8 @@
       "Bash(dbt seed:*)",
       "Bash(soda scan:*)",
       "Bash(gh api repos/*/milestones:*)",
-      "Bash(gh api repos/*/issues:*)"
+      "Bash(gh api repos/*/issues:*)",
+      "Bash(gh api * repos/*/git/refs/heads/*:*)"
     ]
   },
   "hooks": {
