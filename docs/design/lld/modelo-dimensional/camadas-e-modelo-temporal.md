@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.10
-Atualizado em: 2026-11-15
+Versão: 1.11
+Atualizado em: 2026-11-18
 ---
 
 # Low-level design (LLD) de dados do pipeline v1
@@ -53,6 +53,9 @@ O dado passa por seis camadas, da entrada ao consumo, mais o mês fechado. A **c
 **O `int` guarda o fato atômico.** O saldo diário, o pagamento, a parcela, a consulta e o registro de cobrança ficam no `int` no grão em que acontecem. O N1 é um resumo por mês e se reconstrói a partir deles, de modo que uma pergunta nova ou uma revisão de regra nunca depende de dado que o N1 já descartou.
 
 **Quem não escreve.** O dbt não escreve na bruta, na quarentena nem no mês fechado. O Soda Core não escreve em `stg`, `int` nem nos marts. A fronteira de cada escritor segue a regra de que a regra de negócio é lógica pura, com leitura e escrita nas bordas ([engineering guidelines, regra 2](../../engineering-guidelines.md#regra-transformacao-separada-de-es)).
+
+<a name="nomes-dos-esquemas"></a>
+**Nomes dos esquemas no Snowflake.** Cada ambiente tem um banco ([nome do banco](../../infrastructure-design/ambientes-operacao-e-recuperacao.md#nomes-do-banco-e-do-warehouse)) com quatro esquemas: `TRATADA`, `QUARENTENA`, `MART_N1` e `MART_N0`. A `TRATADA` guarda a camada tratada inteira, o `stg` e o `int`, e a divisão dela em um esquema para cada um é ponto em aberto ([seção 6](#pontos-em-aberto)). A `QUARENTENA` é a quarentena, em esquema transitório. O `MART_N1` e o `MART_N0` são os marts, um esquema por nível ([ADR 0017](../../../decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md)). Os papéis que escrevem e leem em cada esquema estão no [security design](../../security-design/acesso-segredos-e-logs.md#papeis-e-usuario-do-snowflake).
 
 **Reexecução.** O `stg` e o `int` leem a bruta por partição, e a data de processamento é parâmetro ([regra 1](../../engineering-guidelines.md#regra-determinismo-idempotencia)). Reexecutar uma data com o mesmo código reescreve as mesmas linhas.
 
@@ -175,6 +178,7 @@ A linha com 🧭 é premissa do projeto, não validada, com o gatilho que a reab
 | --- | --- | --- |
 | <a name="ti-06-reler-bruta-tabela-externa"></a>Substituído pelo [`ti-32`](../../../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md#ti-32-leitura-da-bruta) da ADR 0005: versionamento, refresh e custo, poda de partição e `source()` de tabela externa. Como os snapshots diários são quase todo o volume da bruta (premissa de volume do contexto de negócio), a releitura precisa ser incremental por partição. | desenvolvedor | teste no ambiente real, antes da implementação do `int` |
 | Medição de custo e desempenho da camada tratada e dos marts (créditos, latência, capacidade), que o LLD não faz | desenvolvedor | implementação, contra os gatilhos da [ADR 0017](../../../decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md) |
+| <a name="tratada-em-um-esquema"></a>🧭 A `TRATADA` guarda o `stg` e o `int` juntos, em um esquema só ([nomes dos esquemas](#nomes-dos-esquemas)). O desenho da leitura da bruta ainda não existe, e dividir o `stg` e o `int` em esquemas muda o `generate_schema_name` do dbt | desenvolvedor | desenho da leitura da bruta e do `int`, nas tarefas T5 e T6 da etapa 0 do plano |
 | 🧭 Sem bitemporal completo no v1: "o que sabíamos em tal data" segue pelo corte de conhecimento ([seção 4.4](#join-temporal)) | Controladoria | a Controladoria passar a pedir "o que sabíamos em tal data" |
 | <a name="ti-24-check-cols-corte-anterior"></a>Mudança retroativa e corte anterior: se o teste da [seção 4.5](#roteiro-check-cols) mostrar evento sem versão, o `valid_to` passa a ser calculado na consulta, entre as versões conhecidas no corte | desenvolvedor | resultado do teste da seção 4.5 |
 
