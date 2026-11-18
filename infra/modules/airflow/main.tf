@@ -269,7 +269,9 @@ resource "aws_db_instance" "this" {
   password_wo         = ephemeral.aws_secretsmanager_secret_version.banco_senha.secret_string
   password_wo_version = var.versao_senha_banco
 
-  backup_retention_period    = 7
+  # 1 dia: o plano gratuito da conta recusou 7 (FreeTierRestrictionError, em
+  # 2026-11-17). O limite exato do plano não consta na documentação lida.
+  backup_retention_period    = 1
   auto_minor_version_upgrade = true
   deletion_protection        = false
   skip_final_snapshot        = true
@@ -634,12 +636,19 @@ output "dependencias_por_conteiner" {
   value = { for c in jsondecode(aws_ecs_task_definition.airflow.container_definitions) : c.name => try(c.dependsOn, []) }
 }
 
+# Depois do apply, o provedor devolve os contêineres em ordem alfabética
+# (api-server, dag-processor, scheduler), então o scheduler se acha pelo nome e
+# não pela posição.
+locals {
+  scheduler = one([for c in jsondecode(aws_ecs_task_definition.airflow.container_definitions) : c if c.name == "scheduler"])
+}
+
 output "comando_do_scheduler" {
-  value = jsondecode(aws_ecs_task_definition.airflow.container_definitions)[0].command[2]
+  value = local.scheduler.command[2]
 }
 
 output "healthcheck_do_scheduler" {
-  value = jsondecode(aws_ecs_task_definition.airflow.container_definitions)[0].healthCheck.command[1]
+  value = local.scheduler.healthCheck.command[1]
 }
 
 output "tarefa_teste_ambiente_valores" {
