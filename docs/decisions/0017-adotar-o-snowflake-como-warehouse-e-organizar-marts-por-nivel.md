@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.1
-Atualizado em: 2026-11-12
+Versão: 1.2
+Atualizado em: 2026-11-18
 ---
 
 # 0017. Adotar o Snowflake como warehouse e organizar os marts por nível de acesso
@@ -75,7 +75,7 @@ Esta decisão só registra a escolha e os gatilhos. Não há gatilho de dimensio
 
 - Há dois marts: N0 (agregado, sem dado pessoal) e N1 (por contrato, com identificador substituto e quase-identificadores generalizados). O N0 é derivado do N1.
 - Teste de dados: a soma do N0 é igual à soma do N1 por unidade de consistência. O contrato de dados do N1 barra qualquer coluna de identificador direto.
-- A permissão é por esquema (um para cada nível), com `GRANT` para o papel humano que a matriz do security design autoriza. A autenticação do dbt no Snowflake (par de chaves) e o segredo dela tocam as [ADR 0008](./0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md) e ADR 0009, e ficam no [ponto em aberto de autenticação](#ti-31-autenticacao-do-dbt-e-segredo) 🧭.
+- A permissão é por esquema (um para cada nível), com `GRANT` para o papel humano que a matriz do security design autoriza. Os nomes dos [esquemas](../design/lld/modelo-dimensional/camadas-e-modelo-temporal.md#nomes-dos-esquemas) e dos [papéis do Snowflake](../design/security-design/acesso-segredos-e-logs.md#papeis-e-usuario-do-snowflake) estão nos documentos donos. A autenticação do dbt no Snowflake (par de chaves) e o segredo dela tocam as [ADR 0008](./0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md) e ADR 0009, e ficam no [ponto em aberto de autenticação](#ti-31-autenticacao-do-dbt-e-segredo) 🧭.
 
 **Consumo.**
 
