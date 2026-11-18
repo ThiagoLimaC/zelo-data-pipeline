@@ -18,7 +18,8 @@ Fluxo curto para manter a documentação em dia com o que a implementação mudo
 
 Antes de ler qualquer outra coisa, rode (fora do sandbox) `gh issue view <N> --json title,labels,body`.
 
-- Com `update_docs` entre os labels (nome exato): siga e diga em uma linha: "Issue #<N>, labels: <lista>. Fluxo de atualização de documentação."
+- Com `update_docs` e `documentation` juntos: pare e pergunte qual é o fluxo (atualização rápida, aqui, ou escrita de documento novo, na docs-writing-workflow). Não escolha sozinho.
+- Com `update_docs` entre os labels (nome exato, sem `documentation`): siga e diga em uma linha: "Issue #<N>, labels: <lista>. Fluxo de atualização de documentação."
 - Com `documentation` e sem `update_docs`: pare e aponte a `docs-writing-workflow`.
 - Sem `update_docs` nem `documentation`: pare e aponte a `cod-implementation-workflow`.
 - Sem nenhum label: pare e pergunte se é atualização de documentação (sigo aqui), escrita de documento novo ou implementação. Não edite a issue.
