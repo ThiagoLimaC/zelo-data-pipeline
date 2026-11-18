@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.3
-Atualizado em: 2026-11-16
+Versão: 1.4
+Atualizado em: 2026-11-18
 ---
 
 # 0016. Adotar o Terraform como infraestrutura como código mínima da v1
@@ -10,7 +10,7 @@ Atualizado em: 2026-11-16
 
 O design trata a infraestrutura como código (IaC) como evolução da v2 ([pontos em aberto da infraestrutura](../design/infrastructure-design/pontos-em-aberto.md#pontos-em-aberto)). A etapa 0 do plano, porém, precisa de rede, buckets, Secrets Manager e CloudWatch reproduzíveis na AWS, e o desenvolvedor aplica o que a IA escreve ([limite de ação sobre destino real](../design/engineering-guidelines.md#limites-da-ia)). A pergunta é qual ferramenta registra essa infraestrutura da v1, em estrutura mínima, e como se prova que o código está certo sem criar nada na AWS.
 
-O enquadramento é este: o código é o registro versionado do que a linha de comando da AWS (AWS CLI) faria à mão, e não uma plataforma de infraestrutura. Fica de fora o ambiente de teste efêmero e o resto da IaC da v2, o Snowflake (fornecedor fora da AWS, com conta, usuários e papéis próprios, que o provedor AWS não cobre) e qualquer recurso fora da lista da tarefa de infraestrutura mínima da etapa 0. O papel de acesso por OIDC e o workflow de deploy da CI ([deploy e promoção](../design/infrastructure-design/ambientes-operacao-e-recuperacao.md#deploy-e-promocao)) não entram nesta decisão: são a T8 da etapa 0 do plano, com desenho próprio.
+O enquadramento é este: o código é o registro versionado do que a linha de comando da AWS (AWS CLI) faria à mão, e não uma plataforma de infraestrutura. O Snowflake também entra na IaC: é um fornecedor fora da AWS, com banco, warehouse, usuário e papéis próprios que o provedor AWS não cobre, e por isso tem provedor, raiz e estado próprios (ver "Snowflake" na decisão). Fica de fora o ambiente de teste efêmero e o resto da IaC da v2, e qualquer recurso fora da lista das tarefas da etapa 0 que usam a IaC. O papel de acesso por OIDC e o workflow de deploy da CI ([deploy e promoção](../design/infrastructure-design/ambientes-operacao-e-recuperacao.md#deploy-e-promocao)) não entram nesta decisão: são a T8 da etapa 0 do plano, com desenho próprio.
 
 ## Forças da decisão
 
@@ -34,9 +34,10 @@ O enquadramento é este: o código é o registro versionado do que a linha de co
 
 Opção escolhida: "Opção 1", porque é a que dá o `plan` legível antes de aplicar e o teste sem credencial para o gate local e a CI, com a licença permitindo o uso interno do projeto. A estrutura é mínima:
 
-- **Layout do código.** Pastas `envs/prod` e `envs/teste`, que chamam módulos comuns em `modules/`, com um estado por ambiente. A VPC e o NAT ficam no estado da produção, e o teste os encontra por `data source` com filtro de tag, sem ler o estado da produção. Descartados: um terceiro estado só da rede, uma raiz única com `-var-file` e `-backend-config`, e workspaces (esses não foram lidos).
-- **Estado.** Em bucket S3, com uma chave por ambiente no mesmo bucket. O bucket nasce de um roteiro versionado e reexecutável, que cria o bucket, liga o versionamento (que a HashiCorp recomenda para recuperar o estado, [backend S3](https://developer.hashicorp.com/terraform/language/backend/s3), lida direto) e o bloqueio de acesso público. A criptografia padrão do S3 já vale para bucket novo ([AWS, criptografia padrão](https://docs.aws.amazon.com/AmazonS3/latest/userguide/default-encryption-faq.html), lida direto), então o roteiro não a configura. O bootstrap do bucket em Terraform fica para a v2.
+- **Layout do código.** Pastas `envs/prod`, `envs/teste` e `envs/snowflake`, que chamam módulos comuns em `modules/`, com um estado por raiz: um por ambiente da AWS e um do Snowflake. A VPC e o NAT ficam no estado da produção, e o teste os encontra por `data source` com filtro de tag, sem ler o estado da produção. Descartados: um terceiro estado só da rede, uma raiz única com `-var-file` e `-backend-config`, e workspaces (esses não foram lidos).
+- **Estado.** Em bucket S3, com uma chave por raiz no mesmo bucket (a do Snowflake é `snowflake/terraform.tfstate`). O bucket nasce de um roteiro versionado e reexecutável, que cria o bucket, liga o versionamento (que a HashiCorp recomenda para recuperar o estado, [backend S3](https://developer.hashicorp.com/terraform/language/backend/s3), lida direto) e o bloqueio de acesso público. A criptografia padrão do S3 já vale para bucket novo ([AWS, criptografia padrão](https://docs.aws.amazon.com/AmazonS3/latest/userguide/default-encryption-faq.html), lida direto), então o roteiro não a configura. O bootstrap do bucket em Terraform fica para a v2.
 - **Versão.** `required_version` em faixa estreita (`~> 1.17.0`) e `.terraform.lock.hcl` versionado, para que o `plan` que o desenvolvedor lê seja o mesmo da CI. A faixa sobe da 1.10 porque a 1.17 é a série atual e o desenvolvedor a adotou. O trancamento do estado por arquivo no S3 (`use_lockfile`) entrou na 1.10.0 e é estável desde a 1.11.0, e a faixa 1.17 o cobre ([HashiCorp, changelog da 1.11](https://github.com/hashicorp/terraform/blob/v1.11/CHANGELOG.md), lido direto). Descartados: só um piso (`>= 1.17`), e piso no código com versão exata só na CI.
+- **Snowflake.** Raiz própria `envs/snowflake`, com o provedor `snowflakedb/snowflake` na série 2.23.0 (`~> 2.23.0`) e o estado em `snowflake/terraform.tfstate`. A raiz cria o banco, o warehouse, o usuário de serviço do dbt e os papéis de produção e de teste pelo mesmo módulo, e os nomes desses objetos estão nos documentos donos: os [esquemas](../design/lld/modelo-dimensional/camadas-e-modelo-temporal.md#nomes-dos-esquemas), os [papéis e o usuário do dbt](../design/security-design/acesso-segredos-e-logs.md#papeis-e-usuario-do-snowflake) e o [banco e o warehouse](../design/infrastructure-design/ambientes-operacao-e-recuperacao.md#nomes-do-banco-e-do-warehouse). A credencial de bootstrap, que cria esses objetos, é um par de chaves (autenticador `SNOWFLAKE_JWT`) e entra só por variável de ambiente (`SNOWFLAKE_PRIVATE_KEY` e `SNOWFLAKE_PRIVATE_KEY_PASSPHRASE`), nunca por arquivo nem no código. O provedor aceita esse tipo e essas variáveis ([provedor `snowflakedb/snowflake` 2.23.0, página de configuração](https://github.com/snowflakedb/terraform-provider-snowflake/blob/v2.23.0/docs/index.md), lida direto em parte). O `terraform test` com `mock_provider` vale para essa raiz como para as da AWS. A conta, as chaves e o `apply` são do desenvolvedor.
 - **Trava dos buckets.** `lifecycle { prevent_destroy = true }` e `force_destroy = false` só nos buckets da camada bruta e do mês fechado de produção, porque o Object Lock em governança pode ser contornado. O bucket de entrada não ganha a trava.
 - **Prova.** Dois testes com papéis diferentes. O `terraform plan` real, com credenciais, é rodado e lido pelo desenvolvedor. O `terraform test` com `mock_provider` e `command = plan` confere a configuração (Object Lock nos buckets da bruta e do mês fechado de produção e não no de entrada) sem credenciais, no Terraform 1.7 ou mais novo (lido direto, [testes](https://developer.hashicorp.com/terraform/language/tests) e [mocking](https://developer.hashicorp.com/terraform/language/tests/mocking)). A IA o roda no gate local, e a CI o roda no PR. Ele é teste de código e fica coberto pelo gate "testes de código" da [seção de gates](../design/engineering-guidelines.md#gates), sem linha nova na tabela.
 - **CI.** Nesta decisão, roda o `terraform test` e não aplica nada. O papel de acesso por OIDC e o workflow de deploy passam a ser a T8 da etapa 0 do plano, e o conteúdo deles fica para a rodada de design dessa tarefa.
@@ -47,7 +48,7 @@ Opção escolhida: "Opção 1", porque é a que dá o `plan` legível antes de a
 
 - O estado desejado da infraestrutura da v1 fica versionado, e o `plan` mostra a diferença antes de qualquer aplicação.
 - O mesmo `terraform test` roda local e na CI sem credencial, e a IA o executa dentro do limite de ação sobre destino real.
-- A separação em dois estados com módulos comuns respeita um estado por ambiente sem duplicar o código dos recursos.
+- A separação em três estados com módulos comuns respeita um estado por raiz sem duplicar o código dos recursos, e o Snowflake muda sem tocar no estado da AWS.
 - A trava de destruição protege no código o que o Object Lock protege no S3.
 
 ### Negativas
@@ -60,6 +61,8 @@ Opção escolhida: "Opção 1", porque é a que dá o `plan` legível antes de a
 
 ## Mais informações
 
+**Revisão 1.4 (2026-11-18).** O Snowflake entra na IaC, em raiz própria `envs/snowflake`, com o provedor `snowflakedb/snowflake` 2.23.0, o estado `snowflake/terraform.tfstate` e a credencial de bootstrap, um par de chaves, só por variável de ambiente. O layout passa de dois a três estados, e o ponto em aberto "Snowflake na IaC" se fecha. Os fatos vêm do diário da implementação e da página de configuração do provedor 2.23.0, lida na implementação. A decisão sobre a ferramenta não mudou. A revisão 1.2 deixava o Snowflake de fora porque o provedor não tinha sido lido, e a implementação o leu.
+
 **Revisão 1.3 (2026-11-16).** A faixa de versão do Terraform sobe de `~> 1.10.0` para `~> 1.17.0`, e o ponto em aberto da versão do `use_lockfile` se fecha pelo changelog (entrou na 1.10.0, estável na 1.11.0). A decisão sobre a ferramenta e a estrutura do código não mudou. O changelog da 1.15 à 1.17 não traz mudança que quebre o `terraform test` com `mock_provider`, e a `override_during` vem da 1.11.0.
 
 **Revisão 1.2 (2026-11-13).** O escopo passa a deixar de fora o Snowflake, e o ponto em aberto do provedor passa a ser o do Snowflake. A decisão sobre a ferramenta e a estrutura do código não mudou.
@@ -69,6 +72,5 @@ Opção escolhida: "Opção 1", porque é a que dá o `plan` legível antes de a
 Pontos em aberto, sem bloqueio para a etapa 0:
 
 - **Provedor AWS na 1.17.** A página do provedor (versão 6.73.0) não declara versão mínima do Terraform, e a compatibilidade com a 1.17 não foi lida como afirmação 🧭. O `terraform init` e o `terraform test` na implementação da T2 a confirmam.
-- **Snowflake na IaC.** Não há decisão sobre registrar a conta, os papéis e os warehouses do Snowflake em código, e a existência e a maturidade do provedor do Snowflake para o Terraform não foram lidas 🧭. Não bloqueia a etapa 0, porque o Snowflake não está na lista desta issue.
 
-Gatilhos de revisão: uma mudança de licença do Terraform que torne o uso inviável (reabre a opção 2), a v2 precisar do ambiente de teste efêmero (revisar o layout em dois estados) e o `plan` real divergir do `terraform test` por falha de provedor (reforçar o teste).
+Gatilhos de revisão: uma mudança de licença do Terraform que torne o uso inviável (reabre a opção 2), a v2 precisar do ambiente de teste efêmero (revisar o layout em três estados) e o `plan` real divergir do `terraform test` por falha de provedor (reforçar o teste).
