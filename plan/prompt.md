@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.1
-Atualizado em: 2026-11-10
+Versão: 1.2
+Atualizado em: 2026-11-18
 ---
 
 # Prompt de implementação
@@ -35,11 +35,11 @@ O fluxo roda em duas sessões da mesma issue, ligadas por um handoff de design. 
 
 1. **Rodada de design.** Traga o que ficou ambíguo na tarefa, sem limite de tamanho, uma pergunta por vez, antes de escrever código ([modo de trabalho](./metodologia.md#modo-de-trabalho)). Cada pergunta traz a recomendação, os trade-offs das alternativas e, quando ajudar, um exemplo de código ou de texto. Sem ambiguidade, diga isso e siga.
 2. **Plano.** Mostre o plano da implementação (passos, arquivos, testes) em plan mode. A aceitação do desenvolvedor no plan mode é a única aprovação do plano: a sessão aninhada não pede outra. Grave o plano aceito no handoff de design e no diário da issue.
-3. **Implementar de forma incremental.** Busque documentação externa (internet, docs oficiais de uma biblioteca) quando houver dúvida conceitual ou de implementação, em vez de assumir um comportamento. Um passo de cada vez, com TDD só nos casos da [seção 4.3 das guidelines](../docs/design/engineering-guidelines.md#tdd). Antes de mudar um alvo citado em `docs/`, rode `python3 scripts/impacto.py`.
+3. **Implementar de forma incremental.** Busque documentação externa (internet, docs oficiais de uma biblioteca) quando houver dúvida conceitual ou de implementação, em vez de assumir um comportamento. Um passo de cada vez, com TDD só nos casos da [seção 4.3 das guidelines](../docs/design/engineering-guidelines.md#tdd). Antes de mudar um alvo citado em `docs/`, rode `python3 scripts/impacto.py`. Código, comentários e docstrings seguem a política de código e comentários da skill `cod-implementation-workflow` (Etapa 4).
 4. **Gate local.** Rode os gates de [onde os gates rodam](../docs/design/engineering-guidelines.md#onde-os-gates-rodam) antes de pedir revisão. Em caso de erro ou falha, isole a causa real com técnicas de debugging conhecidas até achar a causa raiz. Nunca contorne um teste, um erro de lint ou de verificação de tipos só para fazê-lo desaparecer.
-5. **Revisão por subagente.** Obrigatória nos casos da [seção 3.1 das guidelines](../docs/design/engineering-guidelines.md#revisao-tres-camadas): dado pessoal, contrato, reprocessamento, gate, dado real ou documento com referência cruzada. Use o pedido da [política de referências cruzadas](../docs/referencias-cruzadas.md) e registre a evidência no diário.
+5. **Revisão por subagente.** Obrigatória nos casos da [seção 3.1 das guidelines](../docs/design/engineering-guidelines.md#revisao-tres-camadas): dado pessoal, contrato, reprocessamento, gate, dado real ou documento com referência cruzada. O subagente, em contexto novo, recebe a issue, o diff de código e de documentação e as regras que a mudança toca, e revisa com critério o pedido (critérios atendidos, sem escopo extra), o código (correção, bordas, idempotência, testes, alternativa mais simples), a documentação (código e doc dizem a mesma coisa) e as regras do projeto, incluindo a política de código e comentários da skill `cod-implementation-workflow` (Etapa 4), cujo achado sai com severidade baixa e não bloqueia. Para documento com referência cruzada, use também o pedido da [política de referências cruzadas](../docs/referencias-cruzadas.md). Registre a evidência no diário.
 6. **Registro.** Atualize o diário da issue (desvios e evidência) e marque a caixa `[x]` da tarefa no tópico.
-7. **Sugestão de commit e PR.** Pare antes do commit. Sugira os commits, o título e a descrição do PR e a mensagem de squash, no padrão das [guidelines](../docs/design/engineering-guidelines.md#nome-de-branch-e-commits). O desenvolvedor executa.
+7. **Sugestão de commit e PR.** Pare antes do commit. Sugira os commits, o título e a descrição do PR e a mensagem de squash, no padrão das [guidelines](../docs/design/engineering-guidelines.md#nome-de-branch-e-commits). Cada commit vai num bloco de código `bash` próprio (`git add` e `git commit -m`), para o desenvolvedor copiar um de cada vez. O desenvolvedor executa.
 
 <a name="nivel-de-controle"></a>
 ## 4. Nível de controle
@@ -52,7 +52,7 @@ O fluxo roda em duas sessões da mesma issue, ligadas por um handoff de design. 
 <a name="tarefa-errada"></a>
 ## 5. Tarefa errada e disjuntor
 
-A tarefa aprovada é imutável. Se ela está errada, pare, registre o desvio (o que mudou, por quê, data) no diário da issue e proponha uma tarefa nova que a substitua ([tarefa errada](./metodologia.md#tarefa-errada)). O disjuntor conta os desvios nos diários da etapa: dois na mesma etapa, ou um que mude o pronto da etapa, param o trabalho e pedem uma sessão curta de design. Decisão trocada vira ADR ou correção do fato em `docs/`, e o diário só aponta para ela. Qualquer mudança em `docs/` (correção, edição ou ADR nova) pede uma issue de documentação, com o label `documentation`, e não entra no PR de implementação. Se a necessidade surge no meio de uma sessão de implementação, pare a edição, diga qual correção é e se ela bloqueia, e proponha a issue ao desenvolvedor. Com o aval dele, abra-a pela skill `github-issue` e ligue-a como filha (sub-issue) da issue em curso. Registre o ponteiro no diário e na descrição do PR, e siga sem a edição. A issue filha é escrita numa sessão própria, pela skill `docs-writing-workflow`.
+A tarefa aprovada é imutável. Se ela está errada, pare, registre o desvio (o que mudou, por quê, data) no diário da issue e proponha uma tarefa nova que a substitua ([tarefa errada](./metodologia.md#tarefa-errada)). O disjuntor conta os desvios nos diários da etapa: dois na mesma etapa, ou um que mude o pronto da etapa, param o trabalho e pedem uma sessão curta de design. Decisão trocada vira ADR ou correção do fato em `docs/`, e o diário só aponta para ela. Qualquer mudança em `docs/` (correção, edição ou ADR nova) pede uma issue de documentação, e não entra no PR de implementação. A atualização de documento existente causada pela implementação leva o label `update_docs` e segue o fluxo rápido da skill `docs-update-workflow`; documento novo ou ADR nova leva o label `documentation`. Se a necessidade surge no meio de uma sessão de implementação, pare a edição, diga qual correção é e se ela bloqueia, e proponha a issue ao desenvolvedor. Com o aval dele, abra-a pela skill `github-issue` e ligue-a como filha (sub-issue) da issue em curso. Registre o ponteiro no diário e na descrição do PR, e siga sem a edição. A issue filha é feita numa sessão própria, pela skill `docs-update-workflow` (`update_docs`) ou pela `docs-writing-workflow` (`documentation`).
 
 <a name="interrupcoes"></a>
 ## 6. Interrupções

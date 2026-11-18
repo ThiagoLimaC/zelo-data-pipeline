@@ -13,7 +13,9 @@ Este skill padroniza o processo de escrita de documentação técnica usando IA.
 
 Esta skill é só para issues com o label `documentation`. Ao abrir, antes de ler a issue por completo, rode (fora do sandbox, pedindo a aprovação) `gh issue view <N> --json title,labels` e leia os labels.
 
-- Com `documentation` entre os labels (nome exato, mesmo junto de outros): siga, e diga em uma linha: "Issue #<N>, labels: <lista>. Fluxo de documentação."
+- Com `documentation` e `update_docs` juntos: **pare e pergunte** qual é o fluxo (escrita de documento novo, aqui, ou atualização rápida, na docs-update-workflow). Não escolha sozinho.
+- Com `documentation` entre os labels (nome exato, mesmo junto de outros, menos `update_docs`): siga, e diga em uma linha: "Issue #<N>, labels: <lista>. Fluxo de documentação."
+- Com `update_docs`, sem `documentation`: **pare**, sem ler mais nada. Responda: "A issue #<N> tem o label `update_docs`. Este fluxo é de escrita de documento novo; o de atualização de documentação é a skill docs-update-workflow. Abra a sessão de novo com ela, ou me diga se o label está errado."
 - Com outro label, sem `documentation`: **pare**, sem ler mais nada. Responda: "A issue #<N> não tem o label `documentation`. Este fluxo é de documentação; o de implementação é a skill cod-implementation-workflow. Abra a sessão de novo com ela, ou me diga se o label está errado."
 - Sem nenhum label: **pare e pergunte** se a issue é de documentação (sigo aqui) ou de implementação (use a cod-implementation-workflow). Sugira o label pelo prefixo do título: `docs:` pede `documentation`, `feat:` pede `enhancement`, `fix:` pede `bug`; para os demais prefixos, pergunte sem sugerir. Não edite a issue: o desenvolvedor muda o label. Se ele responder "é documentação", siga e registre a decisão em uma linha no handoff assim que ele existir. Se responder "é implementação", pare e aponte a cod-implementation-workflow.
 
@@ -46,7 +48,7 @@ Molde de `01-intencao.md`:
 ```markdown
 # Issue #<N>: <título> (intenção → design)
 
-Repositório: <owner>/<repo>. Base do PR: <dev ou branch bloqueadora>. Data: <AAAA-MM-DD>.
+Repositório: <owner>/<repo>. Base do PR: <main ou branch bloqueadora>. Data: <AAAA-MM-DD>.
 
 ## Escopo fechado
 - Entra: <...>
@@ -64,7 +66,7 @@ Molde de `02-design.md`:
 ```markdown
 # Issue #<N>: <título> (design → escrita)
 
-Repositório: <owner>/<repo>. Base do PR: <dev ou branch bloqueadora>. Data: <AAAA-MM-DD>.
+Repositório: <owner>/<repo>. Base do PR: <main ou branch bloqueadora>. Data: <AAAA-MM-DD>.
 
 ## Decisões
 - Q<n> <título>: <decisão>. Motivo: <uma frase>. Descartadas: <alternativas>. Fonte: <link ou documento>.
@@ -116,9 +118,9 @@ Leia a issue **por completo**: contexto, escopo, critérios de aceitação e blo
 
 Se houver bloqueios:
 - Verifique se as issues/PRs bloqueadores já foram mergeados.
-- Se não: esta issue será um **PR empilhado** sobre o PR da bloqueadora — a branch nasce do branch dela, não de `dev`.
+- Se não: esta issue será um **PR empilhado** sobre o PR da bloqueadora — a branch nasce do branch dela, não de `main`.
 
-Sugira o nome de branch ideal (padrão semântico, ex.: `docs/nome-da-issue`, evitando acentos/caracteres especiais no nome — eles já causaram falsos alarmes em hooks de git), indicando explicitamente se ela deve nascer de `dev` ou da branch da bloqueadora.
+Sugira o nome de branch ideal (padrão semântico, ex.: `docs/nome-da-issue`, evitando acentos/caracteres especiais no nome — eles já causaram falsos alarmes em hooks de git), indicando explicitamente se ela deve nascer de `main` ou da branch da bloqueadora.
 
 **Dimensionamento da issue.** Depois de ler a issue, avalie se ela cabe em um PR de um dia. Sinais de que não cabe: mais de 8 decisões em aberto, escopo vago, vários documentos grandes por reescrever. Se não couber, proponha quebrá-la antes de começar, em issues menores, cada uma com o seu ciclo completo (decidir e escrever) e o seu PR, já pensando na ordem dos PRs empilhados pela dependência entre elas. Ofereça rascunhar as issues com a skill `github-issue`. O usuário decide, e se ele preferir seguir com a issue inteira, divida em sessões conforme 1.0. Não abra issue só de decisão: a decisão fica registrada no arquivo de handoff e vira texto no PR da própria issue.
 
@@ -269,10 +271,10 @@ O desenvolvedor lê o diff inteiro. O merge é **sempre** aprovação humana —
 
 ### 1.8 Sugestão de commit e PR (a IA nunca executa)
 **A IA nunca roda `git commit`, `git push` ou abre o PR — nem no repositório local do usuário, nem em um clone próprio/temporário.** Isso já causou incidente: uma sessão anterior clonou o repositório num container próprio e fez commit/push por conta própria, sem o usuário ter pedido — nunca repita isso. O papel da IA aqui é só **sugerir o texto**, com base na necessidade visível através do diff. A sugestão sai nesta ordem: commits, descrição do PR e, por último, a mensagem de squash.
-- **Commits: um por arquivo.** Pense cada arquivo alterado como um commit separado, incluindo os documentos atualizados por zero drift (1.9). Para cada arquivo, indique o caminho e sugira a mensagem no padrão semântico (`docs: ...`).
+- **Commits: um por arquivo.** Pense cada arquivo alterado como um commit separado, incluindo os documentos atualizados por zero drift (1.9). Cada commit vai **num bloco de código `bash` próprio**, com `git add <caminho>` e `git commit -m "<mensagem>"` no padrão semântico (`docs: ...`), para o desenvolvedor copiar e rodar no terminal um de cada vez.
 - **Só o título.** Cada mensagem de commit é uma única linha de título, sem corpo nem comentário de commit. O desenvolvedor não trabalha com isso. A regra vale para os commits por arquivo, não para a mensagem de squash.
 - **Template do PR: procure sempre, antes de escrever a descrição.** Procure o template no repositório e leia o arquivo nesta sessão. Locais possíveis: `.github/pull_request_template.md` e `.github/PULL_REQUEST_TEMPLATE.md`; `pull_request_template.md` e `PULL_REQUEST_TEMPLATE.md` na raiz; os mesmos nomes em `docs/`; e a pasta `.github/PULL_REQUEST_TEMPLATE/` (vários templates). Com a pasta local acessível (1.11), procure ali. Sem ela, consulte o remoto, por exemplo `gh api repos/<owner>/<repo>/contents/.github`. Se houver vários templates, use o de documentação, se existir, e diga qual escolheu; sem critério claro, pergunte. Se nenhum template existir, diga que não encontrou e use a estrutura padrão do próximo item.
-- Sugira o título do PR no padrão semântico (`docs: ...`) e a descrição do PR (para `dev`, ou empilhado sobre o PR bloqueador, conforme 1.2) preenchendo o template encontrado, mantendo os títulos, a ordem e os checklists dele. O conteúdo da descrição precisa conter `Closes #N`, os critérios de aceitação marcados (checklist) e as decisões em aberto que ficaram registradas. O que o template não prevê entra na seção que mais se aproxima, sem inventar seção nova. Sem template, a descrição tem exatamente esses três itens.
+- Sugira o título do PR no padrão semântico (`docs: ...`) e a descrição do PR (para `main`, ou empilhado sobre o PR bloqueador, conforme 1.2) preenchendo o template encontrado, mantendo os títulos, a ordem e os checklists dele. O conteúdo da descrição precisa conter `Closes #N`, os critérios de aceitação marcados (checklist) e as decisões em aberto que ficaram registradas. O que o template não prevê entra na seção que mais se aproxima, sem inventar seção nova. Sem template, a descrição tem exatamente esses três itens.
 - **Mensagem de squash: sempre por último.** É a última coisa da sugestão, depois dos commits e da descrição do PR. É só o corpo, sem linha de título: o GitHub coloca o título sozinho, a partir do título do PR. Segue este padrão:
 
 ```text

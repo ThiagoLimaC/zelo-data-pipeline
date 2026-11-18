@@ -43,12 +43,15 @@ Regras:
 **Exige:** antes de ler qualquer outra coisa, rode (fora do sandbox) `gh issue view <N> --json title,labels` e leia os labels.
 
 - Com `documentation` entre os labels (nome exato, mesmo junto de outros): **pare**, sem ler mais nada. Responda: "A issue #<N> tem o label `documentation`. Este fluxo é de implementação; o de documentação é a skill docs-writing-workflow. Abra a sessão de novo com ela, ou me diga se o label está errado."
+- Com `update_docs` entre os labels: **pare**, sem ler mais nada. Responda: "A issue #<N> tem o label `update_docs`. Este fluxo é de implementação; o de atualização de documentação é a skill docs-update-workflow. Abra a sessão de novo com ela, ou me diga se o label está errado."
 - Sem nenhum label: **pare e pergunte**: "A issue #<N> não tem label. Ela é de documentação (use a docs-writing-workflow) ou de implementação (sigo aqui)?" Sugira o label pelo prefixo do título: `docs:` pede `documentation`, `feat:` pede `enhancement`, `fix:` pede `bug`. Para `chore:`, `refactor:` e outros prefixos, pergunte sem sugerir. Não edite a issue: o desenvolvedor muda o label. Se ele responder "é implementação", siga e registre a decisão em uma linha no handoff assim que ele existir, mesmo que o label continue ausente. Se responder "é documentação", pare e aponte a docs-writing-workflow.
 - Sem `documentation` entre os labels: siga. Se os labels não indicam trabalho de código (`question`, `wontfix`, `duplicate`, `invalid`), pergunte antes de seguir se a issue é mesmo de implementação.
 
 **Entrega:** uma linha: "Issue #<N>, labels: <lista>. Fluxo de implementação."
 
-## Etapa 1. Leitura em dois níveis
+## Etapa 1. Leitura da documentação e em dois níveis
+
+**Antes de qualquer pergunta de design ou linha de código, leia a documentação.** Peça a si mesmo o que um engenheiro novo no projeto faria: leia, por completo e nesta sessão, os documentos de regra e de design que a issue toca (guidelines, design da área, ADRs, glossário, contratos), não só o que a issue cita pelo nome. Cada fato que você for usar vem de documento lido agora, não de memória nem de resumo. Se um documento que a área exige não existir ou estiver desatualizado, é achado: diga na entrega.
 
 **Exige:**
 
@@ -58,7 +61,7 @@ Regras:
 - Se a tarefa não está coberta por nenhum documento lido, é decisão nova: pergunte antes de assumir.
 - Avalie se a issue cabe num PR de um dia. Mais de 8 decisões em aberto ou escopo vago pedem quebrar a issue antes de começar.
 
-**Entrega:** lista curta do que foi lido e do que ficou de fora.
+**Entrega:** lista curta do que foi lido (com os caminhos) e do que ficou de fora. Sem essa lista, não siga para a Etapa 2.
 
 ## Etapa 2. Rodada de design
 
@@ -101,6 +104,13 @@ Sem ambiguidade, diga isso e siga. Decisão que depende do comportamento de uma 
 - Dúvida conceitual ou de comportamento de uma biblioteca: consulte a documentação oficial e cite a fonte, em vez de assumir.
 - Antes de mudar algo que outro documento cita, meça o impacto com a ferramenta do projeto, se houver.
 - Mantenha o diff dentro do tamanho de um PR revisável. Se passar, pare e proponha dividir.
+- **Política de código e comentários.** Vale para o código novo ou tocado, e a revisão da etapa 6 a confere. O código antigo não é reescrito só para cumpri-la.
+  - **Idioma e nomes:** identificadores, comentários e docstrings em português do Brasil, sem acento nos identificadores, em `snake_case` (constantes em `MAIUSCULA`, classes de teste `<Assunto>Test`). O termo vem do glossário, um por conceito. Nome imposto por biblioteca ou provedor fica como está (`dag_id`, `task_id`, `for_each`).
+  - **Tamanho:** função acima de cerca de 40 linhas pede divisão ou uma justificativa curta. Não há gate duro.
+  - **Docstring e tipos:** toda função pública e toda função de lógica não óbvia tem docstring, com resumo de uma linha no imperativo. `Args`, `Returns` e `Raises` só entram quando dizem algo que o nome e o tipo não dizem. Função privada e teste dispensam docstring, e a privada de lógica não óbvia leva um comentário do porquê. Módulo novo leva docstring de uma a três linhas com o que ele faz e o que não faz. Toda função pública tem tipos completos.
+  - **Comentário:** só o porquê (restrição, decisão não óbvia, armadilha, vínculo com ADR ou regra por ID). Não repita o que o nome e o tipo já dizem. Código comentado é apagado. Sem `TODO` no código: pendência vira issue ou ponto em aberto.
+  - **Terraform:** `type` e `description` em toda `variable` e `output`; `validation` só em restrição específica; `#` só para o porquê; cabeçalho do módulo com o que ele faz e o ADR.
+  - **SQL e dbt:** comentário do porquê com `{# #}` (não vai ao SQL compilado); `--` só quando o comentário deve aparecer no histórico do Snowflake. `description` no YAML de todo modelo e de toda coluna publicada.
 
 **Entrega:** código e testes do passo, com o plano marcado.
 
@@ -123,7 +133,13 @@ Em falha, isole a causa raiz com técnicas de depuração conhecidas, sem contor
 
 ## Etapa 6. Revisão por subagente
 
-**Exige:** obrigatória quando a mudança toca dado pessoal, contrato, reprocessamento, um gate, dado real ou um documento com referência cruzada. Nos demais casos, é opcional. Rode a revisão num subagente de contexto novo, com a issue, o diff e as regras do projeto, e peça achados com severidade e evidência. Trate o resultado como entrada, não como veredito: confira cada achado antes de agir.
+**Exige:** obrigatória quando a mudança toca dado pessoal, contrato, reprocessamento, um gate, dado real ou um documento com referência cruzada. Nos demais casos, é opcional. Rode a revisão num subagente de contexto novo, que não vê esta conversa nem esta skill: cole no prompt dele a issue, o diff, as regras do projeto tocadas, os documentos que o diff cita e o texto da política de código da etapa 4. Peça achados com severidade e evidência (trecho e regra), em três blocos:
+
+1. **Pedido:** a implementação atende a issue e cada critério de aceitação? O diff faz algo além do escopo?
+2. **Código e documentação:** correção, regras do projeto tocadas (idempotência, contrato, log sem dado pessoal) e se os documentos e ADRs citados continuam verdadeiros depois da mudança. Analise com critério, sem se limitar ao que foi pedido.
+3. **Política:** só itens verificáveis, cada um com trecho e regra: nome fora do glossário ou do padrão; função pública sem docstring ou sem tipos; função acima de cerca de 40 linhas sem justificativa; comentário que descreve o quê; código comentado ou `TODO`; `variable` ou `output` sem `type` e `description`; modelo ou coluna publicada sem `description`. Sem preferência de estilo.
+
+Achado de política sai com severidade baixa e não bloqueia. Os dos blocos 1 e 2 levam severidade e evidência. Trate o resultado como entrada, não como veredito: confira cada achado antes de agir.
 
 **Entrega:** achados tratados, ou justificativa de os descartar. O resultado fica registrado, para o desenvolvedor colar no PR.
 
@@ -138,7 +154,7 @@ Em falha, isole a causa raiz com técnicas de depuração conhecidas, sem contor
 **Exige:** pare antes do commit. A IA nunca executa o commit, o push nem a abertura do PR, em nenhum clone, local ou temporário: só sugere o texto, com base no diff. O desenvolvedor executa. A sugestão sai nesta ordem: nome da branch, commits, título e descrição do PR e, por último, a mensagem de squash.
 
 - **Branch:** no padrão do projeto, sem acento nem caractere especial. Em PR empilhado, avise de qual branch ela nasce.
-- **Commits: um por arquivo, no máximo 10 por branch.** Cada arquivo alterado é um commit separado, e para cada um indique o caminho e a mensagem no padrão semântico. Passou de 10 arquivos: a mudança está grande demais para um PR, então pare e proponha dividir a issue. Ordene de modo que cada commit só aponte para o que já existe.
+- **Commits: um por arquivo, no máximo 10 por branch.** Cada arquivo alterado é um commit separado, **cada um num bloco de código `bash` próprio**, com `git add <caminho>` e `git commit -m "<mensagem>"` no padrão semântico, para o desenvolvedor copiar e rodar no terminal um de cada vez. Passou de 10 arquivos: a mudança está grande demais para um PR, então pare e proponha dividir a issue. Ordene de modo que cada commit só aponte para o que já existe.
 - **Só o título.** Cada mensagem de commit é uma linha, sem corpo nem comentário. A regra vale para os commits, não para a mensagem de squash.
 - **Descrição do PR: procure o modelo do repositório antes de escrever** (em geral na pasta `.github`, como `PULL_REQUEST_TEMPLATE.md`, ou numa pasta de vários modelos; leia o arquivo nesta sessão). **Preencha-o seção por seção, na ordem, sem trocar nem apagar seção**: seção sem conteúdo leva o valor neutro que o próprio modelo indica ("Nenhuma", "Não se aplica"). O que o modelo não prevê entra na seção que mais se aproxima, sem inventar seção. Com vários modelos, use o de código e diga qual escolheu; sem critério claro, pergunte. Sem modelo no repositório, a descrição tem `Closes #<N>`, os critérios de aceitação em checklist e as decisões em aberto. Em PR empilhado, avise que o `Closes #<N>` só vale depois do retarget da base para a branch principal. Aplique a mesma regra a qualquer outro modelo que a tarefa pedir (diário, registro de decisão, issue).
 - **Título do PR:** no padrão semântico do projeto.
@@ -164,15 +180,15 @@ A tarefa aprovada é imutável. Se ela está errada, pare, registre o desvio (o 
 
 ## Correção em `docs/` durante a implementação
 
-Qualquer mudança na pasta `docs/` (correção de fato, edição de documento ou ADR nova) pede uma issue de documentação, com o label `documentation`. Ela não entra no PR de implementação.
+Qualquer mudança na pasta `docs/` pede uma issue de documentação, que não entra no PR de implementação. A atualização de documento existente que a implementação causou (correção de fato, número, comando, trecho desatualizado) leva o label `update_docs` e segue o fluxo rápido da skill `docs-update-workflow`. Documento novo ou ADR nova leva o label `documentation` e segue a `docs-writing-workflow`.
 
 Quando a necessidade surge no meio de uma sessão de implementação:
 
 1. Pare a edição em `docs/`. Diga qual correção é, em qual documento e por quê, e se ela bloqueia a implementação.
-2. Proponha a issue ao desenvolvedor. Só com o aval dele, abra-a no GitHub pela skill `github-issue`, com as perguntas dela, e ligue-a como **filha** (sub-issue) da issue em curso.
+2. Proponha a issue ao desenvolvedor. Só com o aval dele, abra-a no GitHub pela skill `github-issue`, com as perguntas dela e o label `update_docs` (ou `documentation`, no caso de documento novo), e ligue-a como **filha** (sub-issue) da issue em curso. A ligação usa o id da issue filha, não o número: `gh api repos/<o>/<r>/issues/<filha> --jq .id` e depois `gh api repos/<o>/<r>/issues/<mãe>/sub_issues -X POST -F sub_issue_id=<id>` (fora do sandbox).
 3. Registre no diário (em Desvios) e na descrição do PR (em Decisões em Aberto e Mudanças em relação ao escopo) o ponteiro para a issue filha.
 4. Siga a implementação sem a edição. Se a correção bloqueia o trabalho, pare e diga o que fica esperando.
-5. A issue filha é escrita numa sessão própria, pela skill `docs-writing-workflow`.
+5. A issue filha é feita numa sessão própria, pela skill `docs-update-workflow` (label `update_docs`) ou pela `docs-writing-workflow` (label `documentation`).
 
 ## Interrupções
 
