@@ -50,7 +50,17 @@ _SUBCOMANDOS_GIT = (
     r"(?:commit|push|am|cherry-pick|update-ref|merge(?!-)|revert|rebase|pull"
     r"|stash(?!\s+(?:list|show)\b)|reset\s+--hard|tag\s+(?!-l\b|--list\b|-n\b)\S|config\s+.*alias\.)"
 )
-_ACOES_TERRAFORM = r"(?:apply|destroy|import|state\s+(?:rm|mv|push|replace-provider))\b"
+# Apagar ou renomear branch local é liberado, menos a principal. `main`, `master` ou
+# `HEAD` depois de uma flag de apagar ou mover (`-d`, `-D`, `-m`, `-M`, mesmo agrupada
+# como `-vD`) bloqueiam.
+_BRANCH_PROTEGIDA = (
+    r"branch\b[^;&|\n]*?\s(?:-[A-Za-z]*[dDmM][A-Za-z]*|--(?:delete|move))(?=\s)"
+    r"[^;&|\n]*?\s(?:main|master|HEAD)(?=\s|$)"
+)
+# `git stash list` e `git stash show` leem; `--output=` e `>` gravam arquivo. O `>` de
+# `2>&1` não conta (vem depois de dígito).
+_STASH_SAIDA_EM_ARQUIVO = r"stash\s+(?:list|show)\b[^;&|\n]*(?:--output|(?<![\d&])>)"
+_ACOES_TERRAFORM =r"(?:apply|destroy|import|state\s+(?:rm|mv|push|replace-provider))\b"
 
 # Leitor de arquivo seguido, em qualquer posição do mesmo comando simples, de um
 # argumento `.env` ou `.env.<sufixo>`. Modelos como `.env.example` são permitidos.
@@ -63,6 +73,14 @@ PROIBIDOS: list[tuple[str, str]] = [
     (
         GIT + _SUBCOMANDOS_GIT,
         "commit, push e alteração de histórico são do desenvolvedor",
+    ),
+    (
+        GIT + _BRANCH_PROTEGIDA,
+        "a branch principal não é apagada nem renomeada pela IA",
+    ),
+    (
+        GIT + _STASH_SAIDA_EM_ARQUIVO,
+        "`git stash list` e `git stash show` são só leitura: sem `--output` nem `>`",
     ),
     (
         INICIO + r"git\s+(?:\S+\s+)*-c\s+alias\.",
@@ -95,6 +113,10 @@ ESCRITA_GH_API = re.compile(
     r"\bgh\s+api\b.*"
     r"(?:\s-X\s*|--method[ =]|\s--input\b|\s-[fF]\b|\s--(?:raw-)?field\b)",
     re.IGNORECASE,
+)
+# Exclusão de branch remota, o único DELETE liberado: `heads/<branch>`, menos a principal.
+ENDPOINT_BRANCH_REMOTA = re.compile(
+    r"repos/[^/\s]+/[^/\s]+/git/refs/heads/(?!(?:main|master)$)[^\s]+"
 )
 ENDPOINT_LIBERADO = re.compile(
     r"repos/[^/\s]+/[^/\s]+/(?:milestones(?:/\d+)?|issues(?:/\d+(?:/sub_issues)?)?)"
@@ -170,7 +192,7 @@ def _metodo_e_endpoint(tokens: list[str]) -> tuple[str, str | None]:
 
 
 def endpoint_liberado(comando: str) -> bool:
-    """Diz se o comando é um único `gh api` em milestone, issue ou sub-issue, sem DELETE.
+    """Diz se o comando é um único `gh api` liberado: milestone, issue, sub-issue ou branch.
 
     Args:
         comando: Linha de comando completa recebida pelo hook.
@@ -178,8 +200,9 @@ def endpoint_liberado(comando: str) -> bool:
     Returns:
         True se for um `gh api` isolado, sem encadeamento, cujo endpoint é
         `repos/<o>/<r>/milestones(/N)?`, `repos/<o>/<r>/issues(/N)?` ou
-        `repos/<o>/<r>/issues/N/sub_issues` (adicionar sub-issue) e cujo método não é
-        DELETE.
+        `repos/<o>/<r>/issues/N/sub_issues` (adicionar sub-issue), desde que o método
+        não seja DELETE. O único DELETE liberado é o de
+        `repos/<o>/<r>/git/refs/heads/<branch>`, que apaga branch remota (não `main`).
     """
     if SEPARADORES.search(comando):
         return False
@@ -187,9 +210,10 @@ def endpoint_liberado(comando: str) -> bool:
     if tokens[:2] != ["gh", "api"]:
         return False
     metodo, endpoint = _metodo_e_endpoint(tokens)
+    if metodo == "DELETE":
+        return endpoint is not None and ENDPOINT_BRANCH_REMOTA.fullmatch(endpoint) is not None
     return (
-        metodo != "DELETE"
-        and endpoint is not None
+        endpoint is not None
         and ENDPOINT_LIBERADO.fullmatch(endpoint) is not None
     )
 
