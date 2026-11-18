@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.10
-Atualizado em: 2026-11-13
+Versão: 1.11
+Atualizado em: 2026-11-18
 ---
 
 # Security design doc: acesso por papel, segredos e logs
@@ -40,6 +40,15 @@ A matriz cobre os sete papéis da [seção 6 do contexto de negócio](../../inte
 
 O N2 é o N3 com finalidade fixa, a exclusão. O engenheiro de dados o executa, com escopo apenas na tabela de mapeamento, e a Controladoria o aprova por pedido, como em qualquer N3 🧭. A Controladoria aprova por ser independente da operação do pipeline 🧭. O DPO audita a trilha e não executa nem aprova acesso, para preservar a independência do encarregado 🧭. A identidade de serviço da ingestão tem escopo próprio, só de resolver e criar, e a trilha registra cada uso 🧭. A validação final dessa divisão é de Compliance ([seção 9](./pontos-em-aberto.md#pontos-em-aberto)).
 
+<a name="papeis-e-usuario-do-snowflake"></a>
+**Papéis e usuário do dbt no Snowflake.** Em cada ambiente, `<ambiente>` é `PROD` ou `TESTE`, e o Terraform cria três papéis ([ADR 0016](../../decisions/0016-adotar-terraform-como-iac-minima-da-v1.md)):
+
+- `ZELO_<ambiente>_DBT` escreve nos esquemas `TRATADA`, `MART_N0` e `MART_N1`, e nunca na `QUARENTENA` ([quem não escreve](../lld/modelo-dimensional/camadas-e-modelo-temporal.md#camadas));
+- `ZELO_<ambiente>_LEITOR_N0` lê só o `MART_N0`;
+- `ZELO_<ambiente>_LEITOR_N1` lê só o `MART_N1`.
+
+O usuário de serviço do dbt tem o mesmo nome do papel dele, `ZELO_<ambiente>_DBT`, e autentica só por par de chaves (item 9 da [seção 8.1](#81-segredos-e-credenciais)). Os nomes dos esquemas estão nos [nomes dos esquemas](../lld/modelo-dimensional/camadas-e-modelo-temporal.md#nomes-dos-esquemas), e os do banco e do warehouse, nos [nomes do banco e do warehouse](../infrastructure-design/ambientes-operacao-e-recuperacao.md#nomes-do-banco-e-do-warehouse).
+
 ### 7.3 Acesso excepcional
 
 O N3 exige:
@@ -75,6 +84,12 @@ A LGPD exige medidas de segurança aptas a proteger de acesso não autorizado (a
 7. Quem entrega arquivo das sources 5, 7 e 8 grava com um papel restrito ao prefixo da sua source no bucket de entrada, sem acesso a outro prefixo nem à camada bruta ([documento de infraestrutura, chegada dos arquivos](../infrastructure-design/rede-e-chegada-dos-arquivos.md#bucket-de-entrada)).
 8. O Snowflake de produção é alcançado pelo endpoint público, e uma network policy admite só a origem do Power BI Service (service tag regional) e o IP fixo do NAT, de onde roda o dbt. O Power BI usa um usuário do tipo `SERVICE`, que lê só os marts e não aceita senha ([documento de infraestrutura, Power BI](../infrastructure-design/rede-e-chegada-dos-arquivos.md#power-bi-workgroup-publico)) 🧭.
 9. A autenticação do dbt e a do Power BI no Snowflake é por par de chaves, cada uma num usuário `SERVICE` próprio. A chave privada fica no Secrets Manager e chega à tarefa por injeção do ambiente (item 3). A chave pública fica no Snowflake ([ADR 0009](../../decisions/0009-transformar-com-dbt-core.md#ti-36-segredo-do-par-de-chaves), que decide o par do dbt, e [ADR 0008](../../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md)). O Soda e o Great Expectations reaproveitam o desenho. A rotação é manual, a cada 12 meses e em caso de vazamento, e usa a segunda chave pública do usuário (`RSA_PUBLIC_KEY_2`) para trocar sem parar o refresh. O prazo de 12 meses é premissa do projeto 🧮, e a decisão reabre se Compliance fixar outro prazo. Os dois pares somam 2 segredos à [tabela de custo](../infrastructure-design/componentes-e-custo.md#custo-mensal) 🧭.
+10. <a name="segredos-da-v1-por-nome"></a>Os segredos que o Terraform cria na v1 têm três nomes, sem o prefixo do ambiente, que o Terraform acrescenta como `prod-` ou `teste-` ([prefixo de nome por ambiente](../infrastructure-design/ambientes-operacao-e-recuperacao.md#ambientes)):
+    - `dbt-chave` guarda a chave privada e a passphrase do usuário do dbt (item 9);
+    - `airflow-banco-senha` guarda a senha do banco de metadados do Airflow;
+    - `airflow-jwt` guarda o segredo que assina o token da API do Airflow, e o scheduler e o API server precisam ler o mesmo valor, por exigência do Airflow 3.3.2 (referência de configuração, seção `[api_auth]`).
+
+    O teste tem só o `dbt-chave`. O Terraform cria o nome do segredo, e o valor é gravado pelo desenvolvedor fora do código, sem passar pelo estado do Terraform. A senha do banco do Airflow tem só letras e números, com 16 caracteres ou mais: ela entra na URL de conexão sem codificação, e o RDS recusa alguns símbolos. A infraestrutura confere a regra antes de criar o banco. O `airflow-jwt` soma 1 segredo à [tabela de custo](../infrastructure-design/componentes-e-custo.md#custo-mensal), na premissa de que ele não está entre os 10 anteriores 🧮.
 
 ### 8.2 Logs
 
