@@ -43,7 +43,7 @@ separado?"**:
   issue/PR", não "a feature inteira = 1 issue de Implementação"), proponha quebrar em N issues e
   peça confirmação antes de criar qualquer uma delas.
 - **PRs empilhados (stacked PRs)** são um resultado aceitável e esperado de dividir por
-  fase/sub-fase: branches subsequentes podem nascer uma da outra sem esperar merge em `dev`. Ao
+  fase/sub-fase: branches subsequentes podem nascer uma da outra sem esperar merge em `main`. Ao
   propor a quebra, deixe isso explícito quando fizer sentido ("issue N pode virar PR empilhado
   sobre o PR da issue N-1") em vez de assumir que cada issue precisa esperar a anterior mergear.
 
