@@ -47,8 +47,8 @@ GIT = INICIO + r"git\s+(?:(?:-[cC]\s+\S+|--\S+|-\S+)\s+)*"
 
 # Comandos proibidos
 _SUBCOMANDOS_GIT = (
-    r"(?:commit|push|am|cherry-pick|update-ref|merge(?!-)|revert|rebase|pull|stash"
-    r"|reset\s+--hard|tag\s+(?!-l\b|--list\b|-n\b)\S|config\s+.*alias\.)"
+    r"(?:commit|push|am|cherry-pick|update-ref|merge(?!-)|revert|rebase|pull"
+    r"|stash(?!\s+(?:list|show)\b)|reset\s+--hard|tag\s+(?!-l\b|--list\b|-n\b)\S|config\s+.*alias\.)"
 )
 _ACOES_TERRAFORM = r"(?:apply|destroy|import|state\s+(?:rm|mv|push|replace-provider))\b"
 
@@ -96,7 +96,9 @@ ESCRITA_GH_API = re.compile(
     r"(?:\s-X\s*|--method[ =]|\s--input\b|\s-[fF]\b|\s--(?:raw-)?field\b)",
     re.IGNORECASE,
 )
-ENDPOINT_LIBERADO = re.compile(r"repos/[^/\s]+/[^/\s]+/(?:milestones|issues)(?:/\d+)?")
+ENDPOINT_LIBERADO = re.compile(
+    r"repos/[^/\s]+/[^/\s]+/(?:milestones(?:/\d+)?|issues(?:/\d+(?:/sub_issues)?)?)"
+)
 SEPARADORES = re.compile(r"[;&|\n`#]|\$\(")
 FLAGS_COM_VALOR = frozenset(
     {
@@ -168,14 +170,16 @@ def _metodo_e_endpoint(tokens: list[str]) -> tuple[str, str | None]:
 
 
 def endpoint_liberado(comando: str) -> bool:
-    """Diz se o comando é um único `gh api` em milestone ou issue, sem DELETE.
+    """Diz se o comando é um único `gh api` em milestone, issue ou sub-issue, sem DELETE.
 
     Args:
         comando: Linha de comando completa recebida pelo hook.
 
     Returns:
         True se for um `gh api` isolado, sem encadeamento, cujo endpoint é
-        `repos/<o>/<r>/(milestones|issues)(/N)?` e cujo método não é DELETE.
+        `repos/<o>/<r>/milestones(/N)?`, `repos/<o>/<r>/issues(/N)?` ou
+        `repos/<o>/<r>/issues/N/sub_issues` (adicionar sub-issue) e cujo método não é
+        DELETE.
     """
     if SEPARADORES.search(comando):
         return False
@@ -202,7 +206,7 @@ def conferir_shell(comando: str) -> None:
     if ESCRITA_GH_API.search(comando) and not endpoint_liberado(comando):
         bloquear(
             "escrever na API do GitHub é do desenvolvedor "
-            "(só milestone e issue, em `ask`, são liberadas)"
+            "(só milestone, issue e sub-issue, em `ask`, são liberadas)"
         )
 
 
