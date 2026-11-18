@@ -13,3 +13,8 @@ override.tf.json
 *_override.tf.json
 .terraformrc
 terraform.rc
+
+# .env locais
+.env
+.env.*
+!.env.example

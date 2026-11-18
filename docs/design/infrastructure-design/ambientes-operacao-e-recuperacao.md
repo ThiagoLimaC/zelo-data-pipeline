@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.8
-Atualizado em: 2026-11-15
+Versão: 1.9
+Atualizado em: 2026-11-18
 ---
 
 # Infrastructure design doc do pipeline v1: ambientes, operação e recuperação
@@ -24,6 +24,9 @@ O v1 tem dois ambientes, produção e teste, na mesma conta AWS e na região de 
 | Computação | Airflow, tarefas em contêiner e Grafana | Airflow e tarefas em contêiner (as tarefas reduzidas), mais o gerador-de-dados; sem Grafana | recursos nomeados com prefixo de ambiente (`prod-` e `teste-`) |
 | Banco de metadados do Airflow | RDS | RDS micro | instâncias distintas |
 | Banco da source 1 | réplicas de leitura do core | banco sintético em RDS micro | o teste nunca aponta para o core |
+
+<a name="nomes-do-banco-e-do-warehouse"></a>
+**Nomes no Snowflake.** O banco se chama `ZELO_<ambiente>` e o warehouse XS, `ZELO_<ambiente>_XS`, com `<ambiente>` igual a `PROD` ou `TESTE`. Os esquemas estão nos [nomes dos esquemas](../lld/modelo-dimensional/camadas-e-modelo-temporal.md#nomes-dos-esquemas), e os papéis e o usuário do dbt, nos [papéis e usuário do Snowflake](../security-design/acesso-segredos-e-logs.md#papeis-e-usuario-do-snowflake).
 
 A mitigação do isolamento fraco tem três partes, e a implementação as confere:
 
@@ -60,10 +63,10 @@ O teste do v1 é reduzido (RDS micro, tarefas em Fargate mínimo, Airflow no tam
 | Banco de metadados do Airflow | db.t4g.micro e 20 GB; 20 h, ou 730 h | (0,034 × h + 20 × 0,219) × 5,50 | R$ 28,00 | R$ 161,00 |
 | Banco sintético (papel da réplica) | db.t4g.micro e 20 GB; 20 h, ou 730 h | (0,034 × h + 20 × 0,219) × 5,50 | R$ 28,00 | R$ 161,00 |
 | Tarefas em contêiner e gerador-de-dados | 1 vCPU e 4 GB; 20 h, ou 90 h | (0,0696 + 4 × 0,0076) × h × 5,50 | R$ 11,00 | R$ 50,00 |
-| Secrets Manager | 10 segredos; o par de chaves do dbt no teste não está contado 🧮 | 10 × 0,40 × 5,50 | R$ 22,00 | R$ 22,00 |
+| Secrets Manager | 1 segredo, o `teste-dbt-chave` ([segredos por nome](../security-design/acesso-segredos-e-logs.md#segredos-da-v1-por-nome)) | 1 × 0,40 × 5,50 | R$ 2,20 | R$ 2,20 |
 | Bucket de teste (S3) | 5 GB | 5 × 0,0405 × 5,50 | R$ 1,00 | R$ 1,00 |
 | CloudWatch | 5 alarmes e 1 GB de log | (5 × 0,135 + 1 × 0,90) × 5,50 | R$ 9,00 | R$ 9,00 |
-| **Total** | | | **R$ 461,00** | **R$ 2.110,00** |
+| **Total** | | | **R$ 441,20** | **R$ 2.090,20** |
 
 O primeiro total entra na [tabela 3.2](./componentes-e-custo.md#custo-mensal), e o segundo, no [cenário pessimista](./componentes-e-custo.md#custo-pessimista). O teste não roda Grafana: a conferência do painel é feita em produção ([seção 5.1](#papeis-e-rotinas)). O disco dos bancos conta o mês inteiro nas duas colunas. O teste usa o NAT da produção, sem linha de custo própria ([seção 7.3](./rede-e-chegada-dos-arquivos.md#saida-de-rede)), e o bucket de entrada de teste cabe nos 5 GB do bucket de teste. Como ligar e desligar o teste (parar o banco, subir a tarefa sob demanda) é detalhe de implementação.
 
