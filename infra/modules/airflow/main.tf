@@ -1,0 +1,660 @@
+# Airflow 3.3.2 em Fargate (ADR 0008, seção 7.4 da infraestrutura): um serviço ECS
+# com uma task definition de três contêineres da mesma imagem (scheduler, API
+# server e processador de DAG), LocalExecutor, banco de metadados em RDS
+# PostgreSQL e ECS Exec. A tarefa de teste da T9 tem task definition própria,
+# disparada pela DAG por EcsRunTaskOperator.
+#
+# Os valores dos segredos nunca passam pelo código nem pelo estado: o ECS os
+# injeta pelo bloco `secrets`, e a senha do banco entra no RDS por argumento
+# write-only, lida de um recurso efêmero.
+
+variable "nome" {
+  description = "Prefixo do ambiente (prod)."
+  type        = string
+}
+
+variable "vpc_id" {
+  description = "VPC onde ficam o banco e as tarefas."
+  type        = string
+}
+
+variable "subnet_ids" {
+  description = "Duas sub-redes privadas, em zonas distintas (exigência do grupo de sub-redes do RDS)."
+  type        = list(string)
+
+  validation {
+    condition     = length(var.subnet_ids) == 2
+    error_message = "São exatamente duas sub-redes privadas."
+  }
+}
+
+variable "security_group_tarefas_id" {
+  description = "Security group das tarefas (sem entrada, saída livre pelo NAT)."
+  type        = string
+}
+
+variable "segredos_arns" {
+  description = "ARNs do módulo segredos, por nome sem prefixo. Precisa de dbt-chave, airflow-banco-senha e airflow-jwt."
+  type        = map(string)
+
+  validation {
+    condition     = alltrue([for k in ["dbt-chave", "airflow-banco-senha", "airflow-jwt"] : contains(keys(var.segredos_arns), k)])
+    error_message = "Faltam segredos: são necessários dbt-chave, airflow-banco-senha e airflow-jwt."
+  }
+}
+
+variable "grupos_de_log" {
+  description = "Grupos de log do módulo observabilidade (airflow e tarefas)."
+  type        = map(string)
+
+  validation {
+    condition     = alltrue([for k in ["airflow", "tarefas"] : contains(keys(var.grupos_de_log), k)])
+    error_message = "São necessários os grupos airflow e tarefas."
+  }
+}
+
+variable "snowflake_conta" {
+  description = "Identificador da conta do Snowflake (organização-conta). Sem valor padrão: o desenvolvedor informa depois de abrir a conta."
+  type        = string
+
+  validation {
+    condition     = length(var.snowflake_conta) > 0
+    error_message = "Informe o identificador da conta do Snowflake."
+  }
+}
+
+variable "snowflake_usuario" {
+  description = "Usuário de serviço do dbt."
+  type        = string
+}
+
+variable "snowflake_warehouse" {
+  description = "Warehouse que a tarefa de teste usa."
+  type        = string
+}
+
+variable "snowflake_papel" {
+  description = "Papel do dbt."
+  type        = string
+}
+
+variable "tag_imagem_airflow" {
+  description = "Tag da imagem do Airflow no ECR (os repositórios são imutáveis: cada push traz uma tag nova)."
+  type        = string
+  default     = "v1"
+}
+
+variable "tag_imagem_tarefas" {
+  description = "Tag da imagem da tarefa de teste no ECR."
+  type        = string
+  default     = "v1"
+}
+
+variable "desired_count" {
+  description = "Tarefas do serviço do Airflow. 0 até as imagens estarem no ECR (apply em fases), depois 1."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = contains([0, 1], var.desired_count)
+    error_message = "O LocalExecutor roda em uma tarefa só: 0 ou 1."
+  }
+}
+
+variable "versao_postgres" {
+  description = "Versão principal do PostgreSQL do banco de metadados."
+  type        = string
+  default     = "17"
+}
+
+variable "versao_senha_banco" {
+  description = "Aumente para o RDS reaplicar a senha depois de trocar o valor do segredo (argumento write-only)."
+  type        = number
+  default     = 1
+}
+
+variable "tags" {
+  description = "Tags extras."
+  type        = map(string)
+  default     = {}
+}
+
+data "aws_region" "atual" {}
+
+data "aws_caller_identity" "atual" {}
+
+locals {
+  regiao = data.aws_region.atual.region
+  conta  = data.aws_caller_identity.atual.account_id
+
+  ecr = toset(["airflow", "tarefas"])
+
+  imagem_airflow = "${aws_ecr_repository.this["airflow"].repository_url}:${var.tag_imagem_airflow}"
+  imagem_tarefas = "${aws_ecr_repository.this["tarefas"].repository_url}:${var.tag_imagem_tarefas}"
+
+  familia_teste = "${var.nome}-tarefa-teste"
+
+  # Comuns aos três contêineres. A DAG lê as cinco ECS_* ao carregar e ao rodar
+  # (airflow/dags/teste_snowflake.py). O servidor de execução fica no mesmo
+  # processo de rede da tarefa (awsvpc), por isso localhost.
+  ambiente_airflow = [
+    { name = "AIRFLOW__CORE__EXECUTOR", value = "LocalExecutor" },
+    { name = "AIRFLOW__CORE__LOAD_EXAMPLES", value = "False" },
+    { name = "AIRFLOW__CORE__EXECUTION_API_SERVER_URL", value = "http://localhost:8080/execution/" },
+    { name = "ECS_CLUSTER", value = aws_ecs_cluster.this.name },
+    { name = "ECS_TAREFA_TESTE", value = local.familia_teste },
+    { name = "ECS_SUBNETS", value = join(",", var.subnet_ids) },
+    { name = "ECS_SECURITY_GROUPS", value = var.security_group_tarefas_id },
+    { name = "ECS_LOG_GROUP", value = var.grupos_de_log["tarefas"] },
+  ]
+
+  # A senha do banco chega só pelo bloco `secrets`; o comando monta a URL de
+  # conexão em tempo de execução, para o valor não aparecer na task definition.
+  # A senha precisa ser alfanumérica (vai na URL sem codificação).
+  segredos_airflow = [
+    { name = "AIRFLOW_BANCO_SENHA", valueFrom = var.segredos_arns["airflow-banco-senha"] },
+    { name = "AIRFLOW__API_AUTH__JWT_SECRET", valueFrom = var.segredos_arns["airflow-jwt"] },
+  ]
+
+  conexao_banco = "postgresql+psycopg2://airflow:$${AIRFLOW_BANCO_SENHA}@${aws_db_instance.this.address}:5432/airflow"
+
+  # O export vale só para o processo que o roda: o healthcheck e a sessão de ECS
+  # Exec são processos à parte e precisam repetir o export (a senha vem do
+  # ambiente do contêiner, que recebe o bloco `secrets`).
+  exporta_conexao = "export AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=\"${local.conexao_banco}\""
+
+  log_airflow = {
+    logDriver = "awslogs"
+    options = {
+      "awslogs-group"         = var.grupos_de_log["airflow"]
+      "awslogs-region"        = local.regiao
+      "awslogs-stream-prefix" = "ecs"
+    }
+  }
+}
+
+# ECR: um repositório por imagem (Airflow e tarefas), tags imutáveis.
+resource "aws_ecr_repository" "this" {
+  for_each = local.ecr
+
+  name                 = "${var.nome}-${each.key}"
+  image_tag_mutability = "IMMUTABLE"
+
+  image_scanning_configuration {
+    scan_on_push = true
+  }
+
+  tags = var.tags
+}
+
+# Guarda as dez imagens mais recentes de cada repositório.
+resource "aws_ecr_lifecycle_policy" "this" {
+  for_each = local.ecr
+
+  repository = aws_ecr_repository.this[each.key].name
+
+  policy = jsonencode({
+    rules = [{
+      rulePriority = 1
+      description  = "Manter as dez imagens mais recentes"
+      selection = {
+        tagStatus   = "any"
+        countType   = "imageCountMoreThan"
+        countNumber = 10
+      }
+      action = { type = "expire" }
+    }]
+  })
+}
+
+# Banco de metadados: PostgreSQL db.t4g.micro, 20 GB, nas sub-redes privadas, sem
+# acesso público. Só o security group das tarefas alcança a porta 5432.
+resource "aws_db_subnet_group" "this" {
+  name       = "${var.nome}-airflow"
+  subnet_ids = var.subnet_ids
+
+  tags = var.tags
+}
+
+resource "aws_security_group" "banco" {
+  name        = "${var.nome}-airflow-banco"
+  description = "Banco de metadados do Airflow: entrada so das tarefas"
+  vpc_id      = var.vpc_id
+
+  tags = merge(var.tags, { Name = "${var.nome}-airflow-banco" })
+}
+
+resource "aws_vpc_security_group_ingress_rule" "banco_das_tarefas" {
+  security_group_id            = aws_security_group.banco.id
+  referenced_security_group_id = var.security_group_tarefas_id
+  ip_protocol                  = "tcp"
+  from_port                    = 5432
+  to_port                      = 5432
+}
+
+# A senha vem do segredo airflow-banco-senha. O recurso efêmero não grava o valor
+# no estado nem no plano, e password_wo também não.
+ephemeral "aws_secretsmanager_secret_version" "banco_senha" {
+  secret_id = var.segredos_arns["airflow-banco-senha"]
+
+  # A senha entra na URL de conexão sem codificação e o RDS recusa alguns
+  # símbolos: só letras e números, com 16 caracteres ou mais. A mensagem não
+  # mostra o valor.
+  lifecycle {
+    postcondition {
+      condition     = can(regex("^[A-Za-z0-9]{16,}$", self.secret_string))
+      error_message = "O segredo airflow-banco-senha precisa ter só letras e números, com 16 caracteres ou mais."
+    }
+  }
+}
+
+# Os metadados (histórico de execuções) se refazem reexecutando as DAGs, então o
+# banco não guarda snapshot final nem tem proteção contra exclusão.
+resource "aws_db_instance" "this" {
+  identifier = "${var.nome}-airflow"
+
+  engine                 = "postgres"
+  engine_version         = var.versao_postgres
+  instance_class         = "db.t4g.micro"
+  allocated_storage      = 20
+  storage_type           = "gp3"
+  storage_encrypted      = true
+  multi_az               = false
+  publicly_accessible    = false
+  db_subnet_group_name   = aws_db_subnet_group.this.name
+  vpc_security_group_ids = [aws_security_group.banco.id]
+
+  db_name             = "airflow"
+  username            = "airflow"
+  password_wo         = ephemeral.aws_secretsmanager_secret_version.banco_senha.secret_string
+  password_wo_version = var.versao_senha_banco
+
+  # 1 dia: o plano gratuito da conta recusou 7 (FreeTierRestrictionError, em
+  # 2026-11-17). O limite exato do plano não consta na documentação lida.
+  backup_retention_period    = 1
+  auto_minor_version_upgrade = true
+  deletion_protection        = false
+  skip_final_snapshot        = true
+
+  tags = var.tags
+}
+
+resource "aws_ecs_cluster" "this" {
+  name = "${var.nome}-airflow"
+
+  tags = var.tags
+}
+
+# Papéis de execução (puxam a imagem, gravam o log e leem os segredos que o bloco
+# `secrets` injeta), um por task definition, para cada uma ler só os seus:
+# o Airflow lê o banco e o JWT, e a tarefa de teste lê só a chave do dbt.
+locals {
+  execucoes = {
+    airflow = ["airflow-banco-senha", "airflow-jwt"]
+    teste   = ["dbt-chave"]
+  }
+}
+
+resource "aws_iam_role" "execucao" {
+  for_each = local.execucoes
+
+  name = "${var.nome}-airflow-execucao-${each.key}"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "ecs-tasks.amazonaws.com" }
+      Action    = "sts:AssumeRole"
+      Condition = { StringEquals = { "aws:SourceAccount" = local.conta } }
+    }]
+  })
+
+  tags = var.tags
+}
+
+resource "aws_iam_role_policy_attachment" "execucao" {
+  for_each = local.execucoes
+
+  role       = aws_iam_role.execucao[each.key].name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
+}
+
+resource "aws_iam_role_policy" "execucao_segredos" {
+  for_each = local.execucoes
+
+  name = "segredos"
+  role = aws_iam_role.execucao[each.key].id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = "secretsmanager:GetSecretValue"
+      Resource = [for k in each.value : var.segredos_arns[k]]
+    }]
+  })
+}
+
+# Papel da tarefa do Airflow: dispara e acompanha a tarefa de teste, lê o log
+# dela e abre sessão de ECS Exec (permissões do Session Manager, seção 7.4).
+resource "aws_iam_role" "airflow" {
+  name = "${var.nome}-airflow-tarefa"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "ecs-tasks.amazonaws.com" }
+      Action    = "sts:AssumeRole"
+      Condition = { StringEquals = { "aws:SourceAccount" = local.conta } }
+    }]
+  })
+
+  tags = var.tags
+}
+
+resource "aws_iam_role_policy" "airflow_ecs" {
+  name = "disparar-tarefa-de-teste"
+  role = aws_iam_role.airflow.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = "ecs:RunTask"
+        Resource = "${aws_ecs_task_definition.teste.arn_without_revision}:*"
+        Condition = {
+          ArnEquals = { "ecs:cluster" = aws_ecs_cluster.this.arn }
+        }
+      },
+      {
+        # O reattach da DAG procura a tarefa já iniciada por startedBy.
+        Effect   = "Allow"
+        Action   = "ecs:ListTasks"
+        Resource = "*"
+        Condition = {
+          ArnEquals = { "ecs:cluster" = aws_ecs_cluster.this.arn }
+        }
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["ecs:DescribeTasks", "ecs:StopTask"]
+        Resource = "arn:aws:ecs:${local.regiao}:${local.conta}:task/${aws_ecs_cluster.this.name}/*"
+      },
+      {
+        Effect   = "Allow"
+        Action   = "ecs:DescribeTaskDefinition"
+        Resource = "*"
+      },
+      {
+        Effect = "Allow"
+        Action = "iam:PassRole"
+        # Só o papel de execução da tarefa de teste: o Airflow não passa o dele.
+        Resource = aws_iam_role.execucao["teste"].arn
+        Condition = {
+          StringEquals = { "iam:PassedToService" = "ecs-tasks.amazonaws.com" }
+        }
+      },
+      {
+        Effect   = "Allow"
+        Action   = "logs:GetLogEvents"
+        Resource = "arn:aws:logs:${local.regiao}:${local.conta}:log-group:${var.grupos_de_log["tarefas"]}:log-stream:*"
+      },
+    ]
+  })
+}
+
+resource "aws_iam_role_policy" "airflow_ecs_exec" {
+  name = "ecs-exec"
+  role = aws_iam_role.airflow.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Action = [
+        "ssmmessages:CreateControlChannel",
+        "ssmmessages:CreateDataChannel",
+        "ssmmessages:OpenControlChannel",
+        "ssmmessages:OpenDataChannel",
+      ]
+      Resource = "*"
+    }]
+  })
+}
+
+# Três contêineres da mesma imagem. O scheduler migra o banco e só depois os
+# outros dois sobem (dependsOn HEALTHY); sem o JWT igual nos dois lados o API
+# server recusaria os tokens do scheduler.
+resource "aws_ecs_task_definition" "airflow" {
+  family                   = "${var.nome}-airflow"
+  requires_compatibilities = ["FARGATE"]
+  network_mode             = "awsvpc"
+  cpu                      = 2048
+  memory                   = 4096
+  execution_role_arn       = aws_iam_role.execucao["airflow"].arn
+  task_role_arn            = aws_iam_role.airflow.arn
+
+  # x86_64 explícito: as imagens são construídas para essa arquitetura.
+  runtime_platform {
+    cpu_architecture        = "X86_64"
+    operating_system_family = "LINUX"
+  }
+
+  container_definitions = jsonencode([
+    {
+      name             = "scheduler"
+      image            = local.imagem_airflow
+      essential        = true
+      cpu              = 1024
+      memory           = 2048
+      command          = ["bash", "-c", "${local.exporta_conexao}; airflow db migrate && exec airflow scheduler"]
+      environment      = local.ambiente_airflow
+      secrets          = local.segredos_airflow
+      logConfiguration = local.log_airflow
+      healthCheck = {
+        command     = ["CMD-SHELL", "${local.exporta_conexao}; airflow jobs check --job-type SchedulerJob --hostname \"$HOSTNAME\""]
+        interval    = 30
+        timeout     = 30
+        retries     = 5
+        startPeriod = 180
+      }
+    },
+    {
+      name             = "api-server"
+      image            = local.imagem_airflow
+      essential        = true
+      cpu              = 512
+      memory           = 1024
+      command          = ["bash", "-c", "${local.exporta_conexao}; exec airflow api-server"]
+      environment      = local.ambiente_airflow
+      secrets          = local.segredos_airflow
+      logConfiguration = local.log_airflow
+      dependsOn        = [{ containerName = "scheduler", condition = "HEALTHY" }]
+    },
+    {
+      name             = "dag-processor"
+      image            = local.imagem_airflow
+      essential        = true
+      cpu              = 512
+      memory           = 1024
+      command          = ["bash", "-c", "${local.exporta_conexao}; exec airflow dag-processor"]
+      environment      = local.ambiente_airflow
+      secrets          = local.segredos_airflow
+      logConfiguration = local.log_airflow
+      dependsOn        = [{ containerName = "scheduler", condition = "HEALTHY" }]
+    },
+  ])
+
+  tags = var.tags
+}
+
+# Tarefa de teste da T9: contêiner próprio, sem papel de tarefa (só consulta o
+# Snowflake). A chave e a passphrase chegam pelo bloco `secrets`, extraídas do
+# JSON do segredo dbt-chave por `arn:chave-json::`.
+resource "aws_ecs_task_definition" "teste" {
+  family                   = local.familia_teste
+  requires_compatibilities = ["FARGATE"]
+  network_mode             = "awsvpc"
+  cpu                      = 256
+  memory                   = 512
+  execution_role_arn       = aws_iam_role.execucao["teste"].arn
+
+  # x86_64 explícito: as imagens são construídas para essa arquitetura.
+  runtime_platform {
+    cpu_architecture        = "X86_64"
+    operating_system_family = "LINUX"
+  }
+
+  container_definitions = jsonencode([
+    {
+      name      = "tarefa"
+      image     = local.imagem_tarefas
+      essential = true
+      environment = [
+        { name = "SNOWFLAKE_ACCOUNT", value = var.snowflake_conta },
+        { name = "SNOWFLAKE_USER", value = var.snowflake_usuario },
+        { name = "SNOWFLAKE_WAREHOUSE", value = var.snowflake_warehouse },
+        { name = "SNOWFLAKE_ROLE", value = var.snowflake_papel },
+      ]
+      secrets = [
+        { name = "DBT_CHAVE_PEM", valueFrom = "${var.segredos_arns["dbt-chave"]}:chave_privada_pem::" },
+        { name = "DBT_CHAVE_PASSPHRASE", valueFrom = "${var.segredos_arns["dbt-chave"]}:passphrase::" },
+      ]
+      logConfiguration = {
+        logDriver = "awslogs"
+        options = {
+          "awslogs-group"         = var.grupos_de_log["tarefas"]
+          "awslogs-region"        = local.regiao
+          "awslogs-stream-prefix" = "ecs"
+        }
+      }
+    },
+  ])
+
+  tags = var.tags
+}
+
+# Um serviço só. Com uma tarefa e o LocalExecutor, a atualização para a tarefa
+# velha antes de subir a nova (mínimo 0%, máximo 100%), para não haver dois
+# schedulers no mesmo banco.
+resource "aws_ecs_service" "airflow" {
+  name            = "airflow"
+  cluster         = aws_ecs_cluster.this.id
+  task_definition = aws_ecs_task_definition.airflow.arn
+  desired_count   = var.desired_count
+  launch_type     = "FARGATE"
+
+  enable_execute_command             = true
+  deployment_minimum_healthy_percent = 0
+  deployment_maximum_percent         = 100
+
+  # Imagem ausente ou contêiner que não sobe: o ECS para o deploy em vez de
+  # reiniciar a tarefa sem fim (e cobrar Fargate).
+  deployment_circuit_breaker {
+    enable   = true
+    rollback = false
+  }
+
+  network_configuration {
+    subnets          = var.subnet_ids
+    security_groups  = [var.security_group_tarefas_id]
+    assign_public_ip = false
+  }
+
+  # As políticas e a regra do banco precisam existir antes da primeira tarefa.
+  depends_on = [
+    aws_iam_role_policy_attachment.execucao,
+    aws_iam_role_policy.execucao_segredos,
+    aws_iam_role_policy.airflow_ecs,
+    aws_iam_role_policy.airflow_ecs_exec,
+    aws_vpc_security_group_ingress_rule.banco_das_tarefas,
+  ]
+
+  tags = var.tags
+}
+
+output "repositorios_ecr" {
+  value = { for k, r in aws_ecr_repository.this : k => r.repository_url }
+}
+
+output "cluster" {
+  value = aws_ecs_cluster.this.name
+}
+
+output "servico" {
+  value = aws_ecs_service.airflow.name
+}
+
+output "familia_tarefa_teste" {
+  value = aws_ecs_task_definition.teste.family
+}
+
+output "banco_endereco" {
+  value = aws_db_instance.this.address
+}
+
+output "banco_classe" {
+  value = aws_db_instance.this.instance_class
+}
+
+output "ecs_exec_ligado" {
+  value = aws_ecs_service.airflow.enable_execute_command
+}
+
+output "conteineres_do_airflow" {
+  value = [for c in jsondecode(aws_ecs_task_definition.airflow.container_definitions) : c.name]
+}
+
+output "tarefa_teste_segredos" {
+  value = { for s in jsondecode(aws_ecs_task_definition.teste.container_definitions)[0].secrets : s.name => s.valueFrom }
+}
+
+output "tarefa_teste_ambiente" {
+  value = [for e in jsondecode(aws_ecs_task_definition.teste.container_definitions)[0].environment : e.name]
+}
+
+output "ambiente_do_airflow" {
+  value = [for e in jsondecode(aws_ecs_task_definition.airflow.container_definitions)[0].environment : e.name]
+}
+
+output "tarefas_desejadas" {
+  value = aws_ecs_service.airflow.desired_count
+}
+
+output "segredos_por_conteiner" {
+  value = { for c in jsondecode(aws_ecs_task_definition.airflow.container_definitions) : c.name => { for s in c.secrets : s.name => s.valueFrom } }
+}
+
+output "ambiente_por_conteiner" {
+  value = { for c in jsondecode(aws_ecs_task_definition.airflow.container_definitions) : c.name => [for e in c.environment : e.name] }
+}
+
+output "dependencias_por_conteiner" {
+  value = { for c in jsondecode(aws_ecs_task_definition.airflow.container_definitions) : c.name => try(c.dependsOn, []) }
+}
+
+# Depois do apply, o provedor devolve os contêineres em ordem alfabética
+# (api-server, dag-processor, scheduler), então o scheduler se acha pelo nome e
+# não pela posição.
+locals {
+  scheduler = one([for c in jsondecode(aws_ecs_task_definition.airflow.container_definitions) : c if c.name == "scheduler"])
+}
+
+output "comando_do_scheduler" {
+  value = local.scheduler.command[2]
+}
+
+output "healthcheck_do_scheduler" {
+  value = local.scheduler.healthCheck.command[1]
+}
+
+output "tarefa_teste_ambiente_valores" {
+  value = { for e in jsondecode(aws_ecs_task_definition.teste.container_definitions)[0].environment : e.name => e.value }
+}
+
+output "papeis_de_execucao" {
+  value = { for k, r in aws_iam_role.execucao : k => r.arn }
+}

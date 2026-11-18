@@ -3,7 +3,7 @@
 A data de processamento entra por --data (AAAA-MM-DD), nunca do relógio, para que
 reexecutar dê o mesmo resultado (guidelines, regra 1). A consulta é só
 SELECT CURRENT_VERSION(): não lê dado de negócio e não escreve nada (ti-25 e
-ti-26 são scripts do desenvolvedor, em infra/snowflake/verificacoes/).
+ti-26 foram rodados pelo desenvolvedor, fora desta tarefa).
 
 Variáveis de ambiente (o ECS injeta as duas últimas pelo bloco `secrets`, a partir
 do segredo <ambiente>-dbt-chave, com `arn:chave-json::`):

@@ -59,12 +59,14 @@ module "rede" {
   nat_ligado = var.nat_ligado
 }
 
-# Os dois segredos da etapa 0. Os demais entram com a T9.
+# Os dois segredos da etapa 0 e o JWT do Airflow (a mesma chave no scheduler e no
+# API server, exigência da configuração do Airflow 3.3.2). Só o nome nasce aqui:
+# o desenvolvedor grava o valor fora do código.
 module "segredos" {
   source = "../../modules/segredos"
 
   nome     = local.nome
-  segredos = ["dbt-chave", "airflow-banco-senha"]
+  segredos = ["dbt-chave", "airflow-banco-senha", "airflow-jwt"]
 }
 
 # Retenção de 5 anos (1827 dias), premissa 🧭.
@@ -73,6 +75,68 @@ module "observabilidade" {
 
   nome          = local.nome
   retencao_dias = 1827
+}
+
+# Airflow (T9). Apply em fases: 1) airflow_ligado=false cria os segredos, e o
+# desenvolvedor grava os valores; 2) airflow_ligado=true cria ECR, RDS, cluster e
+# papéis, com o serviço em 0; 3) depois do push das imagens,
+# airflow_servico_ligado=true sobe o serviço. O RDS e o Fargate cobram por hora.
+variable "airflow_ligado" {
+  description = "Cria o Airflow (ECR, RDS, cluster, papéis e task definitions). Os segredos precisam ter valor antes."
+  type        = bool
+  default     = false
+}
+
+variable "airflow_servico_ligado" {
+  description = "Sobe o serviço do Airflow (1 tarefa). Só depois do push das duas imagens ao ECR."
+  type        = bool
+  default     = false
+
+  # A imagem (ECR), os segredos, os logs, o ECS Exec e o Snowflake saem todos
+  # pelo NAT: sem ele a tarefa não inicia e o ECS tenta de novo.
+  validation {
+    condition     = !var.airflow_servico_ligado || (var.airflow_ligado && var.nat_ligado)
+    error_message = "airflow_servico_ligado exige airflow_ligado e nat_ligado."
+  }
+}
+
+variable "snowflake_conta" {
+  description = "Identificador da conta do Snowflake (organização-conta), dado pelo desenvolvedor depois de abrir a conta."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = !var.airflow_ligado || length(var.snowflake_conta) > 0
+    error_message = "Com airflow_ligado, informe snowflake_conta."
+  }
+}
+
+# Para trocar a senha do banco: grave o novo valor no segredo airflow-banco-senha
+# e some 1 aqui. O RDS reaplica a senha, e o serviço precisa reiniciar para ler
+# o valor novo (desired_count 0 e depois 1, ou um novo deploy forçado).
+variable "airflow_versao_senha_banco" {
+  description = "Versão da senha do banco do Airflow. Aumente depois de trocar o valor do segredo."
+  type        = number
+  default     = 1
+}
+
+# Os nomes seguem o módulo snowflake: usuário e papel ZELO_PROD_DBT, warehouse ZELO_PROD_XS.
+module "airflow" {
+  source = "../../modules/airflow"
+  count  = var.airflow_ligado ? 1 : 0
+
+  nome                      = local.nome
+  vpc_id                    = module.rede.vpc_id
+  subnet_ids                = module.rede.subnet_ids_privadas
+  security_group_tarefas_id = module.rede.security_group_tarefas_id
+  segredos_arns             = module.segredos.arns
+  grupos_de_log             = module.observabilidade.grupos_de_log
+  snowflake_conta           = var.snowflake_conta
+  snowflake_usuario         = "ZELO_PROD_DBT"
+  snowflake_warehouse       = "ZELO_PROD_XS"
+  snowflake_papel           = "ZELO_PROD_DBT"
+  desired_count             = var.airflow_servico_ligado ? 1 : 0
+  versao_senha_banco        = var.airflow_versao_senha_banco
 }
 
 # Entrada: sem Object Lock, com expiração de 7 dias (ADR 0014, premissa 🧭).
@@ -122,4 +186,13 @@ output "segredos_arns" {
 
 output "grupos_de_log" {
   value = module.observabilidade.grupos_de_log
+}
+
+output "airflow" {
+  value = {
+    ligado       = var.airflow_ligado
+    repositorios = one(module.airflow[*].repositorios_ecr)
+    cluster      = one(module.airflow[*].cluster)
+    servico      = one(module.airflow[*].servico)
+  }
 }

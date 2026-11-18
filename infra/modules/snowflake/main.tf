@@ -43,14 +43,12 @@ locals {
   # TRANSIENT, sem Fail-safe, e com Time Travel 0 para a eliminação do titular não
   # deixar o dado no histórico (retencao-e-exclusao, seção 6). O dbt não escreve na
   # quarentena (camadas-e-modelo-temporal, "Quem não escreve"): `dbt` diz onde ele
-  # ganha privilégio. A VERIFICACAO é permanente, para o ti-25 usar tabela nativa
-  # permanente como o par real da TRATADA.
+  # ganha privilégio.
   esquemas = {
-    TRATADA     = { transiente = false, dbt = true }
-    MART_N0     = { transiente = false, dbt = true }
-    MART_N1     = { transiente = false, dbt = true }
-    QUARENTENA  = { transiente = true, dbt = false }
-    VERIFICACAO = { transiente = false, dbt = true }
+    TRATADA    = { transiente = false, dbt = true }
+    MART_N0    = { transiente = false, dbt = true }
+    MART_N1    = { transiente = false, dbt = true }
+    QUARENTENA = { transiente = true, dbt = false }
   }
 }
 
