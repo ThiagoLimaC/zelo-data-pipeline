@@ -27,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Barrar citação numérica solta
-        run: python3 scripts/gate_citacoes.py
+        run: python3 .github/checks/gate_citacoes.py
 
   testes:
     runs-on: ubuntu-latest
@@ -83,4 +83,4 @@ jobs:
         with:
           fetch-depth: 0
       - name: Conferir o formato dos commits e do título do PR
-        run: python3 scripts/gate_commits.py --base "${BASE}" --head "${HEAD}" --titulo-pr="${TITULO_PR}"
+        run: python3 .github/checks/gate_commits.py --base "${BASE}" --head "${HEAD}" --titulo-pr="${TITULO_PR}"

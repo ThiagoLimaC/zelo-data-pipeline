@@ -3,7 +3,7 @@
 # confere o que já existe. O desenvolvedor roda este roteiro com as credenciais
 # da AWS; a IA nunca o executa.
 #
-# Uso: scripts/bootstrap-estado.sh
+# Uso: ops/bootstrap-estado.sh
 # Depois: terraform -chdir=infra/envs/prod init -backend-config="bucket=<nome impresso>"
 #
 # A criptografia padrão (SSE-S3) já vale para bucket novo, então não se configura.

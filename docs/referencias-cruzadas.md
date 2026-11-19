@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
 Versão: 1.7
-Atualizado em: 2026-11-09
+Atualizado em: 2026-11-19
 ---
 
 # Política de referências cruzadas
@@ -106,7 +106,7 @@ PASSOS
 1. Escopo. Compare git diff --stat <base>...<branch> com "Documentos afetados" do design. Arquivo no diff fora da lista, ou da lista fora do diff, é achado.
 2. Critérios. Para cada critério da issue, aponte a evidência no diff. Critério sem evidência é achado.
 3. Decisões. Para cada decisão do design, confirme que o diff a cumpre. Contradição é achado. Não reabra a decisão: se ela lhe parecer errada, reporte à parte como "decisão questionável", sem contá-la como defeito do PR.
-4. Referências cruzadas. Para cada arquivo, ID ou seção que o diff altera, rode python3 scripts/impacto.py <alvo> [seção] e confira os dependentes que o diff não tocou. Âncora ou número renomeado, movido ou removido sem atualizar os dependentes é achado.
+4. Referências cruzadas. Para cada arquivo, ID ou seção que o diff altera, rode python3 .github/checks/tools/impacto.py <alvo> [seção] e confira os dependentes que o diff não tocou. Âncora ou número renomeado, movido ou removido sem atualizar os dependentes é achado.
 4b. Texto ao lado do link. Para cada link cujo alvo o diff mudou, ou cujo alvo teve o conteúdo alterado, leia a frase inteira em que o link aparece e confira se o que ela afirma (valor, unidade, nome do motor, prazo) bate com o que a âncora de destino diz. Texto que ficou com o fato antigo é achado, mesmo que o link seja válido. Se o design da issue marcar o texto como de outra issue, não conte como defeito: liste à parte como "incoerência temporária", com arquivo:linha e a issue dona, para a revisão dessa issue conferir.
 5. Gates locais. Descubra pelas guidelines (seções 5.2 e 5.3) os gates que rodam local (testes, links, formato de commit) e rode-os na extração. Falha é achado. Gate que o PR deveria cobrir e não cobre também.
 6. Regressão (se o PR muda código ou script). Rode a versão da base e a da branch com os mesmos argumentos, sobre os mesmos documentos, e compare a saída. Diferença que o design não explica é achado.
@@ -124,7 +124,7 @@ O caminho do subagente, do diff até o PR, é este:
 ```mermaid
 flowchart TD
     A["Diff altera documento<br/>com referência cruzada"] --> B["Subagente em contexto novo<br/>recebe o pedido padrão"]
-    B --> C["Para cada arquivo, ID ou seção alterado:<br/>python3 scripts/impacto.py"]
+    B --> C["Para cada arquivo, ID ou seção alterado:<br/>python3 .github/checks/tools/impacto.py"]
     C --> D["Confere os dependentes<br/>que o diff não tocou"]
     D --> E{"Afeta requisito, contrato<br/>ou restrição declarada?"}
     E -- "Sim" --> F["Reporta arquivo, trecho e motivo"]
@@ -138,10 +138,10 @@ flowchart TD
 
 ## 6. Medir o impacto de uma mudança
 
-O script `scripts/impacto.py` lista quem depende de um alvo. Ele é consultivo e local: não bloqueia nada e não roda na CI.
+O script `.github/checks/tools/impacto.py` lista quem depende de um alvo. Ele é consultivo e local: não bloqueia nada e não roda na CI.
 
 ```bash
-python3 scripts/impacto.py <arquivo.md|arquivo.md#id|ID> [seção]
+python3 .github/checks/tools/impacto.py <arquivo.md|arquivo.md#id|ID> [seção]
 ```
 
 O alvo pode ser:
@@ -168,10 +168,10 @@ Use o `impacto` em três momentos: antes de renomear, mover ou mudar um alvo cit
 
 ### O gate de citações
 
-O script `scripts/gate_citacoes.py` é o gate que bloqueia o merge. Ele roda no job `citacoes` do workflow `ci`, em paralelo ao gate de links, só com a biblioteca padrão e sem rede nem token. Reaproveita a detecção do `impacto`, então reconhece as mesmas citações.
+O script `.github/checks/gate_citacoes.py` é o gate que bloqueia o merge. Ele roda no job `citacoes` do workflow `ci`, em paralelo ao gate de links, só com a biblioteca padrão e sem rede nem token. Reaproveita a detecção do `impacto`, então reconhece as mesmas citações.
 
 ```bash
-python3 scripts/gate_citacoes.py
+python3 .github/checks/gate_citacoes.py
 ```
 
 Ele lê `docs/**/*.md` e os `.md` da raiz, a lista do gate de links sem `plan/` (a pasta `plan/` cita `docs/` por link com âncora, e `docs/` não cita `plan/`). O `impacto` tem a mesma lista e por isso não lista dependente que more em `plan/`: quem muda um alvo citado no plano confere com `grep -rn <alvo> plan/`, e ignora código inline e bloco cercado. Reprova:
@@ -185,10 +185,10 @@ Passa uma `seção N` sem link quando o próprio documento tem a seção N. Uma 
 
 O gate difere do `impacto` em três pontos: bloqueia em vez de aconselhar, varre toda citação em vez de listar os dependentes de um alvo, e roda na CI. Ele não substitui o `impacto`, que continua sendo a ferramenta para medir uma mudança, nem a revisão por subagente (seção 5). Duas lacunas ficam com o subagente: a citação por número ao próprio documento, que o gate aceita quando a seção existe (seção 7), e as formas que ele não detecta.
 
-Os testes do script rodam só com a biblioteca padrão, sem rede. Rode-os antes de mudar o `scripts/impacto.py`:
+Os testes do script rodam sem rede e leem as fixtures de `tests/fixtures`. Rode-os antes de mudar o `.github/checks/tools/impacto.py`:
 
 ```bash
-PYTHONPATH=scripts python3 -m unittest discover -s scripts/tests
+uv run pytest tests/checks
 ```
 
 <a name="gatilho-de-divisao"></a>

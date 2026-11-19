@@ -6,7 +6,7 @@
 #
 # Requisitos: AWS CLI v2 e o plugin do Session Manager (`session-manager-plugin`).
 #
-# Uso: scripts/airflow-ui.sh [porta-local]
+# Uso: ops/airflow-ui.sh [porta-local]
 # Variáveis opcionais: AIRFLOW_CLUSTER (padrão prod-airflow) e AIRFLOW_SERVICO
 # (padrão airflow).
 set -euo pipefail
