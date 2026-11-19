@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.8
-Atualizado em: 2026-11-09
+Versão: 1.9
+Atualizado em: 2026-11-19
 ---
 
 # Engineering guidelines
@@ -67,7 +67,7 @@ Princípios para pipelines de extração, transformação e carga (ETL).
 14. <a name="regra-recurso-aberto-liberado"></a>**Recurso aberto é liberado sempre**: conexão, arquivo e cursor, inclusive quando há erro.
 15. <a name="regra-limite-e-cache-respeitam-source"></a>**Limite e cache respeitam a source.** Chamadas a uma source externa respeitam o limite dela. Cache só vale para resultado que não muda entre chamadas na mesma execução.
 16. <a name="regra-log-estruturado"></a>**Logging estruturado com campos mínimos**: instante, nome da etapa, id da execução e contagem de registros processados, com níveis (depuração, informação, aviso, erro) e a mesma convenção em todos os pipelines. A etapa escreve na saída padrão, e o destino do log é do ambiente [8][9].
-17. <a name="regra-log-sem-dado-pessoal"></a>**Sem dado pessoal em log.** Registra-se identificador substituto, contagem ou código de erro, nunca o valor de um campo pessoal. A regra vale também para mensagem de exceção, para amostra de linha com erro e para o HMAC da quarentena. O teste de log da [seção 5.2](#gates) verifica isso [8][11].
+17. <a name="regra-log-sem-dado-pessoal"></a>**Sem dado pessoal em log.** Registra-se identificador substituto, contagem ou código de erro, nunca o valor de um campo pessoal. A regra vale também para mensagem de exceção, para amostra de linha com erro e para o HMAC da quarentena. O teste de log da [seção 5.2](#gates) verifica isso [8][11]. Toda função que recebe, devolve ou loga campo pessoal exige teste com canário ([seção 4.6](#politica-cobertura-canario)).
 
 <a name="limite-rejeitados-e-fechamento-mensal"></a>
 ### 2.3 Limite de rejeitados e fechamento mensal
@@ -89,7 +89,7 @@ Esta seção fixa a forma da decisão sobre quanto de rejeição o pipeline tole
 ### 3.1 As três camadas
 
 1. **Autorrevisão pelo desenvolvedor, antes do PR.** O checklist: a mudança tem uma issue só; testes vão junto do código; sem segredo no diff; sem dado pessoal em log; commits e título do PR em padrão semântico; documentos dependentes atualizados no mesmo PR.
-2. **Revisão por subagente em contexto novo**, que não viu a escrita. É obrigatória quando a mudança toca dado pessoal ou mascaramento, muda um contrato de dados, muda reprocessamento ou idempotência, muda um gate, envolve ação sobre dado real ou muda um documento com referência cruzada, caso em que o resultado da revisão (ou "sem achados") vai colado no PR ([política de referências cruzadas](../referencias-cruzadas.md#5-revisão-por-subagente)). Nas demais é opcional. O pedido ao subagente se limita a achados que afetam requisito, contrato ou restrição declarada, sem preferência de estilo, porque um revisor mandado procurar lacunas quase sempre encontra alguma, mesmo com o trabalho correto [12]. O subagente reporta e não edita nem aprova.
+2. **Revisão por subagente em contexto novo**, que não viu a escrita. É obrigatória quando a mudança toca dado pessoal ou mascaramento, muda um contrato de dados, muda reprocessamento ou idempotência, muda um gate, envolve ação sobre dado real ou muda um documento com referência cruzada, caso em que o resultado da revisão (ou "sem achados") vai colado no PR ([política de referências cruzadas](../referencias-cruzadas.md#5-revisão-por-subagente)). Nas demais é opcional. O pedido ao subagente se limita a achados que afetam requisito, contrato ou restrição declarada, sem preferência de estilo, porque um revisor mandado procurar lacunas quase sempre encontra alguma, mesmo com o trabalho correto [12]. O subagente confere também que toda função que recebe, devolve ou loga campo pessoal tem teste com canário ([seção 4.6](#politica-cobertura-canario)). O subagente reporta e não edita nem aprova.
 3. **Leitura do diff inteiro pelo desenvolvedor antes do merge.** O merge é sempre uma decisão humana.
 
 ### 3.2 Padrão de aprovação
@@ -175,6 +175,17 @@ O teste de reprodutibilidade de mês fechado 🧭 segue estes passos:
 3. Definir de antemão o que é "igual": todas as colunas do contrato, exceto as listadas como fora do critério de igual no dicionário, com um hash por linha somado, de modo que a ordenação não entre no resultado ([LLD](./lld/consistencia-mes-fechado.md#igual-na-reproducao)).
 4. Incluir um caso com registro em quarentena e um caso de reprocesso depois de uma correção. No segundo, o resultado muda só onde deveria, e a diferença é explicável.
 
+<a name="politica-cobertura-canario"></a>
+### 4.6 Cobertura e teste com canário
+
+**Cobertura mínima só avisa.** 🧭 Nenhuma fonte lida recomenda um número para este projeto. O Google deixa a meta para quem é dono do produto e dá 60% como aceitável, 75% como recomendável e 90% como exemplar [24]. Fowler alerta que uma meta fixa estimula teste vazio, escrito para fechar a conta [25]. Por isso a cobertura fica na coluna "só avisam" da [seção 5.2](#gates), e o bloqueio real é o teste com canário, descrito adiante.
+
+**Métrica e valor.** 🧭 A métrica é a cobertura de ramo (`--cov-branch` do pytest-cov [26]), porque a lógica de quarentena e de mascaramento é feita de ramos. O aviso dispara abaixo de 75%, o valor recomendável do Google [24]. Se um dia o aviso virar bloqueio, a opção é `--cov-fail-under` [26]. O valor e a métrica são revisáveis quando houver código dos lotes para calibrar (seção 7).
+
+**Teste com canário.** Canário é um valor falso que o teste põe num campo pessoal para ver se ele aparece em log (a lista `CANARIOS` do plugin `tests/log_sem_dado_pessoal.py`). Toda função que recebe, devolve ou loga campo classificado como pessoal exige um teste que passe canário por ela. A classificação dos campos tem [documento dono](./security-design/classificacao-e-mascaramento.md), e a política não mantém uma lista de módulos.
+
+**Onde se confere.** A exigência é conferida só na revisão por subagente ([seção 3.1](#revisao-tres-camadas)), sem gate novo. O motivo é que o plugin só vê o vazamento que acontece durante um teste, e a revisão pega a função sem teste. O plugin também não cobre nome livre nem endereço, que não têm forma verificável, e a revisão cobre esse hiato. O mecanismo que automatizaria a conferência (varredura do código ou marca na função) é ponto em aberto (seção 7).
+
 ## 5. CI/CD
 
 ### 5.1 Princípios
@@ -193,13 +204,13 @@ Um gate bloqueia ou avisa.
 | --- | --- |
 | varredura de segredo [8] | estilo e formatação |
 | testes de código | dependências (vulnerabilidade e versão) 🧭 |
-| testes das regras de contrato e de qualidade e da lógica de decisão da publicação incremental e do fechamento mensal, sobre fixtures | |
+| testes das regras de contrato e de qualidade e da lógica de decisão da publicação incremental e do fechamento mensal, sobre fixtures | cobertura de ramo abaixo de 75% 🧭 ([seção 4.6](#politica-cobertura-canario)) |
 | teste de log sem dado pessoal ([regra 17](#regra-log-sem-dado-pessoal)) | |
 | formato dos commits e do título do PR ([seção 6.3](#nome-de-branch-e-commits)) | |
 | links e âncoras internos dos documentos 🧭 | |
 | citação por número a outro documento fora de link com âncora ([política](../referencias-cruzadas.md#3-como-citar)) | |
 
-Os gates de dados que rodam na execução (contrato na entrada, qualidade e fechamento mensal) não são gates de merge: o efeito de cada um está na [seção 2.3](#limite-rejeitados-e-fechamento-mensal). Dependências ficam como aviso por posição de projeto, sem fonte lida. No workflow `ci` rodam os gates de links e âncoras (job `links`), de citações (`citacoes`), de testes de código e de log sem dado pessoal (`testes`), de segredos (`segredos`) e de commits (`commits`). Os testes das regras de contrato e de qualidade e da lógica de decisão entram com o código dos lotes, que ainda não existe, e os gates de dados descrevem o princípio até lá. O gate de links e âncoras confere só os links internos de `docs/`, de `plan/` e dos `.md` da raiz, sem acesso à rede, e não valida URL externa. O gate de citações reprova "seção N" a outro documento, "regra N" e "restrição N" sem link com âncora, sem acesso à rede, e não detecta outras formas de citação, como "art." de norma de terceiros ([política](../referencias-cruzadas.md#6-medir-o-impacto-de-uma-mudança)).
+Os gates de dados que rodam na execução (contrato na entrada, qualidade e fechamento mensal) não são gates de merge: o efeito de cada um está na [seção 2.3](#limite-rejeitados-e-fechamento-mensal). Dependências ficam como aviso por posição de projeto, sem fonte lida. O aviso de cobertura entra com o código dos lotes, como os testes de regra: o repositório hoje mede ferramentas, não o pipeline. O teste com canário para função que loga ou toca dado pessoal não é gate novo: a conferência fica na revisão por subagente ([seção 3.1](#revisao-tres-camadas)). No workflow `ci` rodam os gates de links e âncoras (job `links`), de citações (`citacoes`), de testes de código e de log sem dado pessoal (`testes`), de segredos (`segredos`) e de commits (`commits`). Os testes das regras de contrato e de qualidade e da lógica de decisão entram com o código dos lotes, que ainda não existe, e os gates de dados descrevem o princípio até lá. O gate de links e âncoras confere só os links internos de `docs/`, de `plan/` e dos `.md` da raiz, sem acesso à rede, e não valida URL externa. O gate de citações reprova "seção N" a outro documento, "regra N" e "restrição N" sem link com âncora, sem acesso à rede, e não detecta outras formas de citação, como "art." de norma de terceiros ([política](../referencias-cruzadas.md#6-medir-o-impacto-de-uma-mudança)).
 
 <a name="onde-os-gates-rodam"></a>
 ### 5.3 Onde os gates rodam
@@ -278,6 +289,8 @@ O rebase com `--onto` foi conferido em um repositório local descartável: a bra
 | **Gate de dependências:** sem fonte lida, mantido como aviso. | desenvolvedor | sem gatilho, revisar se aparecer caso real |
 | **Guia da Autoridade Nacional de Proteção de Dados (ANPD) para agentes de pequeno porte:** não lido, não citado como base normativa de logs. | desenvolvedor | sem gatilho, revisar se aparecer caso real |
 | **Revisão do modelo de testes:** revisar quando a primeira milestone de implementação fechar, com o registro de qual camada pegou cada defeito (seção 4.1). | desenvolvedor | a primeira milestone de implementação fechar |
+| **Cobertura de ramo a 75%:** métrica e valor da [seção 4.6](#politica-cobertura-canario), revisáveis com código real dos lotes. | desenvolvedor | o primeiro código dos lotes com teste |
+| **Mecanismo de conferência do teste com canário:** varredura do código ou marca na função, que tiraria a conferência só da revisão. O desenho fica para a issue de implementação. | desenvolvedor | antes do primeiro código dos lotes que loga ou toca dado pessoal |
 | **Cobertura de faixas de valor do dado nos testes** (dataset coverage, proposta de Konieczny [20]): não adotada; reavaliar com o primeiro conjunto de dados sintéticos. | desenvolvedor | o primeiro conjunto de dados sintéticos |
 
 ## 8. Referências
@@ -307,3 +320,6 @@ Cada linha diz o que a fonte cobre e por que é confiável.
 21. web.dev, [Pyramid or Crab? Find a testing strategy that fits](https://web.dev/articles/ta-strategies): artigo do web.dev, mantido pelo Google; compara pirâmide, diamante, favo de mel e troféu.
 22. Spotify Engineering, [Testing of microservices](https://engineering.atspotify.com/2018/01/testing-of-microservices/) (2018): texto da equipe que descreveu o favo de mel; cobre a integração como camada maior em microsserviços.
 23. Kent C. Dodds, [The Testing Trophy and Testing Classifications](https://kentcdodds.com/blog/the-testing-trophy-and-testing-classifications): texto do autor do troféu; cobre as camadas e a camada estática.
+24. Google Testing Blog, [Code Coverage Best Practices](https://testing.googleblog.com/2020/08/code-coverage-best-practices.html) (2020): blog da equipe de engenharia de testes do Google; dá 60%, 75% e 90% como aceitável, recomendável e exemplar e deixa a meta para o dono do produto.
+25. Martin Fowler, [Test Coverage](https://martinfowler.com/bliki/TestCoverage.html): texto de referência do autor; cobre o uso da cobertura para achar código sem teste e o risco de uma meta fixa.
+26. [pytest-cov, configuração](https://pytest-cov.readthedocs.io/en/latest/config.html): documentação oficial; cobre `--cov-branch` e `--cov-fail-under`.
