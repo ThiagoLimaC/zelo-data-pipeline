@@ -68,7 +68,7 @@ Todo critério de pronto se verifica por comando, teste ou gate. Um critério qu
 - **Substituir, não editar.** Uma tarefa errada não é editada no lugar. Uma tarefa nova a substitui, e a original só é marcada como substituída no tópico, com a nova ao lado.
 - **Desvios no diário.** O desvio (o que mudou em relação ao aprovado e por quê, com data) é registrado no diário da IA da issue, e não no tópico.
 - **Disjuntor.** Dois desvios na mesma etapa, contados nos diários da etapa, ou um desvio que mude o "Pronto da etapa", param o trabalho e abrem uma sessão curta de design. Os valores são iniciais, a calibrar com o uso.
-- **Erro no design.** Se o erro está no design e não na tarefa, a correção vai pelo fluxo normal de documentação, com `python3 scripts/impacto.py` antes de mudar um alvo citado ([política de referências cruzadas](../docs/referencias-cruzadas.md#6-medir-o-impacto-de-uma-mudança)). Decisão trocada vira ADR ou correção do fato no documento dono, no mesmo PR, e o diário só aponta para ela.
+- **Erro no design.** Se o erro está no design e não na tarefa, a correção vai pelo fluxo normal de documentação, com `python3 .github/checks/tools/impacto.py` antes de mudar um alvo citado ([política de referências cruzadas](../docs/referencias-cruzadas.md#6-medir-o-impacto-de-uma-mudança)). Decisão trocada vira ADR ou correção do fato no documento dono, no mesmo PR, e o diário só aponta para ela.
 
 <a name="ritmo"></a>
 ## 6. Ritmo: uma milestone por etapa
