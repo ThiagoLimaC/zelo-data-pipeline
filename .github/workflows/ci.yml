@@ -1,0 +1,86 @@
+name: ci
+
+on:
+  pull_request:
+    # edited: o título do PR é conferido pelo job commits, e editá-lo não dispara os outros tipos.
+    types: [opened, synchronize, reopened, edited]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Conferir links e âncoras
+        uses: lycheeverse/lychee-action@v2.9.0
+        with:
+          lycheeVersion: v0.24.2
+          args: --offline --include-fragments --no-progress 'docs/**/*.md' 'plan/**/*.md' '*.md'
+          fail: true
+
+  citacoes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Barrar citação numérica solta
+        run: python3 scripts/gate_citacoes.py
+
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: 0.11.23
+      # --frozen reprova se o uv.lock não bate com o pyproject.toml e nunca o reescreve.
+      - name: Instalar as dependências do uv.lock
+        run: uv sync --frozen
+      - name: Rodar os testes (inclui o log sem dado pessoal)
+        run: uv run pytest
+
+  segredos:
+    runs-on: ubuntu-latest
+    env:
+      # Versão e sha256 do binário, de https://github.com/gitleaks/gitleaks/releases (conferidos em 2026-11-18).
+      GITLEAKS_VERSAO: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+      BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Instalar o gitleaks com o sha256 fixado
+        run: |
+          curl -sSfL -o gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSAO}/gitleaks_${GITLEAKS_VERSAO}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum --check --strict
+          tar -xzf gitleaks.tar.gz gitleaks
+      # --redact: o valor do segredo nunca vai para o log do run.
+      - name: Varrer os commits do PR
+        run: |
+          if [ "${BASE}" = "0000000000000000000000000000000000000000" ]; then
+            ./gitleaks git --redact --verbose --log-opts="-1 ${HEAD}" .
+          else
+            ./gitleaks git --redact --verbose --log-opts="${BASE}..${HEAD}" .
+          fi
+      - name: Varrer os arquivos
+        run: ./gitleaks dir --redact --verbose .
+
+  commits:
+    # Só o PR tem título e commits a conferir; no push em main o squash já passou pelo PR.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      BASE: ${{ github.event.pull_request.base.sha }}
+      HEAD: ${{ github.event.pull_request.head.sha }}
+      TITULO_PR: ${{ github.event.pull_request.title }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Conferir o formato dos commits e do título do PR
+        run: python3 scripts/gate_commits.py --base "${BASE}" --head "${HEAD}" --titulo-pr="${TITULO_PR}"
