@@ -1,4 +1,5 @@
 # Commits de organização de arquivo, sem mudança de comportamento: o git blame os ignora.
 # Uso local: git config blame.ignoreRevsFile .git-blame-ignore-revs (o GitHub lê o arquivo sozinho).
 #
-# Issue 139: reorganizar scripts/ e testes por tipo de arquivo (SHA do squash, a preencher depois do merge)
+# Issue 139: reorganizar scripts/ e testes por tipo de arquivo
+d2ca219520d533af27eb9f4243bf37f73276aee6
