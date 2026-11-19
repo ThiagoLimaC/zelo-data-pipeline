@@ -36,9 +36,10 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           version: 0.11.23
-      # --frozen reprova se o uv.lock não bate com o pyproject.toml e nunca o reescreve.
+      # --locked reprova se o uv.lock não bate com o pyproject.toml e nunca o reescreve
+      # (--frozen não confere a divergência: instala o lock como está).
       - name: Instalar as dependências do uv.lock
-        run: uv sync --frozen
+        run: uv sync --locked
       - name: Rodar os testes (inclui o log sem dado pessoal)
         run: uv run pytest
 

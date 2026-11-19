@@ -3,7 +3,7 @@
 Etapa: 00. Tarefa: T4. Data de abertura: 2026-11-18.
 
 ## Plano aprovado
-- Um PR, 15 arquivos em 10 commits. Esqueleto: `.python-version` (3.13.5), `pyproject.toml` e `uv.lock` (`uv sync --frozen` na CI), `.gitignore`, `tasks/Dockerfile` em `python:3.13.5-slim`.
+- Um PR, 15 arquivos em 10 commits. Esqueleto: `.python-version` (3.13.5), `pyproject.toml` e `uv.lock` (`uv sync --locked` na CI), `.gitignore`, `tasks/Dockerfile` em `python:3.13.5-slim`.
 - Testes: pytest único, `unittest` mantido, testes ao lado da área (`tests/` para o log, `scripts/tests`, `tasks/tests`), `--import-mode=importlib`.
 - Plugin `tests/log_sem_dado_pessoal.py` (regra 17) carregado pelo `conftest.py` da raiz, com teste primeiro (TDD). Substitui o `gates/` do handoff (desvio abaixo).
 - `scripts/gate_commits.py` (biblioteca padrão, 8 tipos, reprova `Revert "..."`, lista todas as violações), com teste primeiro (TDD).
@@ -16,12 +16,13 @@ Etapa: 00. Tarefa: T4. Data de abertura: 2026-11-18.
 - 2026-11-18: o gate `commits` ignora commits de merge (`--no-merges`) e o evento `edited` entrou em `pull_request`, para o título do PR ser conferido de novo ao ser editado.
 - 2026-11-18: `uv sync` só aceita `cryptography` (a tarefa de teste) e `pytest`; o `snowflake-connector-python` do `tasks/Dockerfile` não está no `uv.lock` (importação tardia). A consistência `Dockerfile` × `uv.lock` segue sem issue, como no handoff.
 - 2026-11-18: `gitleaks dir` acusou `generic-api-key` em `infra/envs/prod/tests/airflow.tftest.hcl:58` (`secret_string` falso de um `mock_ephemeral`), o que deixaria o job `segredos` vermelho; o handoff não cobria. O desenvolvedor aprovou `# gitleaks:allow` na linha: arquivo fora dos 15, 11º commit (acima do limite de 10; aceito). Depois disso `gitleaks dir` não acha nada.
+- 2026-11-18: a CI usa `uv sync --locked` e não `--frozen` (decisão 1 do handoff). Motivo: testado com o `uv` 0.11.23, `--frozen` instala o lock como está e não reprova quando o `pyproject.toml` diverge dele; só `--locked` reprova. A intenção da decisão (reprovar lock defasado) fica atendida. Achado ao montar a prova de falha do caso do `uv.lock`.
 - Issues filhas abertas em 2026-11-18: #138 (`documentation`, política de cobertura e de teste obrigatório para função que loga dado pessoal) e #139 (`chore`, reorganização de `scripts/` e dos testes por tipo, que substitui a chore do handoff). A `update_docs` de `docs/referencias-cruzadas.md:171` e da seção 5.2 é a #140.
 - Pendências do handoff mantidas: issue `update_docs` filha (`docs/referencias-cruzadas.md:171`, workflow `docs-links` para `ci`; o parágrafo da seção 5.2 das guidelines sobre "fase de documentação sem código" também merece revisão); issue `chore:` de reorganização de `scripts/` e `.github/`; sem issue: digest das imagens, `Dockerfile` × `uv.lock`, actions por SHA, gates de estilo e dependências.
 
 ## Evidência dos gates
 Local, 2026-11-18 (uv 0.11.23, Python 3.13.5, gitleaks 8.30.1 com sha256 `551f6fc8…2470eb` conferido no `checksums.txt` da release):
-- `uv sync --frozen`: ok. `uv run pytest`: 94 passed (tests 18, scripts 70 com os gates existentes, tasks 6). O plugin carrega pelo `conftest.py` da raiz e vale também para `scripts/tests` (provado com um teste temporário que loga CPF válido e falha no teardown).
+- `uv sync --locked`: ok. `uv run pytest`: 94 passed (tests 18, scripts 70 com os gates existentes, tasks 6). O plugin carrega pelo `conftest.py` da raiz e vale também para `scripts/tests` (provado com um teste temporário que loga CPF válido e falha no teardown).
 - `python3 scripts/gate_citacoes.py`: sem citação solta. `python3 scripts/impacto.py` com o alvo `docs-links`: só `docs/referencias-cruzadas.md:171` cita o workflow (pendência acima).
 - `gitleaks git --log-opts="-1 HEAD"`: sem achado. `gitleaks dir` sobre cópia dos arquivos rastreáveis (sem `.env`): 1 achado (o do `.tftest.hcl`), resolvido com `# gitleaks:allow`; reescaneado, sem achado.
 - Não rodado: `lychee` (links) e os runs na CI; a prova de falha é do desenvolvedor.
