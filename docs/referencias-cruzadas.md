@@ -168,7 +168,7 @@ Use o `impacto` em três momentos: antes de renomear, mover ou mudar um alvo cit
 
 ### O gate de citações
 
-O script `scripts/gate_citacoes.py` é o gate que bloqueia o merge. Ele roda no job `citacoes` do workflow `docs-links`, em paralelo ao gate de links, só com a biblioteca padrão e sem rede nem token. Reaproveita a detecção do `impacto`, então reconhece as mesmas citações.
+O script `scripts/gate_citacoes.py` é o gate que bloqueia o merge. Ele roda no job `citacoes` do workflow `ci`, em paralelo ao gate de links, só com a biblioteca padrão e sem rede nem token. Reaproveita a detecção do `impacto`, então reconhece as mesmas citações.
 
 ```bash
 python3 scripts/gate_citacoes.py
