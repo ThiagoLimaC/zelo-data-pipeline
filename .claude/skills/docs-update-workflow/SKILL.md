@@ -30,7 +30,7 @@ Leia, por completo e sem perguntar:
 
 1. A issue e a issue mãe (a de implementação da qual ela é filha), com o PR ou a branch dela. O diff da mãe é a fonte do que mudou: `git diff main...<branch>` e `git log`, só leitura.
 2. O `CLAUDE.md` e as regras do projeto sobre documentação (glossário, política de referências cruzadas).
-3. Cada documento que a issue cita e cada documento que cita o que mudou. Meça o alcance com `python3 scripts/impacto.py` antes de mudar um alvo citado.
+3. Cada documento que a issue cita e cada documento que cita o que mudou. Meça o alcance com `python3 .github/checks/tools/impacto.py` antes de mudar um alvo citado.
 
 Diga em uma linha o que leu.
 
@@ -54,7 +54,7 @@ Espere a confirmação. Sem desenho ASCII, sem grilling e sem handoff. A confirm
 ## Etapa 4. Verificação
 
 1. Percorra os critérios de aceitação da issue e aponte, para cada um, o trecho que o atende.
-2. Rode os gates de documentação do projeto (links e citações, por exemplo `python3 scripts/gate_citacoes.py`) e relate o resultado.
+2. Rode os gates de documentação do projeto (links e citações, por exemplo `python3 .github/checks/gate_citacoes.py`) e relate o resultado.
 3. Revisão por subagente de contexto novo, **obrigatória** quando a mudança toca documento com referência cruzada. Use o pedido da seção 5 de `docs/referencias-cruzadas.md` (revisão cega) e peça que ele confira também se a doc bate com o código da issue mãe. Trate o resultado como entrada: confira cada achado antes de agir. O resultado vai para o desenvolvedor colar no PR.
 
 ## Etapa 5. Sugestão de commit e PR, e parada
