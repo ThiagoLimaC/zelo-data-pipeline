@@ -1,0 +1,22 @@
+[project]
+name = "zelo-data-pipeline"
+version = "0.1.0"
+description = "Pipeline de dados do Zelo."
+requires-python = ">=3.13"
+# cryptography: a tarefa de teste (tasks/) lê a chave do dbt. Mesma versão do tasks/Dockerfile.
+dependencies = ["cryptography==50.0.2"]
+
+[dependency-groups]
+dev = ["pytest==9.2.0"]
+
+[tool.uv]
+# Projeto de scripts e tarefas, sem pacote instalável: o uv instala só as dependências.
+package = false
+
+[tool.pytest.ini_options]
+# importlib não mexe no sys.path; os diretórios abaixo entram por pythonpath.
+# O plugin de log (regra 17) é carregado pelo conftest.py da raiz.
+addopts = "--import-mode=importlib"
+pythonpath = ["scripts", "tasks", "tests"]
+python_classes = ["Test*", "*Test"]
+testpaths = ["tests", "scripts/tests", "tasks/tests"]

@@ -55,7 +55,7 @@ mock_provider "aws" {
 
   mock_ephemeral "aws_secretsmanager_secret_version" {
     defaults = {
-      secret_string = "K7m2Xp9Qz4Rn8Lw3"
+      secret_string = "K7m2Xp9Qz4Rn8Lw3" # gitleaks:allow
     }
   }
 }
