@@ -1,7 +1,7 @@
 # Ambiente de teste (ADR 0016): exercita o desenho com os mesmos módulos da
 # produção, sem Object Lock. Não cria VPC nem NAT: acha os da produção por tag
 # Name, então o plan real do teste só roda depois do apply da produção.
-# O bucket do estado nasce de scripts/bootstrap-estado.sh e entra por -backend-config:
+# O bucket do estado nasce de ops/bootstrap-estado.sh e entra por -backend-config:
 #   terraform init -backend-config="bucket=zelo-tfstate-<conta>"
 
 terraform {

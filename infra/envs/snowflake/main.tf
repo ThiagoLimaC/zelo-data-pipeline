@@ -1,5 +1,5 @@
 # Raiz própria do Snowflake (estado separado do da AWS). O bucket do estado é o
-# mesmo de scripts/bootstrap-estado.sh:
+# mesmo de ops/bootstrap-estado.sh:
 #   terraform init -backend-config="bucket=zelo-tfstate-<conta>"
 # A credencial de bootstrap entra só por variável de ambiente, nunca por arquivo:
 #   SNOWFLAKE_ORGANIZATION_NAME, SNOWFLAKE_ACCOUNT_NAME, SNOWFLAKE_USER,
