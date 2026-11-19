@@ -70,7 +70,7 @@ class SecaoPorNumeroTest(unittest.TestCase):
         self.assertIsNone(impacto.resolver_secao(self.TEXTO, "9.9"))
 
 
-FIXTURES = os.path.join(os.path.dirname(__file__), "fixtures")
+FIXTURES = os.path.join(os.path.dirname(__file__), "..", "fixtures")
 CONTEXTO = "docs/intention/business-context.md"
 GUIDELINES = "docs/design/engineering-guidelines.md"
 

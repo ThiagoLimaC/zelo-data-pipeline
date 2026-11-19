@@ -1,9 +1,13 @@
 import argparse
+import os
 import re
 import sys
 from collections import namedtuple
 
-import impacto
+# impacto.py mora em tools/, ao lado deste arquivo; o caminho é relativo a ele para rodar de qualquer diretório.
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "tools"))
+
+import impacto  # noqa: E402
 
 Falha = namedtuple("Falha", "arquivo linha trecho")
 
