@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.7
+Versão: 1.8
 Atualizado em: 2026-11-19
 ---
 
@@ -111,7 +111,7 @@ PASSOS
 5. Gates locais. Descubra pelas guidelines (seções 5.2 e 5.3) os gates que rodam local (testes, links, formato de commit) e rode-os na extração. Falha é achado. Gate que o PR deveria cobrir e não cobre também.
 6. Regressão (se o PR muda código ou script). Rode a versão da base e a da branch com os mesmos argumentos, sobre os mesmos documentos, e compare a saída. Diferença que o design não explica é achado.
 7. Contagem independente. Onde o design cita números medidos (menções, arquivos, linhas, dependentes), recompute com grep ou com a ferramenta da base, sem usar a ferramenta alterada pelo PR. Divergência é achado.
-8. Fatos. Valor, prazo, sigla, ID ou lista novo ou alterado confere com o documento dono (tabela de donos, se existir). Procure também segredo no diff e dado pessoal em log ou exemplo.
+8. Fatos. Valor, prazo, sigla, ID ou lista novo ou alterado confere com o documento dono (tabela de donos, se existir). Procure também segredo no diff e dado pessoal em log ou exemplo. Se o diff traz função que recebe, devolve ou loga campo pessoal, confira que ela tem teste com canário ([política](./design/engineering-guidelines.md#politica-cobertura-canario)).
 
 COMO REPORTAR
 Só achados que afetam critério de aceitação, contrato, requisito ou restrição declarada. Cada um com arquivo:linha, trecho, motivo e como reproduzir. Nada de preferência de estilo, nome ou refatoração. Não aprove. Se não houver achado, responda exatamente "sem achados".
