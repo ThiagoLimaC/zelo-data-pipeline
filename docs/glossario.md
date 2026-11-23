@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.19
-Atualizado em: 2026-11-19
+Versão: 1.20
+Atualizado em: 2026-11-22
 ---
 
 # Glossário do projeto
@@ -31,6 +31,8 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | PR empilhado | PR cuja branch base é a branch de outra issue ainda não mergeada | stacked PR |
 | Porta | abstração do que uma etapa do pipeline exige ou oferece (por exemplo, ler um lote de uma source ou gravar uma partição), independente de ferramenta; descreve a etapa, e o contrato de dados descreve o dado que passa por ela | Port |
 | Adaptador | implementação de uma porta com uma ferramenta concreta, escolhida por ADR | Adapter |
+| Domínio (do código) | camada do código que guarda a regra de negócio e declara as portas de que precisa, sem conhecer ferramenta; só depende das portas ([ADR 0019](./decisions/0019-organizar-o-codigo-em-dominio-portas-e-adaptadores.md)). Não é o domínio de dados do mesh nem o domínio de valores de uma coluna | domain, camada de negócio |
+| Raiz de composição | ponto do código que escolhe os adaptadores e os entrega ao domínio; no projeto, as tarefas em contêiner ([ADR 0019](./decisions/0019-organizar-o-codigo-em-dominio-portas-e-adaptadores.md)) | composition root, injeção solta |
 | Dado provisório | dado publicado por carga incremental de um mês que ainda não fechou; pode mudar até o fechamento | dado preliminar, dado parcial |
 | Fechamento mensal | etapa do pipeline que fecha o mês e aborta se o limite de rejeitados no nível de erro for excedido; não é o fechamento gerencial do negócio | encerramento do mês |
 | Contrato de dados | acordo entre produtor e consumidor sobre estrutura, semântica e responsável pelo dado; não é o contrato de crédito firmado com o cliente nem a Porta. O contrato de dados de cada source do v1 lista as colunas que o pipeline exige, com obrigatoriedade, papel e origem, pelo nome real da coluna; é o dono do fato "quais colunas têm dado pessoal" ([LLD](./design/lld/sources/contrato-por-source.md#forma-do-contrato)). Não descreve a source inteira, e isso é do dicionário. Apoia o ODCS e o catálogo de dados futuro | interface de dados, catálogo (para o contrato por source) |
