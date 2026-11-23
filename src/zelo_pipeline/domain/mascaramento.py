@@ -12,7 +12,7 @@ from typing import Any
 
 import polars as pl
 
-from zelo_pipeline.domain.contrato import colunas_pessoais
+from zelo_pipeline.domain.contrato import colunas, colunas_pessoais
 from zelo_pipeline.ports.mapa_de_identificadores import MapaDeIdentificadores
 
 log = logging.getLogger("mascaramento")
@@ -52,6 +52,13 @@ def _motivo(cpf: pl.Expr, malformados: list[str]) -> pl.Expr:
         .then(pl.lit(MOTIVO_MALFORMADO))
         .otherwise(pl.lit(None, dtype=pl.String))
     )
+
+
+def colunas_publicadas(odcs: dict[str, Any], tabela: str) -> list[str]:
+    """Lista as colunas da tabela depois do mascaramento, sem `cpf_hmac` (só a quarentena o guarda)."""
+    pessoais = colunas_pessoais(odcs, tabela)
+    declaradas = [c for c in colunas(odcs, tabela) if c not in pessoais]
+    return declaradas + ["id_substituto", "cpf_motivo"] if pessoais else declaradas
 
 
 def mascarar(
