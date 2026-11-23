@@ -59,14 +59,15 @@ module "rede" {
   nat_ligado = var.nat_ligado
 }
 
-# Os dois segredos da etapa 0 e o JWT do Airflow (a mesma chave no scheduler e no
-# API server, exigência da configuração do Airflow 3.3.2). Só o nome nasce aqui:
-# o desenvolvedor grava o valor fora do código.
+# Os dois segredos da etapa 0, o JWT do Airflow (a mesma chave no scheduler e no
+# API server, exigência da configuração do Airflow 3.3.2) e a chave do HMAC da
+# extração (texto puro; só o papel de execução da extração a lê). Só o nome nasce
+# aqui: o desenvolvedor grava o valor fora do código.
 module "segredos" {
   source = "../../modules/segredos"
 
   nome     = local.nome
-  segredos = ["dbt-chave", "airflow-banco-senha", "airflow-jwt"]
+  segredos = ["dbt-chave", "airflow-banco-senha", "airflow-jwt", "hmac-chave"]
 }
 
 # Retenção de 5 anos (1827 dias), premissa 🧭.
@@ -160,11 +161,46 @@ module "bucket_mes_fechado" {
   bucket = "zelo-${local.nome}-mes-fechado-${local.sufixo}"
 }
 
+# Mapa de identificadores: sem Object Lock (eliminar um titular é reescrever o
+# arquivo) e sem expiração. Só o papel da extração o acessa.
+module "bucket_mapa" {
+  source = "../../modules/bucket-simples"
+
+  bucket = "zelo-${local.nome}-mapa-${local.sufixo}"
+}
+
+# Rejeitados por CPF malformado, com o HMAC como evidência: sem Object Lock e com
+# expiração de 60 dias, o teto do HMAC (security design, seção 4.4).
+module "bucket_rejeitados" {
+  source = "../../modules/bucket-simples"
+
+  bucket         = "zelo-${local.nome}-rejeitados-${local.sufixo}"
+  expiracao_dias = 60
+}
+
+# Tarefa de extração da T5. Usa o ECR das tarefas, então só existe com o Airflow ligado.
+module "extracao" {
+  source = "../../modules/extracao"
+  count  = var.airflow_ligado ? 1 : 0
+
+  nome             = local.nome
+  imagem           = module.airflow[0].imagem_tarefas
+  grupo_de_log     = module.observabilidade.grupos_de_log["tarefas"]
+  segredo_hmac_arn = module.segredos.arns["hmac-chave"]
+  buckets = {
+    bruta      = { bucket = module.bucket_bruta.bucket, arn = module.bucket_bruta.arn }
+    rejeitados = { bucket = module.bucket_rejeitados.bucket, arn = module.bucket_rejeitados.arn }
+    mapa       = { bucket = module.bucket_mapa.bucket, arn = module.bucket_mapa.arn }
+  }
+}
+
 output "buckets" {
   value = {
     entrada     = module.bucket_entrada.bucket
     bruta       = module.bucket_bruta.bucket
     mes_fechado = module.bucket_mes_fechado.bucket
+    mapa        = module.bucket_mapa.bucket
+    rejeitados  = module.bucket_rejeitados.bucket
   }
 }
 
@@ -194,5 +230,12 @@ output "airflow" {
     repositorios = one(module.airflow[*].repositorios_ecr)
     cluster      = one(module.airflow[*].cluster)
     servico      = one(module.airflow[*].servico)
+  }
+}
+
+output "extracao" {
+  description = "Família da task definition da extração, ou nulo com o Airflow desligado."
+  value = {
+    familia = one(module.extracao[*].familia)
   }
 }
