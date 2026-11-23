@@ -1,0 +1,81 @@
+# Contrato de dados do fluxo sintético (T5, etapa 0): o par contratos + parcelas.
+# Fonte única do contrato (ADR 0012). Nomes e papéis seguem o contrato da source 1;
+# `banco` fica de fora porque o dado é sintético e tem um só banco.
+# `required: true` vale como "não nulo". Coluna `required: false` pode faltar e entra nula.
+apiVersion: v3.0.2
+kind: DataContract
+id: zelo-sintetico
+name: zelo_sintetico
+version: 1.0.0
+status: active
+domain: zelo
+description:
+  purpose: Provar o fluxo da borda ao mês fechado com dado sintético de semente fixa.
+team:
+  name: dados
+schema:
+  - name: contratos
+    physicalType: table
+    description: Um contrato de crédito por linha.
+    properties:
+      - name: id_contrato
+        logicalType: string
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 1
+        description: Identificador do contrato.
+      - name: cpf_cliente
+        logicalType: string
+        required: false
+        description: CPF do titular, 11 dígitos. Mascarado na borda.
+        customProperties:
+          - property: dado_pessoal
+            value: cpf
+      - name: status
+        logicalType: string
+        required: true
+        description: Situação do contrato no ciclo de vida.
+        customProperties:
+          - property: dominio
+            value: [ativo, em_atraso, quitado, renegociado, baixado]
+      - name: data_origem
+        logicalType: date
+        required: true
+        description: Data de concessão do contrato.
+      - name: valor_principal
+        logicalType: number
+        required: true
+        description: Valor emprestado na concessão, em reais.
+      - name: saldo_devedor
+        logicalType: number
+        required: true
+        description: Saldo que o cliente ainda deve, em reais.
+  - name: parcelas
+    physicalType: table
+    description: Uma parcela devida de um contrato por linha.
+    properties:
+      - name: id_parcela
+        logicalType: string
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 1
+        description: Identificador da parcela.
+      - name: id_contrato
+        logicalType: string
+        required: true
+        description: Contrato a que a parcela pertence.
+      - name: situacao
+        logicalType: string
+        required: true
+        description: Situação da parcela.
+        customProperties:
+          - property: dominio
+            value: [aberta, paga, em_atraso, renegociada]
+      - name: data_vencimento
+        logicalType: date
+        required: true
+        description: Data de vencimento da parcela.
+      - name: valor_devido
+        logicalType: number
+        required: true
+        description: Valor devido da parcela, em reais.
