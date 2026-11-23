@@ -117,6 +117,20 @@ class MascararTest:
         assert resultado.equals(parcelas)
 
 
+class ColunasPublicadasTest:
+    def test_pessoal_vira_substituto_e_motivo_sem_o_hmac(self, odcs):
+        assert mascaramento.colunas_publicadas(odcs, "contratos") == [
+            "id_contrato", "status", "data_origem", "valor_principal", "saldo_devedor", "id_substituto", "cpf_motivo",
+        ]
+
+    def test_tabela_sem_coluna_pessoal_fica_como_o_contrato(self, odcs):
+        assert mascaramento.colunas_publicadas(odcs, "parcelas") == contrato.colunas(odcs, "parcelas")
+
+    def test_confere_com_o_que_o_mascarar_devolve_sem_o_hmac(self, odcs):
+        mascarado = mascarar(odcs, [CPF_A])
+        assert [c for c in mascarado.columns if c != "cpf_hmac"] == mascaramento.colunas_publicadas(odcs, "contratos")
+
+
 class CanarioDoMascaramentoTest:
     def test_mascarar_nao_loga_o_cpf_valido_nem_o_malformado_nem_o_hmac(self, odcs, caplog):
         with caplog.at_level(logging.DEBUG):
