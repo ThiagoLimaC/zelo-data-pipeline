@@ -580,6 +580,11 @@ output "repositorios_ecr" {
   value = { for k, r in aws_ecr_repository.this : k => r.repository_url }
 }
 
+output "imagem_tarefas" {
+  description = "Imagem das tarefas com a tag, que a task definition da extração usa."
+  value       = local.imagem_tarefas
+}
+
 output "cluster" {
   value = aws_ecs_cluster.this.name
 }
