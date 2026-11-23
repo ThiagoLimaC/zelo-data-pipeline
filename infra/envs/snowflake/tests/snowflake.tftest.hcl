@@ -101,3 +101,88 @@ run "leitores_so_nos_marts" {
     error_message = "Cada leitor lê tabelas e visões do próprio mart, e de nenhum outro esquema."
   }
 }
+
+run "quarentena_tem_uma_tabela_por_tabela_do_contrato" {
+  command = plan
+
+  assert {
+    condition     = join(",", module.prod.tabelas_quarentena) == "contratos,parcelas"
+    error_message = "A quarentena tem uma tabela por tabela do contrato."
+  }
+
+  assert {
+    condition     = join(",", module.prod.colunas_quarentena["contratos"]) == "id_contrato,status,data_origem,valor_principal,saldo_devedor,id_substituto,cpf_motivo,cpf_hmac,data_particao,regra,versao_regra"
+    error_message = "A quarentena da tabela pessoal leva o HMAC e as colunas de controle."
+  }
+
+  assert {
+    condition     = !contains(module.prod.colunas_quarentena["parcelas"], "cpf_hmac")
+    error_message = "A tabela sem coluna pessoal não tem HMAC."
+  }
+}
+
+# As colunas publicadas são as de mascaramento.colunas_publicadas (o CPF sai, entram o substituto e o motivo).
+run "colunas_da_bruta_seguem_o_mascaramento" {
+  command = plan
+
+  assert {
+    condition     = join(",", module.prod.colunas_publicadas["contratos"]) == "id_contrato,status,data_origem,valor_principal,saldo_devedor,id_substituto,cpf_motivo"
+    error_message = "A bruta publica o substituto e o motivo no lugar do CPF, sem o HMAC."
+  }
+
+  assert {
+    condition     = !contains(module.prod.colunas_publicadas["contratos"], "cpf_cliente")
+    error_message = "O CPF não chega à bruta."
+  }
+}
+
+run "leitura_do_s3_desligada_sem_a_conta" {
+  command = plan
+
+  assert {
+    condition     = module.prod.leitura_s3 == false && length(module.prod.tabelas_externas) == 0
+    error_message = "Sem conta_aws não há integração, stage nem tabela externa."
+  }
+}
+
+run "tabelas_externas_sobre_a_bruta_e_os_rejeitados" {
+  command = plan
+
+  variables {
+    conta_aws = "123456789012"
+  }
+
+  assert {
+    condition     = join(",", module.prod.tabelas_externas) == "BRUTA_CONTRATOS,BRUTA_PARCELAS,REJEITADOS_CONTRATOS"
+    error_message = "A bruta tem uma tabela externa por tabela, e os rejeitados só a tabela com CPF."
+  }
+
+  assert {
+    condition     = module.prod.leitura_s3 == true && module.teste.leitura_s3 == true
+    error_message = "Os dois ambientes leem o S3 quando há a conta."
+  }
+}
+
+run "papeis_de_qualidade" {
+  command = plan
+
+  assert {
+    condition     = module.prod.papel_qualidade == "ZELO_PROD_QUALIDADE" && module.prod.papel_elimina_hmac == "ZELO_PROD_ELIMINA_HMAC"
+    error_message = "Os papéis de qualidade seguem o nome ZELO_<ambiente>_<papel>."
+  }
+
+  assert {
+    condition     = contains(module.prod.privilegios_na_quarentena["qualidade"], "INSERT") && !contains(module.prod.privilegios_na_quarentena["qualidade"], "UPDATE")
+    error_message = "A qualidade insere na quarentena e não a atualiza."
+  }
+
+  assert {
+    condition     = contains(module.prod.privilegios_na_quarentena["qualidade"], "DELETE") && !contains(module.prod.privilegios_na_quarentena["elimina_hmac"], "DELETE")
+    error_message = "Só a qualidade apaga da quarentena, para refazer a partição."
+  }
+
+  assert {
+    condition     = contains(module.prod.privilegios_na_quarentena["elimina_hmac"], "UPDATE") && !contains(module.prod.privilegios_na_quarentena["elimina_hmac"], "INSERT")
+    error_message = "Só o papel de eliminação atualiza a quarentena, e ele não insere."
+  }
+}
