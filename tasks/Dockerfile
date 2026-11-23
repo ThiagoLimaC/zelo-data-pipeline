@@ -5,16 +5,14 @@
 # A imagem base entra por tag (o digest fica para depois). Versões conferidas no PyPI em 2026-11-23.
 FROM python:3.13.5-slim
 
-# As dependências saem do uv.lock (grupos contrato e extracao, sem o dev), então batem com os testes.
-# O conector do Snowflake não está no lock (só a importação tardia da tarefa de teste o usa), e por
-# isso a versão dele é fixada aqui.
+# As dependências saem do uv.lock (grupos contrato, extracao e qualidade, sem o dev), então batem
+# com os testes. O conector do Snowflake vem do grupo qualidade, com a versão fixada no lock.
 RUN pip install --no-cache-dir uv==0.13.9
 ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
     PATH=/opt/venv/bin:$PATH
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev --no-install-project \
-    && uv pip install --python /opt/venv/bin/python --no-cache snowflake-connector-python==5.2.0
+RUN uv sync --frozen --no-dev --no-install-project
 
 # O pacote entra pelo PYTHONPATH, sem instalar. O contrato fica em /app/contracts, que é onde
 # `contrato.CAMINHO_PADRAO` o procura a partir de /app/src.
