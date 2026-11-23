@@ -66,7 +66,7 @@ if [[ "${acao}" == "ligar" && -z "${TF_VAR_snowflake_conta:-}" ]]; then
   exit 1
 fi
 
-for ferramenta in aws terraform; do
+for ferramenta in aws terraform jq; do
   if ! command -v "${ferramenta}" >/dev/null 2>&1; then
     echo "Falta o comando ${ferramenta} no PATH." >&2
     exit 1
@@ -101,7 +101,7 @@ confirmar() {
 # `desligar` apaga as imagens antes (o `ligar` as reenvia). Repositório que não
 # existe é ignorado; qualquer outro erro aborta.
 esvaziar_ecr() {
-  local repositorio erro ids
+  local repositorio erro ids resultado
   for repositorio in prod-airflow prod-tarefas; do
     if ! erro="$(aws ecr describe-repositories --repository-names "${repositorio}" 2>&1 >/dev/null)"; then
       if [[ "${erro}" == *"RepositoryNotFoundException"* ]]; then
@@ -114,9 +114,19 @@ esvaziar_ecr() {
     if [[ "${ids}" != "[]" ]]; then
       # A API aceita até 100 ids por chamada; a política de ciclo de vida guarda
       # só dez imagens, então cabe numa chamada.
-      aws ecr batch-delete-image --repository-name "${repositorio}" --image-ids "${ids}" >/dev/null
-      echo "Imagens de ${repositorio} apagadas."
+      resultado="$(aws ecr batch-delete-image --repository-name "${repositorio}" --image-ids "${ids}" --output json)"
+      # A API devolve falhas no corpo da resposta, sem erro no código de saída.
+      if [[ "$(jq '.failures | length' <<<"${resultado}")" != "0" ]]; then
+        echo "Falha ao apagar imagens de ${repositorio}: ${resultado}" >&2
+        exit 1
+      fi
     fi
+    # Confere de novo: o destroy só passa com o repositório vazio.
+    if [[ "$(aws ecr list-images --repository-name "${repositorio}" --query 'imageIds' --output json)" != "[]" ]]; then
+      echo "O repositório ${repositorio} ainda tem imagens." >&2
+      exit 1
+    fi
+    echo "Repositório ${repositorio} vazio."
   done
 }
 
