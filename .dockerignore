@@ -1,0 +1,15 @@
+# O contexto das imagens das tarefas é a raiz (tasks/Dockerfile). O que não é copiado
+# para a imagem também não deve ir ao daemon: o `.env` guarda segredos locais.
+.env
+.env.*
+!.env.example
+.git
+.venv
+.pytest_cache
+**/__pycache__
+**/.terraform
+issue-*
+plan
+docs
+infra
+tests
