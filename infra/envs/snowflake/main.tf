@@ -27,7 +27,14 @@ terraform {
   }
 }
 
-provider "snowflake" {}
+# As tabelas externas e as tabelas da quarentena ainda são recursos em prévia no provedor 2.23.0:
+# ficam desligados até serem listados aqui.
+provider "snowflake" {
+  preview_features_enabled = [
+    "snowflake_external_table_resource",
+    "snowflake_table_resource",
+  ]
+}
 
 variable "chave_publica_dbt_prod" {
   description = "Chave pública RSA do dbt em produção, em uma linha, sem cabeçalho."
@@ -41,18 +48,36 @@ variable "chave_publica_dbt_teste" {
   default     = null
 }
 
+# Nulo deixa a leitura do S3 desligada. Com a conta, os nomes dos buckets e do papel saem da
+# convenção das raízes da AWS (zelo-<ambiente>-bruta-<conta> e zelo-<ambiente>-snowflake-leitura).
+variable "conta_aws" {
+  description = "ID da conta AWS dos buckets. Nulo desliga a integração de storage, os stages e as tabelas externas."
+  type        = string
+  default     = null
+}
+
+locals {
+  leitura = var.conta_aws != null
+}
+
 module "prod" {
   source = "../../modules/snowflake"
 
-  ambiente          = "PROD"
-  chave_publica_dbt = var.chave_publica_dbt_prod
+  ambiente              = "PROD"
+  chave_publica_dbt     = var.chave_publica_dbt_prod
+  bucket_bruta          = local.leitura ? "zelo-prod-bruta-${var.conta_aws}" : null
+  bucket_rejeitados     = local.leitura ? "zelo-prod-rejeitados-${var.conta_aws}" : null
+  papel_aws_leitura_arn = local.leitura ? "arn:aws:iam::${var.conta_aws}:role/zelo-prod-snowflake-leitura" : null
 }
 
 module "teste" {
   source = "../../modules/snowflake"
 
-  ambiente          = "TESTE"
-  chave_publica_dbt = var.chave_publica_dbt_teste
+  ambiente              = "TESTE"
+  chave_publica_dbt     = var.chave_publica_dbt_teste
+  bucket_bruta          = local.leitura ? "zelo-teste-bruta-${var.conta_aws}" : null
+  bucket_rejeitados     = local.leitura ? "zelo-teste-rejeitados-${var.conta_aws}" : null
+  papel_aws_leitura_arn = local.leitura ? "arn:aws:iam::${var.conta_aws}:role/zelo-teste-snowflake-leitura" : null
 }
 
 output "bancos" {
@@ -73,5 +98,13 @@ output "usuarios_dbt" {
   value = {
     prod  = module.prod.usuario_dbt
     teste = module.teste.usuario_dbt
+  }
+}
+
+output "integracao_s3" {
+  description = "Usuário IAM e ID externo de cada integração de storage: o desenvolvedor os passa às raízes da AWS (variáveis snowflake_usuario_iam_arn e snowflake_id_externo). Nulos sem conta_aws."
+  value = {
+    prod  = module.prod.integracao_s3
+    teste = module.teste.integracao_s3
   }
 }
