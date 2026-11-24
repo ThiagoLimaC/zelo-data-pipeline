@@ -1,0 +1,17 @@
+# Perfil do dbt: usuário de serviço com par de chaves (ADR 0009). Nada de segredo no arquivo: tudo
+# vem do ambiente, que a task definition preenche (a chave e a passphrase pelo bloco `secrets`,
+# do segredo <ambiente>-dbt-chave). O prefixo DBT_ENV_SECRET_ faz o dbt esconder o valor em log (regra 17). `schema` só é o padrão: cada camada fixa o dela.
+zelo:
+  target: padrao
+  outputs:
+    padrao:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: "{{ env_var('SNOWFLAKE_USER') }}"
+      role: "{{ env_var('SNOWFLAKE_ROLE') }}"
+      warehouse: "{{ env_var('SNOWFLAKE_WAREHOUSE') }}"
+      database: "{{ env_var('SNOWFLAKE_DATABASE') }}"
+      schema: TRATADA
+      private_key: "{{ env_var('DBT_ENV_SECRET_CHAVE_PEM') }}"
+      private_key_passphrase: "{{ env_var('DBT_ENV_SECRET_CHAVE_PASSPHRASE') }}"
+      threads: 4
