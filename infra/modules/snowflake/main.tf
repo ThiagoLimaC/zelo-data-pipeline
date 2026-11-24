@@ -1,5 +1,5 @@
-# Um ambiente do Snowflake (ADR 0017): banco, warehouse XS, esquemas por nível,
-# papéis por esquema e o usuário de serviço do dbt com par de chaves (ADR 0009).
+# Um ambiente do Snowflake (ADR 0017): banco, warehouse XS, esquemas por nível (TRATADA, INT,
+# marts e quarentena), papéis por esquema e o usuário de serviço do dbt com par de chaves (ADR 0009).
 # Nenhum dado pessoal entra em nome de objeto nem em comentário (ADR 0017, residência).
 # Fonte dos recursos: provedor snowflakedb/snowflake 2.23.0 (páginas de
 # warehouse, schema, service_user, grant_privileges_to_account_role,
@@ -62,9 +62,11 @@ locals {
   # TRANSIENT, sem Fail-safe, e com Time Travel 0 para a eliminação do titular não
   # deixar o dado no histórico (retencao-e-exclusao, seção 6). O dbt não escreve na
   # quarentena (camadas-e-modelo-temporal, "Quem não escreve"): `dbt` diz onde ele
-  # ganha privilégio.
+  # ganha privilégio. O `INT` é um esquema à parte da TRATADA (o dbt ganha um esquema por camada,
+  # `generate_schema_name`); o LLD ainda diz que a TRATADA guarda o stg e o int juntos.
   esquemas = {
     TRATADA    = { transiente = false, dbt = true }
+    INT        = { transiente = false, dbt = true }
     MART_N0    = { transiente = false, dbt = true }
     MART_N1    = { transiente = false, dbt = true }
     QUARENTENA = { transiente = true, dbt = false }
@@ -461,6 +463,64 @@ resource "snowflake_grant_ownership" "externa_para_qualidade" {
   }
 }
 
+# Leitura do dbt sobre o que ele não escreve: as tabelas externas da bruta (stg) e a quarentena, de
+# onde o int tira o registro rejeitado. Só SELECT: o dbt segue sem escrever na quarentena. A posse
+# das externas é do papel de qualidade e a transferência revoga as concessões, então o SELECT entra depois.
+resource "snowflake_grant_privileges_to_account_role" "dbt_externas" {
+  for_each = snowflake_external_table.this
+
+  account_role_name = snowflake_account_role.dbt.name
+  privileges        = ["SELECT"]
+
+  on_schema_object {
+    object_name = each.value.fully_qualified_name
+    object_type = "EXTERNAL TABLE"
+  }
+
+  depends_on = [snowflake_grant_ownership.externa_para_qualidade]
+}
+
+resource "snowflake_grant_privileges_to_account_role" "dbt_quarentena_esquema" {
+  account_role_name = snowflake_account_role.dbt.name
+  privileges        = ["USAGE"]
+
+  on_schema {
+    schema_name = snowflake_schema.this["QUARENTENA"].fully_qualified_name
+  }
+}
+
+# O Snowflake não concede SELECT por coluna, e a tabela da quarentena guarda o HMAC. O dbt lê uma
+# visão só com a chave e a partição, o bastante para tirar o rejeitado do int.
+locals {
+  colunas_visao_de_chaves = {
+    for t in local.contrato.schema : t.name => concat(
+      [for p in t.properties : p.name if try(p.primaryKey, false)],
+      ["data_particao"]
+    )
+  }
+}
+
+resource "snowflake_view" "chaves_da_quarentena" {
+  for_each = local.colunas_visao_de_chaves
+
+  database  = snowflake_database.this.name
+  schema    = snowflake_schema.this["QUARENTENA"].name
+  name      = "CHAVES_${upper(each.key)}"
+  statement = "SELECT ${join(", ", [for c in each.value : upper(c)])} FROM ${snowflake_table.quarentena[each.key].fully_qualified_name}"
+}
+
+resource "snowflake_grant_privileges_to_account_role" "dbt_quarentena" {
+  for_each = snowflake_view.chaves_da_quarentena
+
+  account_role_name = snowflake_account_role.dbt.name
+  privileges        = ["SELECT"]
+
+  on_schema_object {
+    object_name = each.value.fully_qualified_name
+    object_type = "VIEW"
+  }
+}
+
 output "banco" {
   value = snowflake_database.this.name
 }
@@ -554,4 +614,17 @@ output "integracao_s3" {
     usuario_iam = snowflake_storage_integration_aws.s3[0].describe_output[0].iam_user_arn
     id_externo  = snowflake_storage_integration_aws.s3[0].describe_output[0].external_id
   } : null
+}
+
+output "leituras_do_dbt" {
+  description = "O que o dbt lê sem escrever: as tabelas externas da bruta e as visões de chave da quarentena."
+  value = {
+    externas   = sort(keys(snowflake_grant_privileges_to_account_role.dbt_externas))
+    quarentena = sort(keys(snowflake_grant_privileges_to_account_role.dbt_quarentena))
+  }
+}
+
+output "colunas_visao_de_chaves" {
+  description = "Colunas da visão de chaves da quarentena por tabela: a chave e a partição, sem coluna pessoal."
+  value       = local.colunas_visao_de_chaves
 }
