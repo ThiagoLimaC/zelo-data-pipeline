@@ -1,0 +1,31 @@
+# Projeto dbt do pipeline (ADR 0009: dbt Core 1.12, adaptador do Snowflake, versões fixadas no uv.lock).
+# A data de processamento entra por `--vars '{data_processamento: AAAA-MM-DD}'`, sem valor padrão:
+# esquecê-la aborta a compilação em vez de ler o relógio (guidelines, regra 1).
+name: zelo
+version: "1.0.0"
+config-version: 2
+profile: zelo
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+target-path: "target"
+clean-targets: ["target", "logs"]
+
+models:
+  zelo:
+    # Um esquema por camada (camadas e modelo temporal); o nome sai de `generate_schema_name`.
+    staging:
+      +schema: TRATADA
+      +materialized: view
+    # `delete+insert` por `unique_key` sobrescreve a partição (ADR 0009). O `contract` exige
+    # `on_schema_change` em `fail` ou `append_new_columns`, e `fail` não deixa o esquema mudar calado.
+    intermediate:
+      +schema: INT
+      +materialized: incremental
+      +incremental_strategy: delete+insert
+      +on_schema_change: fail
+    marts:
+      +schema: MART_N0
+      +materialized: incremental
+      +incremental_strategy: delete+insert
+      +on_schema_change: fail
