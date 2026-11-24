@@ -1,0 +1,69 @@
+# Contrato do mart sintético `mart_n0_contratos` (T5, etapa 0): saída do dbt, não da borda.
+# É um mart de teste do pipeline: agrega o par contratos + parcelas por mês de origem e status.
+# Não corresponde ao N0 do LLD (`n0_mes_safra_produto_parceiro`), que depende de produto,
+# parceiro, custos e funding que o fluxo sintético não tem. Fica fora do contrato da borda
+# (`zelo_sintetico.odcs.yaml`) para o Terraform, o Soda e o Pandera não o tratarem como tabela de borda.
+# O conversor `contrato_dbt` gera o `contract: enforced` do dbt a partir deste arquivo.
+apiVersion: v3.0.2
+kind: DataContract
+id: zelo-sintetico-mart-n0
+name: mart_n0_contratos
+version: 1.0.0
+status: active
+domain: zelo
+description:
+  purpose: Provar a saída do dbt no fluxo sintético, com contagens e somas por mês de origem e status.
+team:
+  name: dados
+schema:
+  - name: mart_n0_contratos
+    physicalType: table
+    description: >-
+      Mart sintético de teste do pipeline, sem dado pessoal e sem correspondência com o N0 do LLD.
+      Um mês de origem e um status por partição de processamento, provisório até o fechamento do mês.
+    properties:
+      - name: data_particao
+        logicalType: date
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 1
+        description: Data de processamento da partição bruta de que a linha nasce.
+      - name: mes_origem
+        logicalType: date
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 2
+        description: Primeiro dia do mês de concessão dos contratos.
+      - name: status
+        logicalType: string
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 3
+        description: Situação dos contratos no ciclo de vida.
+        customProperties:
+          - property: dominio
+            value: [ativo, em_atraso, quitado, renegociado, baixado]
+      - name: contratos
+        logicalType: integer
+        required: true
+        description: Quantidade de contratos publicados com ao menos uma parcela publicada, na combinação.
+      - name: valor_principal
+        logicalType: number
+        required: true
+        description: Soma do valor emprestado dos contratos, em reais.
+      - name: saldo_devedor
+        logicalType: number
+        required: true
+        description: Soma do saldo devedor dos contratos, em reais.
+      - name: parcelas
+        logicalType: integer
+        required: true
+        description: Quantidade de parcelas publicadas dos contratos.
+      - name: valor_devido
+        logicalType: number
+        required: true
+        description: Soma do valor devido das parcelas, em reais.
+      - name: provisorio
+        logicalType: boolean
+        required: true
+        description: Verdadeiro enquanto o dado vem da carga incremental, antes do fechamento do mês.
