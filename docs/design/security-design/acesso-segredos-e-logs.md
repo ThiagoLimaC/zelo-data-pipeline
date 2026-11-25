@@ -41,11 +41,14 @@ A matriz cobre os sete papéis da [seção 6 do contexto de negócio](../../inte
 O N2 é o N3 com finalidade fixa, a exclusão. O engenheiro de dados o executa, com escopo apenas na tabela de mapeamento, e a Controladoria o aprova por pedido, como em qualquer N3 🧭. A Controladoria aprova por ser independente da operação do pipeline 🧭. O DPO audita a trilha e não executa nem aprova acesso, para preservar a independência do encarregado 🧭. A identidade de serviço da ingestão tem escopo próprio, só de resolver e criar, e a trilha registra cada uso 🧭. A validação final dessa divisão é de Compliance ([seção 9](./pontos-em-aberto.md#pontos-em-aberto)).
 
 <a name="papeis-e-usuario-do-snowflake"></a>
-**Papéis e usuário do dbt no Snowflake.** Em cada ambiente, `<ambiente>` é `PROD` ou `TESTE`, e o Terraform cria três papéis ([ADR 0016](../../decisions/0016-adotar-terraform-como-iac-minima-da-v1.md)):
+**Papéis e usuário do dbt no Snowflake.** Em cada ambiente, `<ambiente>` é `PROD` ou `TESTE`, e o Terraform cria seis papéis ([ADR 0016](../../decisions/0016-adotar-terraform-como-iac-minima-da-v1.md)):
 
 - `ZELO_<ambiente>_DBT` escreve nos esquemas `TRATADA`, `MART_N0` e `MART_N1`, e nunca na `QUARENTENA` ([quem não escreve](../lld/modelo-dimensional/camadas-e-modelo-temporal.md#camadas));
 - `ZELO_<ambiente>_LEITOR_N0` lê só o `MART_N0`;
-- `ZELO_<ambiente>_LEITOR_N1` lê só o `MART_N1`.
+- `ZELO_<ambiente>_LEITOR_N1` lê só o `MART_N1`;
+- `ZELO_<ambiente>_QUALIDADE` lê a camada bruta pelas tabelas externas e tem `INSERT`, `DELETE` e `SELECT` nas tabelas da `QUARENTENA`, porque reexecutar a data refaz a partição;
+- `ZELO_<ambiente>_ELIMINA_HMAC` tem `UPDATE` e `SELECT` nas tabelas da `QUARENTENA`. O `UPDATE` vale para a tabela inteira, porque o Snowflake não tem `UPDATE` por coluna, e restringir o que ele altera ao HMAC fica com a tarefa que usa o papel;
+- `ZELO_<ambiente>_MES_FECHADO` lê o `MART_N0`, o par do `INT` e, na `QUARENTENA`, só as visões que omitem a coluna do HMAC, e grava a cópia no stage do bucket final. Não lê a camada bruta nem o mapa ([consistência do mês fechado](../lld/consistencia-mes-fechado.md)).
 
 O usuário de serviço do dbt tem o mesmo nome do papel dele, `ZELO_<ambiente>_DBT`, e autentica só por par de chaves (item 9 da [seção 8.1](#81-segredos-e-credenciais)). Os nomes dos esquemas estão nos [nomes dos esquemas](../lld/modelo-dimensional/camadas-e-modelo-temporal.md#nomes-dos-esquemas), e os do banco e do warehouse, nos [nomes do banco e do warehouse](../infrastructure-design/ambientes-operacao-e-recuperacao.md#nomes-do-banco-e-do-warehouse).
 
