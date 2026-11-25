@@ -1,0 +1,291 @@
+# Gerado por zelo_pipeline.adapters.contrato_dbt a partir de contracts/*.odcs.yaml.
+# Não edite à mão: mude o contrato e rode `python -m zelo_pipeline.adapters.contrato_dbt`.
+version: 2
+sources:
+- name: bruta
+  schema: TRATADA
+  description: Tabelas externas da TRATADA sobre a camada bruta no S3, já mascarada.
+  tables:
+  - name: contratos
+    identifier: BRUTA_CONTRATOS
+    description: Tabela externa sobre a bruta de contratos, com todas as partições.
+    columns:
+    - name: id_contrato
+      description: Identificador do contrato.
+    - name: status
+      description: Situação do contrato no ciclo de vida.
+    - name: data_origem
+      description: Data de concessão do contrato.
+    - name: valor_principal
+      description: Valor emprestado na concessão, em reais.
+    - name: saldo_devedor
+      description: Saldo que o cliente ainda deve, em reais.
+    - name: id_substituto
+      description: Identificador substituto aleatório do titular. Nulo quando o CPF não gerou substituto.
+    - name: cpf_motivo
+      description: 'Motivo de o CPF não ter gerado substituto: ausente ou malformado. Nulo se o CPF está certo.'
+    - name: data_particao
+      description: Data de processamento da partição bruta de que a linha nasce.
+  - name: parcelas
+    identifier: BRUTA_PARCELAS
+    description: Tabela externa sobre a bruta de parcelas, com todas as partições.
+    columns:
+    - name: id_parcela
+      description: Identificador da parcela.
+    - name: id_contrato
+      description: Contrato a que a parcela pertence.
+    - name: situacao
+      description: Situação da parcela.
+    - name: data_vencimento
+      description: Data de vencimento da parcela.
+    - name: valor_devido
+      description: Valor devido da parcela, em reais.
+    - name: data_particao
+      description: Data de processamento da partição bruta de que a linha nasce.
+- name: quarentena
+  schema: QUARENTENA
+  description: Chaves dos registros rejeitados pela qualidade, em visões da quarentena sem o HMAC. O dbt só lê.
+  tables:
+  - name: contratos
+    identifier: CHAVES_CONTRATOS
+    description: Chave dos registros de contratos rejeitados, sem as outras colunas da quarentena.
+    columns:
+    - name: id_contrato
+      description: Identificador do contrato.
+    - name: data_particao
+      description: Data de processamento da partição bruta de que a linha nasce.
+  - name: parcelas
+    identifier: CHAVES_PARCELAS
+    description: Chave dos registros de parcelas rejeitados, sem as outras colunas da quarentena.
+    columns:
+    - name: id_parcela
+      description: Identificador da parcela.
+    - name: data_particao
+      description: Data de processamento da partição bruta de que a linha nasce.
+models:
+- name: stg_contratos
+  description: Visão 1:1 sobre a tabela externa da bruta de contratos, só com tipos e nomes.
+  config:
+    contract:
+      enforced: true
+  columns:
+  - name: id_contrato
+    data_type: varchar
+    description: Identificador do contrato.
+    data_tests:
+    - not_null
+  - name: status
+    data_type: varchar
+    description: Situação do contrato no ciclo de vida.
+    data_tests:
+    - not_null
+  - name: data_origem
+    data_type: date
+    description: Data de concessão do contrato.
+    data_tests:
+    - not_null
+  - name: valor_principal
+    data_type: number(18,2)
+    description: Valor emprestado na concessão, em reais.
+    data_tests:
+    - not_null
+  - name: saldo_devedor
+    data_type: number(18,2)
+    description: Saldo que o cliente ainda deve, em reais.
+    data_tests:
+    - not_null
+  - name: id_substituto
+    data_type: varchar
+    description: Identificador substituto aleatório do titular. Nulo quando o CPF não gerou substituto.
+  - name: cpf_motivo
+    data_type: varchar
+    description: 'Motivo de o CPF não ter gerado substituto: ausente ou malformado. Nulo se o CPF está certo.'
+  - name: data_particao
+    data_type: date
+    description: Data de processamento da partição bruta de que a linha nasce.
+    data_tests:
+    - not_null
+- name: stg_parcelas
+  description: Visão 1:1 sobre a tabela externa da bruta de parcelas, só com tipos e nomes.
+  config:
+    contract:
+      enforced: true
+  columns:
+  - name: id_parcela
+    data_type: varchar
+    description: Identificador da parcela.
+    data_tests:
+    - not_null
+  - name: id_contrato
+    data_type: varchar
+    description: Contrato a que a parcela pertence.
+    data_tests:
+    - not_null
+  - name: situacao
+    data_type: varchar
+    description: Situação da parcela.
+    data_tests:
+    - not_null
+  - name: data_vencimento
+    data_type: date
+    description: Data de vencimento da parcela.
+    data_tests:
+    - not_null
+  - name: valor_devido
+    data_type: number(18,2)
+    description: Valor devido da parcela, em reais.
+    data_tests:
+    - not_null
+  - name: data_particao
+    data_type: date
+    description: Data de processamento da partição bruta de que a linha nasce.
+    data_tests:
+    - not_null
+- name: int_contrato_parcelas
+  description: Parcelas dos contratos publicados, com os dados do contrato, lidas numa só consulta. Fica de fora
+    o registro que a quarentena rejeitou, e o dado pessoal não entra.
+  config:
+    contract:
+      enforced: true
+  data_tests:
+  - chave_unica:
+      arguments:
+        colunas:
+        - data_particao
+        - id_parcela
+  columns:
+  - name: data_particao
+    data_type: date
+    description: Data de processamento da partição bruta de que a linha nasce.
+    constraints:
+    - type: not_null
+  - name: id_parcela
+    data_type: varchar
+    description: Identificador da parcela.
+    constraints:
+    - type: not_null
+  - name: id_contrato
+    data_type: varchar
+    description: Contrato a que a parcela pertence.
+    constraints:
+    - type: not_null
+  - name: situacao
+    data_type: varchar
+    description: Situação da parcela.
+    constraints:
+    - type: not_null
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - aberta
+          - paga
+          - em_atraso
+          - renegociada
+  - name: data_vencimento
+    data_type: date
+    description: Data de vencimento da parcela.
+    constraints:
+    - type: not_null
+  - name: valor_devido
+    data_type: number(18,2)
+    description: Valor devido da parcela, em reais.
+    constraints:
+    - type: not_null
+  - name: status
+    data_type: varchar
+    description: Situação do contrato no ciclo de vida.
+    constraints:
+    - type: not_null
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - ativo
+          - em_atraso
+          - quitado
+          - renegociado
+          - baixado
+  - name: data_origem
+    data_type: date
+    description: Data de concessão do contrato.
+    constraints:
+    - type: not_null
+  - name: valor_principal
+    data_type: number(18,2)
+    description: Valor emprestado na concessão, em reais.
+    constraints:
+    - type: not_null
+  - name: saldo_devedor
+    data_type: number(18,2)
+    description: Saldo que o cliente ainda deve, em reais.
+    constraints:
+    - type: not_null
+- name: mart_n0_contratos
+  description: Mart sintético de teste do pipeline, sem dado pessoal e sem correspondência com o N0 do LLD. Um mês
+    de origem e um status por partição de processamento, provisório até o fechamento do mês.
+  config:
+    contract:
+      enforced: true
+  data_tests:
+  - chave_unica:
+      arguments:
+        colunas:
+        - data_particao
+        - mes_origem
+        - status
+  columns:
+  - name: data_particao
+    data_type: date
+    description: Data de processamento da partição bruta de que a linha nasce.
+    constraints:
+    - type: not_null
+  - name: mes_origem
+    data_type: date
+    description: Primeiro dia do mês de concessão dos contratos.
+    constraints:
+    - type: not_null
+  - name: status
+    data_type: varchar
+    description: Situação dos contratos no ciclo de vida.
+    constraints:
+    - type: not_null
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - ativo
+          - em_atraso
+          - quitado
+          - renegociado
+          - baixado
+  - name: contratos
+    data_type: number(38,0)
+    description: Quantidade de contratos publicados com ao menos uma parcela publicada, na combinação.
+    constraints:
+    - type: not_null
+  - name: valor_principal
+    data_type: number(18,2)
+    description: Soma do valor emprestado dos contratos, em reais.
+    constraints:
+    - type: not_null
+  - name: saldo_devedor
+    data_type: number(18,2)
+    description: Soma do saldo devedor dos contratos, em reais.
+    constraints:
+    - type: not_null
+  - name: parcelas
+    data_type: number(38,0)
+    description: Quantidade de parcelas publicadas dos contratos.
+    constraints:
+    - type: not_null
+  - name: valor_devido
+    data_type: number(18,2)
+    description: Soma do valor devido das parcelas, em reais.
+    constraints:
+    - type: not_null
+  - name: provisorio
+    data_type: boolean
+    description: Verdadeiro enquanto o dado vem da carga incremental, antes do fechamento do mês.
+    constraints:
+    - type: not_null

@@ -88,8 +88,8 @@ run "dbt_nao_escreve_na_quarentena" {
   }
 
   assert {
-    condition     = contains(module.prod.esquemas_do_dbt, "TRATADA") && contains(module.prod.esquemas_do_dbt, "MART_N1")
-    error_message = "O dbt escreve na TRATADA e nos marts."
+    condition     = contains(module.prod.esquemas_do_dbt, "TRATADA") && contains(module.prod.esquemas_do_dbt, "INT") && contains(module.prod.esquemas_do_dbt, "MART_N0") && contains(module.prod.esquemas_do_dbt, "MART_N1")
+    error_message = "O dbt escreve na TRATADA, no INT e nos marts."
   }
 }
 
@@ -184,5 +184,44 @@ run "papeis_de_qualidade" {
   assert {
     condition     = contains(module.prod.privilegios_na_quarentena["elimina_hmac"], "UPDATE") && !contains(module.prod.privilegios_na_quarentena["elimina_hmac"], "INSERT")
     error_message = "Só o papel de eliminação atualiza a quarentena, e ele não insere."
+  }
+}
+
+# O dbt lê a bruta e a quarentena sem escrever nelas (stg e int).
+run "dbt_le_a_bruta_e_a_quarentena" {
+  command = plan
+
+  variables {
+    conta_aws = "123456789012"
+  }
+
+  assert {
+    condition     = contains(module.prod.esquemas, "INT")
+    error_message = "O dbt tem um esquema INT para o int, à parte da TRATADA."
+  }
+
+  assert {
+    condition     = join(",", module.prod.leituras_do_dbt.externas) == "BRUTA_CONTRATOS,BRUTA_PARCELAS,REJEITADOS_CONTRATOS"
+    error_message = "O dbt lê as tabelas externas da bruta e dos rejeitados."
+  }
+
+  assert {
+    condition     = join(",", module.prod.leituras_do_dbt.quarentena) == "contratos,parcelas"
+    error_message = "O dbt lê só as visões de chave da quarentena, sem o HMAC, para tirar o registro rejeitado do int."
+  }
+
+  assert {
+    condition     = !contains(module.prod.esquemas_do_dbt, "QUARENTENA")
+    error_message = "A leitura da quarentena não dá escrita ao dbt."
+  }
+}
+
+# A visão da quarentena só tem a chave e a partição: o SELECT do dbt não alcança o HMAC.
+run "visao_de_chaves_sem_o_hmac" {
+  command = plan
+
+  assert {
+    condition     = join(",", module.prod.colunas_visao_de_chaves["contratos"]) == "id_contrato,data_particao"
+    error_message = "A visão de chaves leva a chave e a partição, e nenhuma coluna pessoal."
   }
 }

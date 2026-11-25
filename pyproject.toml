@@ -20,10 +20,12 @@ extracao = ["dlt[filesystem]==1.32.0", "boto3==1.43.117", "pyarrow==26.0.1"]
 # qualidade: o Soda Core v4 mede a qualidade sobre a tabela externa (ADR 0012). O conector do
 # Snowflake é o mesmo que a tarefa de teste usa; versões lidas no PyPI em 2026-11-23.
 qualidade = ["soda-core==4.31.0", "soda-snowflake==4.31.0", "snowflake-connector-python==5.2.0"]
+# transformacao: dbt Core 1.12 com o adaptador do Snowflake (ADR 0009); versões lidas no PyPI em 2026-11-23.
+transformacao = ["dbt-core==1.12.7", "dbt-snowflake==1.12.5"]
 
 [tool.uv]
-# Os grupos contrato, extracao e qualidade entram no `uv run` padrão para os testes rodarem sem flag.
-default-groups = ["dev", "contrato", "extracao", "qualidade"]
+# Os grupos contrato, extracao, qualidade e transformacao entram no `uv run` padrão para os testes rodarem sem flag.
+default-groups = ["dev", "contrato", "extracao", "qualidade", "transformacao"]
 
 [tool.pytest.ini_options]
 # importlib não mexe no sys.path; os diretórios abaixo entram por pythonpath.
