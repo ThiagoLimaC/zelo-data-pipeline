@@ -194,6 +194,33 @@ module "extracao" {
   }
 }
 
+variable "snowflake_usuario_iam_arn" {
+  description = "Usuário IAM da integração de storage do Snowflake (output integracao_s3 de infra/envs/snowflake). Nulo adia a criação do papel de leitura."
+  type        = string
+  default     = null
+}
+
+variable "snowflake_id_externo" {
+  description = "ID externo da integração de storage do Snowflake. Nulo adia a criação do papel de leitura."
+  type        = string
+  default     = null
+}
+
+# Papel que o Snowflake assume para ler a bruta e rejeitados/ pela tabela externa (ADR 0005, ti-32).
+module "leitura_snowflake" {
+  source = "../../modules/leitura-snowflake"
+
+  nome                      = local.nome
+  buckets_arn               = [module.bucket_bruta.arn, module.bucket_rejeitados.arn]
+  snowflake_usuario_iam_arn = var.snowflake_usuario_iam_arn
+  snowflake_id_externo      = var.snowflake_id_externo
+}
+
+output "leitura_snowflake_papel_arn" {
+  description = "ARN do papel que a integração de storage do Snowflake assume."
+  value       = module.leitura_snowflake.papel_arn
+}
+
 output "buckets" {
   value = {
     entrada     = module.bucket_entrada.bucket

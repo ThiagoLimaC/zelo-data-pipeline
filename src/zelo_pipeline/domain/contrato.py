@@ -71,6 +71,11 @@ def _propriedade(coluna: dict[str, Any], nome: str) -> Any:
     return None
 
 
+def colunas(odcs: dict[str, Any], tabela: str) -> list[str]:
+    """Lista as colunas que o contrato declara na tabela, na ordem do contrato."""
+    return [c["name"] for c in _tabela(odcs, tabela)["properties"]]
+
+
 def colunas_pessoais(odcs: dict[str, Any], tabela: str) -> list[str]:
     """Lista as colunas que o contrato declara como dado pessoal (dono do fato, LLD)."""
     return [

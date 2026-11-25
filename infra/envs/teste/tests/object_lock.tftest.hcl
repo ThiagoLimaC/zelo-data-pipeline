@@ -74,3 +74,42 @@ run "nat_ligado_com_o_id_do_nat_da_producao" {
     error_message = "Ligar o NAT não pode mudar o Object Lock dos buckets."
   }
 }
+
+# Leitura do Snowflake (ti-32): sem a integração, o papel não nasce, mas o ARN já existe por nome.
+run "papel_de_leitura_do_snowflake_espera_a_integracao" {
+  command = plan
+
+  assert {
+    condition     = module.leitura_snowflake.papel_criado == false
+    error_message = "Sem o usuário IAM e o ID externo da integração, o papel de leitura não deve ser criado."
+  }
+
+  assert {
+    condition     = module.leitura_snowflake.papel_arn == "arn:aws:iam::123456789012:role/zelo-teste-snowflake-leitura"
+    error_message = "O ARN do papel sai do nome fixo, para o Snowflake montá-lo antes de o papel existir."
+  }
+}
+
+run "papel_de_leitura_do_snowflake_le_so_a_pasta_dlt" {
+  command = plan
+
+  variables {
+    snowflake_usuario_iam_arn = "arn:aws:iam::210987654321:user/usuario-de-teste"
+    snowflake_id_externo      = "id-externo-de-teste"
+  }
+
+  assert {
+    condition     = module.leitura_snowflake.papel_criado == true
+    error_message = "Com a integração devolvida, o papel de leitura deve ser criado."
+  }
+
+  assert {
+    condition     = module.leitura_snowflake.pasta_lida == "dlt/"
+    error_message = "O Snowflake lê só a pasta dlt/ de cada bucket."
+  }
+
+  assert {
+    condition     = length(module.leitura_snowflake.buckets_lidos) == 2
+    error_message = "O Snowflake lê a bruta e os rejeitados, e mais nenhum bucket."
+  }
+}

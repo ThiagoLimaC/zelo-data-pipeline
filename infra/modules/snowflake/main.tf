@@ -2,8 +2,9 @@
 # papéis por esquema e o usuário de serviço do dbt com par de chaves (ADR 0009).
 # Nenhum dado pessoal entra em nome de objeto nem em comentário (ADR 0017, residência).
 # Fonte dos recursos: provedor snowflakedb/snowflake 2.23.0 (páginas de
-# warehouse, schema, service_user, grant_privileges_to_account_role e
-# grant_account_role, no registro do Terraform).
+# warehouse, schema, service_user, grant_privileges_to_account_role,
+# grant_account_role, storage_integration_aws, stage_external_s3, external_table,
+# table e grant_ownership, no registro do Terraform).
 
 terraform {
   required_providers {
@@ -34,6 +35,24 @@ variable "auto_suspend_segundos" {
   description = "Segundos de inatividade até o warehouse suspender. Cada retomada cobra no mínimo 60 segundos."
   type        = number
   default     = 60
+}
+
+variable "bucket_bruta" {
+  description = "Bucket S3 da camada bruta. Nulo (com os dois outros) desliga a leitura do S3: integração, stages e tabelas externas."
+  type        = string
+  default     = null
+}
+
+variable "bucket_rejeitados" {
+  description = "Bucket S3 de rejeitados/, com o CPF malformado e o HMAC (expiração de 60 dias)."
+  type        = string
+  default     = null
+}
+
+variable "papel_aws_leitura_arn" {
+  description = "ARN do papel IAM que a integração de storage assume para ler os dois buckets. O ARN é montado por nome, então o papel pode nascer depois da integração."
+  type        = string
+  default     = null
 }
 
 locals {
@@ -176,9 +195,11 @@ resource "snowflake_grant_privileges_to_account_role" "leitor_futuros" {
 # Os papéis entram na hierarquia administrativa: o SYSADMIN enxerga o que eles criam.
 resource "snowflake_grant_account_role" "ao_sysadmin" {
   for_each = {
-    dbt       = snowflake_account_role.dbt.name
-    leitor_n0 = snowflake_account_role.leitor_n0.name
-    leitor_n1 = snowflake_account_role.leitor_n1.name
+    dbt          = snowflake_account_role.dbt.name
+    leitor_n0    = snowflake_account_role.leitor_n0.name
+    leitor_n1    = snowflake_account_role.leitor_n1.name
+    qualidade    = snowflake_account_role.qualidade.name
+    elimina_hmac = snowflake_account_role.elimina_hmac.name
   }
 
   role_name        = each.value
@@ -197,6 +218,247 @@ resource "snowflake_service_user" "dbt" {
 resource "snowflake_grant_account_role" "dbt_ao_usuario" {
   role_name = snowflake_account_role.dbt.name
   user_name = snowflake_service_user.dbt.name
+}
+
+# Leitura da bruta e dos rejeitados pelo Snowflake (ADR 0005, ti-32) e quarentena (ADR 0012, ti-35).
+# As colunas saem do contrato ODCS, a mesma fonte do conversor do Soda em
+# src/zelo_pipeline/adapters/checks_soda.py: os nomes BRUTA_<TABELA>, REJEITADOS_<TABELA> e
+# QUARENTENA.<TABELA> e as colunas de mascaramento valem nos dois lados.
+locals {
+  leitura_s3 = var.bucket_bruta != null && var.bucket_rejeitados != null && var.papel_aws_leitura_arn != null
+
+  contrato = yamldecode(file("${path.module}/../../../contracts/zelo_sintetico.odcs.yaml"))
+
+  # `number` vira FLOAT: a bruta guarda o valor sem arredondar, e o dbt converte no stg.
+  tipos = { string = "VARCHAR", date = "DATE", number = "FLOAT", integer = "NUMBER(38,0)", timestamp = "TIMESTAMP_NTZ" }
+
+  tabelas = {
+    for t in local.contrato.schema : t.name => {
+      pessoal = anytrue([for p in t.properties : contains([for c in try(p.customProperties, []) : c.property], "dado_pessoal")])
+      comuns = [
+        for p in t.properties : { name = p.name, type = local.tipos[p.logicalType] }
+        if !contains([for c in try(p.customProperties, []) : c.property], "dado_pessoal")
+      ]
+    }
+  }
+
+  # O que o mascaramento publica na bruta: o CPF sai, entram o substituto e o motivo. O HMAC só existe
+  # nos rejeitados e na quarentena (regra 6).
+  colunas_bruta = {
+    for n, t in local.tabelas : n => concat(
+      t.comuns,
+      [for c in ["id_substituto", "cpf_motivo"] : { name = c, type = "VARCHAR" } if t.pessoal]
+    )
+  }
+
+  colunas_rejeitados = {
+    for n, t in local.tabelas : n => concat(local.colunas_bruta[n], [{ name = "cpf_hmac", type = "VARCHAR" }]) if t.pessoal
+  }
+
+  colunas_quarentena = {
+    for n, t in local.tabelas : n => concat(
+      local.colunas_bruta[n],
+      [for c in ["cpf_hmac"] : { name = c, type = "VARCHAR" } if t.pessoal],
+      [
+        { name = "data_particao", type = "DATE" },
+        { name = "regra", type = "VARCHAR" },
+        { name = "versao_regra", type = "NUMBER(38,0)" },
+      ]
+    )
+  }
+
+  # A pasta `dlt/` é a do dataset do dlt; o Soda e a tabela externa leem só `dlt/<tabela>/`.
+  stages = local.leitura_s3 ? {
+    STG_BRUTA      = var.bucket_bruta
+    STG_REJEITADOS = var.bucket_rejeitados
+  } : {}
+
+  externas = local.leitura_s3 ? merge(
+    { for n, c in local.colunas_bruta : "BRUTA_${upper(n)}" => { tabela = n, stage = "STG_BRUTA", colunas = c } },
+    { for n, c in local.colunas_rejeitados : "REJEITADOS_${upper(n)}" => { tabela = n, stage = "STG_REJEITADOS", colunas = c } }
+  ) : {}
+}
+
+# A confiança entre a conta AWS e o Snowflake nasce em duas voltas: este apply cria a integração
+# e devolve o usuário IAM e o ID externo, que o desenvolvedor passa ao módulo leitura-snowflake.
+resource "snowflake_storage_integration_aws" "s3" {
+  count = local.leitura_s3 ? 1 : 0
+
+  name                      = "${local.nome}_S3"
+  enabled                   = true
+  storage_provider          = "S3"
+  storage_aws_role_arn      = var.papel_aws_leitura_arn
+  storage_allowed_locations = [for b in values(local.stages) : "s3://${b}/dlt/"]
+}
+
+resource "snowflake_stage_external_s3" "this" {
+  for_each = local.stages
+
+  database            = snowflake_database.this.name
+  schema              = snowflake_schema.this["TRATADA"].name
+  name                = each.key
+  url                 = "s3://${each.value}/dlt/"
+  storage_integration = snowflake_storage_integration_aws.s3[0].name
+}
+
+# Sem atualização automática (não há fila de eventos) e sem refresh na criação (a confiança com a
+# AWS ainda pode não existir). A tarefa de qualidade atualiza a partição do dia.
+resource "snowflake_external_table" "this" {
+  for_each = local.externas
+
+  database          = snowflake_database.this.name
+  schema            = snowflake_schema.this["TRATADA"].name
+  name              = each.key
+  file_format       = "TYPE = PARQUET"
+  location          = "@${snowflake_database.this.name}.TRATADA.${each.value.stage}/${each.value.tabela}/"
+  auto_refresh      = false
+  refresh_on_create = false
+  partition_by      = ["DATA_PARTICAO"]
+
+  dynamic "column" {
+    for_each = each.value.colunas
+    content {
+      name = upper(column.value.name)
+      type = column.value.type
+      as   = "(VALUE:${column.value.name}::${column.value.type})"
+    }
+  }
+
+  # A data vem do caminho data=AAAA-MM-DD/, não de uma coluna do arquivo.
+  column {
+    name = "DATA_PARTICAO"
+    type = "DATE"
+    as   = "TO_DATE(SPLIT_PART(SPLIT_PART(METADATA$FILENAME, 'data=', 2), '/', 1))"
+  }
+
+  depends_on = [snowflake_stage_external_s3.this]
+}
+
+resource "snowflake_table" "quarentena" {
+  for_each = local.colunas_quarentena
+
+  database                    = snowflake_database.this.name
+  schema                      = snowflake_schema.this["QUARENTENA"].name
+  name                        = upper(each.key)
+  data_retention_time_in_days = 0
+
+  dynamic "column" {
+    for_each = each.value
+    content {
+      name = upper(column.value.name)
+      type = column.value.type
+    }
+  }
+}
+
+# Qualidade: lê a bruta (tabelas externas na TRATADA) e escreve na quarentena. O REFRESH da tabela
+# externa exige ser dona dela e ter USAGE no stage (documentação do ALTER EXTERNAL TABLE).
+# Reexecutar a data refaz a partição da quarentena: o DELETE com WHERE e o INSERT ... SELECT pedem
+# SELECT (ti-35, pergunta sobre o privilégio).
+resource "snowflake_account_role" "qualidade" {
+  name = "${local.nome}_QUALIDADE"
+}
+
+# Eliminação do HMAC no fechamento do mês e no reprocessamento. O UPDATE do Snowflake é por tabela,
+# não por coluna: restringir à coluna do HMAC fica com a tarefa que usa o papel.
+resource "snowflake_account_role" "elimina_hmac" {
+  name = "${local.nome}_ELIMINA_HMAC"
+}
+
+locals {
+  papeis_de_qualidade = {
+    qualidade    = snowflake_account_role.qualidade.name
+    elimina_hmac = snowflake_account_role.elimina_hmac.name
+  }
+
+  # Esquemas de que cada papel precisa enxergar.
+  uso_de_esquema = {
+    for par in [
+      { papel = "qualidade", esquema = "TRATADA" },
+      { papel = "qualidade", esquema = "QUARENTENA" },
+      { papel = "elimina_hmac", esquema = "QUARENTENA" },
+    ] : "${par.papel}-${par.esquema}" => par
+  }
+
+  privilegios_na_quarentena = {
+    qualidade    = ["INSERT", "DELETE", "SELECT"]
+    elimina_hmac = ["UPDATE", "SELECT"]
+  }
+
+  grants_na_quarentena = {
+    for par in setproduct(keys(local.privilegios_na_quarentena), keys(local.colunas_quarentena)) :
+    "${par[0]}-${par[1]}" => { papel = par[0], tabela = par[1] }
+  }
+}
+
+resource "snowflake_grant_privileges_to_account_role" "qualidade_warehouse" {
+  for_each = local.papeis_de_qualidade
+
+  account_role_name = each.value
+  privileges        = ["USAGE"]
+
+  on_account_object {
+    object_type = "WAREHOUSE"
+    object_name = snowflake_warehouse.this.name
+  }
+}
+
+resource "snowflake_grant_privileges_to_account_role" "qualidade_banco" {
+  for_each = local.papeis_de_qualidade
+
+  account_role_name = each.value
+  privileges        = ["USAGE"]
+
+  on_account_object {
+    object_type = "DATABASE"
+    object_name = snowflake_database.this.name
+  }
+}
+
+resource "snowflake_grant_privileges_to_account_role" "qualidade_esquema" {
+  for_each = local.uso_de_esquema
+
+  account_role_name = local.papeis_de_qualidade[each.value.papel]
+  privileges        = ["USAGE"]
+
+  on_schema {
+    schema_name = snowflake_schema.this[each.value.esquema].fully_qualified_name
+  }
+}
+
+resource "snowflake_grant_privileges_to_account_role" "qualidade_quarentena" {
+  for_each = local.grants_na_quarentena
+
+  account_role_name = local.papeis_de_qualidade[each.value.papel]
+  privileges        = local.privilegios_na_quarentena[each.value.papel]
+
+  on_schema_object {
+    object_name = snowflake_table.quarentena[each.value.tabela].fully_qualified_name
+    object_type = "TABLE"
+  }
+}
+
+resource "snowflake_grant_privileges_to_account_role" "qualidade_stage" {
+  for_each = snowflake_stage_external_s3.this
+
+  account_role_name = snowflake_account_role.qualidade.name
+  privileges        = ["USAGE"]
+
+  on_schema_object {
+    object_name = each.value.fully_qualified_name
+    object_type = "STAGE"
+  }
+}
+
+resource "snowflake_grant_ownership" "externa_para_qualidade" {
+  for_each = snowflake_external_table.this
+
+  account_role_name = snowflake_account_role.qualidade.name
+
+  on {
+    object_type = "EXTERNAL TABLE"
+    object_name = each.value.fully_qualified_name
+  }
 }
 
 output "banco" {
@@ -243,4 +505,53 @@ output "usuario_dbt" {
 
 output "papel_dbt" {
   value = snowflake_account_role.dbt.name
+}
+
+output "leitura_s3" {
+  description = "Verdadeiro se a integração, os stages e as tabelas externas existem neste ambiente."
+  type        = bool
+  value       = local.leitura_s3
+}
+
+output "tabelas_externas" {
+  description = "Tabelas externas da TRATADA sobre a bruta e os rejeitados, em ordem alfabética."
+  value       = sort(keys(snowflake_external_table.this))
+}
+
+output "tabelas_quarentena" {
+  description = "Tabelas da quarentena, uma por tabela do contrato."
+  value       = sort(keys(snowflake_table.quarentena))
+}
+
+output "colunas_publicadas" {
+  description = "Colunas da bruta por tabela, na ordem do mascaramento (sem o HMAC)."
+  value       = { for n, c in local.colunas_bruta : n => [for x in c : x.name] }
+}
+
+output "colunas_quarentena" {
+  description = "Colunas da quarentena por tabela, com o HMAC e as de controle."
+  value       = { for n, c in local.colunas_quarentena : n => [for x in c : x.name] }
+}
+
+output "papel_qualidade" {
+  description = "Papel que lê a bruta e escreve na quarentena."
+  value       = snowflake_account_role.qualidade.name
+}
+
+output "papel_elimina_hmac" {
+  description = "Papel que elimina o HMAC da quarentena, usado só no fechamento do mês e no reprocessamento."
+  value       = snowflake_account_role.elimina_hmac.name
+}
+
+output "privilegios_na_quarentena" {
+  description = "Privilégios de cada papel de qualidade nas tabelas da quarentena."
+  value       = local.privilegios_na_quarentena
+}
+
+output "integracao_s3" {
+  description = "Usuário IAM e ID externo que o Snowflake usa ao assumir o papel da AWS. Nulo até a integração existir."
+  value = local.leitura_s3 ? {
+    usuario_iam = snowflake_storage_integration_aws.s3[0].describe_output[0].iam_user_arn
+    id_externo  = snowflake_storage_integration_aws.s3[0].describe_output[0].external_id
+  } : null
 }
