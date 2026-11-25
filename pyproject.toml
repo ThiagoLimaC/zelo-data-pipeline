@@ -1,17 +1,23 @@
 [project]
-name = "zelo-data-pipeline"
+name = "zelo-pipeline"
 version = "0.1.0"
 description = "Pipeline de dados do Zelo."
 requires-python = ">=3.13"
 # cryptography: a tarefa de teste (tasks/) lê a chave do dbt. Mesma versão do tasks/Dockerfile.
 dependencies = ["cryptography==50.0.2"]
 
+[build-system]
+requires = ["uv_build==0.13.9"]
+build-backend = "uv_build"
+
 [dependency-groups]
 dev = ["pytest==9.2.0"]
+# contrato: lógica pura da borda (validação, mascaramento, qualidade). Um grupo por camada (regra 10).
+contrato = ["polars==2.1.0", "pandera[polars]==0.36.0", "pyyaml==6.0.4"]
 
 [tool.uv]
-# Projeto de gates, ferramentas e tarefas, sem pacote instalável: o uv instala só as dependências.
-package = false
+# O grupo contrato entra no `uv run` padrão para os testes da borda rodarem sem flag.
+default-groups = ["dev", "contrato"]
 
 [tool.pytest.ini_options]
 # importlib não mexe no sys.path; os diretórios abaixo entram por pythonpath.
