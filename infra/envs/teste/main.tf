@@ -97,7 +97,7 @@ module "observabilidade" {
   retencao_dias = 30
 }
 
-# Três buckets simples: nenhum com Object Lock. force_destroy deixa o teste
+# Cinco buckets simples: nenhum com Object Lock. force_destroy deixa o teste
 # ser desfeito sem esvaziar à mão.
 module "bucket_entrada" {
   source = "../../modules/bucket-simples"
@@ -121,11 +121,28 @@ module "bucket_mes_fechado" {
   force_destroy = true
 }
 
+module "bucket_mapa" {
+  source = "../../modules/bucket-simples"
+
+  bucket        = "zelo-${local.nome}-mapa-${local.sufixo}"
+  force_destroy = true
+}
+
+module "bucket_rejeitados" {
+  source = "../../modules/bucket-simples"
+
+  bucket         = "zelo-${local.nome}-rejeitados-${local.sufixo}"
+  expiracao_dias = 60
+  force_destroy  = true
+}
+
 output "buckets" {
   value = {
     entrada     = module.bucket_entrada.bucket
     bruta       = module.bucket_bruta.bucket
     mes_fechado = module.bucket_mes_fechado.bucket
+    mapa        = module.bucket_mapa.bucket
+    rejeitados  = module.bucket_rejeitados.bucket
   }
 }
 

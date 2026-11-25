@@ -49,8 +49,8 @@ aws ecr get-login-password | docker login --username AWS --password-stdin "${reg
 
 # Constrói e envia uma imagem. Os argumentos são a URL do repositório, o
 # Dockerfile e o contexto de build.
-# - O contexto é a pasta de cada Dockerfile, porque o `COPY` de ambos é relativo a
-#   ela (airflow/dags/ e tasks/task_teste_snowflake.py).
+# - O contexto do Airflow é a pasta dele (airflow/dags/). O das tarefas é a raiz do
+#   repositório, porque a imagem copia src/, contracts/, tasks/ e o uv.lock.
 # - O Fargate das task definitions é X86_64, então a imagem é amd64 mesmo em
 #   máquina ARM.
 # - `--provenance=false` evita o índice OCI com atestado que o buildx anexa, para
@@ -79,6 +79,6 @@ enviar() {
 }
 
 enviar "${url_airflow}" airflow/Dockerfile airflow
-enviar "${url_tarefas}" tasks/Dockerfile tasks
+enviar "${url_tarefas}" tasks/Dockerfile .
 
 echo "Pronto: imagens ${TAG} no ECR."

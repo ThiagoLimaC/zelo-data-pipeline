@@ -211,3 +211,39 @@ run "servico_sobe_so_com_o_interruptor" {
     error_message = "O serviço se chama airflow e sobe com uma tarefa."
   }
 }
+
+# Extração da T5: a chave do HMAC chega só pelo bloco `secrets`, e o papel da
+# tarefa não contorna a retenção do Object Lock.
+run "tarefa_de_extracao_ligada" {
+  command = apply
+
+  variables {
+    airflow_ligado  = true
+    snowflake_conta = "org-conta"
+  }
+
+  assert {
+    condition     = length(module.extracao) == 1 && module.extracao[0].familia == "prod-tarefa-extracao"
+    error_message = "Com o Airflow ligado, a família prod-tarefa-extracao existe."
+  }
+
+  assert {
+    condition     = keys(module.extracao[0].segredos) == ["HMAC_CHAVE"] && !contains(keys(module.extracao[0].ambiente), "HMAC_CHAVE")
+    error_message = "A chave do HMAC chega só pelo bloco secrets, nunca como variável em texto."
+  }
+
+  assert {
+    condition     = alltrue([for n in ["BUCKET_BRUTA", "BUCKET_REJEITADOS", "BUCKET_MAPA", "AWS_DEFAULT_REGION"] : contains(keys(module.extracao[0].ambiente), n)])
+    error_message = "A tarefa recebe os três buckets e a região."
+  }
+
+  assert {
+    condition     = !contains(module.extracao[0].acoes_s3_da_tarefa, "s3:BypassGovernanceRetention") && !contains(module.extracao[0].acoes_s3_da_tarefa, "s3:*")
+    error_message = "O papel da tarefa não contorna a retenção nem recebe todas as ações do S3."
+  }
+
+  assert {
+    condition     = keys(module.extracao[0].papeis) == ["execucao", "tarefa"]
+    error_message = "A extração tem um papel de execução e um da tarefa, separados."
+  }
+}

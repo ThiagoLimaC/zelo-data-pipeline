@@ -40,3 +40,24 @@ run "object_lock_por_bucket" {
     error_message = "O bucket de entrada não pode ter Object Lock."
   }
 }
+
+# O mapa se elimina reescrevendo o arquivo, e os rejeitados expiram em 60 dias:
+# nenhum dos dois pode ter Object Lock.
+run "mapa_e_rejeitados_sem_object_lock" {
+  command = plan
+
+  assert {
+    condition     = module.bucket_mapa.object_lock == false && module.bucket_rejeitados.object_lock == false
+    error_message = "Os buckets do mapa e de rejeitados não podem ter Object Lock."
+  }
+
+  assert {
+    condition     = contains(keys(module.segredos.arns), "hmac-chave")
+    error_message = "O segredo hmac-chave existe mesmo com o Airflow desligado."
+  }
+
+  assert {
+    condition     = length(module.extracao) == 0
+    error_message = "A tarefa de extração depende do ECR do Airflow e nasce desligada."
+  }
+}

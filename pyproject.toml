@@ -14,10 +14,13 @@ build-backend = "uv_build"
 dev = ["pytest==9.2.0"]
 # contrato: lógica pura da borda (validação, mascaramento, qualidade). Um grupo por camada (regra 10).
 contrato = ["polars==2.1.0", "pandera[polars]==0.36.0", "pyyaml==6.0.4"]
+# extracao: dlt grava o Parquet no S3 e o boto3 lê e grava o mapa. O pyarrow converte o DataFrame
+# do Polars para o dlt. O boto3 fica na versão que o aiobotocore (do s3fs, via dlt) aceita.
+extracao = ["dlt[filesystem]==1.32.0", "boto3==1.43.117", "pyarrow==26.0.1"]
 
 [tool.uv]
-# O grupo contrato entra no `uv run` padrão para os testes da borda rodarem sem flag.
-default-groups = ["dev", "contrato"]
+# Os grupos contrato e extracao entram no `uv run` padrão para os testes da borda rodarem sem flag.
+default-groups = ["dev", "contrato", "extracao"]
 
 [tool.pytest.ini_options]
 # importlib não mexe no sys.path; os diretórios abaixo entram por pythonpath.
