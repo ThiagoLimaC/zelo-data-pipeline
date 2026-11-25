@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.5
-Atualizado em: 2026-11-13
+Versão: 1.6
+Atualizado em: 2026-11-22
 ---
 
 # Infrastructure design doc do pipeline v1
@@ -43,6 +43,6 @@ Os fatos abaixo aparecem em outros documentos. O dono de cada um é a linha indi
 | Periodicidade de revisão do custo | [regra de revisão](./componentes-e-custo.md#revisao-do-custo) | nenhuma; o [mapa de restrições do HLD](../system-design-hld.md#6-como-o-design-atende-as-cinco-restrições) aponta sem repetir |
 | Horas de teste por mês (N) e dimensionamento do teste reduzido | [conta do custo do teste](./ambientes-operacao-e-recuperacao.md#custo-nao-producao) | nenhuma; as tabelas de [3.2](./componentes-e-custo.md#custo-mensal) e [3.3](./componentes-e-custo.md#custo-pessimista) só somam o resultado |
 | Metas de RPO e RTO por camada | [tabela de metas](./ambientes-operacao-e-recuperacao.md#metas-rpo-rto) | nenhuma; o [HLD](../system-design-hld.md#54-falha-e-recuperação) aponta sem repetir os valores |
-| Network policy do Power BI (service tag regional mais o IP do NAT) e a rotina semanal que a atualiza | [Power BI e endpoint público do Snowflake](./rede-e-chegada-dos-arquivos.md#power-bi-workgroup-publico) | o rótulo da tag nas Figuras 1 e 3 e no [glossário](../../glossario.md); o [HLD](../system-design-hld.md#4-implantação) e o [security design](../security-design/acesso-segredos-e-logs.md#81-segredos-e-credenciais) apontam sem repetir |
+| Network policy do Power BI (service tag regional mais o IP do NAT) e a rotina semanal que a atualiza | [Power BI e endpoint público do Snowflake](./rede-e-chegada-dos-arquivos.md#power-bi-workgroup-publico) | o rótulo da tag nas Figuras 1 e 4 e no [glossário](../../glossario.md); o [HLD](../system-design-hld.md#4-implantação) e o [security design](../security-design/acesso-segredos-e-logs.md#81-segredos-e-credenciais) apontam sem repetir |
 | Bucket de entrada e papel de escrita por prefixo de source | [onde caem e quem os grava](./rede-e-chegada-dos-arquivos.md#bucket-de-entrada) | nenhuma; o [HLD](../system-design-hld.md#21-limites-do-v1) e o [security design](../security-design/acesso-segredos-e-logs.md#81-segredos-e-credenciais) apontam sem repetir |
 | Data de chegada do arquivo das sources 5, 7 e 8 | [detecção da chegada](./rede-e-chegada-dos-arquivos.md#deteccao-da-chegada) | nenhuma; o [LLD de cargas](../lld/sources/cargas.md) aponta sem repetir |

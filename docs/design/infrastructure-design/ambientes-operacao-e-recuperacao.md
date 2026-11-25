@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.9
-Atualizado em: 2026-11-18
+Versão: 1.10
+Atualizado em: 2026-11-22
 ---
 
 # Infrastructure design doc do pipeline v1: ambientes, operação e recuperação
@@ -48,7 +48,7 @@ O ddf não roda em ambiente nenhum: continua ferramenta do desenvolvedor, e rod�
 
 ![Implantação por ambiente: na mesma VPC, o core de empréstimos com a réplica de leitura. A produção tem Grafana atrás de um balanceador, CloudWatch, Airflow e tarefas, buckets com Object Lock, bucket de entrada, NAT, banco de metadados. O teste tem banco sintético, gerador-de-dados, Airflow e tarefas reduzidos, bucket sem Object Lock, bucket de entrada de teste, banco de metadados. Fora da AWS, em uma conta Snowflake única, ficam o database e o warehouse XS de produção, com network policy para o Power BI e o dbt, e o database, o warehouse XS e o resource monitor de teste. O NAT é compartilhado. A CI com acesso por OIDC faz o deploy automático no teste e, com aprovação, em produção](../../assets/svg/design/infra-implantacao-ambientes.svg)
 
-*Figura 1. Implantação por ambiente. Verde é dado, azul é computação, amarelo é o core, cinza é o que fica fora da AWS e roxo é a CI. A borda tracejada marca o que o teste liga por N horas, e no Snowflake só o warehouse. A figura mostra só o que roda em cada ambiente, sem setas de fluxo. Os caminhos de rede estão na Figura 3 do [HLD](../system-design-hld.md#4-implantação), e o fluxo do dado, na Figura 4 e na seção 5 do HLD. O core fica na mesma VPC ([seção 7.1](./rede-e-chegada-dos-arquivos.md#ligacao-core-aws)). O Secrets Manager e o CloudWatch existem nos dois ambientes (o do teste custa pouco, conforme a conta abaixo) e só o CloudWatch de produção está desenhado. Fonte editável: [`infra-implantacao-ambientes.drawio`](../../assets/drawio/design/infra-implantacao-ambientes.drawio).*
+*Figura 1. Implantação por ambiente. Verde é dado, azul é computação, amarelo é o core, cinza é o que fica fora da AWS e roxo é a CI. A borda tracejada marca o que o teste liga por N horas, e no Snowflake só o warehouse. A figura mostra só o que roda em cada ambiente, sem setas de fluxo. Os caminhos de rede estão na Figura 4 do [HLD](../system-design-hld.md#4-implantação), e o fluxo do dado, na Figura 5 e na seção 5 do HLD. O core fica na mesma VPC ([seção 7.1](./rede-e-chegada-dos-arquivos.md#ligacao-core-aws)). O Secrets Manager e o CloudWatch existem nos dois ambientes (o do teste custa pouco, conforme a conta abaixo) e só o CloudWatch de produção está desenhado. Fonte editável: [`infra-implantacao-ambientes.drawio`](../../assets/drawio/design/infra-implantacao-ambientes.drawio).*
 
 <a name="custo-nao-producao"></a>
 ### 4.4 Custo dos ambientes não produtivos

@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.9
-Atualizado em: 2026-11-19
+Versão: 1.10
+Atualizado em: 2026-11-22
 ---
 
 # Engineering guidelines
@@ -47,7 +47,7 @@ O `CLAUDE.md` resume estas guidelines e copia de propósito dois fatos, porque a
 ### 2.1 Regras gerais
 
 1. <a name="regra-determinismo-idempotencia"></a>**Determinismo e idempotência.** A data de processamento é parâmetro, nunca o relógio da máquina. Reexecutar uma etapa com a mesma entrada dá a mesma saída e não duplica dado. É a base da reprodutibilidade de mês fechado.
-2. <a name="regra-transformacao-separada-de-es"></a>**Transformação separada de entrada e saída (E/S).** A regra de negócio é lógica pura: recebe dado e devolve dado. Leitura e escrita ficam nas bordas da etapa. Isso permite testar a regra sem source nem destino (seção 4).
+2. <a name="regra-transformacao-separada-de-es"></a>**Transformação separada de entrada e saída (E/S).** A regra de negócio é lógica pura: recebe dado e devolve dado. Leitura e escrita ficam nas bordas da etapa. Isso permite testar a regra sem source nem destino (seção 4). A organização do código que cumpre a regra está na [ADR 0019](../decisions/0019-organizar-o-codigo-em-dominio-portas-e-adaptadores.md).
 3. <a name="regra-esquema-tipos-explicitos"></a>**Esquema e tipos explícitos nas fronteiras.** Toda entrada e saída de uma etapa declara colunas, tipos e chaves. Nada é inferido do dado.
 4. <a name="regra-nome-vem-do-glossario"></a>**Nome vem do glossário.** Um termo por conceito. Tabelas e campos em `snake_case`. Termo novo entra no glossário no mesmo PR em que aparece.
 5. <a name="regra-campo-publicado-tem-dono"></a>**Campo publicado tem dono e definição.** Nenhuma coluna chega a uma camada publicada sem definição e origem registradas.

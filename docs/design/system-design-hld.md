@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.15
-Atualizado em: 2026-11-15
+Versão: 1.16
+Atualizado em: 2026-11-22
 ---
 
 # System design doc (HLD) do pipeline v1
@@ -10,13 +10,13 @@ Atualizado em: 2026-11-15
 
 ## 1. Como ler este documento
 
-Os diagramas seguem o modelo C4 em três vistas [1]. O contexto e os fluxos são escritos em Mermaid (`flowchart` e `sequenceDiagram`), que o GitHub renderiza e que fica como texto no diff [2] [3]. Os contêineres e a implantação são desenhados no draw.io, para controlar posição e ícones, e exportados em SVG. O fonte `.drawio` (com o `.svg` exportado) fica em [`docs/assets/`](../assets/). "Contêiner" aqui é o do C4, uma parte que roda ou guarda dado, e não o contêiner Docker; "tarefa em contêiner" usa o sentido Docker ([glossário](../glossario.md)):
+Os diagramas seguem o modelo C4 em três vistas [1]. O contexto e os fluxos são escritos em Mermaid (`flowchart` e `sequenceDiagram`), que o GitHub renderiza e que fica como texto no diff [2] [3]. Os contêineres, as camadas do código e a implantação são desenhados no draw.io, para controlar posição e ícones, e exportados em SVG. O fonte `.drawio` (com o `.svg` exportado) fica em [`docs/assets/`](../assets/). "Contêiner" aqui é o do C4, uma parte que roda ou guarda dado, e não o contêiner Docker; "tarefa em contêiner" usa o sentido Docker ([glossário](../glossario.md)):
 
 - **Contexto (nível 1):** o sistema, as pessoas e as sources (seção 2).
 - **Contêineres (nível 2):** as partes que rodam e guardam dado (seção 3).
 - **Implantação:** onde cada parte roda e por onde o dado passa (seção 4). É a única vista que desenha a réplica de leitura ([restrição 3](../intention/business-context.md#restricao-extracao-nao-degrada-core)) e o acesso do Power BI.
 
-O nível 3 (componentes por contêiner) não entra: ele repetiria o que as ADRs 0006, 0009 e 0012 já descrevem. Os tipos `C4Context` e `C4Container` do Mermaid não foram usados porque o próprio Mermaid os marca como experimentais [2], então os diagramas em Mermaid usam `flowchart` com `subgraph` e os nomes do C4 (Pessoa, Sistema, Contêiner).
+A seção 3.1 e a Figura 3 não são uma vista do C4: mostram as camadas do código, e não as partes que rodam. O nível 3 (componentes por contêiner) não entra: ele repetiria o que as ADRs 0006, 0009 e 0012 já descrevem. Os tipos `C4Context` e `C4Container` do Mermaid não foram usados porque o próprio Mermaid os marca como experimentais [2], então os diagramas em Mermaid usam `flowchart` com `subgraph` e os nomes do C4 (Pessoa, Sistema, Contêiner).
 
 Marcas: 🧮 é premissa de projeto com a derivação na ADR que a usa, e 🧭 é inferência ou ponto ainda não verificado. As ADRs que justificam cada caixa estão nas tabelas das seções 2 e 3, e não nos diagramas.
 
@@ -84,7 +84,7 @@ Cada linha diz onde está o fato, sem copiar valor. O que o v1 não cobre e o qu
 
 ![Diagrama de contêineres: três sistemas externos (sources 1, 3, 4 e 5; sources 7 e 8; Power BI e Excel) e, dentro da plataforma, o Airflow, a função de extração (em Polars, com o dlt que só grava a partição), o mapa de identificadores, a camada bruta, a verificação de qualidade, a quarentena, a transformação com dbt, o Snowflake, o mês fechado, o CloudWatch e o Grafana](../assets/svg/design/hld-conteineres.svg)
 
-*Figura 2. Contêineres do v1: só o que roda ou guarda dado, com a tecnologia entre colchetes. Seta cheia é o caminho do dado, tracejada azul é o Airflow disparando a tarefa e tracejada verde é a verificação de qualidade. Região, ECS ou EC2 e banco de metadados do Airflow estão na Figura 3. Fonte editável: [`hld-conteineres.drawio`](../assets/drawio/design/hld-conteineres.drawio).*
+*Figura 2. Contêineres do v1: só o que roda ou guarda dado, com a tecnologia entre colchetes. Seta cheia é o caminho do dado, tracejada azul é o Airflow disparando a tarefa e tracejada verde é a verificação de qualidade. Região, ECS ou EC2 e banco de metadados do Airflow estão na Figura 4. Fonte editável: [`hld-conteineres.drawio`](../assets/drawio/design/hld-conteineres.drawio).*
 
 A tabela dá, por elemento do diagrama, a responsabilidade, a ADR que o justifica e quem o opera. O mapa das restrições a mecanismos está na seção 6, e não se repete aqui. "Operado pelo time" é a evidência honesta da [restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro), e não um argumento a favor dela. Dois valores: **time** é o que o time mantém (código, imagem, versão fixada ou configuração, mesmo quando roda em tarefa em contêiner); **gerenciado** é serviço da AWS que o time só configura (S3, CloudWatch); o serviço gerenciado de terceiro leva o qualificador "fora da AWS" (o Snowflake).
 
@@ -107,11 +107,11 @@ Ficam fora do diagrama, cada um no lugar indicado:
 
 | Item | Onde está |
 | --- | --- |
-| Réplica de leitura (source 1) | Figura 3, e dentro do sistema externo "Sources 1, 3, 4 e 5" |
+| Réplica de leitura (source 1) | Figura 4, e dentro do sistema externo "Sources 1, 3, 4 e 5" |
 | Conversor do ODCS | rótulo da função de extração e da transformação; [ADR 0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) |
 | Verificação de atraso | componente do Airflow; fluxo 5.3 |
-| Secrets Manager | Figura 3 |
-| Bucket de entrada (S3), NAT e balanceador do Grafana | Figura 3; [documento de infraestrutura](./infrastructure-design/rede-e-chegada-dos-arquivos.md#rede-e-acesso) |
+| Secrets Manager | Figura 4 |
+| Bucket de entrada (S3), NAT e balanceador do Grafana | Figura 4; [documento de infraestrutura](./infrastructure-design/rede-e-chegada-dos-arquivos.md#rede-e-acesso) |
 | Great Expectations | segundo adaptador da porta de qualidade, fora do v1; [ADR 0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) |
 
 Duas ressalvas sobre o desenho:
@@ -119,11 +119,22 @@ Duas ressalvas sobre o desenho:
 - **Quarentena no Snowflake:** a ADR 0012 fixa a tabela em um esquema transitório próprio do Snowflake, por ser o único motor de dados do fluxo. O [LLD](./lld/modelo-dimensional/camadas-e-modelo-temporal.md#camadas) mostra a camada.
 - **Verificação de qualidade:** o diagrama mostra o que o Soda Core lê (a camada bruta) e para onde manda os reprovados (a quarentena). A ordem contrato, mascaramento e qualidade está no [security design, seção 4.4](./security-design/classificacao-e-mascaramento.md#quarentena-registro-mascarado) e no fluxo 5.1, e o ponto exato em que o Soda Core roda no dia é leitura do desenho 🧭.
 
+<a name="camadas-do-codigo"></a>
+### 3.1 Camadas do código
+
+![Diagrama das camadas do código: no centro, o domínio, com as regras de contrato, qualidade e mascaramento; em volta, as portas (ler um lote e gravar a partição, medir a qualidade e publicar o mart); por fora, os adaptadores (dlt e Polars, Soda Core e Snowflake); acima, a tarefa em contêiner, que escolhe os adaptadores e os entrega ao domínio](../assets/svg/design/hld-camadas.svg)
+
+*Figura 3. Camadas do código. A seta cheia vai do domínio à porta de que ele depende, e a seta vazada vai do adaptador à porta que ele implementa. A seta tracejada é a tarefa em contêiner entregando os adaptadores ao domínio. Fonte editável: [`hld-camadas.drawio`](../assets/drawio/design/hld-camadas.drawio).*
+
+O código se organiza em três camadas, e a [ADR 0019](../decisions/0019-organizar-o-codigo-em-dominio-portas-e-adaptadores.md) é a dona dessa decisão e da regra de dependência. O **domínio** guarda a regra de negócio e declara as portas de que precisa, sem conhecer ferramenta. Os **adaptadores** implementam cada porta com a ferramenta que a ADR do componente escolheu. A tarefa em contêiner é a raiz de composição: monta os adaptadores e os entrega ao domínio.
+
+A ligação com os contêineres da tabela acima é direta. A função de extração, a verificação de qualidade e o Snowflake aparecem lá como a ferramenta de cada caixa, e aqui como o adaptador de uma porta. A regra de contrato, de qualidade e de mascaramento fica no domínio, e por isso roda sem AWS nem Snowflake. Trocar uma ferramenta é trocar o adaptador da porta, e o domínio não muda.
+
 ## 4. Implantação
 
 ![Diagrama de implantação: na AWS Cloud, uma VPC com a sub-rede pública (balanceador do Grafana, NAT) e a sub-rede privada (Grafana, Airflow e tarefas, banco de metadados e o core de empréstimos com a réplica de leitura), e os serviços regionais fora da VPC (bucket de entrada, S3, Secrets Manager, CloudWatch); fora da AWS, o time de dados e a Controladoria, o Power BI Service, o Snowflake (com setas do Power BI, do NAT e do S3), as APIs das sources 3 e 4 e os remetentes das sources 5, 7 e 8](../assets/svg/design/hld-implantacao.svg)
 
-*Figura 3. Implantação do v1, só com os caminhos de rede que cruzam uma fronteira, aninhados por VPC e sub-rede. O que o Airflow dispara e o fluxo do dado estão na Figura 4 e na seção 5. As sources 3 e 4 entram por chamada de API, pelo NAT. Os arquivos das sources 5, 7 e 8 caem no bucket de entrada, gravados por quem entrega. O Snowflake fica fora da AWS. O Power BI Service o alcança pelo endpoint público, com network policy, e o dbt e o Soda Core chegam pelo NAT, cujo IP fica na policy. O S3 e o Snowflake trocam dado nos dois sentidos: a tabela externa lê a camada bruta, e o `COPY INTO` grava o mês fechado. Fonte editável: [`hld-implantacao.drawio`](../assets/drawio/design/hld-implantacao.drawio).*
+*Figura 4. Implantação do v1, só com os caminhos de rede que cruzam uma fronteira, aninhados por VPC e sub-rede. O que o Airflow dispara e o fluxo do dado estão na Figura 5 e na seção 5. As sources 3 e 4 entram por chamada de API, pelo NAT. Os arquivos das sources 5, 7 e 8 caem no bucket de entrada, gravados por quem entrega. O Snowflake fica fora da AWS. O Power BI Service o alcança pelo endpoint público, com network policy, e o dbt e o Soda Core chegam pelo NAT, cujo IP fica na policy. O S3 e o Snowflake trocam dado nos dois sentidos: a tabela externa lê a camada bruta, e o `COPY INTO` grava o mês fechado. Fonte editável: [`hld-implantacao.drawio`](../assets/drawio/design/hld-implantacao.drawio).*
 
 - **Região:** dado e processamento ficam em São Paulo (`sa-east-1`), por padrão ([ADR 0004](../decisions/0004-manter-dado-e-processamento-no-brasil-por-padrao.md)).
 - **Réplica:** a extração da source 1 lê só da réplica, nunca do banco primário ([ADR 0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md)). O core roda na mesma conta e VPC do pipeline, então a réplica nasce ao lado do primário e não há ligação de rede a desenhar ([documento de infraestrutura](./infrastructure-design/rede-e-chegada-dos-arquivos.md#ligacao-core-aws)).
@@ -135,7 +146,7 @@ Duas ressalvas sobre o desenho:
 
 ![Fluxo da Zelo: as seis sources (originação, decisão de crédito, concessão, cessão a fundos, cobrança e contabilidade) passam pela borda de extração, que valida o contrato, mascara o CPF e descarta coluna não declarada. Da borda, o dado segue para a camada bruta, a camada tratada, os marts N1 e N0, a prévia gerencial (D+1, com as sources 7 e 8 estimadas) e o mês fechado (até D+5, com as fontes reais). O registro rejeitado da camada tratada vai para a quarentena, e a prévia e o mês fechado alimentam as decisões](../assets/svg/design/hld-fluxo-zelo.svg)
 
-*Figura 4. Fluxo do v1 das sources ao número fechado. Azul é a etapa do negócio, laranja é o externo (fundo), roxo é a borda, verde é o dado e as saídas, amarelo é o consumo e vermelho é a quarentena. Fonte editável: [`hld-fluxo-zelo.drawio`](../assets/drawio/design/hld-fluxo-zelo.drawio).*
+*Figura 5. Fluxo do v1 das sources ao número fechado. Azul é a etapa do negócio, laranja é o externo (fundo), roxo é a borda, verde é o dado e as saídas, amarelo é o consumo e vermelho é a quarentena. Fonte editável: [`hld-fluxo-zelo.drawio`](../assets/drawio/design/hld-fluxo-zelo.drawio).*
 
 ### 5.1 Carga diária
 
