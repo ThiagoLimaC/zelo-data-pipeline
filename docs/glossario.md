@@ -62,7 +62,7 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | Source | sistema, API ou arquivo que entrega dado ao pipeline, numerado de 1 a 9 no [contexto de negócio](./intention/business-context.md#71-universo-de-sources); "Fontes" fica só para a bibliografia | fonte de dados, fonte (quando for dado) |
 | Payload | conteúdo bruto que uma source devolve em uma consulta, antes da validação de contrato e do mascaramento; no pipeline existe só em memória | carga útil, resposta bruta |
 | Bypass | permissão para uma conta, como a de administrador, concluir uma ação sem cumprir as regras de proteção da branch (PR, checks e branch atualizada); fica desligada em `main` | exceção para o administrador |
-| Campo omitido | campo cujo valor foi retirado do registro enviado à quarentena, que guarda no lugar o motivo da rejeição e, até o fechamento do mês ou o reprocessamento, o HMAC do valor como evidência | campo redigido, campo tarjado |
+| Campo omitido | campo cujo valor foi retirado do registro, que guarda no lugar o motivo da rejeição e, o HMAC do valor como evidência; a extração grava o HMAC só nos rejeitados em S3 (`rejeitados/`, expira em 60 dias), e dali ele segue para a quarentena do Snowflake, onde é eliminado no fechamento do mês ou no reprocessamento | campo redigido, campo tarjado |
 | Contêiner (C4) | parte do sistema que roda código ou guarda dado e precisa estar de pé para ele funcionar, como uma tarefa, um banco ou um bucket; é a unidade do diagrama de nível 2 do HLD. Não é o contêiner Docker, que o texto chama de "tarefa em contêiner" | container sem qualificar, componente |
 | Camada bruta | dado de cada source como chegou, já mascarado na borda de entrada, em Parquet imutável e nunca reescrito; é a entrada do teste de reprodutibilidade de mês fechado | raw, landing, bronze |
 | Camada tratada | tabelas nativas do Snowflake com histórico (SCD Type 2) e a regra de negócio aplicada, de onde saem os marts e o mês fechado; divide-se em `stg` (views 1:1 sobre a camada bruta, só com tipagem e nomes) e `int` (histórico derivado e fatos atômicos), definidos no [LLD](./design/lld/modelo-dimensional/camadas-e-modelo-temporal.md#camadas) | silver, curated |
@@ -151,7 +151,7 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | POC | prova de conceito | decide-se por escrito descartar ou promover |
 | E/S | entrada e saída | leitura e escrita ficam nas bordas da etapa |
 | DORA | DevOps Research and Assessment, programa de pesquisa sobre entrega de software | fonte sobre lotes pequenos |
-| HMAC | hash com chave | descartado como identificador substituto. Usado só como evidência de campo omitido na quarentena |
+| HMAC | hash com chave | descartado como identificador substituto. Usado só como evidência de campo omitido, nos rejeitados em S3 e na quarentena |
 | RBAC | controle de acesso por papel | modelo de acesso adotado no security design doc |
 | ABAC | controle de acesso por atributos | modelo descartado no security design doc |
 | OWASP | Open Worldwide Application Security Project | fonte sobre segredos e logs |
