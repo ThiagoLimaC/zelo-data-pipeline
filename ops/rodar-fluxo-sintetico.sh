@@ -1,0 +1,148 @@
+#!/usr/bin/env bash
+# Roda o fluxo sintético da T5, da borda ao mês fechado, e espera o fim. O desenvolvedor roda este
+# roteiro com as credenciais da AWS; a IA nunca o executa.
+#
+# Uso: ops/rodar-fluxo-sintetico.sh AAAA-MM-DD
+#   A data tem de ser o último dia de um mês já terminado (por exemplo 2026-10-31): a tarefa do mês
+#   fechado recusa qualquer outra, para não gravar um mês parcial como v1, que fica travada por 5 anos.
+#
+# O que faz: abre o túnel do ECS Exec até a API do Airflow (ops/airflow-ui.sh), pega um token,
+# tira a DAG `fluxo_sintetico` da pausa, dispara uma execução com `conf.data` (que vira
+# `params.data`) e acompanha até o fim. A data é o parâmetro de processamento e o mês dela é o do
+# fechamento (guidelines, regra 1).
+#
+# Sai com 0 só se a execução termina em `success`. A última tarefa da DAG (mês fechado) só passa se
+# a contagem por arquivo do `COPY INTO` bate com a da tabela e a retenção de cada objeto está
+# conferida, então o código 0 quer dizer isso. A reexecução e a soma de hash são da T6.
+#
+# Precisa do `.env` na raiz, com AIRFLOW_SENHA (a senha do usuário do Airflow, que o gerenciador de
+# autenticação simples grava no log do api-server na primeira subida) e, opcionalmente, AIRFLOW_USUARIO
+# (padrão admin). Requisitos: AWS CLI v2, session-manager-plugin, curl e jq. O ambiente tem de estar
+# ligado (ops/ambiente.sh ligar).
+#
+# Variáveis opcionais: PORTA_LOCAL (padrão 8080), ESPERA_MAXIMA em segundos (padrão 3600).
+set -euo pipefail
+
+REGIAO="us-east-2"
+DAG="fluxo_sintetico"
+INTERVALO=15
+
+raiz="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "${raiz}"
+
+if (($# != 1)) || [[ ! "$1" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || ! date -d "$1" >/dev/null 2>&1; then
+  echo "Uso: ops/rodar-fluxo-sintetico.sh AAAA-MM-DD" >&2
+  exit 2
+fi
+data="$1"
+
+# O .env entra por `source`, em tempo de execução: o valor nunca passa pela IA.
+if [[ ! -f .env ]]; then
+  echo "Falta o arquivo .env na raiz do repositório." >&2
+  exit 1
+fi
+set -a
+# shellcheck source=/dev/null
+source .env
+set +a
+export AWS_DEFAULT_REGION="${REGIAO}"
+
+if [[ -z "${AIRFLOW_SENHA:-}" ]]; then
+  echo "Falta AIRFLOW_SENHA no .env." >&2
+  exit 1
+fi
+usuario="${AIRFLOW_USUARIO:-admin}"
+porta="${PORTA_LOCAL:-8080}"
+espera_maxima="${ESPERA_MAXIMA:-3600}"
+
+for ferramenta in aws session-manager-plugin curl jq; do
+  if ! command -v "${ferramenta}" >/dev/null 2>&1; then
+    echo "Falta o comando ${ferramenta} no PATH." >&2
+    exit 1
+  fi
+done
+
+base="http://localhost:${porta}"
+
+# O túnel roda em segundo plano e cai junto com este roteiro.
+ops/airflow-ui.sh "${porta}" >/dev/null &
+tunel=$!
+cabecalho=""
+limpar() {
+  kill "${tunel}" 2>/dev/null || true
+  [[ -z "${cabecalho}" ]] || rm -f "${cabecalho}"
+}
+trap limpar EXIT
+
+echo "Esperando a API do Airflow em ${base}..."
+pronto=0
+for _ in $(seq 1 30); do
+  if curl -sf "${base}/api/v2/monitor/health" >/dev/null 2>&1; then
+    pronto=1
+    break
+  fi
+  sleep 2
+done
+if ((pronto == 0)); then
+  echo "A API do Airflow não respondeu: o ambiente está ligado e o serviço em 1?" >&2
+  exit 1
+fi
+
+# O jq lê usuário e senha do ambiente e o curl lê o JSON por stdin: nenhum dos dois aparece na lista de processos.
+export AIRFLOW_USUARIO="${usuario}" AIRFLOW_SENHA
+# -S mostra o motivo (por exemplo HTTP 401) em vez de sair calado por causa do `set -e`.
+token="$(jq -n '{username: env.AIRFLOW_USUARIO, password: env.AIRFLOW_SENHA}' |
+  curl -sSf -X POST "${base}/auth/token" -H 'Content-Type: application/json' -d @- | jq -r '.access_token')" || token=""
+if [[ -z "${token}" || "${token}" == "null" ]]; then
+  echo "Não consegui o token do Airflow: confira AIRFLOW_USUARIO e AIRFLOW_SENHA (a senha gerada muda a cada novo contêiner do api-server)." >&2
+  exit 1
+fi
+
+# O token vai por arquivo de cabeçalho, também fora da lista de processos.
+cabecalho="$(mktemp)"
+printf 'Authorization: Bearer %s\n' "${token}" >"${cabecalho}"
+api() {
+  local metodo="$1" caminho="$2" corpo="${3:-}"
+  if [[ -n "${corpo}" ]]; then
+    curl -sSf -X "${metodo}" "${base}/api/v2${caminho}" -H "@${cabecalho}" -H 'Content-Type: application/json' -d "${corpo}"
+  else
+    curl -sSf -X "${metodo}" "${base}/api/v2${caminho}" -H "@${cabecalho}"
+  fi
+}
+
+# A DAG nasce pausada (padrão do Airflow); sem tirar a pausa, a execução ficaria na fila.
+api PATCH "/dags/${DAG}" '{"is_paused": false}' >/dev/null
+
+corpo="$(jq -n --arg data "${data}" '{logical_date: null, conf: {data: $data}}')"
+execucao="$(api POST "/dags/${DAG}/dagRuns" "${corpo}" | jq -r '.dag_run_id')"
+if [[ -z "${execucao}" || "${execucao}" == "null" ]]; then
+  echo "O Airflow não aceitou a execução da DAG ${DAG}." >&2
+  exit 1
+fi
+echo "Execução ${execucao} (data ${data}) disparada."
+
+inicio="${SECONDS}"
+while :; do
+  estado="$(api GET "/dags/${DAG}/dagRuns/${execucao}" | jq -r '.state')" || {
+    echo "Falha ao consultar a execução ${execucao} no Airflow (rede ou token). A DAG segue rodando: veja a UI." >&2
+    exit 1
+  }
+  echo "[$((SECONDS - inicio))s] estado: ${estado}"
+  case "${estado}" in
+    success)
+      echo "Fluxo concluído: contagem por arquivo conferida e retenção de cada objeto conferida."
+      exit 0
+      ;;
+    failed)
+      echo "A execução falhou. Tarefas que não passaram:" >&2
+      api GET "/dags/${DAG}/dagRuns/${execucao}/taskInstances" |
+        jq -r '.task_instances[] | select(.state != "success") | "  \(.task_id): \(.state)"' >&2
+      exit 1
+      ;;
+  esac
+  if ((SECONDS - inicio > espera_maxima)); then
+    echo "Passou de ${espera_maxima}s sem terminar: confira a execução ${execucao} na interface." >&2
+    exit 1
+  fi
+  sleep "${INTERVALO}"
+done
