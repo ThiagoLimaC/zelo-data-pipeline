@@ -134,6 +134,17 @@ locals {
 
   familia_teste = "${var.nome}-tarefa-teste"
 
+  # Tarefas do fluxo da T5 (módulos extracao e fluxo). As famílias seguem `<nome>-tarefa-<tarefa>` e
+  # os papéis `<nome>-extracao-*` e `<nome>-fluxo-*`: o Airflow as dispara por convenção de nome, sem
+  # depender dos módulos (que dependem deste pela imagem e pelo cluster).
+  tarefas_do_fluxo = {
+    ECS_TAREFA_EXTRACAO     = "${var.nome}-tarefa-extracao"
+    ECS_TAREFA_QUALIDADE    = "${var.nome}-tarefa-qualidade"
+    ECS_TAREFA_DBT          = "${var.nome}-tarefa-dbt"
+    ECS_TAREFA_ELIMINA_HMAC = "${var.nome}-tarefa-elimina-hmac"
+    ECS_TAREFA_MES_FECHADO  = "${var.nome}-tarefa-mes-fechado"
+  }
+
   # Comuns aos três contêineres. A DAG lê as cinco ECS_* ao carregar e ao rodar
   # (airflow/dags/teste_snowflake.py). O servidor de execução fica no mesmo
   # processo de rede da tarefa (awsvpc), por isso localhost.
@@ -146,6 +157,12 @@ locals {
     { name = "ECS_SUBNETS", value = join(",", var.subnet_ids) },
     { name = "ECS_SECURITY_GROUPS", value = var.security_group_tarefas_id },
     { name = "ECS_LOG_GROUP", value = var.grupos_de_log["tarefas"] },
+    # As famílias do fluxo da T5 (airflow/dags/fluxo_sintetico.py).
+    { name = "ECS_TAREFA_EXTRACAO", value = local.tarefas_do_fluxo["ECS_TAREFA_EXTRACAO"] },
+    { name = "ECS_TAREFA_QUALIDADE", value = local.tarefas_do_fluxo["ECS_TAREFA_QUALIDADE"] },
+    { name = "ECS_TAREFA_DBT", value = local.tarefas_do_fluxo["ECS_TAREFA_DBT"] },
+    { name = "ECS_TAREFA_ELIMINA_HMAC", value = local.tarefas_do_fluxo["ECS_TAREFA_ELIMINA_HMAC"] },
+    { name = "ECS_TAREFA_MES_FECHADO", value = local.tarefas_do_fluxo["ECS_TAREFA_MES_FECHADO"] },
   ]
 
   # A senha do banco chega só pelo bloco `secrets`; o comando monta a URL de
@@ -355,16 +372,19 @@ resource "aws_iam_role" "airflow" {
 }
 
 resource "aws_iam_role_policy" "airflow_ecs" {
-  name = "disparar-tarefa-de-teste"
+  name = "disparar-tarefas"
   role = aws_iam_role.airflow.id
 
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
       {
-        Effect   = "Allow"
-        Action   = "ecs:RunTask"
-        Resource = "${aws_ecs_task_definition.teste.arn_without_revision}:*"
+        Effect = "Allow"
+        Action = "ecs:RunTask"
+        Resource = concat(
+          ["${aws_ecs_task_definition.teste.arn_without_revision}:*"],
+          [for familia in values(local.tarefas_do_fluxo) : "arn:aws:ecs:${local.regiao}:${local.conta}:task-definition/${familia}:*"],
+        )
         Condition = {
           ArnEquals = { "ecs:cluster" = aws_ecs_cluster.this.arn }
         }
@@ -391,8 +411,12 @@ resource "aws_iam_role_policy" "airflow_ecs" {
       {
         Effect = "Allow"
         Action = "iam:PassRole"
-        # Só o papel de execução da tarefa de teste: o Airflow não passa o dele.
-        Resource = aws_iam_role.execucao["teste"].arn
+        # Só os papéis das tarefas (o de teste, os da extração e os do fluxo): o Airflow não passa o dele.
+        Resource = [
+          aws_iam_role.execucao["teste"].arn,
+          "arn:aws:iam::${local.conta}:role/${var.nome}-extracao-*",
+          "arn:aws:iam::${local.conta}:role/${var.nome}-fluxo-*",
+        ]
         Condition = {
           StringEquals = { "iam:PassedToService" = "ecs-tasks.amazonaws.com" }
         }
