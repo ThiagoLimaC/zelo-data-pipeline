@@ -168,16 +168,16 @@ sequenceDiagram
   RP-->>EX: linhas do lote
   EX->>EX: valida o contrato (viola: aborta o lote)
   EX->>EX: mascara o CPF (identificador substituto)
-  EX->>S3: grava Parquet já mascarado
+  EX->>S3: grava Parquet já mascarado (CPF malformado e HMAC só em rejeitados/)
   AF->>QA: inicia a verificação de qualidade
-  QA->>SF: lê o lote pela tabela externa 🧭
-  QA->>SF: registros reprovados vão para a quarentena
+  QA->>SF: lê o lote e os rejeitados pela tabela externa 🧭
+  QA->>SF: registros reprovados e rejeitados vão para a quarentena
   AF->>DBT: inicia a transformação
   DBT->>SF: histórico SCD Type 2 e marts N0 e N1
   AF->>CW: grava o estado de cada source e do lote
 ```
 
-A carga incremental publica os registros bons, e o dado fica provisório até o fechamento mensal ([guidelines, seção 2.3](./engineering-guidelines.md#limite-rejeitados-e-fechamento-mensal)). Reexecutar com a mesma data de processamento dá o mesmo resultado ([regra 1 das guidelines](./engineering-guidelines.md#regra-determinismo-idempotencia)).
+O CPF malformado e o HMAC dele vão só para os rejeitados em S3, e a camada bruta nunca recebe HMAC nem CPF. O HMAC chega à quarentena do Snowflake pela tabela externa e é eliminado lá no fechamento ([seção 5.2](#52-fechamento-mensal)). A cópia em `rejeitados/` expira em 60 dias. A carga incremental publica os registros bons, e o dado fica provisório até o fechamento mensal ([guidelines, seção 2.3](./engineering-guidelines.md#limite-rejeitados-e-fechamento-mensal)). Reexecutar com a mesma data de processamento dá o mesmo resultado ([regra 1 das guidelines](./engineering-guidelines.md#regra-determinismo-idempotencia)).
 
 ### 5.2 Fechamento mensal
 
