@@ -1,0 +1,130 @@
+"""Adaptadores do Snowflake para o mês fechado (ADR 0011, ti-33): o `COPY INTO <location>` e a eliminação do HMAC.
+
+Cada classe usa a sua conexão e o seu papel: `_MES_FECHADO` copia, `_ELIMINA_HMAC` zera o HMAC.
+O mês é filtrado por `data_particao`, que as três origens têm. O `_MES_FECHADO` lê a quarentena só pelas
+visões `MES_FECHADO_<TABELA>`, que não têm a coluna do HMAC: o privilégio, e não a ordem da DAG, o protege.
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+from typing import Any
+
+from zelo_pipeline.adapters.checks_soda import COLUNA_PARTICAO, ESQUEMA_QUARENTENA, identificador, relacao_quarentena
+from zelo_pipeline.domain import contrato
+from zelo_pipeline.domain.mes_fechado import ArquivoDescarregado, Periodo
+from zelo_pipeline.ports.mes_fechado import EliminadorDeHmac, OrigemDoMesFechado
+
+log = logging.getLogger("mes_fechado_snowflake")
+
+STAGE = "TRATADA.STG_MES_FECHADO"
+MART = ("mart_n0_contratos", "MART_N0.MART_N0_CONTRATOS")
+PAR = ("int_contrato_parcelas", "INT.INT_CONTRATO_PARCELAS")
+COLUNA_HMAC = "cpf_hmac"
+
+
+def relacao_mes_fechado(tabela: str) -> str:
+    """Devolve o nome da visão da quarentena sem o HMAC que o mês fechado lê, sem esquema."""
+    return f"MES_FECHADO_{relacao_quarentena(tabela)}"
+
+
+_PREFIXO = re.compile(r"^[a-z0-9_=/-]+/$")
+
+
+def _filtro(periodo: Periodo) -> str:
+    return f"{COLUNA_PARTICAO} >= '{periodo.inicio.isoformat()}' AND {COLUNA_PARTICAO} < '{periodo.fim.isoformat()}'"
+
+
+def _executar(conexao: Any, sql: str) -> tuple[list[Any], int]:
+    """Executa um comando e devolve as linhas do resultado e a contagem de linhas afetadas."""
+    cursor = conexao.cursor()
+    try:
+        cursor.execute(sql)
+        linhas = cursor.fetchall() if cursor.description else []
+        return linhas, int(cursor.rowcount or 0)
+    finally:
+        cursor.close()
+
+
+class OrigemSnowflake(OrigemDoMesFechado):
+    """Copia o mart, o par e a quarentena do mês para o stage externo do bucket do mês fechado."""
+
+    def __init__(self, conexao: Any, odcs: dict[str, Any], banco: str) -> None:
+        self._conexao = conexao
+        self._banco = banco
+        # nível -> relação. A quarentena é lida pela visão sem o HMAC (módulo snowflake do Terraform).
+        self._origens: dict[str, str] = {
+            MART[0]: f"{banco}.{MART[1]}",
+            PAR[0]: f"{banco}.{PAR[1]}",
+        }
+        for tabela in (t["name"] for t in odcs["schema"]):
+            nome = relacao_mes_fechado(tabela)
+            self._origens[f"quarentena_{identificador(tabela)}"] = f"{banco}.{ESQUEMA_QUARENTENA}.{nome}"
+
+    def niveis(self) -> list[str]:
+        """Lista os níveis na ordem da cópia."""
+        return list(self._origens)
+
+    def dias_cobertos(self, periodo: Periodo) -> int:
+        """Conta as `data_particao` distintas do mart no mês."""
+        sql = f"SELECT COUNT(DISTINCT {COLUNA_PARTICAO}) FROM {self._origens[MART[0]]} WHERE {_filtro(periodo)}"
+        return int(_executar(self._conexao, sql)[0][0][0])
+
+    def contar(self, nivel: str, periodo: Periodo) -> int:
+        """Conta as linhas do nível no mês."""
+        relacao = self._origens[nivel]
+        linhas, _ = _executar(self._conexao, f"SELECT COUNT(*) FROM {relacao} WHERE {_filtro(periodo)}")
+        return int(linhas[0][0])
+
+    def descarregar(self, nivel: str, prefixo: str, periodo: Periodo) -> list[ArquivoDescarregado]:
+        """Copia o nível do mês para o prefixo com `COPY INTO <location>` e devolve os arquivos."""
+        if not _PREFIXO.match(prefixo):
+            raise ValueError("prefixo fora do formato")
+        relacao = self._origens[nivel]
+        # Sem PARTITION BY (as colunas de partição ficam em logs internos que saem da região, ADR 0017).
+        sql = (
+            f"COPY INTO @{self._banco}.{STAGE}/{prefixo} "
+            f"FROM (SELECT * FROM {relacao} WHERE {_filtro(periodo)}) "
+            "FILE_FORMAT = (TYPE = PARQUET) HEADER = TRUE INCLUDE_QUERY_ID = TRUE DETAILED_OUTPUT = TRUE"
+        )
+        linhas, _ = _executar(self._conexao, sql)
+        # DETAILED_OUTPUT: FILE_NAME, FILE_SIZE, ROW_COUNT. Sem linha, o unload não gerou arquivo.
+        arquivos = [ArquivoDescarregado(str(nome), int(contagem)) for nome, _tamanho, contagem in linhas]
+        log.info("copia nivel=%s arquivos=%d linhas=%d", nivel, len(arquivos), sum(a.linhas for a in arquivos))
+        return arquivos
+
+
+class EliminadorSnowflake(EliminadorDeHmac):
+    """Zera o `cpf_hmac` da quarentena do mês. O UPDATE do Snowflake é por tabela, então o limite é este código."""
+
+    def __init__(self, conexao: Any, odcs: dict[str, Any], banco: str) -> None:
+        self._conexao = conexao
+        self._relacoes = [
+            f"{banco}.{ESQUEMA_QUARENTENA}.{relacao_quarentena(t['name'])}"
+            for t in odcs["schema"]
+            if contrato.colunas_pessoais(odcs, t["name"])
+        ]
+
+    def restantes(self, periodo: Periodo) -> int:
+        """Conta os registros do mês que ainda têm HMAC."""
+        total = 0
+        for relacao in self._relacoes:
+            sql = f"SELECT COUNT(*) FROM {relacao} WHERE {COLUNA_HMAC} IS NOT NULL AND {_filtro(periodo)}"
+            total += int(_executar(self._conexao, sql)[0][0][0])
+        return total
+
+    def eliminar(self, periodo: Periodo) -> int:
+        """Zera o HMAC dos registros do mês que ainda o têm, numa transação, e devolve quantos mudaram."""
+        mudaram = 0
+        _executar(self._conexao, "BEGIN")
+        try:
+            for relacao in self._relacoes:
+                sql = f"UPDATE {relacao} SET {COLUNA_HMAC} = NULL WHERE {COLUNA_HMAC} IS NOT NULL AND {_filtro(periodo)}"
+                mudaram += _executar(self._conexao, sql)[1]
+            _executar(self._conexao, "COMMIT")
+        except Exception:
+            _executar(self._conexao, "ROLLBACK")
+            raise
+        log.info("hmac eliminado mes=%s registros=%d", periodo.mes, mudaram)
+        return mudaram
