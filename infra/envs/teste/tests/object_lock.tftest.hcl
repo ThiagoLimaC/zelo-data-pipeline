@@ -75,33 +75,10 @@ run "nat_ligado_com_o_id_do_nat_da_producao" {
   }
 }
 
-# Leitura do Snowflake (ti-32): sem a integração, o papel não nasce, mas o ARN já existe por nome.
-run "papel_de_leitura_do_snowflake_espera_a_integracao" {
-  command = plan
-
-  assert {
-    condition     = module.leitura_snowflake.papel_criado == false
-    error_message = "Sem o usuário IAM e o ID externo da integração, o papel de leitura não deve ser criado."
-  }
-
-  assert {
-    condition     = module.leitura_snowflake.papel_arn == "arn:aws:iam::123456789012:role/zelo-teste-snowflake-leitura"
-    error_message = "O ARN do papel sai do nome fixo, para o Snowflake montá-lo antes de o papel existir."
-  }
-}
-
-run "papel_de_leitura_do_snowflake_le_so_a_pasta_dlt" {
-  command = plan
-
-  variables {
-    snowflake_usuario_iam_arn = "arn:aws:iam::210987654321:user/usuario-de-teste"
-    snowflake_id_externo      = "id-externo-de-teste"
-  }
-
-  assert {
-    condition     = module.leitura_snowflake.papel_criado == true
-    error_message = "Com a integração devolvida, o papel de leitura deve ser criado."
-  }
+# Leitura do Snowflake (ti-32): um usuário IAM com chave de acesso, que lê só a pasta dlt/ da bruta e dos
+# rejeitados, e só lê (sem escrita nem exclusão).
+run "usuario_de_leitura_do_snowflake_le_so_a_pasta_dlt" {
+  command = apply
 
   assert {
     condition     = module.leitura_snowflake.pasta_lida == "dlt/"
@@ -111,5 +88,34 @@ run "papel_de_leitura_do_snowflake_le_so_a_pasta_dlt" {
   assert {
     condition     = length(module.leitura_snowflake.buckets_lidos) == 2
     error_message = "O Snowflake lê a bruta e os rejeitados, e mais nenhum bucket."
+  }
+
+  assert {
+    condition     = toset(module.leitura_snowflake.acoes_s3) == toset(["s3:GetBucketLocation", "s3:GetObject", "s3:GetObjectVersion", "s3:ListBucket"])
+    error_message = "O usuário de leitura recebe só ações de leitura, sem Put nem Delete."
+  }
+}
+
+run "usuario_de_escrita_do_snowflake_so_grava_e_apaga_marca" {
+  command = apply
+
+  assert {
+    condition     = toset(module.escrita_snowflake.acoes_s3) == toset(["s3:DeleteObject", "s3:GetBucketLocation", "s3:ListBucket", "s3:PutObject"])
+    error_message = "O Snowflake recebe só PutObject, DeleteObject e a localização do bucket, sem DeleteObjectVersion nem leitura."
+  }
+
+  assert {
+    condition     = length(module.escrita_snowflake.recursos_negados) == 1 && endswith(module.escrita_snowflake.recursos_negados[0], "/metadados/*")
+    error_message = "O Snowflake não grava nem apaga em metadados/: uma versão nova esconderia o metadados.json travado."
+  }
+}
+
+# A raiz do Snowflake lê as duas chaves deste estado: o output tem de existir, sensível, com as duas funções.
+run "chaves_do_snowflake_saem_do_estado" {
+  command = apply
+
+  assert {
+    condition     = nonsensitive(toset(keys(output.chaves_snowflake))) == toset(["escrita", "leitura"])
+    error_message = "A raiz do Snowflake precisa das chaves de leitura e de escrita."
   }
 }

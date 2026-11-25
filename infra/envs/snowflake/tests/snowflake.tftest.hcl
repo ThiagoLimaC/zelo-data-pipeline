@@ -4,6 +4,39 @@
 
 mock_provider "snowflake" {}
 
+# As chaves dos stages vêm do estado das raízes da AWS (data terraform_remote_state). O teste não lê
+# estado nenhum: troca a leitura por valores fixos, só com o formato dos outputs.
+override_data {
+  target = data.terraform_remote_state.aws["prod"]
+  values = {
+    outputs = {
+      chaves_snowflake = {
+        leitura = { id = "id-de-teste-leitura", segredo = "segredo-de-teste-leitura" }
+        escrita = { id = "id-de-teste-escrita", segredo = "segredo-de-teste-escrita" }
+      }
+    }
+  }
+}
+
+override_data {
+  target = data.terraform_remote_state.aws["teste"]
+  values = {
+    outputs = {
+      chaves_snowflake = {
+        leitura = { id = "id-de-teste-leitura", segredo = "segredo-de-teste-leitura" }
+        escrita = { id = "id-de-teste-escrita", segredo = "segredo-de-teste-escrita" }
+      }
+    }
+  }
+}
+
+# `conta_aws = null` fixa o padrão: o `terraform.tfvars` local do desenvolvedor pode defini-la, e o
+# teste não pode depender do arquivo. Os runs que precisam da conta a passam no próprio bloco.
+variables {
+  bucket_estado = "zelo-tfstate-de-teste"
+  conta_aws     = null
+}
+
 run "bancos_e_warehouses" {
   command = plan
 
@@ -141,7 +174,7 @@ run "leitura_do_s3_desligada_sem_a_conta" {
 
   assert {
     condition     = module.prod.leitura_s3 == false && length(module.prod.tabelas_externas) == 0
-    error_message = "Sem conta_aws não há integração, stage nem tabela externa."
+    error_message = "Sem conta_aws não há stage nem tabela externa."
   }
 }
 
@@ -223,5 +256,53 @@ run "visao_de_chaves_sem_o_hmac" {
   assert {
     condition     = join(",", module.prod.colunas_visao_de_chaves["contratos"]) == "id_contrato,data_particao"
     error_message = "A visão de chaves leva a chave e a partição, e nenhuma coluna pessoal."
+  }
+}
+
+# Mês fechado (ADR 0011): o papel só lê o mart, o par e a quarentena e escreve no stage; cada tarefa do
+# fluxo tem o usuário de serviço do próprio papel, e a escrita no S3 espera a conta.
+run "papel_e_usuarios_do_fluxo" {
+  command = plan
+
+  assert {
+    condition     = module.prod.papel_mes_fechado == "ZELO_PROD_MES_FECHADO" && module.teste.papel_mes_fechado == "ZELO_TESTE_MES_FECHADO"
+    error_message = "O papel do mês fechado leva o nome do ambiente."
+  }
+
+  assert {
+    condition     = module.prod.usuarios_de_servico == { qualidade = "ZELO_PROD_QUALIDADE", elimina_hmac = "ZELO_PROD_ELIMINA_HMAC", mes_fechado = "ZELO_PROD_MES_FECHADO" }
+    error_message = "Cada tarefa do fluxo tem o usuário de serviço do próprio papel, e não há usuário único."
+  }
+
+  assert {
+    condition     = !contains(keys(module.prod.privilegios_na_quarentena), "mes_fechado")
+    error_message = "O mês fechado não tem privilégio nas tabelas da quarentena, só nas visões sem o HMAC."
+  }
+
+  assert {
+    condition     = alltrue([for t, colunas in module.prod.colunas_visao_do_mes_fechado : !contains(colunas, "cpf_hmac")]) && contains(keys(module.prod.colunas_visao_do_mes_fechado), "contratos")
+    error_message = "As visões do mês fechado cobrem as tabelas da quarentena e nenhuma traz o cpf_hmac."
+  }
+}
+
+run "escrita_do_s3_desligada_sem_a_conta" {
+  command = plan
+
+  assert {
+    condition     = module.prod.stage_mes_fechado == null
+    error_message = "Sem a conta da AWS não há stage do mês fechado."
+  }
+}
+
+run "stage_do_mes_fechado_com_a_conta" {
+  command = plan
+
+  variables {
+    conta_aws = "123456789012"
+  }
+
+  assert {
+    condition     = module.prod.stage_mes_fechado == "STG_MES_FECHADO" && module.teste.stage_mes_fechado == "STG_MES_FECHADO"
+    error_message = "Com a conta, o stage externo do bucket do mês fechado existe nos dois ambientes."
   }
 }

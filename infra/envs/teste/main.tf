@@ -136,31 +136,38 @@ module "bucket_rejeitados" {
   force_destroy  = true
 }
 
-variable "snowflake_usuario_iam_arn" {
-  description = "Usuário IAM da integração de storage do Snowflake (output integracao_s3 de infra/envs/snowflake). Nulo adia a criação do papel de leitura."
-  type        = string
-  default     = null
-}
-
-variable "snowflake_id_externo" {
-  description = "ID externo da integração de storage do Snowflake. Nulo adia a criação do papel de leitura."
-  type        = string
-  default     = null
-}
-
-# Papel que o Snowflake assume para ler a bruta e rejeitados/ pela tabela externa (ADR 0005, ti-32).
+# Usuário IAM que o Snowflake usa, pela chave de acesso do stage, para ler a bruta e rejeitados/ pela tabela
+# externa (ADR 0005, ti-32). A chave vai ao estado deste Terraform, e a raiz do Snowflake a lê de lá.
 module "leitura_snowflake" {
   source = "../../modules/leitura-snowflake"
 
-  nome                      = local.nome
-  buckets_arn               = [module.bucket_bruta.arn, module.bucket_rejeitados.arn]
-  snowflake_usuario_iam_arn = var.snowflake_usuario_iam_arn
-  snowflake_id_externo      = var.snowflake_id_externo
+  nome        = local.nome
+  buckets_arn = [module.bucket_bruta.arn, module.bucket_rejeitados.arn]
 }
 
-output "leitura_snowflake_papel_arn" {
-  description = "ARN do papel que a integração de storage do Snowflake assume."
-  value       = module.leitura_snowflake.papel_arn
+# Usuário IAM que o Snowflake usa para gravar o mês fechado no bucket final pelo `COPY INTO <location>` (ADR 0011, ti-33).
+module "escrita_snowflake" {
+  source = "../../modules/escrita-snowflake"
+
+  nome       = local.nome
+  bucket_arn = module.bucket_mes_fechado.arn
+}
+
+output "chaves_snowflake" {
+  description = "Chaves de acesso dos usuários que o Snowflake usa nos stages, por função (leitura e escrita), cada uma com id e segredo. A raiz do Snowflake as lê deste estado."
+  value = {
+    leitura = module.leitura_snowflake.chave
+    escrita = module.escrita_snowflake.chave
+  }
+  sensitive = true
+}
+
+output "usuarios_snowflake_arn" {
+  description = "ARN dos usuários IAM de leitura e de escrita que o Snowflake usa nos stages."
+  value = {
+    leitura = module.leitura_snowflake.usuario_arn
+    escrita = module.escrita_snowflake.usuario_arn
+  }
 }
 
 output "buckets" {

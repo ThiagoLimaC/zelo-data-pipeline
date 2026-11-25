@@ -13,3 +13,7 @@ plan
 docs
 infra
 tests
+# Saída local do dbt: log e SQL compilado não vão para a imagem.
+dbt/target
+dbt/logs
+dbt/.user.yml

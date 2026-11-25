@@ -59,15 +59,16 @@ module "rede" {
   nat_ligado = var.nat_ligado
 }
 
-# Os dois segredos da etapa 0, o JWT do Airflow (a mesma chave no scheduler e no
-# API server, exigência da configuração do Airflow 3.3.2) e a chave do HMAC da
-# extração (texto puro; só o papel de execução da extração a lê). Só o nome nasce
-# aqui: o desenvolvedor grava o valor fora do código.
+# Os segredos da etapa 0, o JWT do Airflow (a mesma chave no scheduler e no
+# API server, exigência da configuração do Airflow 3.3.2), a chave do HMAC da
+# extração (texto puro; só o papel de execução da extração a lê) e o par de chaves
+# de cada usuário de serviço do fluxo (JSON com chave_privada_pem e passphrase, como o dbt-chave).
+# Só o nome nasce aqui: o desenvolvedor grava o valor fora do código.
 module "segredos" {
   source = "../../modules/segredos"
 
   nome     = local.nome
-  segredos = ["dbt-chave", "airflow-banco-senha", "airflow-jwt", "hmac-chave"]
+  segredos = ["dbt-chave", "airflow-banco-senha", "airflow-jwt", "hmac-chave", "qualidade-chave", "elimina-hmac-chave", "mes-fechado-chave"]
 }
 
 # Retenção de 5 anos (1827 dias), premissa 🧭.
@@ -155,10 +156,13 @@ module "bucket_bruta" {
   bucket = "zelo-${local.nome}-bruta-${local.sufixo}"
 }
 
+# O mês fechado não tem retenção padrão (ADR 0011): o pipeline trava cada objeto depois de conferir a
+# contagem, para um unload que falha pela metade não ficar preso por 5 anos.
 module "bucket_mes_fechado" {
   source = "../../modules/bucket-travado"
 
-  bucket = "zelo-${local.nome}-mes-fechado-${local.sufixo}"
+  bucket               = "zelo-${local.nome}-mes-fechado-${local.sufixo}"
+  retencao_padrao_anos = null
 }
 
 # Mapa de identificadores: sem Object Lock (eliminar um titular é reescrever o
@@ -194,31 +198,54 @@ module "extracao" {
   }
 }
 
-variable "snowflake_usuario_iam_arn" {
-  description = "Usuário IAM da integração de storage do Snowflake (output integracao_s3 de infra/envs/snowflake). Nulo adia a criação do papel de leitura."
-  type        = string
-  default     = null
-}
-
-variable "snowflake_id_externo" {
-  description = "ID externo da integração de storage do Snowflake. Nulo adia a criação do papel de leitura."
-  type        = string
-  default     = null
-}
-
-# Papel que o Snowflake assume para ler a bruta e rejeitados/ pela tabela externa (ADR 0005, ti-32).
+# Usuário IAM que o Snowflake usa, pela chave de acesso do stage, para ler a bruta e rejeitados/ pela tabela
+# externa (ADR 0005, ti-32). A chave vai ao estado deste Terraform, e a raiz do Snowflake a lê de lá.
 module "leitura_snowflake" {
   source = "../../modules/leitura-snowflake"
 
-  nome                      = local.nome
-  buckets_arn               = [module.bucket_bruta.arn, module.bucket_rejeitados.arn]
-  snowflake_usuario_iam_arn = var.snowflake_usuario_iam_arn
-  snowflake_id_externo      = var.snowflake_id_externo
+  nome        = local.nome
+  buckets_arn = [module.bucket_bruta.arn, module.bucket_rejeitados.arn]
 }
 
-output "leitura_snowflake_papel_arn" {
-  description = "ARN do papel que a integração de storage do Snowflake assume."
-  value       = module.leitura_snowflake.papel_arn
+# Usuário IAM que o Snowflake usa para gravar o mês fechado no bucket final pelo `COPY INTO <location>` (ADR 0011, ti-33).
+module "escrita_snowflake" {
+  source = "../../modules/escrita-snowflake"
+
+  nome       = local.nome
+  bucket_arn = module.bucket_mes_fechado.arn
+}
+
+output "chaves_snowflake" {
+  description = "Chaves de acesso dos usuários que o Snowflake usa nos stages, por função (leitura e escrita), cada uma com id e segredo. A raiz do Snowflake as lê deste estado."
+  value = {
+    leitura = module.leitura_snowflake.chave
+    escrita = module.escrita_snowflake.chave
+  }
+  sensitive = true
+}
+
+# As tarefas do fluxo (Soda, dbt, eliminação do HMAC e mês fechado). Usam o ECR das tarefas, então
+# só existem com o Airflow ligado.
+module "fluxo" {
+  source = "../../modules/fluxo"
+  count  = var.airflow_ligado ? 1 : 0
+
+  nome                = local.nome
+  imagem              = module.airflow[0].imagem_tarefas
+  grupo_de_log        = module.observabilidade.grupos_de_log["tarefas"]
+  segredos_arns       = module.segredos.arns
+  snowflake_conta     = var.snowflake_conta
+  snowflake_banco     = "ZELO_PROD"
+  snowflake_warehouse = "ZELO_PROD_XS"
+  bucket_mes_fechado  = { bucket = module.bucket_mes_fechado.bucket, arn = module.bucket_mes_fechado.arn }
+}
+
+output "usuarios_snowflake_arn" {
+  description = "ARN dos usuários IAM de leitura e de escrita que o Snowflake usa nos stages."
+  value = {
+    leitura = module.leitura_snowflake.usuario_arn
+    escrita = module.escrita_snowflake.usuario_arn
+  }
 }
 
 output "buckets" {
@@ -258,6 +285,11 @@ output "airflow" {
     cluster      = one(module.airflow[*].cluster)
     servico      = one(module.airflow[*].servico)
   }
+}
+
+output "fluxo" {
+  description = "Famílias das task definitions do fluxo, ou nulo com o Airflow desligado."
+  value       = one(module.fluxo[*].familias)
 }
 
 output "extracao" {

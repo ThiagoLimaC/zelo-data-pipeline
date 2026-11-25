@@ -247,3 +247,65 @@ run "tarefa_de_extracao_ligada" {
     error_message = "A extração tem um papel de execução e um da tarefa, separados."
   }
 }
+
+# Fluxo da T5: as quatro tarefas do ECS, cada uma com a chave do próprio usuário
+# do Snowflake pelo bloco `secrets`, e só o mês fechado com papel de tarefa no S3, sem contorno do
+# modo governança. O Airflow dispara todas pela convenção de nome.
+run "tarefas_do_fluxo_ligadas" {
+  command = apply
+
+  variables {
+    airflow_ligado  = true
+    snowflake_conta = "org-conta"
+  }
+
+  assert {
+    condition     = module.fluxo[0].familias == { qualidade = "prod-tarefa-qualidade", dbt = "prod-tarefa-dbt", elimina_hmac = "prod-tarefa-elimina-hmac", mes_fechado = "prod-tarefa-mes-fechado" }
+    error_message = "Cada tarefa do fluxo tem a família prod-tarefa-<tarefa>, a mesma convenção que o Airflow usa."
+  }
+
+  assert {
+    condition     = alltrue([for c in ["scheduler", "api-server", "dag-processor"] : alltrue([for n in ["ECS_TAREFA_EXTRACAO", "ECS_TAREFA_QUALIDADE", "ECS_TAREFA_DBT", "ECS_TAREFA_ELIMINA_HMAC", "ECS_TAREFA_MES_FECHADO"] : contains(module.airflow[0].ambiente_por_conteiner[c], n)])])
+    error_message = "Os três contêineres do Airflow recebem o nome da família de cada tarefa do fluxo."
+  }
+
+  assert {
+    condition     = module.fluxo[0].segredos["qualidade"] == { QUALIDADE_CHAVE_PEM = module.fluxo[0].segredos["qualidade"]["QUALIDADE_CHAVE_PEM"], QUALIDADE_CHAVE_PASSPHRASE = module.fluxo[0].segredos["qualidade"]["QUALIDADE_CHAVE_PASSPHRASE"] } && alltrue([for k, v in module.fluxo[0].segredos : alltrue([for n in values(v) : length(n) > 0])])
+    error_message = "Cada tarefa recebe a chave só pelo bloco secrets."
+  }
+
+  assert {
+    condition     = keys(module.fluxo[0].segredos["dbt"]) == ["DBT_ENV_SECRET_CHAVE_PASSPHRASE", "DBT_ENV_SECRET_CHAVE_PEM"] && keys(module.fluxo[0].segredos["elimina_hmac"]) == ["ELIMINA_HMAC_CHAVE_PASSPHRASE", "ELIMINA_HMAC_CHAVE_PEM"] && keys(module.fluxo[0].segredos["mes_fechado"]) == ["MES_FECHADO_CHAVE_PASSPHRASE", "MES_FECHADO_CHAVE_PEM"]
+    error_message = "Os nomes das variáveis da chave são os que as tarefas e o perfil do dbt leem."
+  }
+
+  assert {
+    condition     = alltrue([for k, a in module.fluxo[0].ambiente : alltrue([for n in ["SNOWFLAKE_ACCOUNT", "SNOWFLAKE_USER", "SNOWFLAKE_WAREHOUSE", "SNOWFLAKE_ROLE", "SNOWFLAKE_DATABASE"] : contains(keys(a), n)])])
+    error_message = "Toda tarefa do fluxo recebe a conta, o usuário, o warehouse, o papel e o banco do Snowflake."
+  }
+
+  assert {
+    condition     = module.fluxo[0].ambiente["qualidade"]["SNOWFLAKE_USER"] == "ZELO_PROD_QUALIDADE" && module.fluxo[0].ambiente["elimina_hmac"]["SNOWFLAKE_ROLE"] == "ZELO_PROD_ELIMINA_HMAC" && module.fluxo[0].ambiente["mes_fechado"]["SNOWFLAKE_ROLE"] == "ZELO_PROD_MES_FECHADO" && module.fluxo[0].ambiente["dbt"]["SNOWFLAKE_USER"] == "ZELO_PROD_DBT"
+    error_message = "Cada tarefa conecta com o usuário e o papel dela, e não há usuário único."
+  }
+
+  assert {
+    condition     = module.fluxo[0].entrypoints["dbt"] == ["dbt"] && module.fluxo[0].entrypoints["mes_fechado"] == ["python", "task_mes_fechado.py"] && module.fluxo[0].entrypoints["elimina_hmac"] == ["python", "task_elimina_hmac.py"] && module.fluxo[0].entrypoints["qualidade"] == ["python", "task_qualidade.py"]
+    error_message = "Cada tarefa roda o programa dela, na mesma imagem."
+  }
+
+  assert {
+    condition     = !contains(module.fluxo[0].acoes_s3_do_mes_fechado, "s3:BypassGovernanceRetention") && !contains(module.fluxo[0].acoes_s3_do_mes_fechado, "s3:*") && !contains(module.fluxo[0].acoes_s3_do_mes_fechado, "s3:DeleteObject")
+    error_message = "O mês fechado não contorna a governança nem apaga sem informar a versão."
+  }
+
+  assert {
+    condition     = toset(module.fluxo[0].acoes_s3_do_mes_fechado) == toset(["s3:DeleteObjectVersion", "s3:GetObjectRetention", "s3:ListBucket", "s3:ListBucketVersions", "s3:PutObject", "s3:PutObjectRetention"])
+    error_message = "O papel do mês fechado recebe a trava por objeto, a leitura da retenção e a limpeza de um unload falho."
+  }
+
+  assert {
+    condition     = module.fluxo[0].ambiente["mes_fechado"]["BUCKET_MES_FECHADO"] == module.bucket_mes_fechado.bucket && !contains(keys(module.fluxo[0].ambiente["qualidade"]), "BUCKET_MES_FECHADO")
+    error_message = "Só a tarefa do mês fechado conhece o bucket do mês fechado."
+  }
+}

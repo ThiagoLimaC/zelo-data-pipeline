@@ -25,12 +25,23 @@ TAG="v1"
 raiz="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${raiz}"
 
-for ferramenta in aws docker jq terraform; do
+for ferramenta in aws docker git jq terraform; do
   if ! command -v "${ferramenta}" >/dev/null 2>&1; then
     echo "Falta o comando ${ferramenta} no PATH." >&2
     exit 1
   fi
 done
+
+# O hash do commit vai ao `metadados.json` do mês fechado: com mudança não commitada ele mentiria.
+if [[ -n "$(git status --porcelain --untracked-files=no)" ||
+  -n "$(git ls-files --others --exclude-standard -- src tasks dbt contracts)" ]]; then
+  if [[ "${PERMITIR_ARVORE_SUJA:-}" == "1" ]]; then
+    echo "AVISO: árvore não commitada. O hash do commit no metadados.json NÃO diz qual código rodou (só vale para teste)." >&2
+  else
+    echo "Há mudança não commitada: o hash do commit não diria qual código foi para a imagem. Faça o commit antes (ou PERMITIR_ARVORE_SUJA=1, só para teste)." >&2
+    exit 1
+  fi
+fi
 
 conta="$(aws sts get-caller-identity --query Account --output text)"
 registro="${conta}.dkr.ecr.${REGIAO}.amazonaws.com"
@@ -48,7 +59,7 @@ fi
 aws ecr get-login-password | docker login --username AWS --password-stdin "${registro}"
 
 # Constrói e envia uma imagem. Os argumentos são a URL do repositório, o
-# Dockerfile e o contexto de build.
+# Dockerfile e o contexto de build; o que sobra vai ao `docker build` (build-args).
 # - O contexto do Airflow é a pasta dele (airflow/dags/). O das tarefas é a raiz do
 #   repositório, porque a imagem copia src/, contracts/, tasks/ e o uv.lock.
 # - O Fargate das task definitions é X86_64, então a imagem é amd64 mesmo em
@@ -57,6 +68,7 @@ aws ecr get-login-password | docker login --username AWS --password-stdin "${reg
 #   o ECR guardar um manifesto único.
 enviar() {
   local url="$1" dockerfile="$2" contexto="$3"
+  shift 3
   local repositorio="${url#*/}"
 
   # Tag imutável: reenviar a mesma tag no mesmo repositório falha, então o roteiro
@@ -74,11 +86,12 @@ enviar() {
   fi
 
   docker build --platform linux/amd64 --provenance=false \
-    -t "${url}:${TAG}" -f "${dockerfile}" "${contexto}"
+    "$@" -t "${url}:${TAG}" -f "${dockerfile}" "${contexto}"
   docker push "${url}:${TAG}"
 }
 
 enviar "${url_airflow}" airflow/Dockerfile airflow
-enviar "${url_tarefas}" tasks/Dockerfile .
+# O hash do commit vai à imagem das tarefas, para o metadados.json do mês fechado dizer qual código rodou.
+enviar "${url_tarefas}" tasks/Dockerfile . --build-arg "COMMIT_DO_CODIGO=$(git rev-parse HEAD)"
 
 echo "Pronto: imagens ${TAG} no ECR."

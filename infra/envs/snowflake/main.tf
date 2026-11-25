@@ -48,36 +48,79 @@ variable "chave_publica_dbt_teste" {
   default     = null
 }
 
-# Nulo deixa a leitura do S3 desligada. Com a conta, os nomes dos buckets e do papel saem da
-# convenção das raízes da AWS (zelo-<ambiente>-bruta-<conta> e zelo-<ambiente>-snowflake-leitura).
+# Nulo deixa a leitura do S3 desligada. Com a conta, os nomes dos buckets saem da convenção das
+# raízes da AWS (zelo-<ambiente>-bruta-<conta>), e as chaves dos stages vêm do estado delas.
 variable "conta_aws" {
-  description = "ID da conta AWS dos buckets. Nulo desliga a integração de storage, os stages e as tabelas externas."
+  description = "ID da conta AWS dos buckets. Nulo desliga os stages e as tabelas externas."
   type        = string
   default     = null
+}
+
+variable "bucket_estado" {
+  description = "Bucket do estado do Terraform (o mesmo do -backend-config), de onde a raiz lê as chaves de acesso das raízes da AWS. Obrigatório com conta_aws."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.bucket_estado != null || var.conta_aws == null
+    error_message = "Com conta_aws, informe bucket_estado: as chaves dos stages vêm do estado das raízes da AWS."
+  }
+}
+
+variable "chaves_publicas_prod" {
+  description = "Chaves públicas RSA dos usuários de serviço de produção, por nome: qualidade, elimina_hmac e mes_fechado. Em uma linha, sem cabeçalho."
+  type        = map(string)
+  default     = {}
+}
+
+variable "chaves_publicas_teste" {
+  description = "Chaves públicas RSA dos usuários de serviço do teste, por nome: qualidade, elimina_hmac e mes_fechado."
+  type        = map(string)
+  default     = {}
 }
 
 locals {
   leitura = var.conta_aws != null
 }
 
+# As chaves de acesso dos stages nascem nas raízes da AWS (prod e teste) e ficam no estado delas, que é
+# privado e criptografado. Aplique as raízes da AWS antes desta. A leitura exige permissão de leitura
+# no bucket do estado, que o desenvolvedor já tem.
+data "terraform_remote_state" "aws" {
+  for_each = local.leitura ? toset(["prod", "teste"]) : toset([])
+
+  backend = "s3"
+  config = {
+    bucket = var.bucket_estado
+    key    = "${each.key}/terraform.tfstate"
+    region = "us-east-2"
+  }
+}
+
 module "prod" {
   source = "../../modules/snowflake"
 
-  ambiente              = "PROD"
-  chave_publica_dbt     = var.chave_publica_dbt_prod
-  bucket_bruta          = local.leitura ? "zelo-prod-bruta-${var.conta_aws}" : null
-  bucket_rejeitados     = local.leitura ? "zelo-prod-rejeitados-${var.conta_aws}" : null
-  papel_aws_leitura_arn = local.leitura ? "arn:aws:iam::${var.conta_aws}:role/zelo-prod-snowflake-leitura" : null
+  ambiente           = "PROD"
+  chave_publica_dbt  = var.chave_publica_dbt_prod
+  bucket_bruta       = local.leitura ? "zelo-prod-bruta-${var.conta_aws}" : null
+  bucket_rejeitados  = local.leitura ? "zelo-prod-rejeitados-${var.conta_aws}" : null
+  chave_aws_leitura  = local.leitura ? data.terraform_remote_state.aws["prod"].outputs.chaves_snowflake.leitura : null
+  bucket_mes_fechado = local.leitura ? "zelo-prod-mes-fechado-${var.conta_aws}" : null
+  chave_aws_escrita  = local.leitura ? data.terraform_remote_state.aws["prod"].outputs.chaves_snowflake.escrita : null
+  chaves_publicas    = var.chaves_publicas_prod
 }
 
 module "teste" {
   source = "../../modules/snowflake"
 
-  ambiente              = "TESTE"
-  chave_publica_dbt     = var.chave_publica_dbt_teste
-  bucket_bruta          = local.leitura ? "zelo-teste-bruta-${var.conta_aws}" : null
-  bucket_rejeitados     = local.leitura ? "zelo-teste-rejeitados-${var.conta_aws}" : null
-  papel_aws_leitura_arn = local.leitura ? "arn:aws:iam::${var.conta_aws}:role/zelo-teste-snowflake-leitura" : null
+  ambiente           = "TESTE"
+  chave_publica_dbt  = var.chave_publica_dbt_teste
+  bucket_bruta       = local.leitura ? "zelo-teste-bruta-${var.conta_aws}" : null
+  bucket_rejeitados  = local.leitura ? "zelo-teste-rejeitados-${var.conta_aws}" : null
+  chave_aws_leitura  = local.leitura ? data.terraform_remote_state.aws["teste"].outputs.chaves_snowflake.leitura : null
+  bucket_mes_fechado = local.leitura ? "zelo-teste-mes-fechado-${var.conta_aws}" : null
+  chave_aws_escrita  = local.leitura ? data.terraform_remote_state.aws["teste"].outputs.chaves_snowflake.escrita : null
+  chaves_publicas    = var.chaves_publicas_teste
 }
 
 output "bancos" {
@@ -101,10 +144,10 @@ output "usuarios_dbt" {
   }
 }
 
-output "integracao_s3" {
-  description = "Usuário IAM e ID externo de cada integração de storage: o desenvolvedor os passa às raízes da AWS (variáveis snowflake_usuario_iam_arn e snowflake_id_externo). Nulos sem conta_aws."
+output "usuarios_de_servico" {
+  description = "Usuários de serviço do Soda, da eliminação do HMAC e do mês fechado, por ambiente."
   value = {
-    prod  = module.prod.integracao_s3
-    teste = module.teste.integracao_s3
+    prod  = module.prod.usuarios_de_servico
+    teste = module.teste.usuarios_de_servico
   }
 }
