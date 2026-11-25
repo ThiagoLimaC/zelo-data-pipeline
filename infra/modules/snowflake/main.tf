@@ -3,7 +3,7 @@
 # Nenhum dado pessoal entra em nome de objeto nem em comentário (ADR 0017, residência).
 # Fonte dos recursos: provedor snowflakedb/snowflake 2.23.0 (páginas de
 # warehouse, schema, service_user, grant_privileges_to_account_role,
-# grant_account_role, storage_integration_aws, stage_external_s3, external_table,
+# grant_account_role, stage_external_s3, external_table,
 # table e grant_ownership, no registro do Terraform).
 
 terraform {
@@ -38,7 +38,7 @@ variable "auto_suspend_segundos" {
 }
 
 variable "bucket_bruta" {
-  description = "Bucket S3 da camada bruta. Nulo (com os dois outros) desliga a leitura do S3: integração, stages e tabelas externas."
+  description = "Bucket S3 da camada bruta. Nulo (ou sem a chave de leitura) desliga a leitura do S3: stages e tabelas externas."
   type        = string
   default     = null
 }
@@ -49,10 +49,30 @@ variable "bucket_rejeitados" {
   default     = null
 }
 
-variable "papel_aws_leitura_arn" {
-  description = "ARN do papel IAM que a integração de storage assume para ler os dois buckets. O ARN é montado por nome, então o papel pode nascer depois da integração."
+variable "chave_aws_leitura" {
+  description = "Chave de acesso (id e segredo) do usuário IAM que lê os dois buckets. Os stages de leitura a usam no lugar de uma integração de storage. Nula desliga a leitura do S3."
+  type        = object({ id = string, segredo = string })
+  default     = null
+  sensitive   = true
+}
+
+variable "bucket_mes_fechado" {
+  description = "Bucket S3 do mês fechado (Object Lock sem retenção padrão). Nulo (ou sem a chave de escrita) desliga o stage do `COPY INTO`."
   type        = string
   default     = null
+}
+
+variable "chave_aws_escrita" {
+  description = "Chave de acesso (id e segredo) do usuário IAM que grava o mês fechado. O stage do `COPY INTO` a usa no lugar de uma integração de storage. Nula desliga o stage do mês fechado."
+  type        = object({ id = string, segredo = string })
+  default     = null
+  sensitive   = true
+}
+
+variable "chaves_publicas" {
+  description = "Chaves públicas RSA dos usuários de serviço, em uma linha, sem cabeçalho, por nome: qualidade, elimina_hmac e mes_fechado. Chave ausente deixa o usuário sem chave até o desenvolvedor gerar o par."
+  type        = map(string)
+  default     = {}
 }
 
 locals {
@@ -202,6 +222,7 @@ resource "snowflake_grant_account_role" "ao_sysadmin" {
     leitor_n1    = snowflake_account_role.leitor_n1.name
     qualidade    = snowflake_account_role.qualidade.name
     elimina_hmac = snowflake_account_role.elimina_hmac.name
+    mes_fechado  = snowflake_account_role.mes_fechado.name
   }
 
   role_name        = each.value
@@ -227,7 +248,8 @@ resource "snowflake_grant_account_role" "dbt_ao_usuario" {
 # src/zelo_pipeline/adapters/checks_soda.py: os nomes BRUTA_<TABELA>, REJEITADOS_<TABELA> e
 # QUARENTENA.<TABELA> e as colunas de mascaramento valem nos dois lados.
 locals {
-  leitura_s3 = var.bucket_bruta != null && var.bucket_rejeitados != null && var.papel_aws_leitura_arn != null
+  # `nonsensitive` só do teste de nulo: a chave em si segue sensível, mas `count` não aceita condição sensível.
+  leitura_s3 = var.bucket_bruta != null && var.bucket_rejeitados != null && nonsensitive(var.chave_aws_leitura != null)
 
   contrato = yamldecode(file("${path.module}/../../../contracts/zelo_sintetico.odcs.yaml"))
 
@@ -281,26 +303,22 @@ locals {
   ) : {}
 }
 
-# A confiança entre a conta AWS e o Snowflake nasce em duas voltas: este apply cria a integração
-# e devolve o usuário IAM e o ID externo, que o desenvolvedor passa ao módulo leitura-snowflake.
-resource "snowflake_storage_integration_aws" "s3" {
-  count = local.leitura_s3 ? 1 : 0
-
-  name                      = "${local.nome}_S3"
-  enabled                   = true
-  storage_provider          = "S3"
-  storage_aws_role_arn      = var.papel_aws_leitura_arn
-  storage_allowed_locations = [for b in values(local.stages) : "s3://${b}/dlt/"]
-}
-
+# Os stages leem com a chave de acesso de um usuário IAM, não com uma integração de storage: a
+# integração da conta de trial não conseguia assumir o papel da AWS. A chave é de longa duração e vem
+# do estado da raiz da AWS. O provedor não lê as credenciais de volta (o Snowflake não as devolve no
+# DESCRIBE), então uma troca de chave só aparece no plano se a variável mudar.
 resource "snowflake_stage_external_s3" "this" {
   for_each = local.stages
 
-  database            = snowflake_database.this.name
-  schema              = snowflake_schema.this["TRATADA"].name
-  name                = each.key
-  url                 = "s3://${each.value}/dlt/"
-  storage_integration = snowflake_storage_integration_aws.s3[0].name
+  database = snowflake_database.this.name
+  schema   = snowflake_schema.this["TRATADA"].name
+  name     = each.key
+  url      = "s3://${each.value}/dlt/"
+
+  credentials {
+    aws_key_id     = var.chave_aws_leitura.id
+    aws_secret_key = var.chave_aws_leitura.segredo
+  }
 }
 
 # Sem atualização automática (não há fila de eventos) e sem refresh na criação (a confiança com a
@@ -334,6 +352,13 @@ resource "snowflake_external_table" "this" {
   }
 
   depends_on = [snowflake_stage_external_s3.this]
+
+  # O Snowflake não deixa apagar nem recriar um stage com tabela externa ativa (erro 093694). Trocar a
+  # chave de acesso do stage o recria, então a tabela externa é recriada junto, antes do stage. A referência
+  # é ao `for_each` inteiro: qualquer mudança em um stage recria todas as tabelas externas do ambiente.
+  lifecycle {
+    replace_triggered_by = [snowflake_stage_external_s3.this]
+  }
 }
 
 resource "snowflake_table" "quarentena" {
@@ -367,10 +392,17 @@ resource "snowflake_account_role" "elimina_hmac" {
   name = "${local.nome}_ELIMINA_HMAC"
 }
 
+# Cópia do mês fechado (ADR 0011): lê o mart, o par do `int` e a quarentena do mês e grava no stage
+# externo do bucket final. Não lê a bruta nem o mapa, e o HMAC já saiu da quarentena quando ela roda.
+resource "snowflake_account_role" "mes_fechado" {
+  name = "${local.nome}_MES_FECHADO"
+}
+
 locals {
   papeis_de_qualidade = {
     qualidade    = snowflake_account_role.qualidade.name
     elimina_hmac = snowflake_account_role.elimina_hmac.name
+    mes_fechado  = snowflake_account_role.mes_fechado.name
   }
 
   # Esquemas de que cada papel precisa enxergar.
@@ -379,6 +411,10 @@ locals {
       { papel = "qualidade", esquema = "TRATADA" },
       { papel = "qualidade", esquema = "QUARENTENA" },
       { papel = "elimina_hmac", esquema = "QUARENTENA" },
+      { papel = "mes_fechado", esquema = "TRATADA" },
+      { papel = "mes_fechado", esquema = "INT" },
+      { papel = "mes_fechado", esquema = "MART_N0" },
+      { papel = "mes_fechado", esquema = "QUARENTENA" },
     ] : "${par.papel}-${par.esquema}" => par
   }
 
@@ -568,7 +604,7 @@ output "papel_dbt" {
 }
 
 output "leitura_s3" {
-  description = "Verdadeiro se a integração, os stages e as tabelas externas existem neste ambiente."
+  description = "Verdadeiro se os stages e as tabelas externas de leitura existem neste ambiente."
   type        = bool
   value       = local.leitura_s3
 }
@@ -593,6 +629,141 @@ output "colunas_quarentena" {
   value       = { for n, c in local.colunas_quarentena : n => [for x in c : x.name] }
 }
 
+# Escrita do mês fechado: o stage externo que o `COPY INTO <location>` usa, com a chave do usuário que
+# só enxerga o bucket final (a de leitura não o enxerga).
+locals {
+  escrita_s3 = var.bucket_mes_fechado != null && nonsensitive(var.chave_aws_escrita != null)
+}
+
+resource "snowflake_stage_external_s3" "mes_fechado" {
+  count = local.escrita_s3 ? 1 : 0
+
+  database = snowflake_database.this.name
+  schema   = snowflake_schema.this["TRATADA"].name
+  name     = "STG_MES_FECHADO"
+  url      = "s3://${var.bucket_mes_fechado}/"
+
+  credentials {
+    aws_key_id     = var.chave_aws_escrita.id
+    aws_secret_key = var.chave_aws_escrita.segredo
+  }
+}
+
+resource "snowflake_grant_privileges_to_account_role" "mes_fechado_stage" {
+  count = local.escrita_s3 ? 1 : 0
+
+  account_role_name = snowflake_account_role.mes_fechado.name
+  privileges        = ["USAGE"]
+
+  on_schema_object {
+    object_name = snowflake_stage_external_s3.mes_fechado[0].fully_qualified_name
+    object_type = "STAGE"
+  }
+}
+
+# O mart e o par são tabelas do dbt, que nascem a cada `dbt run`: o SELECT vale para as futuras.
+resource "snowflake_grant_privileges_to_account_role" "mes_fechado_futuras" {
+  for_each = { for e in ["INT", "MART_N0"] : e => snowflake_schema.this[e] }
+
+  account_role_name = snowflake_account_role.mes_fechado.name
+  privileges        = ["SELECT"]
+
+  on_schema_object {
+    future {
+      object_type_plural = "TABLES"
+      in_schema          = each.value.fully_qualified_name
+    }
+  }
+}
+
+# O dbt já pode ter criado as tabelas: o grant de futuras não as alcança, então as atuais entram também.
+resource "snowflake_grant_privileges_to_account_role" "mes_fechado_existentes" {
+  for_each = { for e in ["INT", "MART_N0"] : e => snowflake_schema.this[e] }
+
+  account_role_name = snowflake_account_role.mes_fechado.name
+  privileges        = ["SELECT"]
+
+  on_schema_object {
+    all {
+      object_type_plural = "TABLES"
+      in_schema          = each.value.fully_qualified_name
+    }
+  }
+}
+
+# O Snowflake não concede SELECT por coluna e a tabela da quarentena guarda o HMAC, então o mês
+# fechado lê uma visão por tabela sem o `cpf_hmac` (como o dbt lê as visões de chave). O privilégio
+# fecha o que a ordem da DAG só protegia: a cópia vai para um bucket travado por 5 anos, sem contorno.
+locals {
+  colunas_visao_do_mes_fechado = {
+    for n, colunas in local.colunas_quarentena : n => [for c in colunas : c.name if c.name != "cpf_hmac"]
+  }
+}
+
+resource "snowflake_view" "mes_fechado" {
+  for_each = local.colunas_visao_do_mes_fechado
+
+  database  = snowflake_database.this.name
+  schema    = snowflake_schema.this["QUARENTENA"].name
+  name      = "MES_FECHADO_${upper(each.key)}"
+  statement = "SELECT ${join(", ", [for c in each.value : upper(c)])} FROM ${snowflake_table.quarentena[each.key].fully_qualified_name}"
+}
+
+resource "snowflake_grant_privileges_to_account_role" "mes_fechado_quarentena" {
+  for_each = snowflake_view.mes_fechado
+
+  account_role_name = snowflake_account_role.mes_fechado.name
+  privileges        = ["SELECT"]
+
+  on_schema_object {
+    object_name = each.value.fully_qualified_name
+    object_type = "VIEW"
+  }
+}
+
+output "colunas_visao_do_mes_fechado" {
+  description = "Colunas de cada visão da quarentena que o mês fechado lê, sem a coluna do HMAC."
+  value       = local.colunas_visao_do_mes_fechado
+}
+
+# Usuários de serviço do Soda, da eliminação do HMAC e do mês fechado, cada um com o seu papel e o
+# seu par de chaves: a chave pública vem por variável, a privada fica no
+# segredo <ambiente>-<nome>-chave, com o valor gravado pelo desenvolvedor.
+resource "snowflake_service_user" "fluxo" {
+  for_each = {
+    qualidade    = snowflake_account_role.qualidade.name
+    elimina_hmac = snowflake_account_role.elimina_hmac.name
+    mes_fechado  = snowflake_account_role.mes_fechado.name
+  }
+
+  name              = each.value
+  default_role      = each.value
+  default_warehouse = snowflake_warehouse.this.name
+  rsa_public_key    = try(var.chaves_publicas[each.key], null)
+}
+
+resource "snowflake_grant_account_role" "fluxo_ao_usuario" {
+  for_each = snowflake_service_user.fluxo
+
+  role_name = local.papeis_de_qualidade[each.key]
+  user_name = each.value.name
+}
+
+output "stage_mes_fechado" {
+  description = "Nome do stage externo do bucket do mês fechado, ou nulo sem a chave de escrita."
+  value       = local.escrita_s3 ? snowflake_stage_external_s3.mes_fechado[0].name : null
+}
+
+output "papel_mes_fechado" {
+  description = "Papel que copia o mês fechado: lê o mart, o par e a quarentena e usa o stage de escrita."
+  value       = snowflake_account_role.mes_fechado.name
+}
+
+output "usuarios_de_servico" {
+  description = "Usuário de serviço de cada tarefa do fluxo (Soda, eliminação do HMAC e mês fechado), por nome."
+  value       = { for k, u in snowflake_service_user.fluxo : k => u.name }
+}
+
 output "papel_qualidade" {
   description = "Papel que lê a bruta e escreve na quarentena."
   value       = snowflake_account_role.qualidade.name
@@ -606,14 +777,6 @@ output "papel_elimina_hmac" {
 output "privilegios_na_quarentena" {
   description = "Privilégios de cada papel de qualidade nas tabelas da quarentena."
   value       = local.privilegios_na_quarentena
-}
-
-output "integracao_s3" {
-  description = "Usuário IAM e ID externo que o Snowflake usa ao assumir o papel da AWS. Nulo até a integração existir."
-  value = local.leitura_s3 ? {
-    usuario_iam = snowflake_storage_integration_aws.s3[0].describe_output[0].iam_user_arn
-    id_externo  = snowflake_storage_integration_aws.s3[0].describe_output[0].external_id
-  } : null
 }
 
 output "leituras_do_dbt" {
