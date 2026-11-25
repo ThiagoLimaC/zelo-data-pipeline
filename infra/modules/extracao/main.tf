@@ -115,6 +115,14 @@ resource "aws_iam_role_policy" "tarefa_s3" {
           StringLike = { "s3:prefix" = [d, "${d}/*"] }
         }
       }],
+      # O s3fs (destino do dlt) confirma que o bucket existe com `head_bucket` e `get_bucket_location`; o primeiro
+      # cai na condição de prefixo acima e o segundo precisa desta permissão. Sem ela o s3fs conclui que o bucket
+      # não existe e tenta `CreateBucket`, que falha.
+      [for k, d in local.datasets : {
+        Effect   = "Allow"
+        Action   = "s3:GetBucketLocation"
+        Resource = var.buckets[k].arn
+      }],
       [for k, d in local.datasets : {
         Effect   = "Allow"
         Action   = ["s3:GetObject", "s3:PutObject"]
