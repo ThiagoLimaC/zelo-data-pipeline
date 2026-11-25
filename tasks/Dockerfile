@@ -1,11 +1,11 @@
 # Imagem das tarefas (ADR 0008: cada tarefa roda em contêiner próprio, fora da imagem do
-# Airflow). Serve a tarefa de teste da T9 e a de extração da T5; a task definition escolhe qual
-# roda pelo entryPoint. O contexto de build é a raiz do repositório (decisão 13 do design):
+# Airflow). Serve a tarefa de teste da T9 e as da T5 (extração, qualidade, dbt, eliminação do HMAC e
+# mês fechado); a task definition escolhe qual roda pelo entryPoint. O contexto de build é a raiz do repositório (decisão 13 do design):
 #   docker build -f tasks/Dockerfile .
 # A imagem base entra por tag (o digest fica para depois). Versões conferidas no PyPI em 2026-11-23.
 FROM python:3.13.5-slim
 
-# As dependências saem do uv.lock (grupos contrato, extracao e qualidade, sem o dev), então batem
+# As dependências saem do uv.lock (grupos contrato, extracao, qualidade e transformacao, sem o dev), então batem
 # com os testes. O conector do Snowflake vem do grupo qualidade, com a versão fixada no lock.
 RUN pip install --no-cache-dir uv==0.13.9
 ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
@@ -18,8 +18,14 @@ RUN uv sync --frozen --no-dev --no-install-project
 # `contrato.CAMINHO_PADRAO` o procura a partir de /app/src.
 COPY src/ src/
 COPY contracts/ contracts/
+# O projeto dbt (modelos, macros e perfil); a task definition do dbt aponta DBT_PROFILES_DIR e
+# DBT_PROJECT_DIR para cá e manda o destino e o log para /tmp.
+COPY dbt/ dbt/
 COPY tasks/*.py ./
-ENV PYTHONPATH=/app/src \
+# O hash do commit entra por build-arg (ops/push-imagens.sh) e vai ao metadados.json do mês fechado.
+ARG COMMIT_DO_CODIGO=desconhecido
+ENV COMMIT_DO_CODIGO=${COMMIT_DO_CODIGO} \
+    PYTHONPATH=/app/src \
     DLT_DATA_DIR=/tmp/dlt \
     RUNTIME__DLTHUB_TELEMETRY=false
 
@@ -27,6 +33,6 @@ ENV PYTHONPATH=/app/src \
 RUN useradd --create-home tarefa
 USER tarefa
 
-# A data entra por parâmetro: o DAG passa --data {{ params.data }}. A task definition da
-# extração troca o entryPoint para task_extracao.py.
+# A data entra por parâmetro: o DAG passa --data {{ params.data }}. Cada task definition troca o
+# entryPoint pelo programa da tarefa (task_extracao.py, task_qualidade.py, dbt e as do mês fechado).
 ENTRYPOINT ["python", "task_teste_snowflake.py"]
