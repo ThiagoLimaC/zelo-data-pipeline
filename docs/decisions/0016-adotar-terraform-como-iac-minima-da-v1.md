@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.4
-Atualizado em: 2026-11-18
+Versão: 1.5
+Atualizado em: 2026-11-27
 ---
 
 # 0016. Adotar o Terraform como infraestrutura como código mínima da v1
@@ -60,6 +60,8 @@ Opção escolhida: "Opção 1", porque é a que dá o `plan` legível antes de a
 - O teste herda o NAT da produção por `data source`, então a ordem de criação (produção antes do teste) é parte do procedimento.
 
 ## Mais informações
+
+**Revisão 1.5 (2026-11-27).** O estado do Terraform passa a guardar duas chaves de acesso por ambiente, as dos usuários IAM que o Snowflake usa nos stages, e o acesso ao bucket de estado vira acesso a elas ([ADR 0020](./0020-acessar-o-s3-do-snowflake-por-chave-de-acesso.md)). A decisão sobre a ferramenta e a estrutura do código não mudou.
 
 **Revisão 1.4 (2026-11-18).** O Snowflake entra na IaC, em raiz própria `envs/snowflake`, com o provedor `snowflakedb/snowflake` 2.23.0, o estado `snowflake/terraform.tfstate` e a credencial de bootstrap, um par de chaves, só por variável de ambiente. O layout passa de dois a três estados, e o ponto em aberto "Snowflake na IaC" se fecha. Os fatos vêm do diário da implementação e da página de configuração do provedor 2.23.0, lida na implementação. A decisão sobre a ferramenta não mudou. A revisão 1.2 deixava o Snowflake de fora porque o provedor não tinha sido lido, e a implementação o leu.
 
