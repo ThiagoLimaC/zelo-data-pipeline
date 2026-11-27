@@ -11,7 +11,7 @@
 issue-*
 plan
 docs
-infra
+terraform
 tests
 # Saída local do dbt: log e SQL compilado não vão para a imagem.
 dbt/target
