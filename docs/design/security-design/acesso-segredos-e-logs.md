@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.11
-Atualizado em: 2026-11-18
+Versão: 1.12
+Atualizado em: 2026-11-27
 ---
 
 # Security design doc: acesso por papel, segredos e logs
@@ -79,7 +79,7 @@ A LGPD exige medidas de segurança aptas a proteger de acesso não autorizado (a
 ### 8.1 Segredos e credenciais
 
 1. Nenhum segredo entra no repositório. A varredura de segredo é gate de merge ([seção 5.2 das guidelines](../engineering-guidelines.md#gates)).
-2. As credenciais têm acesso mínimo e, quando possível, vida curta com rotação automática. A exceção é o par de chaves do Snowflake (item 9), que não expira e se rotaciona à mão. Cada acesso a um segredo é registrado (quem, quando e de onde) [18] 🔗.
+2. As credenciais têm acesso mínimo e, quando possível, vida curta com rotação automática. As exceções são o par de chaves do Snowflake (item 9), que não expira e se rotaciona à mão, e as chaves de acesso do Snowflake ao S3 (item 11), que não expiram. Cada acesso a um segredo é registrado (quem, quando e de onde) [18] 🔗.
 3. A credencial chega à execução por injeção do ambiente, a partir de um gerenciador de segredos. A ferramenta é o AWS Secrets Manager ([ADR 0008](../../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md)). A injeção por variável de ambiente só é aceitável se a origem for esse gerenciador [20].
 4. Em caso de vazamento, revoga-se a credencial e remove-se o segredo do histórico do repositório e dos logs [18] 🔗.
 5. A CI acessa a AWS por OIDC, assumindo um papel de vida curta, sem chave guardada no repositório nem na CI. O papel de cada ambiente é restrito por recurso e por prefixo, e o de produção só é assumido depois da aprovação do desenvolvedor ([documento de infraestrutura, deploy e promoção](../infrastructure-design/ambientes-operacao-e-recuperacao.md#deploy-e-promocao)) 🧭.
@@ -93,6 +93,7 @@ A LGPD exige medidas de segurança aptas a proteger de acesso não autorizado (a
     - `airflow-jwt` guarda o segredo que assina o token da API do Airflow, e o scheduler e o API server precisam ler o mesmo valor, por exigência do Airflow 3.3.2 (referência de configuração, seção `[api_auth]`).
 
     O teste tem só o `dbt-chave`. O Terraform cria o nome do segredo, e o valor é gravado pelo desenvolvedor fora do código, sem passar pelo estado do Terraform. A senha do banco do Airflow tem só letras e números, com 16 caracteres ou mais: ela entra na URL de conexão sem codificação, e o RDS recusa alguns símbolos. A infraestrutura confere a regra antes de criar o banco. O `airflow-jwt` soma 1 segredo à [tabela de custo](../infrastructure-design/componentes-e-custo.md#custo-mensal), na premissa de que ele não está entre os 10 anteriores 🧮.
+11. <a name="chave-de-acesso-snowflake-s3"></a>O Snowflake acessa o S3 por stage externo, com a chave de acesso de um usuário IAM de leitura e a de um de escrita, e não por integração de storage. É exceção aos itens 2 e 3: a chave tem vida longa e fica no estado do Terraform e no stage do Snowflake, fora do Secrets Manager. O motivo, o escopo de cada usuário e a condição para voltar à integração estão na [ADR 0020](../../decisions/0020-acessar-o-s3-do-snowflake-por-chave-de-acesso.md), que é a dona do fato.
 
 ### 8.2 Logs
 
