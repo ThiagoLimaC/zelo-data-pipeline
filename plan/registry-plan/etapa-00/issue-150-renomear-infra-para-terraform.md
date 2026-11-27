@@ -18,4 +18,4 @@ Revisão por subagente (contexto novo, pedida pelo desenvolvedor, embora não ex
 Gates locais (2026-11-27): `terraform init -backend=false`, `validate` e `test` passam nos três ambientes (prod: 14 testes, teste: 6, snowflake: 17); `terraform fmt -check` sem diferença nos arquivos versionados; `uv run pytest`: 323 passaram; `gate_citacoes.py` ok; `gitleaks dir` sem achado nos caminhos versionados; `bash -n` ok nos três scripts. Não rodados: `terraform plan` e `apply` (AWS e Snowflake reais), que ficam com o desenvolvedor.
 
 ## Decisões que viraram ADR ou correção
-- Caminho `infra/modules/...` na linha 62 do ADR 0020: issue filha `update_docs` da #150 (número a preencher ao abrir).
+- Caminho `infra/modules/...` na linha 62 do ADR 0020: issue filha `update_docs` da #150, aberta como sub-issue (#172), em PR empilhado sobre este.
