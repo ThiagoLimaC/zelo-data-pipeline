@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.8
-Atualizado em: 2026-11-12
+Versão: 1.9
+Atualizado em: 2026-11-27
 ---
 
 # 0005. Armazenar em S3 com Parquet e a camada tratada em tabelas nativas do Snowflake
@@ -41,6 +41,7 @@ Opção escolhida: "Opção 4", porque a [restrição 1](../intention/business-c
   - **Criação:** a definição (DDL) da tabela externa fica no repositório e se cria uma vez. O dbt a lê como `source()` comum 🧭.
   - **Partições:** depois da carga de cada data, uma task do DAG roda `ALTER EXTERNAL TABLE ... REFRESH` sobre o subcaminho da data de processamento. O registro vira passo explícito antes do dbt, e reexecutar uma data repete o mesmo passo ([regra 1 das guidelines](../design/engineering-guidelines.md#regra-determinismo-idempotencia)).
   - **Plano de volta:** se o teste do [ponto em aberto de leitura da bruta](#ti-32-leitura-da-bruta) falhar, a camada bruta é copiada com `COPY INTO` para tabela nativa do Snowflake, ao custo de uma segunda cópia da bruta.
+  - **Acesso ao S3:** o Snowflake alcança a bruta e os rejeitados por um stage externo com a chave de acesso de um usuário IAM de leitura, restrita à pasta `dlt/`, e não por integração de storage ([ADR 0020](./0020-acessar-o-s3-do-snowflake-por-chave-de-acesso.md)).
 - **Mês fechado:** Parquet imutável e versionado. O mecanismo de imutabilidade e de versão é objeto de decisão própria ([ADR 0011](./0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)).
 - **Exclusão LGPD:** a eliminação de um titular remove a linha da tabela de mapeamento e não reescreve arquivo bruto nem mês fechado ([security design, seção 6.3](../design/security-design/retencao-e-exclusao.md#63-mês-fechado)).
 - **Unidade de consistência por entidade:** contrato e parcelas fecham juntos por transação do motor 🧭. O teste de invariante entre as tabelas roda sobre o par gravado ([guidelines, seção 4.2](../design/engineering-guidelines.md#unidade-de-consistencia)). O mecanismo no dbt (o dbt não abre transação que cubra dois modelos) é ponto em aberto do [LLD de consistência e mês fechado](../design/lld/consistencia-mes-fechado.md#ti-02-gravacao-atomica-par).
@@ -80,5 +81,6 @@ O v1 usa ~0,1% do teto base (~R$ 301 mil) e ~0,3% do conservador (~R$ 95 mil). O
   - <a name="ti-32-leitura-da-bruta"></a>**Leitura da bruta por tabela externa:** testar no ambiente real (a) o comportamento da tabela externa sobre bucket com versionamento, que a documentação não descreve 🧭; (b) o custo e o tempo do `REFRESH` por data de processamento e da leitura por volume em São Paulo; (c) a poda de partição pelo subcaminho da data; (d) a leitura da tabela externa pelo dbt como `source()` comum 🧭, já que a página de sources do dbt não menciona tabela externa. Substitui o `ti-06` do [LLD de camadas e modelo temporal](../design/lld/modelo-dimensional/camadas-e-modelo-temporal.md#ti-06-reler-bruta-tabela-externa).
   - **Backup:** a política de backup da camada tratada é a do [documento de infraestrutura](../design/infrastructure-design/ambientes-operacao-e-recuperacao.md#protecao-do-que-nao-se-refaz). Como Time Travel e fail-safe do Snowflake protegem a tabela nativa, o que eles cobrem e por quanto tempo não foi pesquisado nesta revisão 🧭. A reexecução sobre a camada bruta segue como recuperação.
   - **Armazenamento da tratada em 5 anos:** não dimensionado. A 100 GB em 12 meses, a tratada em 5 anos seria ~511 GB.
+- Revisão de 2026-11-27 (versão 1.9): o Snowflake lê a bruta por stage com chave de acesso de usuário IAM, e não por integração de storage, pelo motivo e com o escopo da [ADR 0020](./0020-acessar-o-s3-do-snowflake-por-chave-de-acesso.md). A decisão de armazenamento não mudou.
 - Revisão de 2026-11-12 (troca do Redshift pelo Snowflake): a versão 1.7 mantinha a camada tratada em tabelas nativas do Redshift e lia a bruta por tabelas externas do Redshift com o Glue Data Catalog. Está no histórico do git.
 - Revisão de 2026-10-13 (troca do Iceberg pela tabela nativa): a versão anterior mantinha a camada tratada em Iceberg com um registro de controle de publicação. Está no histórico do git.
