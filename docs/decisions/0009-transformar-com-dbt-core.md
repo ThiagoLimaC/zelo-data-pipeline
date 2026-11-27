@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.5
-Atualizado em: 2026-11-12
+Versão: 1.6
+Atualizado em: 2026-11-25
 ---
 
 # 0009. Transformar com dbt Core
@@ -37,7 +37,9 @@ Opção escolhida: "Opção 1", porque entrega o que a [restrição 5](../intent
 - **Unidade de consistência:** o contrato e as parcelas são construídos na mesma execução e fecham juntos por transação do motor 🧭. O dbt não abre uma transação que cubra dois modelos, e o adaptador roda cada modelo em autocommit. O leitor externo passa por um ponto único, a versão publicada no registro de versões, o que vale com qualquer mecanismo de escrita. O mecanismo de gravação do par é **provisório**, com esta ordem de tentativa: um procedimento armazenado que abre a transação, grava os dois modelos e faz `COMMIT`, com `ROLLBACK` na exceção, e, se ele falhar no teste, uma macro com script único `begin;` … `commit;` (o adaptador já usa esse padrão em volta de um DML). Ficam descartados o `SWAP` de esquema, porque nenhuma documentação lida descreve o efeito dele sobre o leitor, e o post-hook, porque o dbt não tem transação própria no Snowflake e o hook roda em autocommit. A escolha final é do teste no Snowflake real ([LLD](../design/lld/consistencia-mes-fechado.md#gravacao-atomica), [`ti-34`](../design/lld/consistencia-mes-fechado.md#ti-34-gravacao-atomica-do-par)). Os testes de invariante entre as duas tabelas rodam sobre o par gravado.
 - **Autenticação:** o dbt entra no Snowflake como um usuário de serviço próprio, com par de chaves (chave privada PKCS#8), porque a documentação do dbt avisa que a autenticação só por senha está sendo descontinuada. O Soda e o Great Expectations da [ADR 0012](./0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) reaproveitam o desenho, cada um com o seu usuário de serviço. A passagem do segredo está no [`ti-36`](#ti-36-segredo-do-par-de-chaves).
 - **Troca barata:** o SQL e o grafo ficam no projeto dbt, e a regra de negócio não importa o adaptador. Mudar de motor é trocar de adaptador do dbt e rever o dialeto, e não reescrever o modelo.
-- **Contrato de dados:** os modelos publicados usam `contract: enforced` do dbt, e o formato do contrato é decidido na ADR de qualidade ([ADR 0012](./0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md)).
+- **Contrato de dados:** os modelos publicados usam `contract: enforced` do dbt, e o formato do contrato é decidido na ADR de qualidade ([ADR 0012](./0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md)). O contrato do `stg` e do `int` sai do ODCS da borda. O do mart sintético do fluxo de teste fica em ODCS próprio, fora do da borda, para o Terraform, o Soda e o Pandera não o tratarem como tabela de borda. Esse mart agrega por mês de origem e status e não é o N0 do LLD, que sai do N1.
+- **Um esquema por camada:** a macro `generate_schema_name` dá a cada modelo o esquema da camada dele (`TRATADA` para o `stg`, `INT` e um esquema por nível de mart), sem prefixo do alvo, porque o Terraform cria esses esquemas e o papel do dbt só escreve neles ([nomes dos esquemas](../design/lld/modelo-dimensional/camadas-e-modelo-temporal.md#nomes-dos-esquemas)).
+- **Registro rejeitado fora do `int`:** a carga incremental publica os registros bons ([guidelines, seção 2.3](../design/engineering-guidelines.md#limite-rejeitados-e-fechamento-mensal)), e a bruta guarda também os rejeitados. O `int` tira o registro que a quarentena rejeitou por um anti-join (`NOT EXISTS`) sobre as visões de chave dela, sem o HMAC. Isso fixa uma ordem: o Soda roda antes do dbt, porque sem a quarentena atualizada o dbt publica o dado ruim sem erro ([LLD, reexecução](../design/lld/consistencia-mes-fechado.md#reexecucao-e-backfill)).
 
 ## Consequências
 
@@ -51,6 +53,8 @@ Opção escolhida: "Opção 1", porque entrega o que a [restrição 5](../intent
 ### Negativas
 
 - O modelo derivado lê a camada bruta por tabela externa a cada derivação, e o custo e a viabilidade dessa leitura ainda não foram medidos. A releitura precisa ser incremental por partição ([ADR 0005, `ti-32`](./0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md#ti-32-leitura-da-bruta) e [LLD](../design/lld/modelo-dimensional/camadas-e-modelo-temporal.md#pontos-em-aberto)).
+- O `delete+insert` por data não apaga a partição que esvazia: o `delete` só alcança as chaves presentes no resultado novo, então uma reexecução cujo resultado vem vazio deixa as linhas antigas. O gerador sintético não produz esse caso, e o tratamento ainda não foi decidido 🧭.
+- O anti-join do `int` com a quarentena depende da ordem Soda antes do dbt, que a orquestração precisa garantir. Contrato sem parcela publicada e parcela sem contrato publicado saem do `int` sem registro, e um teste do dbt só avisa a contagem.
 - O time mantém a lógica de fechar intervalos que o snapshot do dbt entregaria pronta, e o teste de `check_cols` em tabela nativa ainda está por rodar.
 - A atomicidade entre contrato e parcelas depende de um procedimento armazenado cujo comportamento dentro de transação (direitos do dono ou de quem chama, e DDL dentro do bloco) as fontes lidas não descrevem. O mecanismo só se confirma no teste em ambiente real. Até lá, o ponto único de leitura protege o leitor ([LLD](../design/lld/consistencia-mes-fechado.md#ponto-unico-de-leitura)).
 - A transição do dbt para a versão 2, o adaptador v1 só com correção e a incorporação da dbt Labs pela Fivetran trazem risco de licença e de caminho de atualização. A fixação da 1.x só adia o problema.
@@ -71,3 +75,4 @@ Sem licença: o dbt Core é de código aberto. A computação da tarefa de trans
 - Gatilhos de revisão: o modelo derivado não reconstruir a camada bruta com o mesmo resultado no teste do LLD (o SCD Type 2 volta ao snapshot do dbt); a licença ou o caminho de atualização do dbt mudar de forma que a fixação da 1.x deixe de ser sustentável; ou o motor de consulta mudar.
 - Revisão de 2026-10-23 (escrita do LLD de dados): o SCD Type 2 deixa de ser o snapshot do dbt e passa a ser um modelo derivado dos snapshots diários da bruta. Está no histórico do git.
 - Revisão de 2026-11-12 (migração para o Snowflake): o adaptador passa de `dbt-redshift` a `dbt-snowflake`, o mecanismo do par e a sobrescrita por partição seguem o Snowflake, e entra a autenticação por par de chaves. O arquivo foi renomeado para tirar o motor do nome. Está no histórico do git.
+- Revisão de 2026-11-25 (dbt do fluxo sintético): entram o esquema por camada (`generate_schema_name`), o contrato do mart sintético em ODCS próprio, o anti-join do `int` com a quarentena e a ordem Soda antes do dbt, e o limite do `delete+insert` com a partição que esvazia. Está no histórico do git.

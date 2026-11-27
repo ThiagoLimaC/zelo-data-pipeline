@@ -43,7 +43,7 @@ O N2 é o N3 com finalidade fixa, a exclusão. O engenheiro de dados o executa, 
 <a name="papeis-e-usuario-do-snowflake"></a>
 **Papéis e usuário do dbt no Snowflake.** Em cada ambiente, `<ambiente>` é `PROD` ou `TESTE`, e o Terraform cria seis papéis ([ADR 0016](../../decisions/0016-adotar-terraform-como-iac-minima-da-v1.md)):
 
-- `ZELO_<ambiente>_DBT` escreve nos esquemas `TRATADA`, `MART_N0` e `MART_N1`, e nunca na `QUARENTENA` ([quem não escreve](../lld/modelo-dimensional/camadas-e-modelo-temporal.md#camadas));
+- `ZELO_<ambiente>_DBT` escreve nos esquemas `TRATADA`, `INT`, `MART_N0` e `MART_N1`, e nunca na `QUARENTENA` ([quem não escreve](../lld/modelo-dimensional/camadas-e-modelo-temporal.md#camadas)). Lê as tabelas externas da bruta e, na `QUARENTENA`, só as visões `CHAVES_<TABELA>`, que trazem a chave e a partição e omitem o HMAC, porque o Snowflake não concede `SELECT` por coluna e a tabela guarda o HMAC;
 - `ZELO_<ambiente>_LEITOR_N0` lê só o `MART_N0`;
 - `ZELO_<ambiente>_LEITOR_N1` lê só o `MART_N1`;
 - `ZELO_<ambiente>_QUALIDADE` lê a camada bruta pelas tabelas externas e tem `INSERT`, `DELETE` e `SELECT` nas tabelas da `QUARENTENA`, porque reexecutar a data refaz a partição;
