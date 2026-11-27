@@ -10,7 +10,7 @@
 # sobe com as imagens já enviadas:
 #   1. prod com NAT e Airflow ligados e o serviço em 0 (NAT, ECR vazio, RDS novo,
 #      cluster e papéis). O NAT sobe aqui porque o `validation` de
-#      infra/envs/prod/main.tf exige `nat_ligado` com `airflow_ligado`.
+#      terraform/envs/prod/main.tf exige `nat_ligado` com `airflow_ligado`.
 #   2. ops/push-imagens.sh envia as imagens.
 #   3. prod com o serviço em 1, depois teste com NAT (o teste acha o NAT da
 #      produção por tag, então vem por último).
@@ -136,7 +136,7 @@ esvaziar_ecr() {
 aplicar() {
   local ambiente="$1"
   shift
-  local dir="infra/envs/${ambiente}"
+  local dir="terraform/envs/${ambiente}"
   local plano="${tmp}/${ambiente}.tfplan"
 
   echo

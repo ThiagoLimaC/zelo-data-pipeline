@@ -8,7 +8,7 @@
 #
 # Requisitos: AWS CLI v2, Docker com buildx, jq e terraform. Este roteiro não lê o
 # `.env`: as credenciais da AWS vêm do perfil ou do ambiente. O `terraform init`
-# de infra/envs/prod precisa ter rodado (o `ambiente.sh` já faz isso), porque as
+# de terraform/envs/prod precisa ter rodado (o `ambiente.sh` já faz isso), porque as
 # URLs dos repositórios saem do estado.
 #
 # Uso: ops/push-imagens.sh
@@ -47,7 +47,7 @@ conta="$(aws sts get-caller-identity --query Account --output text)"
 registro="${conta}.dkr.ecr.${REGIAO}.amazonaws.com"
 
 # O output é null com airflow_ligado=false: aí não há repositório para receber.
-saida="$(terraform -chdir=infra/envs/prod output -json airflow)"
+saida="$(terraform -chdir=terraform/envs/prod output -json airflow)"
 url_airflow="$(jq -r '.repositorios.airflow // empty' <<<"${saida}")"
 url_tarefas="$(jq -r '.repositorios.tarefas // empty' <<<"${saida}")"
 if [[ -z "${url_airflow}" || -z "${url_tarefas}" ]]; then

@@ -4,7 +4,7 @@
 # da AWS; a IA nunca o executa.
 #
 # Uso: ops/bootstrap-estado.sh
-# Depois: terraform -chdir=infra/envs/prod init -backend-config="bucket=<nome impresso>"
+# Depois: terraform -chdir=terraform/envs/prod init -backend-config="bucket=<nome impresso>"
 #
 # A criptografia padrão (SSE-S3) já vale para bucket novo, então não se configura.
 set -euo pipefail
