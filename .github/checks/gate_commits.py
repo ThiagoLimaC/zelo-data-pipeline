@@ -15,7 +15,7 @@ import sys
 from collections.abc import Iterable
 from typing import TextIO
 
-TIPOS = ("docs", "feat", "fix", "refactor", "test", "chore", "ci", "revert")
+TIPOS = ("docs", "feat", "fix", "refactor", "test", "chore", "ci", "revert", "build")
 PADRAO = re.compile(rf"^(?:{'|'.join(TIPOS)})(?:\([^()\s]+\))?!?: \S")
 REVERT_DO_GITHUB = re.compile(r'^Revert "')
 

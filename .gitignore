@@ -29,3 +29,4 @@ __pycache__/
 dbt/target/
 dbt/logs/
 dbt/.user.yml
+.ruff_cache/

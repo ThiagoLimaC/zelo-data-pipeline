@@ -42,6 +42,24 @@ jobs:
       - name: Rodar os testes (inclui o log sem dado pessoal)
         run: uv run pytest
 
+  estilo:
+    # Só avisa (docs/design/engineering-guidelines.md): continue-on-error deixa o PR mergeável com o job vermelho.
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: 0.11.23
+      - name: Instalar as dependências do uv.lock
+        run: uv sync --frozen
+      - name: Conferir o estilo com o ruff
+        run: uv run ruff check --no-cache .
+      # !cancelled(): o formato é conferido mesmo quando o lint falha.
+      - name: Conferir o formato com o ruff
+        if: ${{ !cancelled() }}
+        run: uv run ruff format --check --no-cache .
+
   segredos:
     runs-on: ubuntu-latest
     env:
