@@ -1,5 +1,5 @@
 # Bucket sem Object Lock (ADR 0016): serve à entrada e a todos os buckets do
-# ambiente de teste. Sem versionamento e sem prevent_destroy. A expiração é
+# ambiente de homologação. Sem versionamento e sem prevent_destroy. A expiração é
 # opcional (entrada: 7 dias, premissa 🧭, ADR 0014).
 #
 # object_lock_enabled = false é explícito para que a saída object_lock seja
@@ -17,7 +17,7 @@ variable "expiracao_dias" {
 }
 
 variable "force_destroy" {
-  description = "Apaga os objetos ao destruir o bucket. Só para o ambiente de teste."
+  description = "Apaga os objetos ao destruir o bucket. Só para o ambiente de homologação."
   type        = bool
   default     = false
 }

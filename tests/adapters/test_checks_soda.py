@@ -86,9 +86,9 @@ def test_soda_nao_mede_a_regra_dos_rejeitados(odcs):
 def test_o_soda_aceita_o_contrato_gerado(odcs, tabela):
     # Só valida o YAML contra o analisador do Soda (ti-12); não conecta ao Snowflake.
     relacao = checks_soda.relacao_bruta(tabela)
-    regras = checks_soda.regras_sql(odcs, tabela, f"ZELO_TESTE.TRATADA.{relacao}", DATA)
-    texto = checks_soda.contrato_soda(odcs, tabela, regras, f"zelo/ZELO_TESTE/TRATADA/{relacao}", DATA)
-    fonte = fonte_snowflake_yaml("conta", "usuario", CHAVE_PEM_FALSA, "senha", "ZELO_TESTE", "ZELO_TESTE_XS", "PAPEL")
+    regras = checks_soda.regras_sql(odcs, tabela, f"ZELO_HOMOLOGACAO.TRATADA.{relacao}", DATA)
+    texto = checks_soda.contrato_soda(odcs, tabela, regras, f"zelo/ZELO_HOMOLOGACAO/TRATADA/{relacao}", DATA)
+    fonte = fonte_snowflake_yaml("conta", "usuario", CHAVE_PEM_FALSA, "senha", "ZELO_HOMOLOGACAO", "ZELO_HOMOLOGACAO_XS", "PAPEL")
     sessao = ContractVerificationSession.execute(
         contract_yaml_sources=[ContractYamlSource.from_str(texto)],
         data_source_yaml_sources=[DataSourceYamlSource.from_str(fonte)],
@@ -120,7 +120,7 @@ def test_medidor_traduz_o_resultado_do_soda_por_regra(odcs):
         chamadas.append(kwargs)
         return _sessao_falsa(("saldo_devedor_nao_negativo", True), ("cpf_presente", False))
 
-    medidor = MedidorSoda(odcs, "name: zelo\n", "ZELO_TESTE", executar)
+    medidor = MedidorSoda(odcs, "name: zelo\n", "ZELO_HOMOLOGACAO", executar)
     assert medidor.medir("contratos", DATA) == [
         ResultadoCheck("saldo_devedor_nao_negativo", True),
         ResultadoCheck("cpf_presente", False),
@@ -129,7 +129,7 @@ def test_medidor_traduz_o_resultado_do_soda_por_regra(odcs):
 
 
 def test_erro_do_soda_aborta_sem_vazar_a_mensagem(odcs):
-    medidor = MedidorSoda(odcs, "name: zelo\n", "ZELO_TESTE", lambda **_: _sessao_falsa(erros=[CHAVE_PEM_FALSA]))
+    medidor = MedidorSoda(odcs, "name: zelo\n", "ZELO_HOMOLOGACAO", lambda **_: _sessao_falsa(erros=[CHAVE_PEM_FALSA]))
     with pytest.raises(MedicaoFalhou) as erro:
         medidor.medir("contratos", DATA)
     assert CHAVE_PEM_FALSA not in str(erro.value)
@@ -141,4 +141,4 @@ def test_check_nao_avaliado_aborta_em_vez_de_passar(odcs):
         has_errors=False, get_errors=lambda: [], contract_verification_results=[SimpleNamespace(check_results=[nao_avaliado])]
     )
     with pytest.raises(MedicaoFalhou, match="não avaliou"):
-        MedidorSoda(odcs, "name: zelo\n", "ZELO_TESTE", lambda **_: sessao).medir("contratos", DATA)
+        MedidorSoda(odcs, "name: zelo\n", "ZELO_HOMOLOGACAO", lambda **_: sessao).medir("contratos", DATA)

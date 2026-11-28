@@ -16,12 +16,12 @@ terraform {
 }
 
 variable "ambiente" {
-  description = "Sufixo do ambiente em maiúsculas (PROD ou TESTE). Dá o nome ZELO_<ambiente>."
+  description = "Sufixo do ambiente em maiúsculas (PROD ou HOMOLOGACAO). Dá o nome ZELO_<ambiente>."
   type        = string
 
   validation {
     condition     = can(regex("^[A-Z]+$", var.ambiente))
-    error_message = "O ambiente usa só letras maiúsculas, como PROD ou TESTE."
+    error_message = "O ambiente usa só letras maiúsculas, como PROD ou HOMOLOGACAO."
   }
 }
 

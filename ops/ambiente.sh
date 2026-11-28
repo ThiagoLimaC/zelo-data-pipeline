@@ -12,9 +12,9 @@
 #      cluster e papéis). O NAT sobe aqui porque o `validation` de
 #      terraform/envs/prod/main.tf exige `nat_ligado` com `airflow_ligado`.
 #   2. ops/push-imagens.sh envia as imagens.
-#   3. prod com o serviço em 1, depois teste com NAT (o teste acha o NAT da
+#   3. prod com o serviço em 1, depois homologação com NAT (a homologação acha o NAT da
 #      produção por tag, então vem por último).
-# desligar faz o inverso: teste sem NAT e depois prod sem NAT, sem Airflow e sem
+# desligar faz o inverso: homologação sem NAT e depois prod sem NAT, sem Airflow e sem
 # serviço. O RDS é destruído sem snapshot (já é assim no módulo): o `ligar`
 # seguinte o cria vazio.
 #
@@ -131,7 +131,7 @@ esvaziar_ecr() {
 }
 
 # Roda init, plano e apply de um ambiente. O primeiro argumento é o ambiente
-# (prod ou teste), e o resto são os -var. Se a variável ANTES_DO_APPLY nomear uma
+# (prod ou homologação), e o resto são os -var. Se a variável ANTES_DO_APPLY nomear uma
 # função, ela roda depois da confirmação e antes do apply.
 aplicar() {
   local ambiente="$1"
@@ -160,11 +160,11 @@ if [[ "${acao}" == "ligar" ]]; then
   ops/push-imagens.sh
   # Fase 2: com as imagens no ECR, o serviço sobe.
   aplicar prod -var=nat_ligado=true -var=airflow_ligado=true -var=airflow_servico_ligado=true
-  aplicar teste -var=nat_ligado=true
+  aplicar homologacao -var=nat_ligado=true
   echo
   echo "Ambiente ligado. Lembre de rodar ops/ambiente.sh desligar ao terminar."
 else
-  aplicar teste -var=nat_ligado=false
+  aplicar homologacao -var=nat_ligado=false
   ANTES_DO_APPLY=esvaziar_ecr aplicar prod -var=nat_ligado=false -var=airflow_ligado=false -var=airflow_servico_ligado=false
   echo
   echo "Ambiente desligado."

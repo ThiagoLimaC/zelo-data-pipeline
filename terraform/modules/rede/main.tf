@@ -1,12 +1,12 @@
 # Rede da v1 (ADR 0016): VPC, sub-rede pública com o NAT, duas sub-redes
 # privadas (duas zonas, para o RDS da T9), rotas e endpoint de gateway do S3.
 #
-# Com vpc_id_existente e nat_gateway_id_existente (caso do ambiente de teste),
+# Com vpc_id_existente e nat_gateway_id_existente (caso do ambiente de homologação),
 # o módulo não cria VPC nem NAT: só as sub-redes privadas, a rota, o endpoint e
 # o security group do ambiente.
 
 variable "nome" {
-  description = "Prefixo dos recursos (prod ou teste)."
+  description = "Prefixo dos recursos (prod ou homologacao)."
   type        = string
 }
 
@@ -34,13 +34,13 @@ variable "cidrs_privadas" {
 }
 
 variable "vpc_id_existente" {
-  description = "VPC já criada (a da produção, vista pelo teste). Nulo cria uma VPC."
+  description = "VPC já criada (a da produção, vista pela homologação). Nulo cria uma VPC."
   type        = string
   default     = null
 }
 
 variable "nat_gateway_id_existente" {
-  description = "NAT já criado (o da produção, visto pelo teste). Obrigatório com vpc_id_existente."
+  description = "NAT já criado (o da produção, visto pela homologação). Obrigatório com vpc_id_existente."
   type        = string
   default     = null
 
@@ -53,7 +53,7 @@ variable "nat_gateway_id_existente" {
 }
 
 variable "nat_ligado" {
-  description = "Liga o NAT, que cobra por hora. Desligado, o NAT e a rota de saída somem e o endereço IPv4 fica alocado, para o IP não mudar. Com vpc_id_existente (teste), liga só a rota para o NAT da produção, que precisa estar ligado."
+  description = "Liga o NAT, que cobra por hora. Desligado, o NAT e a rota de saída somem e o endereço IPv4 fica alocado, para o IP não mudar. Com vpc_id_existente (homologação), liga só a rota para o NAT da produção, que precisa estar ligado."
   type        = bool
   default     = true
 }
@@ -68,7 +68,7 @@ locals {
   cria_vpc = var.vpc_id_existente == null
   vpc_id   = local.cria_vpc ? aws_vpc.this[0].id : var.vpc_id_existente
   # Há NAT a usar quando nat_ligado: criado aqui, ou o da produção visto pelo
-  # teste. É valor conhecido no plan.
+  # homologação. É valor conhecido no plan.
   tem_nat = var.nat_ligado
   nat_id  = local.cria_vpc ? one(aws_nat_gateway.this[*].id) : var.nat_gateway_id_existente
   zonas   = slice(data.aws_availability_zones.disponiveis.names, 0, 2)
@@ -139,7 +139,7 @@ resource "aws_eip" "nat" {
 }
 
 # NAT zonal (padrão do provedor), na sub-rede pública. A tag Name é a chave que
-# o ambiente de teste usa para achá-lo por data source. Só existe ligado.
+# o ambiente de homologação usa para achá-lo por data source. Só existe ligado.
 resource "aws_nat_gateway" "this" {
   count = local.cria_vpc && var.nat_ligado ? 1 : 0
 

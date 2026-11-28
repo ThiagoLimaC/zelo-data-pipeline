@@ -3,7 +3,7 @@
 # grava o valor fora do código, e a T9 reaproveita os nomes.
 
 variable "nome" {
-  description = "Prefixo do ambiente (prod ou teste)."
+  description = "Prefixo do ambiente (prod ou homologacao)."
   type        = string
 }
 

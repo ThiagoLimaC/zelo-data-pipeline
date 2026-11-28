@@ -25,9 +25,9 @@ def pem_cifrado() -> str:
 def ambiente(pem_cifrado):
     return {
         "SNOWFLAKE_ACCOUNT": "org-conta",
-        "SNOWFLAKE_USER": "ZELO_TESTE_DBT",
-        "SNOWFLAKE_WAREHOUSE": "ZELO_TESTE_XS",
-        "SNOWFLAKE_ROLE": "ZELO_TESTE_DBT",
+        "SNOWFLAKE_USER": "ZELO_HOMOLOGACAO_DBT",
+        "SNOWFLAKE_WAREHOUSE": "ZELO_HOMOLOGACAO_XS",
+        "SNOWFLAKE_ROLE": "ZELO_HOMOLOGACAO_DBT",
         "DBT_CHAVE_PEM": pem_cifrado,
         "DBT_CHAVE_PASSPHRASE": SENHA,
     }
@@ -72,7 +72,7 @@ def test_ler_data_rejeita_formato_errado():
 def test_parametros_decifram_a_chave_em_der(ambiente):
     parametros = task_teste_snowflake.parametros_conexao(ambiente)
     assert isinstance(parametros["private_key"], bytes)
-    assert parametros["user"] == "ZELO_TESTE_DBT"
+    assert parametros["user"] == "ZELO_HOMOLOGACAO_DBT"
 
 
 def test_variavel_ausente_cita_so_o_nome(ambiente):
