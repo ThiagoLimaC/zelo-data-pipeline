@@ -85,7 +85,7 @@ def run() -> None:
 
 "A recomendo, porque reexecutar com a mesma data dá o mesmo resultado; B quebra a reprodução de um dia passado."
 
-**Peso da rodada pelo Effort.** Leia o campo Effort da issue. Quanto maior o Effort, mais rodadas de design e mais estresse das decisões e da arquitetura (alternativas descartadas, falhas, reprocessamento, dado pessoal). Os critérios de cada Effort moram na skill `github-issue`, na seção "Type, Effort e Priority", e não se repetem aqui. Sem Effort preenchido, pergunte ao desenvolvedor antes de fixar o peso.
+**Peso da rodada pelo Effort.** Leia o campo Effort da issue e aplique o peso da [seção 10.3 da metodologia](../../../plan/metodologia.md#peso-do-effort), que é a dona dele. Na implementação, o estresse cobre alternativas descartadas, falhas, reprocessamento e dado pessoal. Os critérios de cada Effort moram na skill `github-issue`, na seção "Type, Effort e Priority". Sem Effort preenchido, pergunte ao desenvolvedor antes de fixar o peso.
 
 Sem ambiguidade, diga isso e siga. Decisão que depende do comportamento de uma ferramenta pede consulta à documentação oficial dela antes de perguntar.
 
