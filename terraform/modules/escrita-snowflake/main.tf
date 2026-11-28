@@ -6,7 +6,7 @@
 # o DeleteObject só põe uma marca de exclusão. A chave fica no estado do Terraform (bucket privado).
 
 variable "nome" {
-  description = "Prefixo do ambiente (prod ou teste). Dá o nome zelo-<nome>-snowflake-escrita."
+  description = "Prefixo do ambiente (prod ou homologacao). Dá o nome zelo-<nome>-snowflake-escrita."
   type        = string
 }
 

@@ -7,7 +7,7 @@
 # fora do repositório. A raiz do Snowflake lê a chave do estado da raiz da AWS (output `chaves_snowflake`).
 
 variable "nome" {
-  description = "Prefixo do ambiente (prod ou teste). Dá o nome zelo-<nome>-snowflake-leitura."
+  description = "Prefixo do ambiente (prod ou homologacao). Dá o nome zelo-<nome>-snowflake-leitura."
   type        = string
 }
 
