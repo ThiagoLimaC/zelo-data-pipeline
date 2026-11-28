@@ -8,3 +8,6 @@ d2ca219520d533af27eb9f4243bf37f73276aee6
 24a6bb744b755c1df4ade9677d89192ae42a5901
 # Renomear o ambiente teste para homologacao (#176)
 078b87a858571fe7bda848635d48a29402b35243
+
+# Corrigir os achados do ruff check e aplicar o ruff format (#187)
+b4d7a7caa78e80d585790f81106d3c893d4c6f27
