@@ -171,7 +171,26 @@ concreta, ele ainda não desceu ao nível de Implementação — reescreva-o.
 
 ## Estrutura da issue
 
-Esqueleto exato em `assets/template.md`. Campos:
+Esqueleto exato em `assets/template.md`. O rascunho mostrado ao usuário traz, além do corpo, os
+campos da issue. Modelo, com um exemplo:
+
+```text
+Título:    docs: registrar Type, Effort e Priority na skill github-issue
+Type:      Task
+Effort:    Medium
+Priority:  High
+Labels:    documentation
+Project:   zelo-data-pipeline-manager
+Milestone: <milestone>
+Assignee:  <usuário>
+
+## Contexto
+## Escopo
+## Critérios de Aceitação
+## Bloqueado Por
+```
+
+Campos:
 
 ### Título
 
@@ -219,6 +238,39 @@ Esqueleto exato em `assets/template.md`. Campos:
   de fase como primeira tentativa antes de procurar em outro lugar.
 - Se nada for encontrado, pergunte ao usuário se há dependência conhecida — não deixe o campo vazio
   por padrão nem invente uma dependência.
+
+## Type, Effort e Priority
+
+Campos nativos da issue, preenchidos em toda issue. Esta seção é a única dona dos critérios: as skills `cod-implementation-workflow` e `docs-writing-workflow` só apontam para cá.
+
+**Type** (mapeado pelo prefixo do título):
+
+| Prefixo | Type |
+| --- | --- |
+| `feat` | Feature |
+| `fix` | Bug |
+| `docs`, `chore`, `refactor`, `test`, `perf`, `build`, `ci` | Task |
+
+**Effort** (quanto custa decidir e acertar, não quanto custa digitar). Quanto maior o Effort, mais peso no design e no estresse das decisões e da arquitetura.
+
+| Effort | Critério |
+| --- | --- |
+| Low | `update_docs` e refactor em geral |
+| Medium | documentação que cria ADR ou muda escopo |
+| High | implementação com contrato, dado pessoal, reprocessamento ou arquitetura nova |
+
+**Priority** (ordem de entrada):
+
+| Priority | Critério |
+| --- | --- |
+| Urgent | bloqueia a pilha atual |
+| High | entra neste tópico |
+| Medium | vai para o próximo tópico |
+| Low | fica no backlog |
+
+Se o critério não decidir o valor, pergunte ao usuário. Não adivinhe.
+
+**Como gravar.** Type grava pela API (`-f type=<valor>` no `gh api .../issues`). Priority e Effort são campos em preview que a API não alcança: preencha-os pelo navegador embutido, nos dropdowns da issue, e confira por screenshot. O hook barra `gh api graphql`, então não tente por esse caminho.
 
 ## Perguntas de execução (sempre fazer, antes de criar)
 
@@ -268,6 +320,8 @@ Agrupe em uma única rodada de perguntas objetivas sempre que possível:
    bater com a issue, sugira criar uma nova com nome coerente com o estágio atual do projeto.
 5. **Assignee**: padrão é o próprio usuário (projeto pessoal) — **confirme**, não assuma
    silenciosamente (pode haver exceção).
+6. **Type, Effort e Priority**: proponha os três pelos critérios da seção "Type, Effort e
+   Priority" (Type pelo prefixo do título) e confirme no rascunho.
 
 ## Fluxo resumido
 
@@ -278,10 +332,10 @@ Agrupe em uma única rodada de perguntas objetivas sempre que possível:
    quebra, mostrar a contagem que a motivou e aguardar confirmação antes de seguir.
 3. Preencher os 5 campos do template para cada issue, sinalizando qualquer suposição de conteúdo
    feita — incluindo "Bloqueado Por" pela cadeia de fase quando aplicável.
-4. Fazer as demais perguntas de execução (repositório, project, label, milestone, assignee) —
-   agrupadas numa única rodada quando possível.
+4. Fazer as demais perguntas de execução (repositório, project, label, milestone, assignee, Type,
+   Effort e Priority) — agrupadas numa única rodada quando possível.
 5. Mostrar o rascunho completo de cada issue (título, corpo com os 4 blocos, project, labels,
-   milestone, assignee) para revisão.
+   milestone, assignee, Type, Effort e Priority) para revisão.
 6. Só depois da confirmação explícita do usuário: no mecanismo MCP/`gh`, criar as issues e devolver
    link/número de cada uma; no **Modo script**, gerar o `issues.md`, validar com `-n` (dry-run),
    entregar o `issues.md` + o comando pronto — deixando claro que as issues **ainda não foram
