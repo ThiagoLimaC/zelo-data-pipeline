@@ -136,11 +136,13 @@ Em falha, isole a causa raiz com técnicas de depuração conhecidas, sem contor
 
 ## Etapa 6. Revisão por subagente
 
-**Exige:** obrigatória quando a mudança toca dado pessoal, contrato, reprocessamento, um gate, dado real ou um documento com referência cruzada. Nos demais casos, é opcional. Rode a revisão num subagente de contexto novo, que não vê esta conversa nem esta skill: cole no prompt dele a issue, o diff, as regras do projeto tocadas, os documentos que o diff cita e o texto da política de código da etapa 4. Peça achados com severidade e evidência (trecho e regra), em três blocos:
+**Exige:** obrigatória quando a mudança toca dado pessoal, contrato, reprocessamento, um gate, dado real, um documento com referência cruzada ou quando a implementação cria testes. Nos demais casos, é opcional. Rode a revisão num subagente de contexto novo, que não vê esta conversa nem esta skill: cole no prompt dele a issue, o diff, as regras do projeto tocadas, os documentos que o diff cita e o texto da política de código da etapa 4. Peça achados com severidade e evidência (trecho e regra), em três blocos, mais um quarto quando houver testes novos:
 
 1. **Pedido:** a implementação atende a issue e cada critério de aceitação? O diff faz algo além do escopo?
 2. **Código e documentação:** correção, regras do projeto tocadas (idempotência, contrato, log sem dado pessoal, teste com canário em função que recebe, devolve ou loga campo pessoal) e se os documentos e ADRs citados continuam verdadeiros depois da mudança. Analise com critério, sem se limitar ao que foi pedido.
 3. **Política:** só itens verificáveis, cada um com trecho e regra: nome fora do glossário ou do padrão; função pública sem docstring ou sem tipos; função acima de cerca de 40 linhas sem justificativa; comentário que descreve o quê; código comentado ou `TODO`; `variable` ou `output` sem `type` e `description`; modelo ou coluna publicada sem `description`. Sem preferência de estilo.
+
+4. **Testes** (só se a implementação criou testes): aplique a checklist de qualidade dos testes do projeto, que mora nas engineering guidelines, na seção de testes. Descubra-a lá, cole o texto dela no prompt do subagente e peça, para cada item, sim, não ou não se aplica, com o trecho do teste. Cobertura não conta como prova. Um "não" sem justificativa é achado. Cole o resultado no PR.
 
 Achado de política sai com severidade baixa e não bloqueia. Os dos blocos 1 e 2 levam severidade e evidência. Trate o resultado como entrada, não como veredito: confira cada achado antes de agir.
 
