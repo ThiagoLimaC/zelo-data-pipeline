@@ -19,6 +19,7 @@ Resumo para a inteligência artificial (IA) que trabalha neste repositório. Cad
 ## Ao abrir uma sessão de issue
 
 - Leia a issue e o label dela (`gh issue view <N> --json title,labels`, fora do sandbox) antes de qualquer outra coisa. Com `documentation` entre os labels, siga a skill `.claude/skills/docs-writing-workflow`. Com `update_docs` (atualização rápida de documento existente, em geral filha de uma issue de implementação), siga a skill `.claude/skills/docs-update-workflow`. Sem nenhum dos dois, siga a skill `.claude/skills/cod-implementation-workflow`. Com `documentation` e `update_docs` juntos, ou sem label: pare e pergunte. Depois de conferir o label e antes de seguir a skill de implementação, leia a documentação que a issue toca ([`plan/prompt.md`, seção 2](plan/prompt.md#leitura-obrigatoria)). Cada skill confere o label de novo e para se ele não for o dela.
+- O nome e o aninhamento das sessões (intenção, design, implementação, manutenção, issue filha `update_docs`) e o peso do Effort no design estão na [seção 10 da metodologia](plan/metodologia.md#sessoes-aninhadas). Defeito de skill, correção de hook ou padrão de issue achado na implementação vai por mensagem à sessão de Manutenção, e não se corrige na hora.
 - A skill de implementação é a versão portátil do fluxo de [`plan/prompt.md`](plan/prompt.md), que é o dono dele (leitura obrigatória, rodada de design, gate local, e parar antes do commit). Em conflito entre os dois, vale o `plan/prompt.md`.
 
 ## Testes e revisão
