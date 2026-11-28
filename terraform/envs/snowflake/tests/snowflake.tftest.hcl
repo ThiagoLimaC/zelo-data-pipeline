@@ -19,7 +19,7 @@ override_data {
 }
 
 override_data {
-  target = data.terraform_remote_state.aws["teste"]
+  target = data.terraform_remote_state.aws["homologacao"]
   values = {
     outputs = {
       chaves_snowflake = {
@@ -41,18 +41,18 @@ run "bancos_e_warehouses" {
   command = plan
 
   assert {
-    condition     = module.prod.banco == "ZELO_PROD" && module.teste.banco == "ZELO_TESTE"
-    error_message = "Os bancos são ZELO_PROD e ZELO_TESTE."
+    condition     = module.prod.banco == "ZELO_PROD" && module.homologacao.banco == "ZELO_HOMOLOGACAO"
+    error_message = "Os bancos são ZELO_PROD e ZELO_HOMOLOGACAO."
   }
 
   assert {
-    condition     = module.prod.warehouse == "ZELO_PROD_XS" && module.teste.warehouse == "ZELO_TESTE_XS"
+    condition     = module.prod.warehouse == "ZELO_PROD_XS" && module.homologacao.warehouse == "ZELO_HOMOLOGACAO_XS"
     error_message = "Cada ambiente tem o próprio warehouse."
   }
 
   assert {
-    condition     = module.prod.warehouse != module.teste.warehouse
-    error_message = "Produção e teste não dividem warehouse."
+    condition     = module.prod.warehouse != module.homologacao.warehouse
+    error_message = "Produção e homologação não dividem warehouse."
   }
 }
 
@@ -102,7 +102,7 @@ run "usuario_do_dbt" {
   command = plan
 
   assert {
-    condition     = module.prod.usuario_dbt == "ZELO_PROD_DBT" && module.teste.usuario_dbt == "ZELO_TESTE_DBT"
+    condition     = module.prod.usuario_dbt == "ZELO_PROD_DBT" && module.homologacao.usuario_dbt == "ZELO_HOMOLOGACAO_DBT"
     error_message = "Cada ambiente tem o próprio usuário do dbt."
   }
 
@@ -191,7 +191,7 @@ run "tabelas_externas_sobre_a_bruta_e_os_rejeitados" {
   }
 
   assert {
-    condition     = module.prod.leitura_s3 == true && module.teste.leitura_s3 == true
+    condition     = module.prod.leitura_s3 == true && module.homologacao.leitura_s3 == true
     error_message = "Os dois ambientes leem o S3 quando há a conta."
   }
 }
@@ -265,7 +265,7 @@ run "papel_e_usuarios_do_fluxo" {
   command = plan
 
   assert {
-    condition     = module.prod.papel_mes_fechado == "ZELO_PROD_MES_FECHADO" && module.teste.papel_mes_fechado == "ZELO_TESTE_MES_FECHADO"
+    condition     = module.prod.papel_mes_fechado == "ZELO_PROD_MES_FECHADO" && module.homologacao.papel_mes_fechado == "ZELO_HOMOLOGACAO_MES_FECHADO"
     error_message = "O papel do mês fechado leva o nome do ambiente."
   }
 
@@ -302,7 +302,7 @@ run "stage_do_mes_fechado_com_a_conta" {
   }
 
   assert {
-    condition     = module.prod.stage_mes_fechado == "STG_MES_FECHADO" && module.teste.stage_mes_fechado == "STG_MES_FECHADO"
+    condition     = module.prod.stage_mes_fechado == "STG_MES_FECHADO" && module.homologacao.stage_mes_fechado == "STG_MES_FECHADO"
     error_message = "Com a conta, o stage externo do bucket do mês fechado existe nos dois ambientes."
   }
 }
