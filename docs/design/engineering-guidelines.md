@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.10
-Atualizado em: 2026-11-22
+Versão: 1.11
+Atualizado em: 2026-11-28
 ---
 
 # Engineering guidelines
@@ -39,7 +39,7 @@ O `CLAUDE.md` resume estas guidelines e copia de propósito dois fatos, porque a
 
 | Fato | Dono | Cópias permitidas |
 | --- | --- | --- |
-| Os casos em que a revisão por subagente é obrigatória | [seção 3.1](#revisao-tres-camadas) | `CLAUDE.md` e a [política de referências cruzadas](../referencias-cruzadas.md#5-revisão-por-subagente) |
+| Os casos em que a revisão por subagente é obrigatória | [seção 3.1](#revisao-tres-camadas) | `CLAUDE.md`, a skill `cod-implementation-workflow` e a [política de referências cruzadas](../referencias-cruzadas.md#5-revisão-por-subagente) |
 | O que a IA não faz (commit, push, PR, ação sobre dado real) | [seção 1.2](#limites-da-ia) | `CLAUDE.md` e a [seção 5.4](#imposicao-deterministica) |
 
 ## 2. Coding standards
@@ -89,7 +89,7 @@ Esta seção fixa a forma da decisão sobre quanto de rejeição o pipeline tole
 ### 3.1 As três camadas
 
 1. **Autorrevisão pelo desenvolvedor, antes do PR.** O checklist: a mudança tem uma issue só; testes vão junto do código; sem segredo no diff; sem dado pessoal em log; commits e título do PR em padrão semântico; documentos dependentes atualizados no mesmo PR.
-2. **Revisão por subagente em contexto novo**, que não viu a escrita. É obrigatória quando a mudança toca dado pessoal ou mascaramento, muda um contrato de dados, muda reprocessamento ou idempotência, muda um gate, envolve ação sobre dado real ou muda um documento com referência cruzada, caso em que o resultado da revisão (ou "sem achados") vai colado no PR ([política de referências cruzadas](../referencias-cruzadas.md#5-revisão-por-subagente)). Nas demais é opcional. O pedido ao subagente se limita a achados que afetam requisito, contrato ou restrição declarada, sem preferência de estilo, porque um revisor mandado procurar lacunas quase sempre encontra alguma, mesmo com o trabalho correto [12]. O subagente confere também que toda função que recebe, devolve ou loga campo pessoal tem teste com canário ([seção 4.6](#politica-cobertura-canario)). O subagente reporta e não edita nem aprova.
+2. **Revisão por subagente em contexto novo**, que não viu a escrita. É obrigatória quando a mudança toca dado pessoal ou mascaramento, muda um contrato de dados, muda reprocessamento ou idempotência, muda um gate, envolve ação sobre dado real, muda um documento com referência cruzada ([política de referências cruzadas](../referencias-cruzadas.md#5-revisão-por-subagente)) ou a implementação cria testes (a checklist da [seção 4.7](#politica-qualidade-dos-testes)). Nesses casos o resultado da revisão (ou "sem achados") vai colado no PR. Nas demais é opcional. O pedido ao subagente se limita a achados que afetam requisito, contrato ou restrição declarada, sem preferência de estilo, porque um revisor mandado procurar lacunas quase sempre encontra alguma, mesmo com o trabalho correto [12]. O subagente confere também que toda função que recebe, devolve ou loga campo pessoal tem teste com canário ([seção 4.6](#politica-cobertura-canario)). O subagente reporta e não edita nem aprova.
 3. **Leitura do diff inteiro pelo desenvolvedor antes do merge.** O merge é sempre uma decisão humana.
 
 ### 3.2 Padrão de aprovação
@@ -102,6 +102,7 @@ A referência do Google (Small CLs) trata cerca de 100 linhas como razoável e c
 
 ## 4. Testing
 
+<a name="camadas-de-teste"></a>
 ### 4.1 Camadas definidas por restrição
 
 As camadas de teste de código são definidas pelo que o teste pode tocar, porque "unitário" e "integração" significam coisas diferentes para cada equipe [6][14]:
@@ -185,6 +186,38 @@ O teste de reprodutibilidade de mês fechado 🧭 segue estes passos:
 **Teste com canário.** Canário é um valor falso que o teste põe num campo pessoal para ver se ele aparece em log (a lista `CANARIOS` do plugin `tests/log_sem_dado_pessoal.py`). Toda função que recebe, devolve ou loga campo classificado como pessoal exige um teste que passe canário por ela. A classificação dos campos tem [documento dono](./security-design/classificacao-e-mascaramento.md), e a política não mantém uma lista de módulos.
 
 **Onde se confere.** A exigência é conferida só na revisão por subagente ([seção 3.1](#revisao-tres-camadas)), sem gate novo. O motivo é que o plugin só vê o vazamento que acontece durante um teste, e a revisão pega a função sem teste. O plugin também não cobre nome livre nem endereço, que não têm forma verificável, e a revisão cobre esse hiato. O mecanismo que automatizaria a conferência (varredura do código ou marca na função) é ponto em aberto (seção 7).
+
+<a name="politica-qualidade-dos-testes"></a>
+### 4.7 Qualidade dos testes
+
+Um teste que só executa o código dá cobertura e não prova a regra. Esta seção fixa o que faz um teste valer como prova, em uma checklist que o subagente aplica. 🧭 A política é posição do projeto, montada a partir das fontes [25][27]-[41]. Onde a fonte descreve só o problema, e não a regra, a regra é inferência do projeto e vem marcada.
+
+**Cobertura não conta como prova.** A cobertura mostra o código que rodou, não o que foi verificado [25][31], e um teste sem asserção chega a 100% sem poder falhar [28]. A revisão não aceita o percentual como evidência de que a regra está testada, e o aviso da [seção 4.6](#politica-cobertura-canario) continua sendo só aviso.
+
+**Quando se aplica.** Toda implementação que cria teste passa pela revisão por subagente em contexto novo ([seção 3.1](#revisao-tres-camadas)), e o resultado vai colado no PR. O subagente responde cada item com sim, não ou não se aplica, e cita o trecho do teste. Um "não" sem justificativa é achado. Ele reporta e não edita nem aprova.
+
+<a name="checklist-qualidade-dos-testes"></a>
+**Checklist de 15 critérios.**
+
+| Bloco | Item | Critério | Fonte |
+| --- | --- | --- | --- |
+| Prova a regra | 1 | O valor esperado de cada teste vem de fonte independente do código (regra escrita, exemplo calculado à mão, caso documentado), e não da execução da própria implementação? 🧭 | [27] |
+| Prova a regra | 2 | Todo teste tem ao menos uma asserção que fixa o resultado de negócio, e não só "não lançou erro" ou "não é nulo"? | [28] |
+| Prova a regra | 3 | A mudança tem teste que falharia se a condição, o operador ou a constante da regra fosse alterada? | [29][30] |
+| Prova a regra | 4 | A revisão evita citar o percentual de cobertura como prova de que a regra está testada? | [25][31] |
+| Não depende da implementação | 5 | O teste verifica estado ou saída, e não a sequência de chamadas aos colaboradores? | [33][34] |
+| Não depende da implementação | 6 | Cada mock ou stub se justifica (dependência lenta, não determinística ou cara), com implementação real ou fake nos demais casos? | [33] |
+| Não depende da implementação | 7 | O teste passaria sem mudança depois de uma refatoração que preserva o comportamento (sem método privado, ordem interna ou coluna intermediária)? | [32][35] |
+| Não depende da implementação | 8 | O teste não tem lógica (condicional, laço, esperado recalculado com a fórmula do código)? | [32] |
+| Documenta | 9 | O nome descreve a ação e o resultado esperado na linguagem do domínio, e cada teste cobre um comportamento? | [32][36] |
+| Documenta | 10 | O leitor entende o teste só pelo corpo, com os valores relevantes declarados nele, sem arquivo ou setup distante que o explique? | [32][37] |
+| Documenta | 11 | A falha diz o esperado, o obtido e os parâmetros, com uma asserção conceitual por vez? | [32][37] |
+| Pipeline de dados | 12 | O teste é determinístico: data de processamento e semente são parâmetros, sem relógio, rede nem ordem de execução? | [31][35] |
+| Pipeline de dados | 13 | A lógica de transformação tem teste de unidade com entrada fixa e saída esperada, na camada que a executa ([seção 4.1](#camadas-de-teste)), separado dos testes de dados como `unique` e `not_null`? | [38][39] |
+| Pipeline de dados | 14 | Caso de borda e bug corrigido têm teste próprio (nulo, vazio, fronteira de data, duplicata)? | [31][38] |
+| Pipeline de dados | 15 | Regra com muitas combinações (conservação de soma, idempotência, ordenação) tem teste de propriedade com falha reproduzível, ou há justificativa para não ter? | [40][41] |
+
+**Mutation testing.** O mutante sobrevivente é a medida direta do item 3: a alteração de uma regra que nenhum teste percebe [29][30]. 🧭 O projeto o adota como revisão sob demanda e fora do gate, com o mutmut [42], só em `src/zelo_pipeline/domain`, a lógica pura que a [seção 4.1](#camadas-de-teste) manda testar na camada unitária. Não há filtro por diff nem ferramenta viável para SQL e dbt, e a compatibilidade com a configuração de testes do projeto não foi testada. Os limites estão nos [pontos em aberto](#ponto-aberto-mutation-testing) da seção 7. Virar gate exigiria ADR, porque cria política nova.
 
 ## 5. CI/CD
 
@@ -291,6 +324,8 @@ O rebase com `--onto` foi conferido em um repositório local descartável: a bra
 | **Revisão do modelo de testes:** revisar quando a primeira milestone de implementação fechar, com o registro de qual camada pegou cada defeito (seção 4.1). | desenvolvedor | a primeira milestone de implementação fechar |
 | **Cobertura de ramo a 75%:** métrica e valor da [seção 4.6](#politica-cobertura-canario), revisáveis com código real dos lotes. | desenvolvedor | o primeiro código dos lotes com teste |
 | **Mecanismo de conferência do teste com canário:** varredura do código ou marca na função, que tiraria a conferência só da revisão. O desenho fica para a issue de implementação. | desenvolvedor | antes do primeiro código dos lotes que loga ou toca dado pessoal |
+| <a name="ponto-aberto-mutation-testing"></a>**Mutation testing com o mutmut** ([seção 4.7](#politica-qualidade-dos-testes)): falta testar a compatibilidade com `--import-mode=importlib` e com o `pythonpath` do projeto, medir o tempo sobre `src/zelo_pipeline/domain`, e confirmar o comando que lista os sobreviventes. Não há filtro por diff, e não há ferramenta viável para SQL e dbt. Virar gate pede ADR. | desenvolvedor | uma issue que rode o mutmut sobre `domain` |
+| <a name="ponto-aberto-limites-pesquisa-testes"></a>**Limites da pesquisa da checklist de testes** ([seção 4.7](#politica-qualidade-dos-testes)): várias fontes foram lidas só em síntese de terceiros (DeMillo e outros 1978, Inozemtseva e Holmes 2014, Barr e outros 2015, Meszaros, Claessen e Hughes 2000), e nenhuma define "teste tautológico" ou "teste espelho" de forma literal. O item 1 da checklist é inferência do problema do oráculo. | desenvolvedor | ler as fontes primárias antes de a checklist virar gate |
 | **Cobertura de faixas de valor do dado nos testes** (dataset coverage, proposta de Konieczny [20]): não adotada; reavaliar com o primeiro conjunto de dados sintéticos. | desenvolvedor | o primeiro conjunto de dados sintéticos |
 
 ## 8. Referências
@@ -323,3 +358,19 @@ Cada linha diz o que a fonte cobre e por que é confiável.
 24. Google Testing Blog, [Code Coverage Best Practices](https://testing.googleblog.com/2020/08/code-coverage-best-practices.html) (2020): blog da equipe de engenharia de testes do Google; dá 60%, 75% e 90% como aceitável, recomendável e exemplar e deixa a meta para o dono do produto.
 25. Martin Fowler, [Test Coverage](https://martinfowler.com/bliki/TestCoverage.html): texto de referência do autor; cobre o uso da cobertura para achar código sem teste e o risco de uma meta fixa.
 26. [pytest-cov, configuração](https://pytest-cov.readthedocs.io/en/latest/config.html): documentação oficial; cobre `--cov-branch` e `--cov-fail-under`.
+27. Barr, Harman, McMinn, Shahbaz e Yoo, [The Oracle Problem in Software Testing: A Survey](https://discovery-pp.ucl.ac.uk/id/eprint/1471263) (IEEE Transactions on Software Engineering, 2015): levantamento revisado por pares; define o problema do oráculo. Só o resumo foi lido, e a regra do item 1 é inferência do projeto.
+28. Martin Fowler, [Assertion Free Testing](https://martinfowler.com/bliki/AssertionFreeTesting.html) (2004): texto do autor; cobre o teste sem asserção, que sobe a cobertura e não pode falhar.
+29. Petrović, Ivanković, Fraser e Just, [Does mutation testing improve testing practices?](https://arxiv.org/abs/2103.07189) (ICSE 2021): estudo com cerca de 15 milhões de mutantes; mutante sobrevivente aponta lacuna do teste. Preprint no arXiv, só o resumo foi lido.
+30. Petrović e Ivanković, [State of Mutation Testing at Google](https://research.google/pubs/state-of-mutation-testing-at-google/) (ICSE-SEIP 2018): página oficial do artigo; cobre a mutação baseada em diff. Só o resumo foi lido.
+31. Winters, Manshreck e Wright, [Software Engineering at Google, cap. 11, Testing Overview](https://abseil.io/resources/swe-book/html/ch11.html): livro de referência de uma grande equipe, publicado em acesso aberto; cobre cobertura, teste instável e mock como fonte de fragilidade.
+32. Mesma obra, [cap. 12, Unit Testing](https://abseil.io/resources/swe-book/html/ch12.html): cobre testar comportamento pela API pública, nome do teste, ausência de lógica no teste, DAMP e mensagem de falha.
+33. Mesma obra, [cap. 13, Test Doubles](https://abseil.io/resources/swe-book/html/ch13.html): cobre a preferência por implementação real e fake, o mock como último recurso e o teste que só detecta mudança.
+34. Martin Fowler, [Mocks Aren't Stubs](https://martinfowler.com/articles/mocksArentStubs.html) (2004, revisto em 2007): texto de referência do autor; compara teste de estado e teste de interação.
+35. Kent Beck, [Test Desiderata](https://testdesiderata.com/): as 12 propriedades desejáveis de um teste, entre elas determinístico e insensível à estrutura. A página não traz autor nem data, e os textos de Beck no Medium não foram lidos.
+36. Dan North, [Introducing BDD](https://dannorth.net/blog/introducing-bdd/) (2006): texto do criador do termo; cobre o nome do teste como sentença de comportamento.
+37. Meszaros, xUnit Test Patterns (Addison-Wesley, 2007), conforme a [síntese da Universidade de Berna](https://scg.unibe.ch/wiki/alumni/stefanreichhart/testsmells/testsmellsinanutshell): catálogo de test smells (Assertion Roulette, Mystery Guest). Fonte secundária: o site do livro estava inacessível.
+38. dbt, [unit tests](https://docs.getdbt.com/docs/build/unit-tests): documentação oficial; cobre entrada fixa, saída esperada e quando escrever o teste.
+39. dbt, [data tests](https://docs.getdbt.com/docs/build/data-tests): documentação oficial; cobre `unique`, `not_null` e a diferença para o teste de unidade.
+40. [Hypothesis](https://hypothesis.readthedocs.io/en/latest/) e [reexecução de falhas](https://hypothesis.readthedocs.io/en/latest/tutorial/replaying-failures.html): documentação oficial; cobre teste de propriedade em Python e o banco de exemplos que reproduz a falha. A segunda página foi lida só em síntese.
+41. Claessen e Hughes, [QuickCheck](https://research.chalmers.se/en/publication/?id=237427) (ICFP 2000): artigo que originou o teste de propriedade. Só o resumo foi lido, em listagem de terceiros.
+42. [mutmut](https://mutmut.readthedocs.io/en/latest/): documentação oficial da ferramenta; cobre a seleção por função, o modo incremental e os limites.
