@@ -3,3 +3,8 @@
 #
 # Issue 139: reorganizar scripts/ e testes por tipo de arquivo
 d2ca219520d533af27eb9f4243bf37f73276aee6
+
+# Renomear infra/ para terraform/ (#173)
+24a6bb744b755c1df4ade9677d89192ae42a5901
+# Renomear o ambiente teste para homologacao (#176)
+078b87a858571fe7bda848635d48a29402b35243
