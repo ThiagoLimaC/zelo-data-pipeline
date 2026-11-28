@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.3
-Atualizado em: 2026-11-19
+Versão: 1.4
+Atualizado em: 2026-11-28
 ---
 
 # Prompt de implementação
@@ -31,7 +31,7 @@ Leia os documentos abaixo por completo, antes do próximo passo. Se a tarefa nã
 <a name="fluxo-da-tarefa"></a>
 ## 3. Fluxo de uma tarefa
 
-O fluxo roda em duas sessões da mesma issue, ligadas por um handoff de design. A **sessão de design** (título `issue #N - design`) cobre os passos 1 e 2 e termina no plan mode. A **sessão de implementação aninhada** (título `issue #N - implementação PR A`, com as letras a partir de A na ordem da pilha) cobre os passos 3 a 7. Ao fechar o design, a IA grava o handoff e pergunta ao desenvolvedor se pode abrir a sessão aninhada, e só a abre com a autorização dele. A sessão aninhada só materializa o que o handoff registra e não reabre decisão: se achar erro ou lacuna, para e propõe voltar à sessão de design. Só um fato novo trazido pelo desenvolvedor muda uma decisão na hora, e a mudança fica registrada no handoff.
+O fluxo roda em duas sessões da mesma issue, ligadas por um handoff de design. A **sessão de design** (título `issue #N - design`) cobre os passos 1 e 2 e termina no plan mode. A **sessão de implementação aninhada** (título `issue #N - implementação PR A`, com as letras a partir de A na ordem da pilha) cobre os passos 3 a 7. Ao fechar o design, a IA grava o handoff e pergunta ao desenvolvedor se pode abrir a sessão aninhada, e só a abre com a autorização dele. A sessão aninhada só materializa o que o handoff registra e não reabre decisão: se achar erro ou lacuna, para e propõe voltar à sessão de design. Só um fato novo trazido pelo desenvolvedor muda uma decisão na hora, e a mudança fica registrada no handoff. Os níveis de sessão, o título de cada um e a sessão de Manutenção, que recebe os achados da implementação e os vira em issue, estão na [seção 10 da metodologia](./metodologia.md#sessoes-aninhadas). Ao fechar o design, a IA propõe também a abertura da sessão de Manutenção, e ao fim da última implementação manda a ela os achados que não couberam na issue.
 
 1. **Rodada de design.** Traga o que ficou ambíguo na tarefa, sem limite de tamanho, uma pergunta por vez, antes de escrever código ([modo de trabalho](./metodologia.md#modo-de-trabalho)). Cada pergunta traz a recomendação, os trade-offs das alternativas e, quando ajudar, um exemplo de código ou de texto. Sem ambiguidade, diga isso e siga.
 2. **Plano.** Mostre o plano da implementação (passos, arquivos, testes) em plan mode. A aceitação do desenvolvedor no plan mode é a única aprovação do plano: a sessão aninhada não pede outra. Grave o plano aceito no handoff de design e no diário da issue.
