@@ -1,3 +1,5 @@
+"""Lista os documentos que dependem de um ID, arquivo, seção ou âncora, antes de mudar um alvo citado."""
+
 import argparse
 import functools
 import os
@@ -14,9 +16,7 @@ ITEM = re.compile(r"^\s*(\d+)\.\s")
 CERCA = re.compile(r"^\s*(```|~~~)")
 LISTA = r"\d+(?:(?:\s*,\s*|\s+e\s+)\d+)*(?!\d|\.\d)"
 RESTRICAO = re.compile(rf"(?<!\w)restri[cç](?:[aã]o|[õo]es)\s+({LISTA})", re.IGNORECASE)
-RESTRICAO_DE_NEGOCIO = re.compile(
-    r"(?<!\w)restri[cç][aã]o\s+de\s+neg[oó]cio\s+#(\d+)", re.IGNORECASE
-)
+RESTRICAO_DE_NEGOCIO = re.compile(r"(?<!\w)restri[cç][aã]o\s+de\s+neg[oó]cio\s+#(\d+)", re.IGNORECASE)
 REGRA = re.compile(rf"(?<!\w)regras?\s+({LISTA})", re.IGNORECASE)
 
 CONTEXTO = "docs/intention/business-context.md"
@@ -130,11 +130,13 @@ def documentos_do_gate(raiz):
 
 
 def ler(raiz, caminho):
+    """Lê o texto de um documento do repositório."""
     with open(os.path.join(raiz, caminho), encoding="utf-8") as arquivo:
         return arquivo.read()
 
 
 def destino_do_link(documento, destino):
+    """Resolve o destino de um link relativo ao documento; None para link externo."""
     if "://" in destino or destino.startswith("mailto:"):
         return None
     if not destino:
@@ -143,23 +145,16 @@ def destino_do_link(documento, destino):
 
 
 def citacao_da_secao(linha, numero):
+    """Devolve o match da citação "seção N" na linha, ou None."""
     padrao = rf"se[cç][aã]o\s+{re.escape(numero)}(?![\d]|\.\d)"
     return re.search(padrao, linha, re.IGNORECASE)
 
 
 def citacoes_de_numero(linha):
     """Citações por número fora de link: pares (tipo, número)."""
-    achadas = [
-        ("restrição", numero)
-        for m in RESTRICAO.finditer(linha)
-        for numero in re.findall(r"\d+", m.group(1))
-    ]
+    achadas = [("restrição", numero) for m in RESTRICAO.finditer(linha) for numero in re.findall(r"\d+", m.group(1))]
     achadas += [("restrição", m.group(1)) for m in RESTRICAO_DE_NEGOCIO.finditer(linha)]
-    achadas += [
-        ("regra", numero)
-        for m in REGRA.finditer(linha)
-        for numero in re.findall(r"\d+", m.group(1))
-    ]
+    achadas += [("regra", numero) for m in REGRA.finditer(linha) for numero in re.findall(r"\d+", m.group(1))]
     return achadas
 
 
@@ -178,8 +173,10 @@ def ancoras_da_citacao(raiz, arquivo, tipo):
 
 
 def coberta_por_link(raiz, arquivo, tipo, numero, listados):
-    """Um link listado na linha cobre a citação por número quando o texto dele
-    a traz ou quando leva à seção em que o item mora."""
+    """Diz se um link listado na linha cobre a citação por número.
+
+    Cobre quando o texto dele a traz ou quando leva à seção em que o item mora.
+    """
     secao = SECAO_DO_TIPO[tipo]
     ancoras = ancoras_da_citacao(raiz, arquivo, tipo)
     for texto, fragmento in listados:
@@ -218,7 +215,7 @@ def _aceita_numero(raiz, arquivo, secao, ancora):
 
 
 class AlvoInexistente(Exception):
-    pass
+    """O alvo pedido não existe no arquivo."""
 
 
 def _ancoras_do_alvo(raiz, arquivo, secao, ancora):
@@ -249,11 +246,13 @@ def _citacao_textual(linha, arquivo, secao, ancora):
 
 
 def link_de_outra_secao(texto_do_link, secao):
+    """Diz se o texto do link nomeia uma seção diferente da buscada."""
     outra = re.search(r"se[cç][aã]o\s+\d", texto_do_link, re.IGNORECASE)
     return bool(secao and outra and not citacao_da_secao(texto_do_link, secao))
 
 
 def dependentes(raiz, arquivo, secao=None, ancora=None):
+    """Lista os achados que dependem do alvo (arquivo, seção ou âncora)."""
     ancoras = _ancoras_do_alvo(raiz, arquivo, secao, ancora)
     nome = posixpath.splitext(posixpath.basename(arquivo))[0]
     nomes = (nome, *APELIDOS.get(arquivo, ()))
@@ -263,15 +262,11 @@ def dependentes(raiz, arquivo, secao=None, ancora=None):
         texto = ler(raiz, documento)
         # Sem nome de documento, "seção N" num documento que tem a própria
         # seção N cita a dele, não a do alvo.
-        tem_secao_propria = bool(secao) and documento != arquivo and (
-            resolver_secao(texto, secao) is not None
-        )
+        tem_secao_propria = bool(secao) and documento != arquivo and (resolver_secao(texto, secao) is not None)
         for numero, linha in linhas_fora_de_codigo(texto):
             citacao = _citacao_textual(linha, arquivo, secao, ancora)
             sem_codigo = CODIGO_INLINE.sub(" ", linha)
-            numericas = [
-                (tipo, n) for tipo, n in citacoes_de_numero(sem_codigo) if aceita(tipo, n)
-            ]
+            numericas = [(tipo, n) for tipo, n in citacoes_de_numero(sem_codigo) if aceita(tipo, n)]
             ha_citacao = bool(citacao or numericas)
             link_ao_alvo = False
             link_a_outro = False
@@ -323,9 +318,7 @@ def dependentes_de_id(raiz, identificador):
     for documento in documentos_do_gate(raiz):
         for numero, linha in linhas_fora_de_codigo(ler(raiz, documento)):
             for citacao in padrao.finditer(linha):
-                achados.append(
-                    Dependente(documento, numero, "texto-solto", citacao.group(0))
-                )
+                achados.append(Dependente(documento, numero, "texto-solto", citacao.group(0)))
     return achados
 
 
@@ -334,6 +327,7 @@ PADRAO_DE_ID = re.compile(r"^[A-Za-z]+-?\d+$")
 
 
 def main(argv=None, saida=None, erro=None):
+    """Roda a ferramenta e devolve o código de saída."""
     saida = saida or sys.stdout
     erro = erro or sys.stderr
     parser = argparse.ArgumentParser(

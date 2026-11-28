@@ -51,15 +51,16 @@ def listar_commits(repo: str, base: str, head: str) -> list[tuple[str, str]]:
     """
     saida = subprocess.run(
         ["git", "-C", repo, "log", "--no-merges", "-z", "--format=%H%x1f%s", f"{base}..{head}"],
-        check=True, capture_output=True, text=True,
+        check=True,
+        capture_output=True,
+        text=True,
     ).stdout
     # -z separa os registros por NUL e %x1f separa sha e título: título vazio ou com
     # separador Unicode não quebra a leitura.
     return [tuple(registro.split("\x1f", 1)) for registro in saida.split("\0") if registro]
 
 
-def main(argv: list[str] | None = None, saida: TextIO | None = None,
-         erro: TextIO | None = None) -> int:
+def main(argv: list[str] | None = None, saida: TextIO | None = None, erro: TextIO | None = None) -> int:
     """Roda o gate. Devolve 0 se está tudo no padrão, 1 se há violação e 2 em erro de uso."""
     saida = saida or sys.stdout
     erro = erro or sys.stderr
@@ -76,16 +77,16 @@ def main(argv: list[str] | None = None, saida: TextIO | None = None,
     try:
         commits = listar_commits(args.repo, args.base, args.head)
     except subprocess.CalledProcessError as falha_git:
-        print(f"git log falhou (base ou head inexistente? falta fetch-depth: 0?): {falha_git.stderr.strip()}",
-              file=erro)
+        print(
+            f"git log falhou (base ou head inexistente? falta fetch-depth: 0?): {falha_git.stderr.strip()}", file=erro
+        )
         return 2
 
     violacoes = coletar_violacoes(commits, args.titulo_pr)
     for violacao in violacoes:
         print(violacao, file=saida)
     if violacoes:
-        print(f"{len(violacoes)} violação(ões) do padrão semântico (guidelines, seção 6.3).",
-              file=erro)
+        print(f"{len(violacoes)} violação(ões) do padrão semântico (guidelines, seção 6.3).", file=erro)
         return 1
     return 0
 

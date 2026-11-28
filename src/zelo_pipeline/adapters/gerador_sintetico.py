@@ -108,9 +108,7 @@ class GeradorSintetico(LeitorDeLote):
         return (
             pl.DataFrame(contratos, schema_overrides=esquema_c).filter(pl.col("data_origem") <= data),
             pl.DataFrame(parcelas, schema_overrides=esquema_p).filter(
-                pl.col("id_contrato").is_in(
-                    [c["id_contrato"] for c in contratos if c["data_origem"] <= data]
-                )
+                pl.col("id_contrato").is_in([c["id_contrato"] for c in contratos if c["data_origem"] <= data])
             ),
         )
 
@@ -122,7 +120,9 @@ class GeradorSintetico(LeitorDeLote):
         if Defeito.CPF_MALFORMADO in self._defeitos and contratos.height:
             alvo = rng.randrange(contratos.height)
             contratos = contratos.with_columns(
-                pl.when(pl.int_range(pl.len()) == alvo).then(pl.lit("11111111111")).otherwise(pl.col("cpf_cliente"))
+                pl.when(pl.int_range(pl.len()) == alvo)
+                .then(pl.lit("11111111111"))
+                .otherwise(pl.col("cpf_cliente"))
                 .alias("cpf_cliente")
             )
         if Defeito.VALOR_DEVIDO_NEGATIVO in self._defeitos and parcelas.height:

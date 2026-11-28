@@ -6,9 +6,9 @@ from datetime import date
 
 import polars as pl
 import pytest
-
 import task_extracao
 from log_sem_dado_pessoal import achar_dado_pessoal
+
 from zelo_pipeline.adapters.gerador_sintetico import Defeito, GeradorSintetico
 from zelo_pipeline.adapters.gravador_em_memoria import GravadorEmMemoria
 from zelo_pipeline.adapters.mapa_em_memoria import MapaEmMemoria
@@ -132,9 +132,7 @@ class CanarioTest:
         return any(c in texto for c in (CPF_A, CPF_A_PONTUADO, CPF_MALFORMADO_CANARIO))
 
     def test_log_da_extracao_nao_carrega_o_cpf(self, odcs, caplog):
-        leitor = LeitorFixo(
-            {"contratos": lote_contratos([CPF_A, CPF_MALFORMADO_CANARIO]), "parcelas": lote_parcelas()}
-        )
+        leitor = LeitorFixo({"contratos": lote_contratos([CPF_A, CPF_MALFORMADO_CANARIO]), "parcelas": lote_parcelas()})
         with caplog.at_level(logging.DEBUG):
             bruta, rejeitados, _ = rodar(odcs, leitor)
         assert not self._cpfs_em_texto(caplog.text)
@@ -142,9 +140,7 @@ class CanarioTest:
         assert mascaramento._hmac(CHAVE, CPF_MALFORMADO_CANARIO) not in caplog.text
 
     def test_cpf_nao_chega_a_bruta_e_o_malformado_so_vira_hmac_nos_rejeitados(self, odcs):
-        leitor = LeitorFixo(
-            {"contratos": lote_contratos([CPF_A, CPF_MALFORMADO_CANARIO]), "parcelas": lote_parcelas()}
-        )
+        leitor = LeitorFixo({"contratos": lote_contratos([CPF_A, CPF_MALFORMADO_CANARIO]), "parcelas": lote_parcelas()})
         bruta, rejeitados, _ = rodar(odcs, leitor)
         assert not self._cpfs_em_texto(tudo_em_texto(bruta))
         assert not self._cpfs_em_texto(tudo_em_texto(rejeitados))

@@ -4,9 +4,9 @@ import logging
 from datetime import date
 
 import pytest
-
 import task_qualidade
 from log_sem_dado_pessoal import achar_dado_pessoal
+
 from zelo_pipeline.domain import contrato
 from zelo_pipeline.ports.medidor_de_qualidade import MedidorDeQualidade, ResultadoCheck
 from zelo_pipeline.ports.quarentena import Quarentena

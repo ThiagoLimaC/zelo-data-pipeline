@@ -22,11 +22,7 @@ class AncoraDeTituloTest(unittest.TestCase):
 
 class AncorasDoDocumentoTest(unittest.TestCase):
     def test_titulo_e_a_name_sao_ancoras_validas(self):
-        texto = (
-            "# Documento\n"
-            '<a name="calendario-de-entrega"></a>\n'
-            "## 8. Frescor\n"
-        )
+        texto = '# Documento\n<a name="calendario-de-entrega"></a>\n## 8. Frescor\n'
         self.assertEqual(
             impacto.ancoras_do_documento(texto),
             {"documento", "calendario-de-entrega", "8-frescor"},
@@ -34,9 +30,7 @@ class AncorasDoDocumentoTest(unittest.TestCase):
 
     def test_titulo_repetido_ganha_sufixo_como_no_github(self):
         texto = "## Regras\n## Regras\n## Regras\n"
-        self.assertEqual(
-            impacto.ancoras_do_documento(texto), {"regras", "regras-1", "regras-2"}
-        )
+        self.assertEqual(impacto.ancoras_do_documento(texto), {"regras", "regras-1", "regras-2"})
 
     def test_titulo_dentro_de_bloco_de_codigo_nao_e_ancora(self):
         texto = "```\n# comentario de shell\n```\n## Real\n"
@@ -113,9 +107,7 @@ class TextoSoltoTest(unittest.TestCase):
         )
 
     def test_citacao_sem_nome_de_documento_sai_marcada_como_implicita(self):
-        achados = impacto.dependentes(
-            os.path.join(FIXTURES, "calendario"), CONTEXTO, "8.3"
-        )
+        achados = impacto.dependentes(os.path.join(FIXTURES, "calendario"), CONTEXTO, "8.3")
         trechos = {d.arquivo: d.trecho for d in achados if d.tipo == "texto-solto"}
         self.assertEqual(trechos["docs/decisions/0005-cinco.md"], "seção 8.3 (alvo implícito)")
         self.assertEqual(trechos["docs/decisions/0004-quatro.md"], "seção 8.3")
@@ -129,15 +121,11 @@ class CodigoInlineTest(unittest.TestCase):
         for alvo in ((CONTEXTO, "8.3"), (CONTEXTO, "12"), (CONTEXTO, None), (GUIDELINES, None)):
             with self.subTest(alvo=alvo):
                 achados = impacto.dependentes(self.RAIZ, *alvo)
-                self.assertEqual(
-                    [d.linha for d in achados if d.tipo == "texto-solto"], []
-                )
+                self.assertEqual([d.linha for d in achados if d.tipo == "texto-solto"], [])
 
     def test_link_na_mesma_linha_do_codigo_continua_lido(self):
         achados = impacto.dependentes(self.RAIZ, CONTEXTO, "12")
-        self.assertEqual(
-            [(d.linha, d.tipo) for d in achados], [(4, "link-com-ancora")]
-        )
+        self.assertEqual([(d.linha, d.tipo) for d in achados], [(4, "link-com-ancora")])
 
 
 class ArquivoInteiroTest(unittest.TestCase):
@@ -225,7 +213,7 @@ class LinhaDeComandoTest(unittest.TestCase):
             "5\tdocs/decisions/0005-cinco.md:3\ttexto-solto\tseção 8.3 (alvo implícito)",
             linhas,
         )
-        self.assertEqual([l.split("\t")[0] for l in linhas], [str(n) for n in range(1, 8)])
+        self.assertEqual([linha.split("\t")[0] for linha in linhas], [str(n) for n in range(1, 8)])
         self.assertIn("link-com-ancora: 3", erro)
         self.assertIn("link-sem-ancora: 1", erro)
         self.assertIn("texto-solto: 3", erro)
@@ -234,8 +222,10 @@ class LinhaDeComandoTest(unittest.TestCase):
         _, saida, _ = executar("--raiz", self.RAIZ, "K8")
         self.assertEqual(len(saida.splitlines()), 2)
         _, saida, _ = executar("--raiz", self.RAIZ, CONTEXTO + "#calendario-de-entrega")
-        self.assertEqual(saida.splitlines()[0].split("\t")[:3],
-            ["1", "docs/decisions/0002-dois.md:3", "link-com-ancora"],)
+        self.assertEqual(
+            saida.splitlines()[0].split("\t")[:3],
+            ["1", "docs/decisions/0002-dois.md:3", "link-com-ancora"],
+        )
 
     def test_alvo_inexistente_sai_com_codigo_2_e_mensagem(self):
         codigo, saida, erro = executar("--raiz", self.RAIZ, CONTEXTO, "9.9")
@@ -256,9 +246,7 @@ class LinhaDeComandoTest(unittest.TestCase):
 
 class CitacoesAmbiguasTest(unittest.TestCase):
     def test_link_de_outra_secao_e_secao_propria_de_outro_documento_ficam_de_fora(self):
-        achados = impacto.dependentes(
-            os.path.join(FIXTURES, "ambiguas"), CONTEXTO, "8.3"
-        )
+        achados = impacto.dependentes(os.path.join(FIXTURES, "ambiguas"), CONTEXTO, "8.3")
         self.assertEqual(
             [(d.arquivo, d.linha, d.tipo, d.trecho) for d in achados],
             [
@@ -299,9 +287,7 @@ class RestricaoTest(unittest.TestCase):
         )
 
     def test_lista_de_numeros_gera_uma_linha_por_numero(self):
-        trechos = [
-            (d[1], d[3]) for d in self.citacoes(CONTEXTO) if d[0].endswith("0003-tres.md")
-        ]
+        trechos = [(d[1], d[3]) for d in self.citacoes(CONTEXTO) if d[0].endswith("0003-tres.md")]
         self.assertEqual(
             trechos,
             [
@@ -341,9 +327,7 @@ class RestricaoTest(unittest.TestCase):
     def test_item_sem_ancora_so_aparece_no_alvo_secao_12(self):
         por_ancora = self.citacoes(CONTEXTO, ancora="restricao-um")
         self.assertNotIn("restrição 3 (alvo implícito)", [c[3] for c in por_ancora])
-        self.assertIn(
-            "restrição 3 (alvo implícito)", [c[3] for c in self.citacoes(CONTEXTO, "12")]
-        )
+        self.assertIn("restrição 3 (alvo implícito)", [c[3] for c in self.citacoes(CONTEXTO, "12")])
 
     def test_link_para_outro_documento_na_linha_nao_esconde_a_citacao(self):
         self.assertEqual(
@@ -366,21 +350,18 @@ class RestricaoTest(unittest.TestCase):
 
     def test_arquivo_inteiro_so_considera_coberta_a_restricao_que_o_link_leva_a_secao_12(self):
         def do_arquivo(nome):
-            return [
-                (c[1], c[2], c[3])
-                for c in self.citacoes(CONTEXTO)
-                if c[0].endswith(nome)
-            ]
+            return [(c[1], c[2], c[3]) for c in self.citacoes(CONTEXTO) if c[0].endswith(nome)]
 
         self.assertEqual(
             do_arquivo("0007-sete.md"),
-            [(3, "link-sem-ancora", "[seção 9](../intention/business-context.md)"),
-             (3, "texto-solto", "restrição 4")],
+            [(3, "link-sem-ancora", "[seção 9](../intention/business-context.md)"), (3, "texto-solto", "restrição 4")],
         )
         self.assertEqual(
             do_arquivo("0008-oito.md"),
-            [(3, "link-com-ancora", "[frescor](../intention/business-context.md#8-frescor)"),
-             (3, "texto-solto", "restrição 3")],
+            [
+                (3, "link-com-ancora", "[frescor](../intention/business-context.md#8-frescor)"),
+                (3, "texto-solto", "restrição 3"),
+            ],
         )
         self.assertEqual(
             do_arquivo("0009-nove.md"),
@@ -395,15 +376,9 @@ class RestricaoTest(unittest.TestCase):
 
     def test_links_para_o_item_ou_para_o_arquivo(self):
         def do_cinco(*args, **kwargs):
-            return [
-                (c[1], c[2])
-                for c in self.citacoes(CONTEXTO, *args, **kwargs)
-                if c[0].endswith("0005-cinco.md")
-            ]
+            return [(c[1], c[2]) for c in self.citacoes(CONTEXTO, *args, **kwargs) if c[0].endswith("0005-cinco.md")]
 
-        self.assertEqual(
-            do_cinco("12"), [(3, "link-com-ancora"), (4, "link-sem-ancora")]
-        )
+        self.assertEqual(do_cinco("12"), [(3, "link-com-ancora"), (4, "link-sem-ancora")])
         self.assertEqual(do_cinco(ancora="restricao-dois"), [(3, "link-com-ancora")])
         self.assertEqual(do_cinco(ancora="restricao-um"), [(4, "link-sem-ancora")])
 
@@ -424,7 +399,12 @@ class RegraTest(unittest.TestCase):
             self.citacoes(),
             [
                 ("CLAUDE.md", 3, "texto-solto", "regra 4"),
-                ("CLAUDE.md", 4, "link-com-ancora", "[Regra 3](docs/design/engineering-guidelines.md#2-coding-standards)"),
+                (
+                    "CLAUDE.md",
+                    4,
+                    "link-com-ancora",
+                    "[Regra 3](docs/design/engineering-guidelines.md#2-coding-standards)",
+                ),
                 ("docs/decisions/0001-um.md", 3, "texto-solto", "regra 4 (alvo implícito)"),
                 ("docs/decisions/0002-dois.md", 3, "texto-solto", "regra 1"),
                 ("docs/decisions/0002-dois.md", 3, "texto-solto", "regra 3"),
@@ -436,11 +416,7 @@ class RegraTest(unittest.TestCase):
 
     def test_secao_do_alvo_filtra_pelo_numero_impresso_da_regra(self):
         def soltas(secao):
-            return [
-                (os.path.basename(c[0]), c[3])
-                for c in self.citacoes(secao)
-                if c[2] == "texto-solto"
-            ]
+            return [(os.path.basename(c[0]), c[3]) for c in self.citacoes(secao) if c[2] == "texto-solto"]
 
         self.assertEqual(
             soltas("2.1"),

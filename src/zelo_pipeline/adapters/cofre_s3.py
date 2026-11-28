@@ -72,7 +72,9 @@ class CofreS3(CofreDoMesFechado):
                 if tentativa == TENTATIVAS or not _transitorio(erro):
                     raise
                 espera = self._sorteio() * min(ESPERA_TETO, ESPERA_BASE * 2**tentativa)
-                log.warning("erro transitorio do s3 tentativa=%d espera=%.1fs tipo=%s", tentativa, espera, type(erro).__name__)
+                log.warning(
+                    "erro transitorio do s3 tentativa=%d espera=%.1fs tipo=%s", tentativa, espera, type(erro).__name__
+                )
                 self._dormir(espera)
         raise AssertionError("inalcançável")  # pragma: no cover
 

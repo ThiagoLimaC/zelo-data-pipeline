@@ -85,6 +85,4 @@ class MedidorSoda(MedidorDeQualidade):
         # Check não avaliado ou excluído não prova que a regra passou: aborta em vez de calar.
         if nao_medidos := [r for r in resultados if not (r.is_passed or r.is_failed or r.is_warned)]:
             raise MedicaoFalhou(f"o Soda não avaliou {len(nao_medidos)} regra(s) da tabela {tabela}")
-        return [
-            ResultadoCheck(r.check.qualifier or r.check.name, r.is_failed or r.is_warned) for r in resultados
-        ]
+        return [ResultadoCheck(r.check.qualifier or r.check.name, r.is_failed or r.is_warned) for r in resultados]

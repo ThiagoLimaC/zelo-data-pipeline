@@ -63,7 +63,9 @@ with DAG(
     data = ["--data", "{{ params.data }}"]
     extracao = _tarefa("extrair", "ECS_TAREFA_EXTRACAO", data)
     qualidade = _tarefa("medir_qualidade", "ECS_TAREFA_QUALIDADE", data)
-    dbt = _tarefa("transformar_no_dbt", "ECS_TAREFA_DBT", ["build", "--vars", '{"data_processamento": "{{ params.data }}"}'])
+    dbt = _tarefa(
+        "transformar_no_dbt", "ECS_TAREFA_DBT", ["build", "--vars", '{"data_processamento": "{{ params.data }}"}']
+    )
     elimina_hmac = _tarefa("eliminar_hmac", "ECS_TAREFA_ELIMINA_HMAC", data)
     mes_fechado = _tarefa("fechar_o_mes", "ECS_TAREFA_MES_FECHADO", data)
 

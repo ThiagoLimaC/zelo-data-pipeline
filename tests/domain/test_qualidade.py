@@ -139,8 +139,15 @@ class LimiteTest:
 
     def test_aviso_mais_frouxo_que_o_erro_e_recusado(self):
         with pytest.raises(ValueError, match="mais frouxo"):
-            Regra("r", 1, "contratos", pl.lit(False), limite_aviso=Limite(contagem=5), limite_erro=Limite(contagem=1),
-                  justificativa="teste")
+            Regra(
+                "r",
+                1,
+                "contratos",
+                pl.lit(False),
+                limite_aviso=Limite(contagem=5),
+                limite_erro=Limite(contagem=1),
+                justificativa="teste",
+            )
 
     def test_tolerancia_maior_que_zero_exige_justificativa(self):
         with pytest.raises(ValueError, match="justificativa"):
@@ -169,18 +176,24 @@ class DecisaoDoLimiteTest:
     lote = contratos({"id_contrato": "c1", "saldo_devedor": -1.0}, {"id_contrato": "c2"}, {"id_contrato": "c3"})
 
     def test_incremental_acima_do_limite_de_erro_publica_os_bons_e_nao_aborta(self):
-        resultado = qualidade.avaliar(self.lote, "contratos", regra_com_erro(Limite(contagem=0)), Modo.INCREMENTAL, PESSOAIS)
+        resultado = qualidade.avaliar(
+            self.lote, "contratos", regra_com_erro(Limite(contagem=0)), Modo.INCREMENTAL, PESSOAIS
+        )
         assert resultado.bons.height == 2
         assert resultado.quarentena.height == 1
         assert [r.erro for r in resultado.por_regra] == [True]
 
     def test_fechamento_mensal_acima_do_limite_de_erro_aborta_listando_a_regra(self):
         with pytest.raises(qualidade.LimiteExcedido, match="saldo_negativo") as erro:
-            qualidade.avaliar(self.lote, "contratos", regra_com_erro(Limite(contagem=0)), Modo.FECHAMENTO_MENSAL, PESSOAIS)
+            qualidade.avaliar(
+                self.lote, "contratos", regra_com_erro(Limite(contagem=0)), Modo.FECHAMENTO_MENSAL, PESSOAIS
+            )
         assert "rejeitados=1" in str(erro.value)
 
     def test_fechamento_mensal_dentro_do_limite_fecha(self):
-        resultado = qualidade.avaliar(self.lote, "contratos", regra_com_erro(Limite(contagem=1)), Modo.FECHAMENTO_MENSAL, PESSOAIS)
+        resultado = qualidade.avaliar(
+            self.lote, "contratos", regra_com_erro(Limite(contagem=1)), Modo.FECHAMENTO_MENSAL, PESSOAIS
+        )
         assert resultado.por_regra[0].erro is False
         assert resultado.bons.height == 2
 

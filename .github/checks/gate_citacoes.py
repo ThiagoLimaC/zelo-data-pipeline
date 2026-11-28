@@ -1,3 +1,5 @@
+"""Gate de citações: falha se um documento cita seção, regra ou restrição fora de link com âncora."""
+
 import argparse
 import os
 import re
@@ -64,10 +66,7 @@ def _secao_coberta(raiz, documento, citacao, links):
             return bool(frag)
     if any(frag and not impacto.link_de_outra_secao(t, n) for t, _, frag, _ in links):
         return True
-    if any(
-        not frag and destino != documento and _tem_secao(raiz, destino, n)
-        for _, destino, frag, _ in links
-    ):
+    if any(not frag and destino != documento and _tem_secao(raiz, destino, n) for _, destino, frag, _ in links):
         return False
     return _tem_secao(raiz, documento, n)
 
@@ -90,6 +89,7 @@ def citacoes_soltas(raiz):
 
 
 def main(argv=None, saida=None, erro=None):
+    """Roda o gate sobre os documentos e devolve o código de saída."""
     saida = saida or sys.stdout
     erro = erro or sys.stderr
     parser = argparse.ArgumentParser(

@@ -59,7 +59,12 @@ class ValidarLoteTest:
     def test_lote_valido_passa_com_as_colunas_do_contrato(self, odcs):
         lote = contrato.validar_lote(lote_contratos(), odcs, "contratos")
         assert lote.columns == [
-            "id_contrato", "cpf_cliente", "status", "data_origem", "valor_principal", "saldo_devedor",
+            "id_contrato",
+            "cpf_cliente",
+            "status",
+            "data_origem",
+            "valor_principal",
+            "saldo_devedor",
         ]
         assert lote.height == 2
 

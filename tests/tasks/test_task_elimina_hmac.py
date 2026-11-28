@@ -3,8 +3,8 @@
 from datetime import date
 
 import pytest
-
 import task_elimina_hmac
+
 from zelo_pipeline.domain import contrato
 from zelo_pipeline.domain.mes_fechado import HmacNaoEliminado, MesNaoTerminado
 from zelo_pipeline.ports.mes_fechado import EliminadorDeHmac

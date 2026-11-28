@@ -10,12 +10,12 @@ from datetime import date
 
 import polars as pl
 import pytest
+from log_sem_dado_pessoal import achar_dado_pessoal
 
 from zelo_pipeline.adapters import gerador_sintetico
 from zelo_pipeline.adapters.gerador_sintetico import Defeito
 from zelo_pipeline.adapters.mapa_em_memoria import MapaEmMemoria
 from zelo_pipeline.domain import contrato, mascaramento, qualidade
-from log_sem_dado_pessoal import achar_dado_pessoal
 
 CPF_A = "52998224725"
 CPF_A_PONTUADO = "529.982.247-25"

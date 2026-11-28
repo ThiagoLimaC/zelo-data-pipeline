@@ -74,7 +74,9 @@ def _inserir(
 
 def sql_apagar(banco: str, tabela: str, data: date) -> str:
     """Apaga da quarentena os registros da tabela na partição, para a carga a refazer."""
-    return f"DELETE FROM {banco}.{ESQUEMA_QUARENTENA}.{relacao_quarentena(tabela)} WHERE {COLUNA_PARTICAO} = {_data(data)}"
+    return (
+        f"DELETE FROM {banco}.{ESQUEMA_QUARENTENA}.{relacao_quarentena(tabela)} WHERE {COLUNA_PARTICAO} = {_data(data)}"
+    )
 
 
 class QuarentenaSnowflake(Quarentena):
@@ -115,7 +117,9 @@ class QuarentenaSnowflake(Quarentena):
             for nome in regras:
                 regra = conhecidas[nome]
                 externa = relacao_bruta(tabela)
-                sql = _inserir(self._odcs, self._banco, tabela, externa, regra, data_processamento, regra.expressao, False)
+                sql = _inserir(
+                    self._odcs, self._banco, tabela, externa, regra, data_processamento, regra.expressao, False
+                )
                 entraram[nome] = self._executar(sql)
             if tem_rejeitados(self._odcs, tabela):
                 regra = conhecidas[REGRA_DOS_REJEITADOS]

@@ -120,7 +120,9 @@ class EliminadorSnowflake(EliminadorDeHmac):
         _executar(self._conexao, "BEGIN")
         try:
             for relacao in self._relacoes:
-                sql = f"UPDATE {relacao} SET {COLUNA_HMAC} = NULL WHERE {COLUNA_HMAC} IS NOT NULL AND {_filtro(periodo)}"
+                sql = (
+                    f"UPDATE {relacao} SET {COLUNA_HMAC} = NULL WHERE {COLUNA_HMAC} IS NOT NULL AND {_filtro(periodo)}"
+                )
                 mudaram += _executar(self._conexao, sql)[1]
             _executar(self._conexao, "COMMIT")
         except Exception:

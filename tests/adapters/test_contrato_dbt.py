@@ -100,7 +100,13 @@ def test_dominio_vira_teste_so_depois_da_quarentena(documento):
     assert all(not isinstance(t, dict) for t in status_stg["data_tests"])
     status_int = next(c for c in modelos["int_contrato_parcelas"]["columns"] if c["name"] == "status")
     teste = next(t for t in status_int["data_tests"] if isinstance(t, dict))
-    assert teste["accepted_values"]["arguments"]["values"] == ["ativo", "em_atraso", "quitado", "renegociado", "baixado"]
+    assert teste["accepted_values"]["arguments"]["values"] == [
+        "ativo",
+        "em_atraso",
+        "quitado",
+        "renegociado",
+        "baixado",
+    ]
 
 
 def test_chave_unica_do_int_e_do_mart(documento):

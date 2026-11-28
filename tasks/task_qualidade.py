@@ -20,6 +20,7 @@ from datetime import date
 from typing import Any
 
 from task_teste_snowflake import chave_privada_der, ler_data
+
 from zelo_pipeline.adapters.medidor_soda import MedidorSoda, fonte_snowflake_yaml
 from zelo_pipeline.adapters.quarentena_snowflake import QuarentenaSnowflake
 from zelo_pipeline.domain import contrato
@@ -66,9 +67,7 @@ def executar(
     return resumo
 
 
-def montar_bordas(
-    ambiente: Mapping[str, str], odcs: dict[str, Any]
-) -> tuple[MedidorDeQualidade, Quarentena, Any]:
+def montar_bordas(ambiente: Mapping[str, str], odcs: dict[str, Any]) -> tuple[MedidorDeQualidade, Quarentena, Any]:
     """Cria o medidor e a quarentena do Snowflake e devolve também a conexão, para fechar no fim.
 
     Só os nomes das variáveis ausentes vão na mensagem, nunca os valores.

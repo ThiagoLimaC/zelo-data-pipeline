@@ -7,8 +7,8 @@ import logging
 import polars as pl
 import pytest
 from botocore.exceptions import ClientError
-
 from log_sem_dado_pessoal import achar_dado_pessoal
+
 from zelo_pipeline.adapters.mapa_s3 import MapaS3
 from zelo_pipeline.ports.mapa_de_identificadores import MapaDeIdentificadores
 

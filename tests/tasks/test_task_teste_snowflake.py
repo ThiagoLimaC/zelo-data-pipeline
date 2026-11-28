@@ -3,10 +3,9 @@
 from datetime import date
 
 import pytest
+import task_teste_snowflake
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-
-import task_teste_snowflake
 
 SENHA = "frase-de-teste"
 
