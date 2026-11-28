@@ -42,8 +42,8 @@ variable "chave_publica_dbt_prod" {
   default     = null
 }
 
-variable "chave_publica_dbt_teste" {
-  description = "Chave pública RSA do dbt no teste, em uma linha, sem cabeçalho."
+variable "chave_publica_dbt_homologacao" {
+  description = "Chave pública RSA do dbt na homologação, em uma linha, sem cabeçalho."
   type        = string
   default     = null
 }
@@ -73,8 +73,8 @@ variable "chaves_publicas_prod" {
   default     = {}
 }
 
-variable "chaves_publicas_teste" {
-  description = "Chaves públicas RSA dos usuários de serviço do teste, por nome: qualidade, elimina_hmac e mes_fechado."
+variable "chaves_publicas_homologacao" {
+  description = "Chaves públicas RSA dos usuários de serviço da homologação, por nome: qualidade, elimina_hmac e mes_fechado."
   type        = map(string)
   default     = {}
 }
@@ -83,11 +83,11 @@ locals {
   leitura = var.conta_aws != null
 }
 
-# As chaves de acesso dos stages nascem nas raízes da AWS (prod e teste) e ficam no estado delas, que é
+# As chaves de acesso dos stages nascem nas raízes da AWS (prod e homologacao) e ficam no estado delas, que é
 # privado e criptografado. Aplique as raízes da AWS antes desta. A leitura exige permissão de leitura
 # no bucket do estado, que o desenvolvedor já tem.
 data "terraform_remote_state" "aws" {
-  for_each = local.leitura ? toset(["prod", "teste"]) : toset([])
+  for_each = local.leitura ? toset(["prod", "homologacao"]) : toset([])
 
   backend = "s3"
   config = {
@@ -110,44 +110,44 @@ module "prod" {
   chaves_publicas    = var.chaves_publicas_prod
 }
 
-module "teste" {
+module "homologacao" {
   source = "../../modules/snowflake"
 
-  ambiente           = "TESTE"
-  chave_publica_dbt  = var.chave_publica_dbt_teste
-  bucket_bruta       = local.leitura ? "zelo-teste-bruta-${var.conta_aws}" : null
-  bucket_rejeitados  = local.leitura ? "zelo-teste-rejeitados-${var.conta_aws}" : null
-  chave_aws_leitura  = local.leitura ? data.terraform_remote_state.aws["teste"].outputs.chaves_snowflake.leitura : null
-  bucket_mes_fechado = local.leitura ? "zelo-teste-mes-fechado-${var.conta_aws}" : null
-  chave_aws_escrita  = local.leitura ? data.terraform_remote_state.aws["teste"].outputs.chaves_snowflake.escrita : null
-  chaves_publicas    = var.chaves_publicas_teste
+  ambiente           = "HOMOLOGACAO"
+  chave_publica_dbt  = var.chave_publica_dbt_homologacao
+  bucket_bruta       = local.leitura ? "zelo-homologacao-bruta-${var.conta_aws}" : null
+  bucket_rejeitados  = local.leitura ? "zelo-homologacao-rejeitados-${var.conta_aws}" : null
+  chave_aws_leitura  = local.leitura ? data.terraform_remote_state.aws["homologacao"].outputs.chaves_snowflake.leitura : null
+  bucket_mes_fechado = local.leitura ? "zelo-homologacao-mes-fechado-${var.conta_aws}" : null
+  chave_aws_escrita  = local.leitura ? data.terraform_remote_state.aws["homologacao"].outputs.chaves_snowflake.escrita : null
+  chaves_publicas    = var.chaves_publicas_homologacao
 }
 
 output "bancos" {
   value = {
-    prod  = module.prod.banco
-    teste = module.teste.banco
+    prod        = module.prod.banco
+    homologacao = module.homologacao.banco
   }
 }
 
 output "warehouses" {
   value = {
-    prod  = module.prod.warehouse
-    teste = module.teste.warehouse
+    prod        = module.prod.warehouse
+    homologacao = module.homologacao.warehouse
   }
 }
 
 output "usuarios_dbt" {
   value = {
-    prod  = module.prod.usuario_dbt
-    teste = module.teste.usuario_dbt
+    prod        = module.prod.usuario_dbt
+    homologacao = module.homologacao.usuario_dbt
   }
 }
 
 output "usuarios_de_servico" {
   description = "Usuários de serviço do Soda, da eliminação do HMAC e do mês fechado, por ambiente."
   value = {
-    prod  = module.prod.usuarios_de_servico
-    teste = module.teste.usuarios_de_servico
+    prod        = module.prod.usuarios_de_servico
+    homologacao = module.homologacao.usuarios_de_servico
   }
 }
