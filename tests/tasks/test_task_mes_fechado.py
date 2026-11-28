@@ -4,9 +4,9 @@ import logging
 from datetime import UTC, date, datetime
 
 import pytest
-
 import task_mes_fechado
 from log_sem_dado_pessoal import verificar_registros
+
 from zelo_pipeline.domain import mes_fechado as mf
 from zelo_pipeline.domain.mes_fechado import ArquivoDescarregado, Retencao
 from zelo_pipeline.ports.mes_fechado import CofreDoMesFechado, OrigemDoMesFechado

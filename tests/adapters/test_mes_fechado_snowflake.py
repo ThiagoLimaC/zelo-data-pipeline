@@ -59,10 +59,15 @@ def test_niveis_sao_mart_par_e_uma_quarentena_por_tabela(odcs):
 
 
 def test_descarregar_copia_o_mes_em_parquet_com_contagem_por_arquivo(odcs):
-    conexao = ConexaoFalsa(respostas=[[("data_q_0_0_0.snappy.parquet", 900, 7), ("data_q_0_0_1.snappy.parquet", 500, 5)]])
+    conexao = ConexaoFalsa(
+        respostas=[[("data_q_0_0_0.snappy.parquet", 900, 7), ("data_q_0_0_1.snappy.parquet", 500, 5)]]
+    )
     origem = OrigemSnowflake(conexao, odcs, BANCO)
     arquivos = origem.descarregar("int_contrato_parcelas", "int_contrato_parcelas/mes=2026-01/v1/", PERIODO)
-    assert [(a.nome, a.linhas) for a in arquivos] == [("data_q_0_0_0.snappy.parquet", 7), ("data_q_0_0_1.snappy.parquet", 5)]
+    assert [(a.nome, a.linhas) for a in arquivos] == [
+        ("data_q_0_0_0.snappy.parquet", 7),
+        ("data_q_0_0_1.snappy.parquet", 5),
+    ]
     assert conexao.comandos == [
         f"COPY INTO @{BANCO}.TRATADA.STG_MES_FECHADO/int_contrato_parcelas/mes=2026-01/v1/ "
         f"FROM (SELECT * FROM {BANCO}.INT.INT_CONTRATO_PARCELAS WHERE {FILTRO}) "
@@ -81,7 +86,12 @@ def test_quarentena_e_lida_pela_visao_sem_o_hmac(odcs):
 
 
 def test_unload_sem_arquivo_devolve_lista_vazia(odcs):
-    assert OrigemSnowflake(ConexaoFalsa(respostas=[[]]), odcs, BANCO).descarregar("mart_n0_contratos", "m/mes=2026-01/v1/", PERIODO) == []
+    assert (
+        OrigemSnowflake(ConexaoFalsa(respostas=[[]]), odcs, BANCO).descarregar(
+            "mart_n0_contratos", "m/mes=2026-01/v1/", PERIODO
+        )
+        == []
+    )
 
 
 def test_prefixo_fora_do_formato_nao_chega_ao_sql(odcs):
@@ -94,7 +104,9 @@ def test_prefixo_fora_do_formato_nao_chega_ao_sql(odcs):
 def test_dias_cobertos_conta_as_particoes_distintas_do_mart(odcs):
     conexao = ConexaoFalsa(respostas=[[(5,)]])
     assert OrigemSnowflake(conexao, odcs, BANCO).dias_cobertos(PERIODO) == 5
-    assert conexao.comandos == [f"SELECT COUNT(DISTINCT data_particao) FROM {BANCO}.MART_N0.MART_N0_CONTRATOS WHERE {FILTRO}"]
+    assert conexao.comandos == [
+        f"SELECT COUNT(DISTINCT data_particao) FROM {BANCO}.MART_N0.MART_N0_CONTRATOS WHERE {FILTRO}"
+    ]
 
 
 def test_contar_filtra_o_mes(odcs):

@@ -45,8 +45,14 @@ PREFIXO_CHAVES = "CHAVES_"
 
 # Colunas que o mascaramento e a partição acrescentam e que o ODCS da borda não declara.
 _EXTRAS = {
-    "id_substituto": ("varchar", "Identificador substituto aleatório do titular. Nulo quando o CPF não gerou substituto."),
-    "cpf_motivo": ("varchar", "Motivo de o CPF não ter gerado substituto: ausente ou malformado. Nulo se o CPF está certo."),
+    "id_substituto": (
+        "varchar",
+        "Identificador substituto aleatório do titular. Nulo quando o CPF não gerou substituto.",
+    ),
+    "cpf_motivo": (
+        "varchar",
+        "Motivo de o CPF não ter gerado substituto: ausente ou malformado. Nulo se o CPF está certo.",
+    ),
     "data_particao": ("date", "Data de processamento da partição bruta de que a linha nasce."),
 }
 
@@ -117,7 +123,9 @@ def fontes(odcs: dict[str, Any]) -> list[dict[str, Any]]:
     quarentena = {
         "name": FONTE_QUARENTENA,
         "schema": checks_soda.ESQUEMA_QUARENTENA,
-        "description": "Chaves dos registros rejeitados pela qualidade, em visões da quarentena sem o HMAC. O dbt só lê.",
+        "description": (
+            "Chaves dos registros rejeitados pela qualidade, em visões da quarentena sem o HMAC. O dbt só lê."
+        ),
         "tables": [
             {
                 "name": t,
@@ -171,9 +179,7 @@ def modelo_int(odcs: dict[str, Any]) -> dict[str, Any]:
         ),
         "config": {"contract": {"enforced": True}},
         "data_tests": [_chave_unica(chave)],
-        "columns": [
-            _coluna_do_contrato(odcs, tabela or TABELA_PARCELAS, c, True) for tabela, c in colunas_int(odcs)
-        ],
+        "columns": [_coluna_do_contrato(odcs, tabela or TABELA_PARCELAS, c, True) for tabela, c in colunas_int(odcs)],
     }
 
 
@@ -185,7 +191,9 @@ def modelo_mart(odcs_mart: dict[str, Any]) -> dict[str, Any]:
         "description": " ".join(tabela["description"].split()),
         "config": {"contract": {"enforced": True}},
         "data_tests": [_chave_unica(contrato.colunas_chave(odcs_mart, MODELO_MART))],
-        "columns": [_coluna_do_contrato(odcs_mart, MODELO_MART, c, True) for c in contrato.colunas(odcs_mart, MODELO_MART)],
+        "columns": [
+            _coluna_do_contrato(odcs_mart, MODELO_MART, c, True) for c in contrato.colunas(odcs_mart, MODELO_MART)
+        ],
     }
 
 

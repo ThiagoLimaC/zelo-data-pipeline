@@ -46,8 +46,9 @@ def test_expressoes_das_regras_do_contrato(odcs):
 def test_duplicata_exata_nao_conta_como_conflito(odcs):
     # A chave só conflita se o conteúdo difere: dois HASH iguais contam como um.
     expressao = {r.nome: r.expressao for r in checks_soda.regras_sql(odcs, "parcelas", "B.T.BRUTA", DATA)}
-    assert "HAVING COUNT(DISTINCT HASH(id_parcela, id_contrato, situacao, data_vencimento, valor_devido)) > 1" in (
-        expressao["chave_duplicada_conflitante"]
+    assert (
+        "HAVING COUNT(DISTINCT HASH(id_parcela, id_contrato, situacao, data_vencimento, valor_devido)) > 1"
+        in (expressao["chave_duplicada_conflitante"])
     )
 
 
@@ -88,7 +89,9 @@ def test_o_soda_aceita_o_contrato_gerado(odcs, tabela):
     relacao = checks_soda.relacao_bruta(tabela)
     regras = checks_soda.regras_sql(odcs, tabela, f"ZELO_HOMOLOGACAO.TRATADA.{relacao}", DATA)
     texto = checks_soda.contrato_soda(odcs, tabela, regras, f"zelo/ZELO_HOMOLOGACAO/TRATADA/{relacao}", DATA)
-    fonte = fonte_snowflake_yaml("conta", "usuario", CHAVE_PEM_FALSA, "senha", "ZELO_HOMOLOGACAO", "ZELO_HOMOLOGACAO_XS", "PAPEL")
+    fonte = fonte_snowflake_yaml(
+        "conta", "usuario", CHAVE_PEM_FALSA, "senha", "ZELO_HOMOLOGACAO", "ZELO_HOMOLOGACAO_XS", "PAPEL"
+    )
     sessao = ContractVerificationSession.execute(
         contract_yaml_sources=[ContractYamlSource.from_str(texto)],
         data_source_yaml_sources=[DataSourceYamlSource.from_str(fonte)],
@@ -102,7 +105,10 @@ def test_o_soda_aceita_o_contrato_gerado(odcs, tabela):
 def _sessao_falsa(*resultados: tuple[str, bool], erros: list[str] | None = None) -> SimpleNamespace:
     checks = [
         SimpleNamespace(
-            check=SimpleNamespace(qualifier=nome, name=nome), is_failed=reprovada, is_warned=False, is_passed=not reprovada
+            check=SimpleNamespace(qualifier=nome, name=nome),
+            is_failed=reprovada,
+            is_warned=False,
+            is_passed=not reprovada,
         )
         for nome, reprovada in resultados
     ]
@@ -136,9 +142,13 @@ def test_erro_do_soda_aborta_sem_vazar_a_mensagem(odcs):
 
 
 def test_check_nao_avaliado_aborta_em_vez_de_passar(odcs):
-    nao_avaliado = SimpleNamespace(check=SimpleNamespace(qualifier="r", name="r"), is_failed=False, is_warned=False, is_passed=False)
+    nao_avaliado = SimpleNamespace(
+        check=SimpleNamespace(qualifier="r", name="r"), is_failed=False, is_warned=False, is_passed=False
+    )
     sessao = SimpleNamespace(
-        has_errors=False, get_errors=lambda: [], contract_verification_results=[SimpleNamespace(check_results=[nao_avaliado])]
+        has_errors=False,
+        get_errors=lambda: [],
+        contract_verification_results=[SimpleNamespace(check_results=[nao_avaliado])],
     )
     with pytest.raises(MedicaoFalhou, match="não avaliou"):
         MedidorSoda(odcs, "name: zelo\n", "ZELO_HOMOLOGACAO", lambda **_: sessao).medir("contratos", DATA)

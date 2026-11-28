@@ -40,9 +40,7 @@ _APOS_PALAVRA = (
 _APOS_SHELL_C = r"(?:\b(?:bash|sh|zsh|dash)\s+(?:-\w+\s+)*-c\s+[\"']|\beval\s+[\"'])"
 _ATRIBUICOES_E_CAMINHO = r"(?:\w+=\S*\s+)*(?:\S*/)?"
 
-INICIO = (
-    f"(?:{_APOS_SEPARADOR}|{_APOS_PALAVRA}|{_APOS_SHELL_C}){_ATRIBUICOES_E_CAMINHO}"
-)
+INICIO = f"(?:{_APOS_SEPARADOR}|{_APOS_PALAVRA}|{_APOS_SHELL_C}){_ATRIBUICOES_E_CAMINHO}"
 GIT = INICIO + r"git\s+(?:(?:-[cC]\s+\S+|--\S+|-\S+)\s+)*"
 
 # Comandos proibidos
@@ -60,7 +58,7 @@ _BRANCH_PROTEGIDA = (
 # `git stash list` e `git stash show` leem; `--output=` e `>` gravam arquivo. O `>` de
 # `2>&1` não conta (vem depois de dígito).
 _STASH_SAIDA_EM_ARQUIVO = r"stash\s+(?:list|show)\b[^;&|\n]*(?:--output|(?<![\d&])>)"
-_ACOES_TERRAFORM =r"(?:apply|destroy|import|state\s+(?:rm|mv|push|replace-provider))\b"
+_ACOES_TERRAFORM = r"(?:apply|destroy|import|state\s+(?:rm|mv|push|replace-provider))\b"
 
 # Leitor de arquivo seguido, em qualquer posição do mesmo comando simples, de um
 # argumento `.env` ou `.env.<sufixo>`. Modelos como `.env.example` são permitidos.
@@ -115,12 +113,8 @@ ESCRITA_GH_API = re.compile(
     re.IGNORECASE,
 )
 # Exclusão de branch remota, o único DELETE liberado: `heads/<branch>`, menos a principal.
-ENDPOINT_BRANCH_REMOTA = re.compile(
-    r"repos/[^/\s]+/[^/\s]+/git/refs/heads/(?!(?:main|master)$)[^\s]+"
-)
-ENDPOINT_LIBERADO = re.compile(
-    r"repos/[^/\s]+/[^/\s]+/(?:milestones(?:/\d+)?|issues(?:/\d+(?:/sub_issues)?)?)"
-)
+ENDPOINT_BRANCH_REMOTA = re.compile(r"repos/[^/\s]+/[^/\s]+/git/refs/heads/(?!(?:main|master)$)[^\s]+")
+ENDPOINT_LIBERADO = re.compile(r"repos/[^/\s]+/[^/\s]+/(?:milestones(?:/\d+)?|issues(?:/\d+(?:/sub_issues)?)?)")
 SEPARADORES = re.compile(r"[;&|\n`#]|\$\(")
 FLAGS_COM_VALOR = frozenset(
     {
@@ -212,10 +206,7 @@ def endpoint_liberado(comando: str) -> bool:
     metodo, endpoint = _metodo_e_endpoint(tokens)
     if metodo == "DELETE":
         return endpoint is not None and ENDPOINT_BRANCH_REMOTA.fullmatch(endpoint) is not None
-    return (
-        endpoint is not None
-        and ENDPOINT_LIBERADO.fullmatch(endpoint) is not None
-    )
+    return endpoint is not None and ENDPOINT_LIBERADO.fullmatch(endpoint) is not None
 
 
 def conferir_shell(comando: str) -> None:
@@ -229,8 +220,7 @@ def conferir_shell(comando: str) -> None:
             bloquear(motivo)
     if ESCRITA_GH_API.search(comando) and not endpoint_liberado(comando):
         bloquear(
-            "escrever na API do GitHub é do desenvolvedor "
-            "(só milestone, issue e sub-issue, em `ask`, são liberadas)"
+            "escrever na API do GitHub é do desenvolvedor (só milestone, issue e sub-issue, em `ask`, são liberadas)"
         )
 
 
@@ -242,18 +232,13 @@ def conferir_segredo(texto: str) -> None:
     """
     for padrao, nome in SEGREDOS:
         if re.search(padrao, texto):
-            bloquear(
-                f"o conteúdo parece conter {nome}. Nenhum segredo entra no repositório"
-            )
+            bloquear(f"o conteúdo parece conter {nome}. Nenhum segredo entra no repositório")
     for achado in CREDENCIAL.finditer(texto):
         valor = achado.group(1)
         tem_letra = re.search(r"[A-Za-z]", valor)
         tem_digito = re.search(r"\d", valor)
         if tem_letra and tem_digito and not VALOR_NAO_LITERAL.match(valor):
-            bloquear(
-                "o conteúdo parece conter uma credencial em texto. "
-                "Nenhum segredo entra no repositório"
-            )
+            bloquear("o conteúdo parece conter uma credencial em texto. Nenhum segredo entra no repositório")
 
 
 def tratar(evento: dict[str, Any]) -> None:

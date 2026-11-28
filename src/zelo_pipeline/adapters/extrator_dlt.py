@@ -50,4 +50,6 @@ class GravadorDlt(GravadorDeParticao):
         )
         # `append` com a chave fixa: não depende de apagar o que já existe (inviável sob Object Lock).
         pipeline.run(lote, table_name=tabela, write_disposition="append", loader_file_format="parquet")
-        log.info("partição gravada: dataset=%s tabela=%s data=%s registros=%d", self._dataset, tabela, data, lote.height)
+        log.info(
+            "partição gravada: dataset=%s tabela=%s data=%s registros=%d", self._dataset, tabela, data, lote.height
+        )

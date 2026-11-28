@@ -77,6 +77,7 @@ Exemplo do formato:
 # Alternativa A: a data de processamento entra por parâmetro
 def run(process_date: date) -> None: ...
 
+
 # Alternativa B: a função lê a data do relógio
 def run() -> None:
     process_date = date.today()

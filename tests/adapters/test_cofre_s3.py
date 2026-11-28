@@ -76,7 +76,10 @@ def test_travar_usa_governanca_na_data_pedida():
     cliente = ClienteFalso()
     CofreS3(cliente, "bucket").travar("a/1", ATE)
     assert cliente.chamadas == [
-        ("put_object_retention", {"Bucket": "bucket", "Key": "a/1", "Retention": {"Mode": "GOVERNANCE", "RetainUntilDate": ATE}})
+        (
+            "put_object_retention",
+            {"Bucket": "bucket", "Key": "a/1", "Retention": {"Mode": "GOVERNANCE", "RetainUntilDate": ATE}},
+        )
     ]
 
 

@@ -78,9 +78,7 @@ def colunas(odcs: dict[str, Any], tabela: str) -> list[str]:
 
 def colunas_pessoais(odcs: dict[str, Any], tabela: str) -> list[str]:
     """Lista as colunas que o contrato declara como dado pessoal (dono do fato, LLD)."""
-    return [
-        c["name"] for c in _tabela(odcs, tabela)["properties"] if _propriedade(c, "dado_pessoal")
-    ]
+    return [c["name"] for c in _tabela(odcs, tabela)["properties"] if _propriedade(c, "dado_pessoal")]
 
 
 def colunas_chave(odcs: dict[str, Any], tabela: str) -> list[str]:

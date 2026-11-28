@@ -5,10 +5,10 @@ from datetime import date
 
 import polars as pl
 import pytest
+from log_sem_dado_pessoal import achar_dado_pessoal
 
 from zelo_pipeline.adapters.mapa_em_memoria import MapaEmMemoria
 from zelo_pipeline.domain import contrato, mascaramento
-from log_sem_dado_pessoal import achar_dado_pessoal
 
 CPF_A = "52998224725"
 CPF_B = "11144477735"
@@ -120,7 +120,13 @@ class MascararTest:
 class ColunasPublicadasTest:
     def test_pessoal_vira_substituto_e_motivo_sem_o_hmac(self, odcs):
         assert mascaramento.colunas_publicadas(odcs, "contratos") == [
-            "id_contrato", "status", "data_origem", "valor_principal", "saldo_devedor", "id_substituto", "cpf_motivo",
+            "id_contrato",
+            "status",
+            "data_origem",
+            "valor_principal",
+            "saldo_devedor",
+            "id_substituto",
+            "cpf_motivo",
         ]
 
     def test_tabela_sem_coluna_pessoal_fica_como_o_contrato(self, odcs):

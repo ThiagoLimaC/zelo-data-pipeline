@@ -17,11 +17,7 @@ def executar(*argumentos):
 
 
 def falhas_de(arquivo, raiz=BASE):
-    return [
-        (f.linha, f.trecho)
-        for f in gate_citacoes.citacoes_soltas(raiz)
-        if f.arquivo == arquivo
-    ]
+    return [(f.linha, f.trecho) for f in gate_citacoes.citacoes_soltas(raiz) if f.arquivo == arquivo]
 
 
 class RegraSoltaTest(unittest.TestCase):
@@ -58,7 +54,7 @@ class PadroesBarradosTest(unittest.TestCase):
         )
 
     def test_codigo_inline_e_bloco_cercado_sao_ignorados(self):
-        linhas = [l for l, _ in falhas_de("docs/decisions/0004-lista-e-codigo.md")]
+        linhas = [linha for linha, _ in falhas_de("docs/decisions/0004-lista-e-codigo.md")]
         self.assertEqual(linhas, [3, 3, 3])
 
     def test_citacao_externa_art_item_ponto_e_figura_nao_geram_falha(self):
@@ -104,6 +100,4 @@ class CliTest(unittest.TestCase):
 
 class LinkSemAncoraDeOutraSecaoTest(unittest.TestCase):
     def test_link_sem_ancora_so_reprova_se_o_arquivo_dele_tem_a_secao(self):
-        self.assertEqual(
-            falhas_de("docs/decisions/0007-link-sem-ancora.md"), [(5, "seção 7")]
-        )
+        self.assertEqual(falhas_de("docs/decisions/0007-link-sem-ancora.md"), [(5, "seção 7")])

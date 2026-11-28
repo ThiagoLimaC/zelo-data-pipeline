@@ -68,9 +68,7 @@ def executar(
     tabelas = [t["name"] for t in odcs["schema"]]
     # Contrato de todas as tabelas antes de mascarar: lote abortado não deixa CPF novo no mapa.
     validados = {t: contrato.validar_lote(leitor.ler(t, data_processamento), odcs, t) for t in tabelas}
-    preparadas = {
-        t: separar(mascaramento.mascarar(validados[t], odcs, t, mapa, chave_hmac)) for t in tabelas
-    }
+    preparadas = {t: separar(mascaramento.mascarar(validados[t], odcs, t, mapa, chave_hmac)) for t in tabelas}
 
     for tabela, (para_bruta, para_rejeitados) in preparadas.items():
         # O dlt não grava lote vazio, então a partição só é escrita quando há registro.

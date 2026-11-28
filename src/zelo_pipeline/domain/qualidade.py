@@ -112,9 +112,7 @@ def regras_padrao(odcs: dict[str, Any]) -> list[Regra]:
         for coluna in tabela["properties"]:
             valores = dominio(odcs, nome, coluna["name"])
             if valores is not None:
-                regras.append(
-                    Regra(f"{coluna['name']}_no_dominio", 1, nome, ~pl.col(coluna["name"]).is_in(valores))
-                )
+                regras.append(Regra(f"{coluna['name']}_no_dominio", 1, nome, ~pl.col(coluna["name"]).is_in(valores)))
         regras.append(
             Regra("chave_duplicada_conflitante", 1, nome, pl.struct(colunas_chave(odcs, nome)).is_duplicated())
         )
@@ -153,9 +151,7 @@ def _registrar(tabela: str, regra: Regra, r: ResultadoRegra) -> None:
     )
 
 
-def avaliar(
-    lote: pl.DataFrame, tabela: str, regras: list[Regra], modo: Modo, pessoais: tuple[str, ...]
-) -> Resultado:
+def avaliar(lote: pl.DataFrame, tabela: str, regras: list[Regra], modo: Modo, pessoais: tuple[str, ...]) -> Resultado:
     """Aplica as regras da tabela ao lote mascarado e decide pelo limite de rejeitados.
 
     Raises:

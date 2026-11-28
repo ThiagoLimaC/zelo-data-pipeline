@@ -4,8 +4,8 @@ import logging
 from datetime import date
 
 import pytest
-
 from log_sem_dado_pessoal import achar_dado_pessoal
+
 from zelo_pipeline.adapters import quarentena_snowflake as q
 from zelo_pipeline.adapters.quarentena_snowflake import QuarentenaSnowflake
 from zelo_pipeline.domain import contrato
@@ -61,7 +61,9 @@ def test_tabela_sem_coluna_pessoal_nao_tem_rejeitados(odcs):
     conexao = ConexaoFalsa()
     quarentena = QuarentenaSnowflake(conexao, odcs, BANCO)
     quarentena.atualizar_particao("parcelas", DATA)
-    assert conexao.comandos == ["ALTER EXTERNAL TABLE ZELO_HOMOLOGACAO.TRATADA.BRUTA_PARCELAS REFRESH 'data=2026-01-20/'"]
+    assert conexao.comandos == [
+        "ALTER EXTERNAL TABLE ZELO_HOMOLOGACAO.TRATADA.BRUTA_PARCELAS REFRESH 'data=2026-01-20/'"
+    ]
     conexao.comandos.clear()
     assert quarentena.substituir_particao("parcelas", DATA, []) == {"rejeitados": 0}
     assert not [c for c in conexao.comandos if "REJEITADOS" in c]
@@ -93,7 +95,9 @@ def test_rejeitados_trazem_o_hmac_da_tabela_externa(odcs):
     conexao = ConexaoFalsa()
     QuarentenaSnowflake(conexao, odcs, BANCO).substituir_particao("contratos", DATA, [])
     sql = conexao.comandos[2]
-    assert "cpf_hmac, data_particao, 'cpf_formato_valido', 1 FROM ZELO_HOMOLOGACAO.TRATADA.REJEITADOS_CONTRATOS b" in sql
+    assert (
+        "cpf_hmac, data_particao, 'cpf_formato_valido', 1 FROM ZELO_HOMOLOGACAO.TRATADA.REJEITADOS_CONTRATOS b" in sql
+    )
     assert "NULL" not in sql
 
 

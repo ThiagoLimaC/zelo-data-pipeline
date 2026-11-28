@@ -86,6 +86,7 @@ def executar(data_processamento: date, ambiente: Mapping[str, str], conectar: An
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Roda o teste contra o Snowflake e devolve o código de saída."""
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     analisador = argparse.ArgumentParser(description=__doc__)
     analisador.add_argument("--data", required=True, type=ler_data, help="data de processamento, AAAA-MM-DD")

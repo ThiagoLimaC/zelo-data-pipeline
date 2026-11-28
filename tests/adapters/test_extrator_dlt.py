@@ -5,8 +5,8 @@ from datetime import date
 
 import polars as pl
 import pytest
-
 from log_sem_dado_pessoal import achar_dado_pessoal
+
 from zelo_pipeline.adapters.extrator_dlt import GravadorDlt
 from zelo_pipeline.ports.gravador_de_particao import GravadorDeParticao
 

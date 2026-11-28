@@ -22,6 +22,7 @@ from datetime import UTC, date, datetime
 from typing import Any
 
 from task_teste_snowflake import chave_privada_der, ler_data
+
 from zelo_pipeline.adapters.cofre_s3 import CofreS3
 from zelo_pipeline.adapters.mes_fechado_snowflake import OrigemSnowflake
 from zelo_pipeline.domain import contrato, mes_fechado
@@ -116,7 +117,9 @@ def executar(
 
     dias = origem.dias_cobertos(periodo)
     if dias < mes_fechado.dias_do_mes(periodo):
-        log.warning("mes incompleto mes=%s dias_cobertos=%d dias_do_mes=%d", periodo.mes, dias, mes_fechado.dias_do_mes(periodo))
+        log.warning(
+            "mes incompleto mes=%s dias_cobertos=%d dias_do_mes=%d", periodo.mes, dias, mes_fechado.dias_do_mes(periodo)
+        )
     contagens, chaves = _copiar_e_conferir(periodo, origem, cofre)
 
     ate = mes_fechado.retencao_ate(agora)
@@ -125,11 +128,15 @@ def executar(
     # Já nasce travado: um `metadados.json` solto faria a reexecução dizer "publicada" sem retenção.
     cofre.gravar(chave_metadados, mes_fechado.metadados(periodo, contagens, commit, imagem, agora, ate, dias), ate)
     mes_fechado.conferir_retencao(chave_metadados, cofre.retencao(chave_metadados), ate)
-    log.info("mes fechado mes=%s versao=%s objetos=%d linhas=%s", periodo.mes, mes_fechado.VERSAO, len(chaves) + 1, contagens)
+    log.info(
+        "mes fechado mes=%s versao=%s objetos=%d linhas=%s", periodo.mes, mes_fechado.VERSAO, len(chaves) + 1, contagens
+    )
     return contagens
 
 
-def montar_bordas(ambiente: Mapping[str, str], odcs: dict[str, Any]) -> tuple[OrigemDoMesFechado, CofreDoMesFechado, Any]:
+def montar_bordas(
+    ambiente: Mapping[str, str], odcs: dict[str, Any]
+) -> tuple[OrigemDoMesFechado, CofreDoMesFechado, Any]:
     """Cria a origem do Snowflake e o cofre do S3 e devolve também a conexão, para fechar no fim.
 
     Só os nomes das variáveis ausentes vão na mensagem, nunca os valores.
@@ -165,7 +172,14 @@ def main(argv: list[str] | None = None) -> int:
     odcs = contrato.carregar_contrato(contrato.CAMINHO_PADRAO)
     origem, cofre, conexao = montar_bordas(os.environ, odcs)
     try:
-        executar(args.data, origem, cofre, datetime.now(UTC), os.environ["COMMIT_DO_CODIGO"], os.environ["IMAGEM_DAS_TAREFAS"])
+        executar(
+            args.data,
+            origem,
+            cofre,
+            datetime.now(UTC),
+            os.environ["COMMIT_DO_CODIGO"],
+            os.environ["IMAGEM_DAS_TAREFAS"],
+        )
     finally:
         conexao.close()
     return 0

@@ -20,6 +20,7 @@ from datetime import UTC, date, datetime
 from typing import Any
 
 from task_teste_snowflake import chave_privada_der, ler_data
+
 from zelo_pipeline.adapters.mes_fechado_snowflake import EliminadorSnowflake
 from zelo_pipeline.domain import contrato, mes_fechado
 from zelo_pipeline.ports.mes_fechado import EliminadorDeHmac
@@ -39,7 +40,8 @@ def executar(data_processamento: date, eliminador: EliminadorDeHmac, hoje: date)
     """Elimina o HMAC da quarentena do mês de `data_processamento` e devolve quantos registros mudaram.
 
     Raises:
-        MesNaoTerminado: se o mês não acabou. A eliminação é do mês inteiro e irreversível, então a guarda vem antes dela.
+        MesNaoTerminado: se o mês não acabou. A eliminação é do mês inteiro e irreversível,
+            então a guarda vem antes dela.
         HmacNaoEliminado: se sobrar HMAC no mês depois da eliminação.
     """
     mes_fechado.exigir_mes_terminado(data_processamento, hoje)
