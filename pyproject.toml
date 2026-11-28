@@ -11,7 +11,7 @@ requires = ["uv_build==0.13.9"]
 build-backend = "uv_build"
 
 [dependency-groups]
-dev = ["pytest==9.2.0"]
+dev = ["pytest==9.2.0", "ruff==0.17.6"]
 # contrato: lógica pura da borda (validação, mascaramento, qualidade). Um grupo por camada (regra 10).
 contrato = ["polars==2.1.0", "pandera[polars]==0.36.0", "pyyaml==6.0.4"]
 # extracao: dlt grava o Parquet no S3 e o boto3 lê e grava o mapa. O pyarrow converte o DataFrame
@@ -34,3 +34,19 @@ addopts = "--import-mode=importlib"
 pythonpath = [".github/checks", ".github/checks/tools", "tasks", "tests"]
 python_classes = ["Test*", "*Test"]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+# E: pycodestyle, F: pyflakes, I: ordem dos imports, D: docstring no estilo Google.
+select = ["E", "F", "I", "D"]
+# Docstring de pacote, de método mágico e de __init__ não agrega ao que o nome já diz.
+ignore = ["D104", "D105", "D107"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+# O nome do teste descreve o comportamento; docstring em todo teste seria ruído.
+"tests/**" = ["D"]
