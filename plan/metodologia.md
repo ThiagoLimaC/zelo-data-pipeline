@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.1
-Atualizado em: 2026-11-14
+Versão: 1.2
+Atualizado em: 2026-11-28
 ---
 
 # Metodologia de planejamento da implementação
@@ -100,3 +100,37 @@ Cada teste é avaliado ao fechar a etapa 0, e o desenvolvedor pode cancelá-lo a
 | Plano global em dois arquivos | o desenvolvedor não aprovar a divisão ao ler os arquivos no PR | um arquivo só |
 | Lista de tarefas dentro do tópico, sem pasta de tarefas | a lista do tópico não bastar para abrir as issues | a pasta `tarefas/`, um arquivo por etapa |
 | Diário da IA por issue (`registry-plan/`) | nenhum registro for consultado ao retomar uma issue | a pasta é apagada e o plano aprovado fica só no plano nativo da sessão |
+
+<a name="sessoes-aninhadas"></a>
+## 10. Sessões aninhadas e a sessão de Manutenção
+
+Cada issue roda em sessões curtas, uma dentro da outra. O aninhamento mostra de onde cada sessão veio, e o título dela diz o nível. O fluxo de cada sessão é do [`prompt.md`](./prompt.md#fluxo-da-tarefa) e das skills de workflow, e este documento não o repete.
+
+<a name="niveis-de-sessao"></a>
+### 10.1 Níveis de sessão
+
+| Nível | Aninhada a | Título de exemplo | Quando existe |
+| --- | --- | --- | --- |
+| Issue, com a intenção | nenhuma (raiz) | `issue #185 [documentation] - intenção` | issue vaga ou com decisão de negócio por fechar. O label entre colchetes é o da issue |
+| Design | a da issue (ou raiz, sem intenção) | `issue #185 - design` | sempre; termina no plan mode |
+| Implementação | ao design | `issue #185 - implementação PR A` | uma por PR, com as letras na ordem da pilha (A, B, C), só se a issue for empilhada |
+| Manutenção | ao design | `issue #185 - manutenção` | toda issue com sessão de design ([10.2](#sessao-de-manutencao)) |
+| Issue filha `update_docs` | à implementação que a originou | `issue #M [update_docs] - implementação` | quando a implementação aponta uma atualização de documento existente |
+
+A filha `update_docs` é outra issue, com a sua própria sessão. Ela fica aninhada à implementação que a originou, e a sessão de Manutenção a recebe como achado do mesmo nível. O design de cada nível segue o peso do Effort ([10.3](#peso-do-effort)).
+
+<a name="sessao-de-manutencao"></a>
+### 10.2 A sessão de Manutenção
+
+Durante a implementação surgem defeitos em skills, correções em hooks e padrões novos de issue que se perdem dentro da sessão. A sessão de Manutenção é o lugar onde eles se juntam e viram issue.
+
+- **Abertura.** O design a abre aninhada a ele, ao lado das sessões de implementação, e só com a autorização do desenvolvedor, como a sessão de implementação.
+- **O que recebe.** Mensagens das sessões do mesmo nível ou abaixo (implementação e issue filha `update_docs`), uma por achado: o que está errado ou falta, onde, e a evidência. Ela só anota. Não edita arquivo, não faz commit nem abre PR.
+- **Quando reúne.** No fim da última implementação da issue. Agrupa os achados do mesmo assunto, descarta a duplicata e mostra a lista ao desenvolvedor, que aceita, ajusta ou descarta cada item.
+- **Como cria a issue.** Para cada item aceito, rascunha e cria a issue pela skill `github-issue`, com Type, Effort, Priority e label, e a liga como sub-issue de manutenção, filha da issue que originou o design. Ela é feita numa sessão própria, pelo fluxo do label dela.
+- **Quando fecha.** Quando as sub-issues de manutenção existem, ou quando o desenvolvedor descarta a lista.
+
+<a name="peso-do-effort"></a>
+### 10.3 O peso do Effort no design
+
+Quanto maior o Effort da issue, mais rodadas de design e mais estresse das decisões e da arquitetura. Este é o único lugar onde o peso está escrito. Os critérios de cada Effort ficam na skill `github-issue`, na seção "Type, Effort e Priority", e as skills de workflow só apontam para cá. Sem Effort preenchido, a sessão pergunta ao desenvolvedor.
