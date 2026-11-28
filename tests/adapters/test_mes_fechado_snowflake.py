@@ -7,7 +7,7 @@ import pytest
 from zelo_pipeline.adapters.mes_fechado_snowflake import EliminadorSnowflake, OrigemSnowflake
 from zelo_pipeline.domain import contrato, mes_fechado
 
-BANCO = "ZELO_TESTE"
+BANCO = "ZELO_HOMOLOGACAO"
 PERIODO = mes_fechado.periodo_do_mes(date(2026, 1, 20))
 FILTRO = "data_particao >= '2026-01-01' AND data_particao < '2026-02-01'"
 

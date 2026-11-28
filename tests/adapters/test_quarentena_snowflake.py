@@ -11,7 +11,7 @@ from zelo_pipeline.adapters.quarentena_snowflake import QuarentenaSnowflake
 from zelo_pipeline.domain import contrato
 
 DATA = date(2026, 1, 20)
-BANCO = "ZELO_TESTE"
+BANCO = "ZELO_HOMOLOGACAO"
 
 
 class CursorFalso:
@@ -52,8 +52,8 @@ def test_atualizar_pede_o_refresh_da_particao_na_bruta_e_nos_rejeitados(odcs):
     conexao = ConexaoFalsa()
     QuarentenaSnowflake(conexao, odcs, BANCO).atualizar_particao("contratos", DATA)
     assert conexao.comandos == [
-        "ALTER EXTERNAL TABLE ZELO_TESTE.TRATADA.BRUTA_CONTRATOS REFRESH 'data=2026-01-20/'",
-        "ALTER EXTERNAL TABLE ZELO_TESTE.TRATADA.REJEITADOS_CONTRATOS REFRESH 'data=2026-01-20/'",
+        "ALTER EXTERNAL TABLE ZELO_HOMOLOGACAO.TRATADA.BRUTA_CONTRATOS REFRESH 'data=2026-01-20/'",
+        "ALTER EXTERNAL TABLE ZELO_HOMOLOGACAO.TRATADA.REJEITADOS_CONTRATOS REFRESH 'data=2026-01-20/'",
     ]
 
 
@@ -61,7 +61,7 @@ def test_tabela_sem_coluna_pessoal_nao_tem_rejeitados(odcs):
     conexao = ConexaoFalsa()
     quarentena = QuarentenaSnowflake(conexao, odcs, BANCO)
     quarentena.atualizar_particao("parcelas", DATA)
-    assert conexao.comandos == ["ALTER EXTERNAL TABLE ZELO_TESTE.TRATADA.BRUTA_PARCELAS REFRESH 'data=2026-01-20/'"]
+    assert conexao.comandos == ["ALTER EXTERNAL TABLE ZELO_HOMOLOGACAO.TRATADA.BRUTA_PARCELAS REFRESH 'data=2026-01-20/'"]
     conexao.comandos.clear()
     assert quarentena.substituir_particao("parcelas", DATA, []) == {"rejeitados": 0}
     assert not [c for c in conexao.comandos if "REJEITADOS" in c]
@@ -75,7 +75,7 @@ def test_substituir_apaga_a_particao_e_insere_na_mesma_transacao(odcs):
     assert entraram == {"saldo_devedor_nao_negativo": 2, "rejeitados": 2}
     comandos = conexao.comandos
     assert comandos[0] == "BEGIN"
-    assert comandos[1] == "DELETE FROM ZELO_TESTE.QUARENTENA.CONTRATOS WHERE data_particao = '2026-01-20'"
+    assert comandos[1] == "DELETE FROM ZELO_HOMOLOGACAO.QUARENTENA.CONTRATOS WHERE data_particao = '2026-01-20'"
     assert comandos[-1] == "COMMIT"
     assert len(comandos) == 5
 
@@ -84,8 +84,8 @@ def test_reprovados_entram_sem_hmac(odcs):
     conexao = ConexaoFalsa()
     QuarentenaSnowflake(conexao, odcs, BANCO).substituir_particao("contratos", DATA, ["saldo_devedor_nao_negativo"])
     sql = conexao.comandos[2]
-    assert sql.startswith("INSERT INTO ZELO_TESTE.QUARENTENA.CONTRATOS (")
-    assert "NULL, data_particao, 'saldo_devedor_nao_negativo', 1 FROM ZELO_TESTE.TRATADA.BRUTA_CONTRATOS b" in sql
+    assert sql.startswith("INSERT INTO ZELO_HOMOLOGACAO.QUARENTENA.CONTRATOS (")
+    assert "NULL, data_particao, 'saldo_devedor_nao_negativo', 1 FROM ZELO_HOMOLOGACAO.TRATADA.BRUTA_CONTRATOS b" in sql
     assert sql.endswith("AND saldo_devedor < 0")
 
 
@@ -93,7 +93,7 @@ def test_rejeitados_trazem_o_hmac_da_tabela_externa(odcs):
     conexao = ConexaoFalsa()
     QuarentenaSnowflake(conexao, odcs, BANCO).substituir_particao("contratos", DATA, [])
     sql = conexao.comandos[2]
-    assert "cpf_hmac, data_particao, 'cpf_formato_valido', 1 FROM ZELO_TESTE.TRATADA.REJEITADOS_CONTRATOS b" in sql
+    assert "cpf_hmac, data_particao, 'cpf_formato_valido', 1 FROM ZELO_HOMOLOGACAO.TRATADA.REJEITADOS_CONTRATOS b" in sql
     assert "NULL" not in sql
 
 
