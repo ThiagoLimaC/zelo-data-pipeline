@@ -43,10 +43,10 @@
                 <mxCell id="p_s3" parent="prod" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=8;whiteSpace=wrap;html=1;fontSize=13;fillColor=#d5e8d4;strokeColor=#82b366;" value="&lt;b&gt;Buckets de produção&lt;/b&gt;&lt;br&gt;&lt;small&gt;bruta e mês fechado; Object Lock&lt;/small&gt;" vertex="1">
                     <mxGeometry height="60" width="190" x="310" y="320" as="geometry"/>
                 </mxCell>
-                <mxCell id="p_nat" parent="prod" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="&lt;b&gt;NAT&lt;/b&gt;&lt;br&gt;&lt;small&gt;saída para as APIs das sources 3 e 4; o teste usa o mesmo&lt;/small&gt;" vertex="1">
+                <mxCell id="p_nat" parent="prod" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="&lt;b&gt;NAT&lt;/b&gt;&lt;br&gt;&lt;small&gt;saída para as APIs das sources 3 e 4; a homologação usa o mesmo&lt;/small&gt;" vertex="1">
                     <mxGeometry height="70" width="190" x="20" y="430" as="geometry"/>
                 </mxCell>
-                <mxCell id="test" parent="vpc" style="swimlane;startSize=28;fillColor=#fff8ee;strokeColor=#d79b00;fontStyle=1;fontSize=13;dashed=1;html=1;" value="Teste (buckets e tarefas)" vertex="1">
+                <mxCell id="test" parent="vpc" style="swimlane;startSize=28;fillColor=#fff8ee;strokeColor=#d79b00;fontStyle=1;fontSize=13;dashed=1;html=1;" value="Homologação (buckets e tarefas)" vertex="1">
                     <mxGeometry height="530" width="560" x="880" y="50" as="geometry"/>
                 </mxCell>
                 <mxCell id="t_gen" parent="test" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;fillColor=#dae8fc;strokeColor=#6c8ebf;dashed=1;" value="&lt;b&gt;Gerador-de-dados&lt;/b&gt;&lt;br&gt;&lt;small&gt;Fargate, semente fixa&lt;/small&gt;" vertex="1">
@@ -61,10 +61,10 @@
                 <mxCell id="t_meta" parent="test" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=8;whiteSpace=wrap;html=1;fontSize=13;fillColor=#d5e8d4;strokeColor=#82b366;dashed=1;" value="&lt;b&gt;Banco de metadados&lt;/b&gt;&lt;br&gt;&lt;small&gt;RDS micro&lt;/small&gt;" vertex="1">
                     <mxGeometry height="60" width="190" x="340" y="130" as="geometry"/>
                 </mxCell>
-                <mxCell id="t_s3" parent="test" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=8;whiteSpace=wrap;html=1;fontSize=13;fillColor=#d5e8d4;strokeColor=#82b366;dashed=1;" value="&lt;b&gt;Bucket de teste&lt;/b&gt;&lt;br&gt;&lt;small&gt;camada bruta de teste; sem Object Lock&lt;/small&gt;" vertex="1">
+                <mxCell id="t_s3" parent="test" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=8;whiteSpace=wrap;html=1;fontSize=13;fillColor=#d5e8d4;strokeColor=#82b366;dashed=1;" value="&lt;b&gt;Bucket de homologação&lt;/b&gt;&lt;br&gt;&lt;small&gt;camada bruta de homologação; sem Object Lock&lt;/small&gt;" vertex="1">
                     <mxGeometry height="90" width="190" x="340" y="210" as="geometry"/>
                 </mxCell>
-                <mxCell id="t_ent" parent="test" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=8;whiteSpace=wrap;html=1;fontSize=13;fillColor=#d5e8d4;strokeColor=#82b366;dashed=1;" value="&lt;b&gt;Bucket de entrada de teste&lt;/b&gt;&lt;br&gt;&lt;small&gt;gravado pelo gerador-de-dados&lt;/small&gt;" vertex="1">
+                <mxCell id="t_ent" parent="test" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=8;whiteSpace=wrap;html=1;fontSize=13;fillColor=#d5e8d4;strokeColor=#82b366;dashed=1;" value="&lt;b&gt;Bucket de entrada de homologação&lt;/b&gt;&lt;br&gt;&lt;small&gt;gravado pelo gerador-de-dados&lt;/small&gt;" vertex="1">
                     <mxGeometry height="70" width="190" x="30" y="290" as="geometry"/>
                 </mxCell>
                 <mxCell id="sf" parent="1" style="swimlane;startSize=28;fillColor=#f5f5f5;strokeColor=#666666;fontStyle=1;fontSize=13;html=1;" value="Snowflake, conta única (fora da AWS)" vertex="1">
@@ -79,10 +79,10 @@
                 <mxCell id="sf_p_wh" parent="sf_p" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="&lt;b&gt;Warehouse XS&lt;/b&gt;&lt;br&gt;&lt;small&gt;papéis de produção&lt;/small&gt;" vertex="1">
                     <mxGeometry height="60" width="260" x="20" y="130" as="geometry"/>
                 </mxCell>
-                <mxCell id="sf_t" parent="sf" style="swimlane;startSize=26;fillColor=#fff8ee;strokeColor=#d79b00;fontStyle=1;fontSize=13;html=1;" value="Teste" vertex="1">
+                <mxCell id="sf_t" parent="sf" style="swimlane;startSize=26;fillColor=#fff8ee;strokeColor=#d79b00;fontStyle=1;fontSize=13;html=1;" value="Homologação" vertex="1">
                     <mxGeometry height="280" width="300" x="20" y="278" as="geometry"/>
                 </mxCell>
-                <mxCell id="sf_t_db" parent="sf_t" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;fillColor=#d5e8d4;strokeColor=#82b366;" value="&lt;b&gt;Database Snowflake de teste&lt;/b&gt;&lt;br&gt;&lt;small&gt;esquemas stg, int, marts e quarentena; dado sintético&lt;/small&gt;" vertex="1">
+                <mxCell id="sf_t_db" parent="sf_t" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;fillColor=#d5e8d4;strokeColor=#82b366;" value="&lt;b&gt;Database Snowflake de homologação&lt;/b&gt;&lt;br&gt;&lt;small&gt;esquemas stg, int, marts e quarentena; dado sintético&lt;/small&gt;" vertex="1">
                     <mxGeometry height="70" width="260" x="20" y="36" as="geometry"/>
                 </mxCell>
                 <mxCell id="sf_t_wh" parent="sf_t" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;fillColor=#dae8fc;strokeColor=#6c8ebf;dashed=1;" value="&lt;b&gt;Warehouse XS&lt;/b&gt;&lt;br&gt;&lt;small&gt;liga N h por mês&lt;/small&gt;" vertex="1">
@@ -139,7 +139,7 @@
                 <mxCell id="l6" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=1.5;dashed=1;" value="" vertex="1">
                     <mxGeometry height="24" width="40" x="1090" y="862" as="geometry"/>
                 </mxCell>
-                <mxCell id="l6t" parent="1" style="text;html=1;align=left;verticalAlign=middle;whiteSpace=wrap;fontSize=12;" value="componente do teste, ligado N h por mês (🧮)" vertex="1">
+                <mxCell id="l6t" parent="1" style="text;html=1;align=left;verticalAlign=middle;whiteSpace=wrap;fontSize=12;" value="componente da homologação, ligado N h por mês (🧮)" vertex="1">
                     <mxGeometry height="24" width="330" x="1138" y="862" as="geometry"/>
                 </mxCell>
                 <mxCell id="l7" parent="1" style="text;html=1;align=left;verticalAlign=middle;whiteSpace=wrap;fontSize=11;" value="O desenho mostra o que roda em cada ambiente. Os caminhos de rede estão na Figura 3 do HLD e o fluxo do dado, na Figura 4." vertex="1">

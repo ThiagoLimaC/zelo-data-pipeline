@@ -28,7 +28,7 @@ As sources 5, 7 e 8 entregam arquivo, que alguém da empresa grava no S3 ([infra
 
 Opção escolhida: "Opção 3", porque é a única em que o arquivo cru pousa num lugar que se apaga de verdade, sem enfraquecer a trava da camada bruta. O guia da AWS para camadas de data lake chega à mesma separação: pede bucket próprio para uma landing zone quando o dado sensível precisa ser mascarado antes de ir à camada bruta ([AWS, landing zone](https://docs.aws.amazon.com/prescriptive-guidance/latest/defining-bucket-names-data-lakes/landing-zone-naming-structure.html), lida só pelo resultado da busca 🧭).
 
-- **Bucket de pouso:** sem versionamento e sem Object Lock. Cada source tem um prefixo, e o papel de quem grava só escreve no prefixo da sua source, sem leitura e sem acesso a outro prefixo nem à camada bruta. Só a função de extração lê. O mesmo vale no teste, com o seu bucket de pouso ([infrastructure design, seção 4.2](../design/infrastructure-design/ambientes-operacao-e-recuperacao.md#origem-do-dado-do-teste)).
+- **Bucket de pouso:** sem versionamento e sem Object Lock. Cada source tem um prefixo, e o papel de quem grava só escreve no prefixo da sua source, sem leitura e sem acesso a outro prefixo nem à camada bruta. Só a função de extração lê. O mesmo vale na homologação, com o seu bucket de pouso ([infrastructure design, seção 4.2](../design/infrastructure-design/ambientes-operacao-e-recuperacao.md#origem-do-dado-da-homologacao)).
 - **Expiração:** regra de ciclo de vida em dias inteiros, a partir da criação do objeto, por prefixo. O número de dias é premissa 🧭 do projeto, com a Compliance podendo reabri-la ([security design, ponto 25](../design/security-design/pontos-em-aberto.md#pontos-em-aberto)). O valor adotado está no [documento de infraestrutura](../design/infrastructure-design/rede-e-chegada-dos-arquivos.md#bucket-de-entrada), e esta ADR não o repete.
 - **Piso do prazo:** a expiração precisa ser maior que a maior janela de atraso das três sources (D+4), porque a verificação diária de atraso usa a data de modificação do objeto. Um objeto expirado parece arquivo que não chegou. Se a Compliance fixar um prazo menor, a função registra a chegada (nome e data, sem dado de negócio) nos metadados antes da expiração 🧭.
 - **Prazo é teto aproximado:** o S3 não garante o instante da remoção, e a AWS avisa que a exclusão pode levar dias ou semanas depois da data da regra e recomenda não depender só do ciclo de vida para exclusão com prazo fixo ([AWS, expiração de objetos](https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-expire-general-considerations.html)). Depois da data de expiração o objeto não é cobrado. A verificação de que nada passou do prazo, por inventário do S3 🧭, é detalhe de implementação.
@@ -43,7 +43,7 @@ Opção escolhida: "Opção 3", porque é a única em que o arquivo cru pousa nu
 
 ### Negativas
 
-- Um bucket a mais por ambiente (produção e teste) e uma regra de expiração a manter.
+- Um bucket a mais por ambiente (produção e homologação) e uma regra de expiração a manter.
 - A remoção não tem hora marcada. A exclusão efetiva pode vir depois da data da regra.
 - O arquivo cru fica em repouso até expirar, o que abre uma exceção temporária à regra de que o payload bruto só existe em memória ([security design, seção 2](../design/security-design/README.md#2-princípios)). A Opção 3 reduz o alcance da exceção a um bucket descartável, sem eliminá-la.
 - O prazo ainda não existe, e a base legal da guarda dele é da Compliance.

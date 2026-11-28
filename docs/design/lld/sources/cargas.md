@@ -44,7 +44,7 @@ O campo **conferido por** diz como o perfil é conferido:
 
 Um perfil medido em amostra não é contrato: o contrato é decisão, e a amostra só o confere.
 
-O gerador de dados do teste ([infrastructure design, origem do dado do teste](../../infrastructure-design/ambientes-operacao-e-recuperacao.md#origem-do-dado-do-teste)) é conferido por um teste automatizado, em todas as sources, que compara o dado gerado com o bloco de perfil conferível da ficha.
+O gerador de dados da homologação ([infrastructure design, origem do dado da homologação](../../infrastructure-design/ambientes-operacao-e-recuperacao.md#origem-do-dado-da-homologacao)) é conferido por um teste automatizado, em todas as sources, que compara o dado gerado com o bloco de perfil conferível da ficha.
 
 <a name="igual-e-deduplicacao"></a>
 ### 2.2 Critério de "igual" e deduplicação
