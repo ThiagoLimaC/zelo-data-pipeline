@@ -1,7 +1,7 @@
 # Ambiente de produção (ADR 0016). O bucket do estado nasce de
 # ops/bootstrap-estado.sh e entra por -backend-config:
 #   terraform init -backend-config="bucket=zelo-tfstate-<conta>"
-# A VPC e o NAT ficam neste estado, e o teste os acha por tag Name.
+# A VPC e o NAT ficam neste estado, e a homologação os acha por tag Name.
 
 terraform {
   required_version = "~> 1.17.0"
