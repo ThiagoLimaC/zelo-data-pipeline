@@ -85,7 +85,7 @@ Mudar um fato é mudar o dono. Antes de mudar, rode o `impacto` (seção 6) para
 
 ## 5. Revisão por subagente
 
-A [seção 3.1 das engineering guidelines](./design/engineering-guidelines.md#revisao-tres-camadas) lista seis casos em que a revisão por subagente é obrigatória. O sexto é a **mudança em documento com referência cruzada**, isto é, que cita ou é citado por outro documento, e esta política detalha como provar a revisão desse caso.
+A [seção 3.1 das engineering guidelines](./design/engineering-guidelines.md#revisao-tres-camadas) lista sete casos em que a revisão por subagente é obrigatória. O sexto é a **mudança em documento com referência cruzada**, isto é, que cita ou é citado por outro documento, e esta política detalha como provar a revisão desse caso.
 
 Instrução em texto é contexto, não imposição ([seção 5.4](./design/engineering-guidelines.md#imposicao-deterministica)). Como não há agente na CI, a prova vai no PR: o resultado do subagente, ou a frase "sem achados", é colado na seção de evidência do template do PR. O desenvolvedor lê esse resultado na leitura do diff, a terceira camada das [três camadas de revisão](./design/engineering-guidelines.md#revisao-tres-camadas).
 
