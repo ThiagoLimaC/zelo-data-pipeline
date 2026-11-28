@@ -1,6 +1,6 @@
-# Ambiente de teste (ADR 0016): exercita o desenho com os mesmos módulos da
+# Ambiente de homologação (ADR 0016): exercita o desenho com os mesmos módulos da
 # produção, sem Object Lock. Não cria VPC nem NAT: acha os da produção por tag
-# Name, então o plan real do teste só roda depois do apply da produção.
+# Name, então o plan real da homologação só roda depois do apply da produção.
 # O bucket do estado nasce de ops/bootstrap-estado.sh e entra por -backend-config:
 #   terraform init -backend-config="bucket=zelo-tfstate-<conta>"
 
@@ -15,7 +15,7 @@ terraform {
   }
 
   backend "s3" {
-    key          = "teste/terraform.tfstate"
+    key          = "homologacao/terraform.tfstate"
     region       = "us-east-2"
     encrypt      = true
     use_lockfile = true
@@ -29,7 +29,7 @@ provider "aws" {
   default_tags {
     tags = {
       Projeto  = "zelo"
-      Ambiente = "teste"
+      Ambiente = "homologacao"
     }
   }
 }
@@ -37,10 +37,10 @@ provider "aws" {
 data "aws_caller_identity" "atual" {}
 
 # O NAT da produção cobra por hora e fica desligado por padrão. Com nat_ligado,
-# o teste acha o NAT da produção e roteia a saída das sub-redes privadas por ele
+# a homologação acha o NAT da produção e roteia a saída das sub-redes privadas por ele
 # (a produção precisa estar com nat_ligado = true).
 variable "nat_ligado" {
-  description = "Liga a rota do teste para o NAT da produção."
+  description = "Liga a rota da homologação para o NAT da produção."
   type        = bool
   default     = false
 }
@@ -63,7 +63,7 @@ data "aws_nat_gateway" "prod" {
 }
 
 locals {
-  nome   = "teste"
+  nome   = "homologacao"
   sufixo = data.aws_caller_identity.atual.account_id
 }
 
@@ -78,8 +78,8 @@ module "rede" {
   cidrs_privadas = ["10.0.20.0/24", "10.0.21.0/24"]
 }
 
-# Só o segredo do par de chaves do dbt (T9): o teste não tem Airflow. O valor
-# o desenvolvedor grava fora do código. Janela de recuperação 0, como o teste
+# Só o segredo do par de chaves do dbt (T9): a homologação não tem Airflow. O valor
+# o desenvolvedor grava fora do código. Janela de recuperação 0, como a homologação
 # se desfaz.
 module "segredos" {
   source = "../../modules/segredos"
@@ -97,8 +97,8 @@ module "observabilidade" {
   retencao_dias = 30
 }
 
-# Cinco buckets simples: nenhum com Object Lock. force_destroy deixa o teste
-# ser desfeito sem esvaziar à mão.
+# Cinco buckets simples: nenhum com Object Lock. force_destroy deixa a homologação
+# ser desfeita sem esvaziar à mão.
 module "bucket_entrada" {
   source = "../../modules/bucket-simples"
 

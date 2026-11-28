@@ -1,4 +1,4 @@
-# Confere os segredos do teste, sem credencial: só o par de chaves do dbt (o teste
+# Confere os segredos da homologação, sem credencial: só o par de chaves do dbt (a homologação
 # não tem Airflow). Só o nome nasce no código, sem versão nem valor.
 # Fonte: https://developer.hashicorp.com/terraform/language/tests/mocking
 
@@ -41,6 +41,6 @@ run "so_a_chave_do_dbt" {
 
   assert {
     condition     = keys(module.segredos.arns) == ["dbt-chave"]
-    error_message = "O teste tem só o segredo dbt-chave."
+    error_message = "A homologação tem só o segredo dbt-chave."
   }
 }

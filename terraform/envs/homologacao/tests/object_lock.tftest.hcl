@@ -1,4 +1,4 @@
-# Confere a ligação do Object Lock no teste, sem credencial: nenhum bucket
+# Confere a ligação do Object Lock na homologação, sem credencial: nenhum bucket
 # travado. A VPC e o NAT da produção entram por override_data.
 # Fonte: https://developer.hashicorp.com/terraform/language/tests/mocking
 
@@ -42,17 +42,17 @@ run "nenhum_bucket_travado" {
 
   assert {
     condition     = module.bucket_entrada.object_lock == false
-    error_message = "O bucket de entrada do teste não pode ter Object Lock."
+    error_message = "O bucket de entrada da homologação não pode ter Object Lock."
   }
 
   assert {
     condition     = module.bucket_bruta.object_lock == false
-    error_message = "O bucket da bruta do teste não pode ter Object Lock."
+    error_message = "O bucket da bruta da homologação não pode ter Object Lock."
   }
 
   assert {
     condition     = module.bucket_mes_fechado.object_lock == false
-    error_message = "O bucket do mês fechado do teste não pode ter Object Lock."
+    error_message = "O bucket do mês fechado da homologação não pode ter Object Lock."
   }
 }
 
