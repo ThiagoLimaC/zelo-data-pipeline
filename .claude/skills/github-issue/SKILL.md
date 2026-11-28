@@ -251,7 +251,7 @@ Campos nativos da issue, preenchidos em toda issue. Esta seção é a única don
 | `fix` | Bug |
 | `docs`, `chore`, `refactor`, `test`, `perf`, `build`, `ci` | Task |
 
-**Effort** (quanto custa decidir e acertar, não quanto custa digitar). Quanto maior o Effort, mais peso no design e no estresse das decisões e da arquitetura.
+**Effort** (quanto custa decidir e acertar, não quanto custa digitar). O peso do Effort no design está na [seção 10.3 da metodologia](../../../plan/metodologia.md#peso-do-effort). A sub-issue de manutenção que a sessão de Manutenção cria ([seção 10.2](../../../plan/metodologia.md#sessao-de-manutencao)) segue esta mesma skill.
 
 | Effort | Critério |
 | --- | --- |
