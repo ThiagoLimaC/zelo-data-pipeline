@@ -29,7 +29,7 @@ default-groups = ["dev", "contrato", "extracao", "qualidade", "transformacao"]
 
 [tool.pytest.ini_options]
 # importlib não mexe no sys.path; os diretórios abaixo entram por pythonpath.
-# O plugin de log (regra 17) é carregado pelo conftest.py da raiz.
+# O plugin de log (regra 17) é carregado pelo tests/conftest.py.
 addopts = "--import-mode=importlib"
 pythonpath = [".github/checks", ".github/checks/tools", "tasks", "tests"]
 python_classes = ["Test*", "*Test"]
