@@ -58,6 +58,12 @@ variable "bucket_mes_fechado" {
   type        = object({ bucket = string, arn = string })
 }
 
+variable "retencao_dias" {
+  description = "Retenção por objeto do mês fechado, em dias. Nulo mantém os 5 anos do código e não injeta RETENCAO_DIAS na tarefa."
+  type        = number
+  default     = null
+}
+
 variable "tags" {
   description = "Tags extras."
   type        = map(string)
@@ -111,11 +117,14 @@ locals {
       segredo       = "mes-fechado-chave"
       prefixo_chave = "MES_FECHADO_CHAVE"
       snowflake     = "${local.prefixo_snowflake}_MES_FECHADO"
-      extras = [
+      extras = concat([
         { name = "BUCKET_MES_FECHADO", value = var.bucket_mes_fechado.bucket },
         { name = "AWS_DEFAULT_REGION", value = local.regiao },
         { name = "IMAGEM_DAS_TAREFAS", value = var.imagem },
-      ]
+        ],
+        # Só existe quando o ambiente pede retenção em dias: em prod a task definition não muda.
+        var.retencao_dias == null ? [] : [{ name = "RETENCAO_DIAS", value = tostring(var.retencao_dias) }],
+      )
     }
   }
 
