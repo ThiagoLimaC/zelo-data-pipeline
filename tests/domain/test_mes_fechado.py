@@ -94,6 +94,18 @@ class RetencaoTest:
     def test_29_de_fevereiro_cai_no_28(self):
         assert mf.retencao_ate(datetime(2028, 2, 29, tzinfo=UTC)) == datetime(2033, 2, 28, tzinfo=UTC)
 
+    def test_em_dias_soma_os_dias_e_ignora_os_anos(self):
+        assert mf.retencao_ate(AGORA, dias=7) == datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
+        assert mf.retencao_ate(AGORA, anos=5, dias=7) == mf.retencao_ate(AGORA, dias=7)
+
+    def test_em_dias_trunca_ao_segundo(self):
+        assert mf.retencao_ate(AGORA, dias=1).microsecond == 0
+
+    @pytest.mark.parametrize("dias", [0, -1])
+    def test_dias_nao_positivo_aborta(self, dias):
+        with pytest.raises(ValueError):
+            mf.retencao_ate(AGORA, dias=dias)
+
     def test_governanca_com_prazo_suficiente_confere(self):
         mf.conferir_retencao("chave", Retencao("GOVERNANCE", mf.retencao_ate(AGORA)), mf.retencao_ate(AGORA))
 
