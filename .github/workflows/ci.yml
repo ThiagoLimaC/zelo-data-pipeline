@@ -42,6 +42,36 @@ jobs:
       - name: Rodar os testes (inclui o log sem dado pessoal)
         run: uv run pytest
 
+  terraform:
+    # Os testes usam mock_provider: rodam sem credencial e sem backend.
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        diretorio:
+          - modules/bucket-travado
+          - modules/fluxo
+          - envs/prod
+          - envs/homologacao
+          - envs/snowflake
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.0
+          # Sem o wrapper, a saída e o código de saída do terraform chegam intactos ao job.
+          terraform_wrapper: false
+      # O módulo não declara o provedor nem versiona lock: o lock de prod fixa o hashicorp/aws 6.73.0
+      # (o mesmo dos ambientes), em vez de baixar a versão mais nova a cada execução. Os ambientes
+      # têm o lock deles, versionado.
+      - name: Fixar o provedor AWS do módulo com o lock de prod
+        if: ${{ startsWith(matrix.diretorio, 'modules/') }}
+        run: cp terraform/envs/prod/.terraform.lock.hcl "terraform/${{ matrix.diretorio }}/"
+      - name: Iniciar sem backend
+        run: terraform -chdir="terraform/${{ matrix.diretorio }}" init -backend=false -input=false
+      - name: Rodar o terraform test
+        run: terraform -chdir="terraform/${{ matrix.diretorio }}" test
+
   estilo:
     # Só avisa (docs/design/engineering-guidelines.md): continue-on-error deixa o PR mergeável com o job vermelho.
     runs-on: ubuntu-latest
