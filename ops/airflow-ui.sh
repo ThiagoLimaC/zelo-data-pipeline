@@ -6,16 +6,22 @@
 #
 # Requisitos: AWS CLI v2 e o plugin do Session Manager (`session-manager-plugin`).
 #
-# Uso: ops/airflow-ui.sh [porta-local]
-# Variáveis opcionais: AIRFLOW_CLUSTER (padrão prod-airflow) e AIRFLOW_SERVICO
+# Uso: ops/airflow-ui.sh [prod|homologacao] [porta-local]
+#   Sem ambiente, é prod. O cluster é <ambiente>-airflow.
+# Variáveis opcionais: AIRFLOW_CLUSTER (padrão <ambiente>-airflow) e AIRFLOW_SERVICO
 # (padrão airflow).
 set -euo pipefail
 
 export AWS_DEFAULT_REGION="us-east-2"
 
-cluster="${AIRFLOW_CLUSTER:-prod-airflow}"
+if (($# > 2)) || [[ ! "${1-prod}" =~ ^(prod|homologacao)$ ]]; then
+  echo "Uso: ops/airflow-ui.sh [prod|homologacao] [porta-local]" >&2
+  exit 2
+fi
+ambiente="${1-prod}"
+cluster="${AIRFLOW_CLUSTER:-${ambiente}-airflow}"
 servico="${AIRFLOW_SERVICO:-airflow}"
-porta_local="${1:-8080}"
+porta_local="${2:-8080}"
 conteiner="api-server"
 porta_remota=8080
 
