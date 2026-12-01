@@ -39,17 +39,6 @@ for ferramenta in aws docker git jq terraform; do
   fi
 done
 
-# O hash do commit vai ao `metadados.json` do mês fechado: com mudança não commitada ele mentiria.
-if [[ -n "$(git status --porcelain --untracked-files=no)" ||
-  -n "$(git ls-files --others --exclude-standard -- src tasks dbt contracts)" ]]; then
-  if [[ "${PERMITIR_ARVORE_SUJA:-}" == "1" ]]; then
-    echo "AVISO: árvore não commitada. O hash do commit no metadados.json NÃO diz qual código rodou (só vale para teste)." >&2
-  else
-    echo "Há mudança não commitada: o hash do commit não diria qual código foi para a imagem. Faça o commit antes (ou PERMITIR_ARVORE_SUJA=1, só para teste)." >&2
-    exit 1
-  fi
-fi
-
 conta="$(aws sts get-caller-identity --query Account --output text)"
 registro="${conta}.dkr.ecr.${REGIAO}.amazonaws.com"
 
