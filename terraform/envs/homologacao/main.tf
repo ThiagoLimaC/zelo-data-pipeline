@@ -1,6 +1,6 @@
 # Ambiente de homologação (ADR 0016): espelha a produção com os mesmos módulos, para o teste
 # real do fluxo valer para prod. Tem Object Lock em GOVERNANCE com retenção curta (7 dias), Airflow,
-# ECR e as task definitions, cada um atrás do seu interruptor, como em prod. Não cria VPC nem NAT:
+# e as task definitions, cada um atrás do seu interruptor, como em prod (o ECR fica sempre ligado). Não cria VPC nem NAT:
 # acha os da produção por tag Name, então o plan real da homologação só roda depois do apply da produção.
 # O bucket do estado nasce de ops/bootstrap-estado.sh e entra por -backend-config:
 #   terraform init -backend-config="bucket=zelo-tfstate-<conta>"
@@ -47,16 +47,17 @@ variable "nat_ligado" {
 }
 
 # Airflow, como em prod: 1) airflow_ligado=false cria os segredos, e o desenvolvedor grava os
-# valores; 2) airflow_ligado=true cria ECR, RDS, cluster e papéis, com o serviço em 0; 3) depois do
-# push das imagens, airflow_servico_ligado=true sobe o serviço. O RDS e o Fargate cobram por hora.
+# valores; 2) airflow_ligado=true cria RDS, cluster e papéis, com o serviço em 0 (o ECR é sempre
+# ligado); 3) depois do push das imagens, airflow_servico_ligado=true sobe o serviço. O RDS e o
+# Fargate cobram por hora.
 variable "airflow_ligado" {
-  description = "Cria o Airflow da homologação (ECR, RDS, cluster, papéis e task definitions). Os segredos precisam ter valor antes."
+  description = "Cria o Airflow da homologação (RDS, cluster, papéis e task definitions). Os segredos precisam ter valor antes."
   type        = bool
   default     = false
 }
 
 variable "airflow_servico_ligado" {
-  description = "Sobe o serviço do Airflow da homologação (1 tarefa). Só depois do push das duas imagens ao ECR."
+  description = "Sobe o serviço do Airflow da homologação (1 tarefa). Só depois do push das duas imagens ao ECR (com a tag de tag_imagem)."
   type        = bool
   default     = false
 
@@ -130,8 +131,38 @@ module "segredos" {
   source = "../../modules/segredos"
 
   nome             = local.nome
-  segredos         = ["dbt-chave", "airflow-banco-senha", "airflow-jwt", "hmac-chave", "qualidade-chave", "elimina-hmac-chave", "mes-fechado-chave"]
+  segredos         = ["dbt-chave", "airflow-banco-senha", "airflow-jwt", "airflow-senha", "hmac-chave", "qualidade-chave", "elimina-hmac-chave", "mes-fechado-chave"]
   dias_recuperacao = 0
+}
+
+# O ECR saiu do módulo airflow: quem já tinha o Airflow ligado mantém os repositórios e as imagens.
+moved {
+  from = module.airflow[0].aws_ecr_repository.this
+  to   = module.ecr.aws_ecr_repository.this
+}
+
+moved {
+  from = module.airflow[0].aws_ecr_lifecycle_policy.this
+  to   = module.ecr.aws_ecr_lifecycle_policy.this
+}
+
+# ECR sempre ligado, fora do `count` do Airflow: o `desligar` destrói o Airflow e mantém as imagens
+# (issue 199). O push-imagens.sh envia a imagem com a tag do commit, e o `ligar` só a referencia.
+module "ecr" {
+  source = "../../modules/ecr"
+
+  nome = local.nome
+}
+
+variable "tag_imagem" {
+  description = "Tag das imagens no ECR (hash curto do commit, a mesma do push-imagens.sh). Exigida com airflow_ligado; nula com o Airflow desligado."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = !var.airflow_ligado || try(length(var.tag_imagem) > 0, false)
+    error_message = "Com airflow_ligado, informe tag_imagem (hash curto do commit das imagens no ECR)."
+  }
 }
 
 # Os nomes seguem o módulo snowflake: usuário e papel ZELO_HOMOLOGACAO_DBT, warehouse ZELO_HOMOLOGACAO_XS.
@@ -145,6 +176,8 @@ module "airflow" {
   security_group_tarefas_id = module.rede.security_group_tarefas_id
   segredos_arns             = module.segredos.arns
   grupos_de_log             = module.observabilidade.grupos_de_log
+  repositorios_ecr          = module.ecr.repositorios
+  tag_imagem                = var.tag_imagem
   snowflake_conta           = var.snowflake_conta
   snowflake_usuario         = "ZELO_HOMOLOGACAO_DBT"
   snowflake_warehouse       = "ZELO_HOMOLOGACAO_XS"
@@ -221,7 +254,7 @@ module "escrita_snowflake" {
   bucket_arn = module.bucket_mes_fechado.arn
 }
 
-# Tarefa de extração da T5. Usa o ECR das tarefas, então só existe com o Airflow ligado.
+# Tarefa de extração da T5. Usa a imagem das tarefas, que o módulo airflow monta, então só existe com o Airflow ligado.
 module "extracao" {
   source = "../../modules/extracao"
   count  = var.airflow_ligado ? 1 : 0
@@ -237,8 +270,8 @@ module "extracao" {
   }
 }
 
-# As tarefas do fluxo (Soda, dbt, eliminação do HMAC e mês fechado). Usam o ECR das tarefas, então
-# só existem com o Airflow ligado. O mês fechado trava cada objeto por local.retencao_dias.
+# As tarefas do fluxo (Soda, dbt, eliminação do HMAC e mês fechado). Usam a imagem das tarefas, que o
+# módulo airflow monta, então só existem com o Airflow ligado. O mês fechado trava cada objeto por local.retencao_dias.
 module "fluxo" {
   source = "../../modules/fluxo"
   count  = var.airflow_ligado ? 1 : 0
@@ -297,7 +330,7 @@ output "airflow" {
   description = "Estado do Airflow da homologação: interruptor, repositórios ECR, cluster e serviço (nulos com o Airflow desligado)."
   value = {
     ligado       = var.airflow_ligado
-    repositorios = one(module.airflow[*].repositorios_ecr)
+    repositorios = module.ecr.repositorios
     cluster      = one(module.airflow[*].cluster)
     servico      = one(module.airflow[*].servico)
   }
