@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.12
+Versão: 1.13
 Atualizado em: 2026-12-01
 ---
 
@@ -297,12 +297,12 @@ A issue pequena é pré-condição do modelo: sem ela, o commit único por issue
 <a name="pr-empilhado"></a>
 ### 6.5 PR empilhado
 
-Uma issue B bloqueada por uma issue A ainda não mergeada gera um PR empilhado. A branch de B nasce da branch de A, e não de `main` ([seção 6.1](#modelo-trunk-based)). Enquanto a base do PR de B for a branch de A, o `Closes #N` de B não fecha a issue, porque o alvo não é a branch padrão. Depois do squash de A, o PR de B mostra também os commits de A, porque o squash cria em `main` um commit sem parentesco com eles [4]. O desenvolvedor corrige isso com `git rebase --onto` [13]. Exemplo com as issues #1 (`docs/1-a`) e #2 (`docs/2-b`), executado pelo desenvolvedor:
+Uma issue B bloqueada por uma issue A ainda não mergeada gera um PR empilhado. A branch de B nasce da branch de A, e não de `main` ([seção 6.1](#modelo-trunk-based)). Enquanto a base do PR de B for a branch de A, o `Closes #N` de B não fecha a issue, porque o alvo não é a branch padrão. Por isso a descrição do PR de B abre com `Refs #N`, e o desenvolvedor a troca por `Closes #N` no passo 4, ao mudar a base. Depois do squash de A, o PR de B mostra também os commits de A, porque o squash cria em `main` um commit sem parentesco com eles [4]. O desenvolvedor corrige isso com `git rebase --onto` [13]. Exemplo com as issues #1 (`docs/1-a`) e #2 (`docs/2-b`), executado pelo desenvolvedor:
 
 1. Cria `docs/1-a` a partir de `main`, commita, dá push e abre o PR de A contra `main`.
 2. Cria `docs/2-b` a partir de `docs/1-a` (`git switch -c docs/2-b docs/1-a`), commita, dá push e abre o PR de B com base em `docs/1-a`. O PR mostra só os commits de B.
 3. O PR de A é revisado e mergeado por squash em `main`.
-4. Antes de apagar a branch de A, muda a base do PR de B para `main` no GitHub. O PR de B agora mostra também os commits de A.
+4. Antes de apagar a branch de A, muda a base do PR de B para `main` no GitHub e troca o `Refs #N` da descrição por `Closes #N`. O PR de B agora mostra também os commits de A.
 5. Transplanta os commits de B: `git fetch origin`, depois `git switch docs/2-b` e `git rebase --onto origin/main docs/1-a docs/2-b`. O comando reaplica sobre `origin/main` só os commits que estão em `docs/2-b` e não em `docs/1-a`.
 6. Atualiza a branch: `git push --force-with-lease origin docs/2-b`. O PR de B volta a mostrar só os commits de B.
 7. A CI roda, o PR de B é revisado e mergeado por squash, e o `Closes #N` fecha a issue de B, porque a base agora é `main`. Só então as branches de A e de B são apagadas.
