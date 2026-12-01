@@ -68,7 +68,7 @@ module "segredos" {
   source = "../../modules/segredos"
 
   nome     = local.nome
-  segredos = ["dbt-chave", "airflow-banco-senha", "airflow-jwt", "hmac-chave", "qualidade-chave", "elimina-hmac-chave", "mes-fechado-chave"]
+  segredos = ["dbt-chave", "airflow-banco-senha", "airflow-jwt", "airflow-senha", "hmac-chave", "qualidade-chave", "elimina-hmac-chave", "mes-fechado-chave"]
 }
 
 # Retenção de 5 anos (1827 dias), premissa 🧭.
@@ -80,17 +80,17 @@ module "observabilidade" {
 }
 
 # Airflow (T9). Apply em fases: 1) airflow_ligado=false cria os segredos, e o
-# desenvolvedor grava os valores; 2) airflow_ligado=true cria ECR, RDS, cluster e
-# papéis, com o serviço em 0; 3) depois do push das imagens,
+# desenvolvedor grava os valores; 2) airflow_ligado=true cria RDS, cluster e
+# papéis, com o serviço em 0 (o ECR é sempre ligado); 3) depois do push das imagens,
 # airflow_servico_ligado=true sobe o serviço. O RDS e o Fargate cobram por hora.
 variable "airflow_ligado" {
-  description = "Cria o Airflow (ECR, RDS, cluster, papéis e task definitions). Os segredos precisam ter valor antes."
+  description = "Cria o Airflow (RDS, cluster, papéis e task definitions). Os segredos precisam ter valor antes."
   type        = bool
   default     = false
 }
 
 variable "airflow_servico_ligado" {
-  description = "Sobe o serviço do Airflow (1 tarefa). Só depois do push das duas imagens ao ECR."
+  description = "Sobe o serviço do Airflow (1 tarefa). Só depois do push das duas imagens ao ECR (com a tag de tag_imagem)."
   type        = bool
   default     = false
 
@@ -122,6 +122,36 @@ variable "airflow_versao_senha_banco" {
   default     = 1
 }
 
+# O ECR saiu do módulo airflow: quem já tinha o Airflow ligado mantém os repositórios e as imagens.
+moved {
+  from = module.airflow[0].aws_ecr_repository.this
+  to   = module.ecr.aws_ecr_repository.this
+}
+
+moved {
+  from = module.airflow[0].aws_ecr_lifecycle_policy.this
+  to   = module.ecr.aws_ecr_lifecycle_policy.this
+}
+
+# ECR sempre ligado, fora do `count` do Airflow: o `desligar` destrói o Airflow e mantém as imagens
+# (issue 199). O push-imagens.sh envia a imagem com a tag do commit, e o `ligar` só a referencia.
+module "ecr" {
+  source = "../../modules/ecr"
+
+  nome = local.nome
+}
+
+variable "tag_imagem" {
+  description = "Tag das imagens no ECR (hash curto do commit, a mesma do push-imagens.sh). Exigida com airflow_ligado; nula com o Airflow desligado."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = !var.airflow_ligado || try(length(var.tag_imagem) > 0, false)
+    error_message = "Com airflow_ligado, informe tag_imagem (hash curto do commit das imagens no ECR)."
+  }
+}
+
 # Os nomes seguem o módulo snowflake: usuário e papel ZELO_PROD_DBT, warehouse ZELO_PROD_XS.
 module "airflow" {
   source = "../../modules/airflow"
@@ -133,6 +163,8 @@ module "airflow" {
   security_group_tarefas_id = module.rede.security_group_tarefas_id
   segredos_arns             = module.segredos.arns
   grupos_de_log             = module.observabilidade.grupos_de_log
+  repositorios_ecr          = module.ecr.repositorios
+  tag_imagem                = var.tag_imagem
   snowflake_conta           = var.snowflake_conta
   snowflake_usuario         = "ZELO_PROD_DBT"
   snowflake_warehouse       = "ZELO_PROD_XS"
@@ -182,7 +214,7 @@ module "bucket_rejeitados" {
   expiracao_dias = 60
 }
 
-# Tarefa de extração da T5. Usa o ECR das tarefas, então só existe com o Airflow ligado.
+# Tarefa de extração da T5. Usa a imagem das tarefas, que o módulo airflow monta, então só existe com o Airflow ligado.
 module "extracao" {
   source = "../../modules/extracao"
   count  = var.airflow_ligado ? 1 : 0
@@ -224,8 +256,8 @@ output "chaves_snowflake" {
   sensitive = true
 }
 
-# As tarefas do fluxo (Soda, dbt, eliminação do HMAC e mês fechado). Usam o ECR das tarefas, então
-# só existem com o Airflow ligado.
+# As tarefas do fluxo (Soda, dbt, eliminação do HMAC e mês fechado). Usam a imagem das tarefas, que o
+# módulo airflow monta, então só existem com o Airflow ligado.
 module "fluxo" {
   source = "../../modules/fluxo"
   count  = var.airflow_ligado ? 1 : 0
@@ -281,7 +313,7 @@ output "grupos_de_log" {
 output "airflow" {
   value = {
     ligado       = var.airflow_ligado
-    repositorios = one(module.airflow[*].repositorios_ecr)
+    repositorios = module.ecr.repositorios
     cluster      = one(module.airflow[*].cluster)
     servico      = one(module.airflow[*].servico)
   }
