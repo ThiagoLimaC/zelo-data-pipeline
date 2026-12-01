@@ -24,6 +24,8 @@ Antes de ler qualquer outra coisa, rode (fora do sandbox) `gh issue view <N> --j
 - Sem `update_docs` nem `documentation`: pare e aponte a `cod-implementation-workflow`.
 - Sem nenhum label: pare e pergunte se é atualização de documentação (sigo aqui), escrita de documento novo ou implementação. Não edite a issue.
 
+Ao seguir, renomeie a sessão para `issue #<N> [update_docs] - implementação` com `set_session_title` (`mcp__ccd_session_mgmt__set_session_title`, carregada por `ToolSearch`), passando `session_id` `"self"`. O título é o da filha `update_docs` na seção 10.1 da metodologia. O app pode pedir aprovação se o desenvolvedor já tiver dado outro título.
+
 ## Etapa 1. Leitura
 
 Leia, por completo e sem perguntar:
@@ -54,7 +56,7 @@ Espere a confirmação. Sem desenho ASCII, sem grilling e sem handoff. A confirm
 ## Etapa 4. Verificação
 
 1. Percorra os critérios de aceitação da issue e aponte, para cada um, o trecho que o atende.
-2. Rode os gates de documentação do projeto (links e citações, por exemplo `python3 .github/checks/gate_citacoes.py`) e relate o resultado.
+2. Rode os dois gates de documentação e relate o resultado de cada um: `python3 .github/checks/gate_citacoes.py` (citações) e `lychee --offline --include-fragments --no-progress 'docs/**/*.md' 'plan/**/*.md' '*.md'` (links e âncoras, os mesmos argumentos do job `links` do `ci`).
 3. Revisão por subagente de contexto novo, **obrigatória** quando a mudança toca documento com referência cruzada. Use o pedido da seção 5 de `docs/referencias-cruzadas.md` (revisão cega) e peça que ele confira também se a doc bate com o código da issue mãe. Trate o resultado como entrada: confira cada achado antes de agir. O resultado vai para o desenvolvedor colar no PR.
 
 ## Etapa 5. Sugestão de commit e PR, e parada
@@ -64,5 +66,7 @@ Pare antes do commit. A IA nunca executa commit, push nem a abertura do PR. Siga
 - **Branch:** `docs/<n>-<slug>`, criada da branch da issue mãe se ela ainda não foi mergeada (PR empilhado), senão de `main`.
 - **Commits:** um por arquivo, **cada commit num bloco de código `bash` próprio**, com `git add <caminho>` e `git commit -m "<mensagem>"`, para o desenvolvedor copiar um de cada vez. Só o título da mensagem, no padrão semântico (`docs: ...`).
 - Antes de sugerir a descrição do PR, pergunte sobre cada ponto em aberto que ficou: resolver agora ou deixar registrado.
+- **Descrição do PR:** `Refs #<N>` no lugar de `Closes #<N>` quando o PR não fecha a issue (empilhado sobre a branch da mãe: o `Closes` só vale depois do retarget da base para `main`, e o desenvolvedor o troca então). A descrição inteira, do `Closes`/`Refs` até "Mudanças em relação ao escopo", vai em um só bloco ````markdown, sem cerca aninhada. Avisos ficam fora, antes do bloco.
+- **Mensagem de squash, sempre por último,** depois dos commits e da descrição do PR. Só o corpo, sem linha de título, em um só bloco `text`, no padrão da etapa 8 da `cod-implementation-workflow` e da 1.8 da `docs-writing-workflow`: no máximo 7 tópicos de uma frase, sem parágrafo, negrito nem lista por arquivo, e os pontos em aberto num tópico só, o último (`- Fica em aberto <pontos>.`), que não existe se não houver ponto em aberto.
 
 Ao fim, diga os arquivos que mudaram e lembre o desenvolvedor de executar os commits.
