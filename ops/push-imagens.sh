@@ -1,26 +1,33 @@
 #!/usr/bin/env bash
-# Constrói e envia ao ECR as imagens do Airflow e das tarefas. O `ops/ambiente.sh
-# ligar` chama este roteiro entre as duas fases do apply da produção, porque
-# `airflow_ligado=false` destrói os repositórios (e as imagens), e o serviço só
-# sobe com as duas imagens já no ECR. Também roda sozinho, com o ECR já criado.
-# O desenvolvedor roda este roteiro com as credenciais da AWS; a IA nunca o
+# Constrói e envia ao ECR as imagens do Airflow e das tarefas de um ambiente. O
+# `ops/ambiente.sh ligar` chama este roteiro entre as duas fases do apply de cada
+# ambiente, porque `airflow_ligado=false` destrói os repositórios (e as imagens), e
+# o serviço só sobe com as duas imagens já no ECR. Também roda sozinho, com o ECR já
+# criado. O desenvolvedor roda este roteiro com as credenciais da AWS; a IA nunca o
 # executa.
 #
 # Requisitos: AWS CLI v2, Docker com buildx, jq e terraform. Este roteiro não lê o
 # `.env`: as credenciais da AWS vêm do perfil ou do ambiente. O `terraform init`
-# de terraform/envs/prod precisa ter rodado (o `ambiente.sh` já faz isso), porque as
-# URLs dos repositórios saem do estado.
+# de terraform/envs/<ambiente> precisa ter rodado (o `ambiente.sh` já faz isso),
+# porque as URLs dos repositórios saem do estado.
 #
-# Uso: ops/push-imagens.sh
+# Uso: ops/push-imagens.sh [prod|homologacao]
+#   Sem argumento, o ambiente é prod.
 set -euo pipefail
 
 REGIAO="us-east-2"
 export AWS_DEFAULT_REGION="${REGIAO}"
 
 # Tem de bater com tag_imagem_airflow e tag_imagem_tarefas do módulo airflow, que
-# a produção não sobrescreve. Os repositórios são IMMUTABLE, mas nascem vazios a
+# os ambientes não sobrescrevem. Os repositórios são IMMUTABLE, mas nascem vazios a
 # cada `ligar`, então a mesma tag é enviada de novo.
 TAG="v1"
+
+if (($# > 1)) || [[ ! "${1-prod}" =~ ^(prod|homologacao)$ ]]; then
+  echo "Uso: ops/push-imagens.sh [prod|homologacao]" >&2
+  exit 2
+fi
+ambiente="${1-prod}"
 
 raiz="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${raiz}"
@@ -47,11 +54,11 @@ conta="$(aws sts get-caller-identity --query Account --output text)"
 registro="${conta}.dkr.ecr.${REGIAO}.amazonaws.com"
 
 # O output é null com airflow_ligado=false: aí não há repositório para receber.
-saida="$(terraform -chdir=terraform/envs/prod output -json airflow)"
+saida="$(terraform -chdir="terraform/envs/${ambiente}" output -json airflow)"
 url_airflow="$(jq -r '.repositorios.airflow // empty' <<<"${saida}")"
 url_tarefas="$(jq -r '.repositorios.tarefas // empty' <<<"${saida}")"
 if [[ -z "${url_airflow}" || -z "${url_tarefas}" ]]; then
-  echo "Sem repositórios ECR no estado da produção: aplique com airflow_ligado=true antes." >&2
+  echo "Sem repositórios ECR no estado de ${ambiente}: aplique com airflow_ligado=true antes." >&2
   exit 1
 fi
 

@@ -2,11 +2,12 @@
 # Roda o fluxo sintético da T5, da borda ao mês fechado, e espera o fim. O desenvolvedor roda este
 # roteiro com as credenciais da AWS; a IA nunca o executa.
 #
-# Uso: ops/rodar-fluxo-sintetico.sh AAAA-MM-DD
-#   A data tem de ser o último dia de um mês já terminado (por exemplo 2026-10-31): a tarefa do mês
-#   fechado recusa qualquer outra, para não gravar um mês parcial como v1, que fica travada por 5 anos.
+# Uso: ops/rodar-fluxo-sintetico.sh <ambiente> AAAA-MM-DD
+#   O ambiente é prod ou homologacao. A data tem de ser o último dia de um mês já terminado
+#   (por exemplo 2026-10-31): a tarefa do mês fechado recusa qualquer outra, para não gravar um mês
+#   parcial como v1, que fica travada pela retenção do ambiente (5 anos em prod, 7 dias na homologação).
 #
-# O que faz: abre o túnel do ECS Exec até a API do Airflow (ops/airflow-ui.sh), pega um token,
+# O que faz: abre o túnel do ECS Exec até a API do Airflow do ambiente (ops/airflow-ui.sh), pega um token,
 # tira a DAG `fluxo_sintetico` da pausa, dispara uma execução com `conf.data` (que vira
 # `params.data`) e acompanha até o fim. A data é o parâmetro de processamento e o mês dela é o do
 # fechamento (guidelines, regra 1).
@@ -15,10 +16,11 @@
 # a contagem por arquivo do `COPY INTO` bate com a da tabela e a retenção de cada objeto está
 # conferida, então o código 0 quer dizer isso. A reexecução e a soma de hash são da T6.
 #
-# Precisa do `.env` na raiz, com AIRFLOW_SENHA (a senha do usuário do Airflow, que o gerenciador de
-# autenticação simples grava no log do api-server na primeira subida) e, opcionalmente, AIRFLOW_USUARIO
-# (padrão admin). Requisitos: AWS CLI v2, session-manager-plugin, curl e jq. O ambiente tem de estar
-# ligado (ops/ambiente.sh ligar).
+# Precisa do `.env` na raiz, com AIRFLOW_SENHA_<AMBIENTE> (AIRFLOW_SENHA_PROD ou
+# AIRFLOW_SENHA_HOMOLOGACAO: a senha do usuário do Airflow daquele ambiente, que o gerenciador de
+# autenticação simples grava no log do api-server na primeira subida; cada ambiente tem a sua, e não
+# há senha única de reserva) e, opcionalmente, AIRFLOW_USUARIO (padrão admin). Requisitos: AWS CLI v2,
+# session-manager-plugin, curl e jq. O ambiente tem de estar ligado (ops/ambiente.sh ligar).
 #
 # Variáveis opcionais: PORTA_LOCAL (padrão 8080), ESPERA_MAXIMA em segundos (padrão 3600).
 set -euo pipefail
@@ -30,11 +32,13 @@ INTERVALO=15
 raiz="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${raiz}"
 
-if (($# != 1)) || [[ ! "$1" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || ! date -d "$1" >/dev/null 2>&1; then
-  echo "Uso: ops/rodar-fluxo-sintetico.sh AAAA-MM-DD" >&2
+if (($# != 2)) || [[ ! "$1" =~ ^(prod|homologacao)$ ]] ||
+  [[ ! "$2" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || ! date -d "$2" >/dev/null 2>&1; then
+  echo "Uso: ops/rodar-fluxo-sintetico.sh <prod|homologacao> AAAA-MM-DD" >&2
   exit 2
 fi
-data="$1"
+ambiente="$1"
+data="$2"
 
 # O .env entra por `source`, em tempo de execução: o valor nunca passa pela IA.
 if [[ ! -f .env ]]; then
@@ -47,10 +51,14 @@ source .env
 set +a
 export AWS_DEFAULT_REGION="${REGIAO}"
 
-if [[ -z "${AIRFLOW_SENHA:-}" ]]; then
-  echo "Falta AIRFLOW_SENHA no .env." >&2
+# A senha é de cada ambiente, sem reserva: uma AIRFLOW_SENHA solta no .env não vale, para a senha
+# de um ambiente nunca ser tentada no outro.
+nome_senha="AIRFLOW_SENHA_${ambiente^^}"
+if [[ -z "${!nome_senha:-}" ]]; then
+  echo "Falta ${nome_senha} no .env." >&2
   exit 1
 fi
+AIRFLOW_SENHA="${!nome_senha}"
 usuario="${AIRFLOW_USUARIO:-admin}"
 porta="${PORTA_LOCAL:-8080}"
 espera_maxima="${ESPERA_MAXIMA:-3600}"
@@ -65,7 +73,7 @@ done
 base="http://localhost:${porta}"
 
 # O túnel roda em segundo plano e cai junto com este roteiro.
-ops/airflow-ui.sh "${porta}" >/dev/null &
+ops/airflow-ui.sh "${ambiente}" "${porta}" >/dev/null &
 tunel=$!
 cabecalho=""
 limpar() {
@@ -94,7 +102,7 @@ export AIRFLOW_USUARIO="${usuario}" AIRFLOW_SENHA
 token="$(jq -n '{username: env.AIRFLOW_USUARIO, password: env.AIRFLOW_SENHA}' |
   curl -sSf -X POST "${base}/auth/token" -H 'Content-Type: application/json' -d @- | jq -r '.access_token')" || token=""
 if [[ -z "${token}" || "${token}" == "null" ]]; then
-  echo "Não consegui o token do Airflow: confira AIRFLOW_USUARIO e AIRFLOW_SENHA (a senha gerada muda a cada novo contêiner do api-server)." >&2
+  echo "Não consegui o token do Airflow: confira AIRFLOW_USUARIO e ${nome_senha} (a senha gerada muda a cada novo contêiner do api-server)." >&2
   exit 1
 fi
 
