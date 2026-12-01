@@ -25,5 +25,12 @@ Subagente de contexto novo, com a checklist de 15 critérios da seção 4.7 das 
 - Checklist: itens 9 (várias asserções num `run`, justificado pelo custo do plano com o Airflow ligado), 7 e 11 parciais; 13 e 15 não se aplicam a teste de Terraform; os demais sim.
 - Fora do PR A, para o B: `ops/push-imagens.sh` (`TAG="v1"` e comentário das tags), `ops/ambiente.sh` (`esvaziar_ecr`, falta `-var=tag_imagem`). Entre o merge do A e o do B o `ligar` antigo falha pela `validation`.
 
+## PR B (ops)
+- `ops/ambiente.sh`: interruptor puro (sai `esvaziar_ecr`, o build e a fase 1 com serviço em 0), pré-voo nos dois ambientes (imagem da tag e `airflow-senha` com versão corrente, sem ler o valor), `-var=tag_imagem`, painel, cabeçalho `[n/N]`, texto por ação, resumo do plano por `terraform show -json` e `jq`, aviso de estado parcial se um apply falha depois de outro ter aplicado.
+- `ops/push-imagens.sh`: tag pelo hash de 12, aborta com árvore suja, build uma vez e envio a um ou aos dois ambientes, pula o que existe, até 3 tentativas só no push, resumo final.
+- `.env.example`: pendente do conteúdo atual do arquivo (a IA não o lê).
+- Verificação: `bash -n` e `shellcheck` limpos; `gitleaks` limpo; resumo do plano e retry do push testados com fixtures e dublês de `docker`/`aws`, sem chamar a conta.
+- Revisão por subagente de contexto novo (sem testes Python novos). Tratados: retry do push sem conferir o ECR (a tag é imutável; agora confere se a imagem chegou antes de repetir), falso alarme de substituição de task definition e serviço no `ligar` com tag nova, teto da espera depois do jitter, aviso de estado parcial, `umask 077`, cabeçalho do reenvio e da reexecução. Não tratados por decisão: `--sim` não aborta com destruição inesperada (o handoff manda pular só a pergunta), resumo parcial em falha de build, valor vazio no segredo (o pré-voo não lê valor). Fora do PR B: comentário do `terraform/envs/homologacao/main.tf` cita a issue por número (PR A).
+
 ## Decisões que viraram ADR ou correção
 - Nenhuma neste PR. A atualização dos documentos (ECR mantido no `desligar`, oito segredos, linha de ECR na tabela de custo) vai numa issue `update_docs` filha da 199.
