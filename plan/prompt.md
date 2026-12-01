@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.4
-Atualizado em: 2026-11-28
+Versão: 1.5
+Atualizado em: 2026-12-01
 ---
 
 # Prompt de implementação
@@ -39,7 +39,7 @@ O fluxo roda em duas sessões da mesma issue, ligadas por um handoff de design. 
 4. **Gate local.** Rode os gates de [onde os gates rodam](../docs/design/engineering-guidelines.md#onde-os-gates-rodam) antes de pedir revisão. Em caso de erro ou falha, isole a causa real com técnicas de debugging conhecidas até achar a causa raiz. Nunca contorne um teste, um erro de lint ou de verificação de tipos só para fazê-lo desaparecer.
 5. **Revisão por subagente.** Obrigatória nos casos da [seção 3.1 das guidelines](../docs/design/engineering-guidelines.md#revisao-tres-camadas): dado pessoal, contrato, reprocessamento, gate, dado real, documento com referência cruzada ou testes criados pela implementação. Nesse último caso, o subagente aplica a [checklist de qualidade dos testes](../docs/design/engineering-guidelines.md#politica-qualidade-dos-testes) e o resultado vai colado no PR. O subagente, em contexto novo, recebe a issue, o diff de código e de documentação e as regras que a mudança toca, e revisa com critério o pedido (critérios atendidos, sem escopo extra), o código (correção, bordas, idempotência, testes, teste com canário em função que recebe, devolve ou loga campo pessoal, alternativa mais simples), a documentação (código e doc dizem a mesma coisa) e as regras do projeto, incluindo a política de código e comentários da skill `cod-implementation-workflow` (Etapa 4), cujo achado sai com severidade baixa e não bloqueia. Para documento com referência cruzada, use também o pedido da [política de referências cruzadas](../docs/referencias-cruzadas.md). Registre a evidência no diário.
 6. **Registro.** Atualize o diário da issue (desvios e evidência) e marque a caixa `[x]` da tarefa no tópico.
-7. **Sugestão de commit e PR.** Pare antes do commit. Sugira os commits, o título e a descrição do PR e a mensagem de squash, no padrão das [guidelines](../docs/design/engineering-guidelines.md#nome-de-branch-e-commits). Cada commit vai num bloco de código `bash` próprio (`git add` e `git commit -m`), para o desenvolvedor copiar um de cada vez. O desenvolvedor executa.
+7. **Sugestão de commit e PR.** Pare antes do commit. Sugira os commits, o título e a descrição do PR e a mensagem de squash, no padrão das [guidelines](../docs/design/engineering-guidelines.md#nome-de-branch-e-commits). Cada commit vai num bloco de código `bash` próprio (`git add` e `git commit -m`), para o desenvolvedor copiar um de cada vez. A descrição do PR inteira, do `Closes #N` (ou `Refs #N`, quando o PR não fecha a issue, como no empilhado) até a última seção do modelo, vai em um só bloco ````markdown, sem cerca aninhada, e a mensagem de squash vai por último, em um só bloco `text`. Avisos ficam fora dos blocos, antes deles. O desenvolvedor executa.
 
 <a name="nivel-de-controle"></a>
 ## 4. Nível de controle
