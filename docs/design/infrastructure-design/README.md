@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.6
-Atualizado em: 2026-11-22
+Versão: 1.7
+Atualizado em: 2026-12-01
 ---
 
 # Infrastructure design doc do pipeline v1
@@ -36,7 +36,7 @@ Os fatos abaixo aparecem em outros documentos. O dono de cada um é a linha indi
 | Fato | Dono | Cópias permitidas |
 | --- | --- | --- |
 | Câmbio de R$ 5,50 por US$ | [linha do câmbio](./componentes-e-custo.md#premissa-cambio) | ADRs [0005](../../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md), [0006](../../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md), [0007](../../decisions/0007-processar-em-batch-diario-com-sql-serverless.md), [0008](../../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md), [0010](../../decisions/0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md), [0011](../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md) e [0012](../../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md), onde a frase faz conta ou comparação; a [ADR 0004](../../decisions/0004-manter-dado-e-processamento-no-brasil-por-padrao.md) aponta sem o número |
-| Percentual do custo total sobre os tetos (2,1% e 6,8%) | [linha do percentual do total](./componentes-e-custo.md#custo-total-pct-teto) | o percentual de cada linha, nas ADRs 0005, 0006, 0008, 0010, 0011 e 0012, é o da data da decisão, com a frase "os tetos são os da data desta decisão" |
+| Percentual do custo total sobre os tetos (2,2% e 6,8%) | [linha do percentual do total](./componentes-e-custo.md#custo-total-pct-teto) | o percentual de cada linha, nas ADRs 0005, 0006, 0008, 0010, 0011 e 0012, é o da data da decisão, com a frase "os tetos são os da data desta decisão" |
 | Gatilho de custo de 120 créditos de computação do Snowflake por mês | [linha de custo da tabela de gatilhos da ADR 0017](../../decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md#gatilho-custo-120-creditos) | este documento e o [HLD](../system-design-hld.md), sempre com link |
 | Uso do Snowflake de 60 horas em XS por mês (60 créditos) e 100 GB armazenados | [linha do uso do Snowflake](./componentes-e-custo.md#premissa-uso-snowflake) | ADRs 0007, 0010 e 0017, onde a frase faz conta ou comparação; o [HLD](../system-design-hld.md) aponta sem o número |
 | Custo por contrato ativo (v1 e pessimista) | [bloco do custo por contrato ativo](./componentes-e-custo.md#custo-por-contrato-ativo) | nenhuma; a gestão do custo aponta para o bloco |
