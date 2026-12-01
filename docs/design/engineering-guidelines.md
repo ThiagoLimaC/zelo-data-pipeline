@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.11
-Atualizado em: 2026-11-28
+Versão: 1.12
+Atualizado em: 2026-12-01
 ---
 
 # Engineering guidelines
@@ -243,7 +243,7 @@ Um gate bloqueia ou avisa.
 | links e âncoras internos dos documentos 🧭 | |
 | citação por número a outro documento fora de link com âncora ([política](../referencias-cruzadas.md#3-como-citar)) | |
 
-Os gates de dados que rodam na execução (contrato na entrada, qualidade e fechamento mensal) não são gates de merge: o efeito de cada um está na [seção 2.3](#limite-rejeitados-e-fechamento-mensal). Dependências ficam como aviso por posição de projeto, sem fonte lida. O aviso de cobertura entra com o código dos lotes, como os testes de regra: o repositório hoje mede ferramentas, não o pipeline. O teste com canário para função que loga ou toca dado pessoal não é gate novo: a conferência fica na revisão por subagente ([seção 3.1](#revisao-tres-camadas)). No workflow `ci` rodam os gates de links e âncoras (job `links`), de citações (`citacoes`), de testes de código e de log sem dado pessoal (`testes`), de segredos (`segredos`) e de commits (`commits`). O aviso de estilo é o job `estilo`, que roda `ruff check` e `ruff format --check` com a configuração do `pyproject.toml` e não bloqueia o merge. Os testes das regras de contrato e de qualidade e da lógica de decisão entram com o código dos lotes, que ainda não existe, e os gates de dados descrevem o princípio até lá. O gate de links e âncoras confere só os links internos de `docs/`, de `plan/` e dos `.md` da raiz, sem acesso à rede, e não valida URL externa. O gate de citações reprova "seção N" a outro documento, "regra N" e "restrição N" sem link com âncora, sem acesso à rede, e não detecta outras formas de citação, como "art." de norma de terceiros ([política](../referencias-cruzadas.md#6-medir-o-impacto-de-uma-mudança)).
+Os gates de dados que rodam na execução (contrato na entrada, qualidade e fechamento mensal) não são gates de merge: o efeito de cada um está na [seção 2.3](#limite-rejeitados-e-fechamento-mensal). Dependências ficam como aviso por posição de projeto, sem fonte lida. O aviso de cobertura entra com o código dos lotes, como os testes de regra: o repositório hoje mede ferramentas, não o pipeline. O teste com canário para função que loga ou toca dado pessoal não é gate novo: a conferência fica na revisão por subagente ([seção 3.1](#revisao-tres-camadas)). No workflow `ci` rodam os gates de links e âncoras (job `links`), de citações (`citacoes`), de testes de código e de log sem dado pessoal (`testes`), de segredos (`segredos`), de commits (`commits`) e o `terraform test` dos módulos e dos ambientes de infraestrutura (`terraform`), que é teste de código e não ganha linha na tabela. O aviso de estilo é o job `estilo`, que roda `ruff check` e `ruff format --check` com a configuração do `pyproject.toml` e não bloqueia o merge. Os testes das regras de contrato e de qualidade e da lógica de decisão entram com o código dos lotes, que ainda não existe, e os gates de dados descrevem o princípio até lá. O gate de links e âncoras confere só os links internos de `docs/`, de `plan/` e dos `.md` da raiz, sem acesso à rede, e não valida URL externa. O gate de citações reprova "seção N" a outro documento, "regra N" e "restrição N" sem link com âncora, sem acesso à rede, e não detecta outras formas de citação, como "art." de norma de terceiros ([política](../referencias-cruzadas.md#6-medir-o-impacto-de-uma-mudança)).
 
 <a name="onde-os-gates-rodam"></a>
 ### 5.3 Onde os gates rodam
