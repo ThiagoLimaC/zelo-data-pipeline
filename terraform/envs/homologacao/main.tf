@@ -1,6 +1,7 @@
-# Ambiente de homologação (ADR 0016): exercita o desenho com os mesmos módulos da
-# produção, sem Object Lock. Não cria VPC nem NAT: acha os da produção por tag
-# Name, então o plan real da homologação só roda depois do apply da produção.
+# Ambiente de homologação (ADR 0016): espelha a produção com os mesmos módulos, para o teste
+# real do fluxo valer para prod. Tem Object Lock em GOVERNANCE com retenção curta (7 dias), Airflow,
+# ECR e as task definitions, cada um atrás do seu interruptor, como em prod. Não cria VPC nem NAT:
+# acha os da produção por tag Name, então o plan real da homologação só roda depois do apply da produção.
 # O bucket do estado nasce de ops/bootstrap-estado.sh e entra por -backend-config:
 #   terraform init -backend-config="bucket=zelo-tfstate-<conta>"
 
@@ -45,6 +46,45 @@ variable "nat_ligado" {
   default     = false
 }
 
+# Airflow, como em prod: 1) airflow_ligado=false cria os segredos, e o desenvolvedor grava os
+# valores; 2) airflow_ligado=true cria ECR, RDS, cluster e papéis, com o serviço em 0; 3) depois do
+# push das imagens, airflow_servico_ligado=true sobe o serviço. O RDS e o Fargate cobram por hora.
+variable "airflow_ligado" {
+  description = "Cria o Airflow da homologação (ECR, RDS, cluster, papéis e task definitions). Os segredos precisam ter valor antes."
+  type        = bool
+  default     = false
+}
+
+variable "airflow_servico_ligado" {
+  description = "Sobe o serviço do Airflow da homologação (1 tarefa). Só depois do push das duas imagens ao ECR."
+  type        = bool
+  default     = false
+
+  # A imagem (ECR), os segredos, os logs, o ECS Exec e o Snowflake saem todos pelo NAT da
+  # produção: sem ele a tarefa não inicia e o ECS tenta de novo.
+  validation {
+    condition     = !var.airflow_servico_ligado || (var.airflow_ligado && var.nat_ligado)
+    error_message = "airflow_servico_ligado exige airflow_ligado e nat_ligado."
+  }
+}
+
+variable "snowflake_conta" {
+  description = "Identificador da conta do Snowflake (organização-conta), o mesmo da produção."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = !var.airflow_ligado || length(var.snowflake_conta) > 0
+    error_message = "Com airflow_ligado, informe snowflake_conta."
+  }
+}
+
+variable "airflow_versao_senha_banco" {
+  description = "Versão da senha do banco do Airflow. Aumente depois de trocar o valor do segredo airflow-banco-senha."
+  type        = number
+  default     = 1
+}
+
 # Os nomes vêm das tags Name do módulo rede da produção.
 data "aws_vpc" "prod" {
   tags = {
@@ -65,6 +105,11 @@ data "aws_nat_gateway" "prod" {
 locals {
   nome   = "homologacao"
   sufixo = data.aws_caller_identity.atual.account_id
+
+  # Retenção curta do Object Lock, premissa 🧭: o teste real não pode prender o bucket por 5 anos.
+  # Vale para a bruta (padrão do bucket) e para o mês fechado (RETENCAO_DIAS, por objeto).
+  # Não confundir com a retenção de logs da observabilidade, que é outra.
+  retencao_dias = 7
 }
 
 module "rede" {
@@ -78,15 +123,34 @@ module "rede" {
   cidrs_privadas = ["10.0.20.0/24", "10.0.21.0/24"]
 }
 
-# Só o segredo do par de chaves do dbt (T9): a homologação não tem Airflow. O valor
-# o desenvolvedor grava fora do código. Janela de recuperação 0, como a homologação
+# Os mesmos segredos da produção (o Airflow e o fluxo leem todos). Só o nome nasce aqui: o
+# desenvolvedor grava o valor fora do código. Janela de recuperação 0, como a homologação
 # se desfaz.
 module "segredos" {
   source = "../../modules/segredos"
 
   nome             = local.nome
-  segredos         = ["dbt-chave"]
+  segredos         = ["dbt-chave", "airflow-banco-senha", "airflow-jwt", "hmac-chave", "qualidade-chave", "elimina-hmac-chave", "mes-fechado-chave"]
   dias_recuperacao = 0
+}
+
+# Os nomes seguem o módulo snowflake: usuário e papel ZELO_HOMOLOGACAO_DBT, warehouse ZELO_HOMOLOGACAO_XS.
+module "airflow" {
+  source = "../../modules/airflow"
+  count  = var.airflow_ligado ? 1 : 0
+
+  nome                      = local.nome
+  vpc_id                    = module.rede.vpc_id
+  subnet_ids                = module.rede.subnet_ids_privadas
+  security_group_tarefas_id = module.rede.security_group_tarefas_id
+  segredos_arns             = module.segredos.arns
+  grupos_de_log             = module.observabilidade.grupos_de_log
+  snowflake_conta           = var.snowflake_conta
+  snowflake_usuario         = "ZELO_HOMOLOGACAO_DBT"
+  snowflake_warehouse       = "ZELO_HOMOLOGACAO_XS"
+  snowflake_papel           = "ZELO_HOMOLOGACAO_DBT"
+  desired_count             = var.airflow_servico_ligado ? 1 : 0
+  versao_senha_banco        = var.airflow_versao_senha_banco
 }
 
 # Retenção curta de 30 dias, premissa.
@@ -97,8 +161,10 @@ module "observabilidade" {
   retencao_dias = 30
 }
 
-# Cinco buckets simples: nenhum com Object Lock. force_destroy deixa a homologação
-# ser desfeita sem esvaziar à mão.
+# Bruta e mês fechado travados, como em prod, mas com retenção de dias. Os módulos mantêm
+# prevent_destroy e force_destroy = false: desfazer a homologação é passo manual do dono
+# (bypass da governança e retirada do prevent_destroy). Os outros três buckets seguem simples,
+# com force_destroy.
 module "bucket_entrada" {
   source = "../../modules/bucket-simples"
 
@@ -108,17 +174,19 @@ module "bucket_entrada" {
 }
 
 module "bucket_bruta" {
-  source = "../../modules/bucket-simples"
+  source = "../../modules/bucket-travado"
 
-  bucket        = "zelo-${local.nome}-bruta-${local.sufixo}"
-  force_destroy = true
+  bucket               = "zelo-${local.nome}-bruta-${local.sufixo}"
+  retencao_padrao_anos = null
+  retencao_padrao_dias = local.retencao_dias
 }
 
+# Sem retenção padrão (ADR 0011): o pipeline trava cada objeto por RETENCAO_DIAS depois de conferir a contagem.
 module "bucket_mes_fechado" {
-  source = "../../modules/bucket-simples"
+  source = "../../modules/bucket-travado"
 
-  bucket        = "zelo-${local.nome}-mes-fechado-${local.sufixo}"
-  force_destroy = true
+  bucket               = "zelo-${local.nome}-mes-fechado-${local.sufixo}"
+  retencao_padrao_anos = null
 }
 
 module "bucket_mapa" {
@@ -151,6 +219,39 @@ module "escrita_snowflake" {
 
   nome       = local.nome
   bucket_arn = module.bucket_mes_fechado.arn
+}
+
+# Tarefa de extração da T5. Usa o ECR das tarefas, então só existe com o Airflow ligado.
+module "extracao" {
+  source = "../../modules/extracao"
+  count  = var.airflow_ligado ? 1 : 0
+
+  nome             = local.nome
+  imagem           = module.airflow[0].imagem_tarefas
+  grupo_de_log     = module.observabilidade.grupos_de_log["tarefas"]
+  segredo_hmac_arn = module.segredos.arns["hmac-chave"]
+  buckets = {
+    bruta      = { bucket = module.bucket_bruta.bucket, arn = module.bucket_bruta.arn }
+    rejeitados = { bucket = module.bucket_rejeitados.bucket, arn = module.bucket_rejeitados.arn }
+    mapa       = { bucket = module.bucket_mapa.bucket, arn = module.bucket_mapa.arn }
+  }
+}
+
+# As tarefas do fluxo (Soda, dbt, eliminação do HMAC e mês fechado). Usam o ECR das tarefas, então
+# só existem com o Airflow ligado. O mês fechado trava cada objeto por local.retencao_dias.
+module "fluxo" {
+  source = "../../modules/fluxo"
+  count  = var.airflow_ligado ? 1 : 0
+
+  nome                = local.nome
+  imagem              = module.airflow[0].imagem_tarefas
+  grupo_de_log        = module.observabilidade.grupos_de_log["tarefas"]
+  segredos_arns       = module.segredos.arns
+  snowflake_conta     = var.snowflake_conta
+  snowflake_banco     = "ZELO_HOMOLOGACAO"
+  snowflake_warehouse = "ZELO_HOMOLOGACAO_XS"
+  bucket_mes_fechado  = { bucket = module.bucket_mes_fechado.bucket, arn = module.bucket_mes_fechado.arn }
+  retencao_dias       = local.retencao_dias
 }
 
 output "chaves_snowflake" {
@@ -190,4 +291,26 @@ output "grupos_de_log" {
 
 output "segredos_arns" {
   value = module.segredos.arns
+}
+
+output "airflow" {
+  description = "Estado do Airflow da homologação: interruptor, repositórios ECR, cluster e serviço (nulos com o Airflow desligado)."
+  value = {
+    ligado       = var.airflow_ligado
+    repositorios = one(module.airflow[*].repositorios_ecr)
+    cluster      = one(module.airflow[*].cluster)
+    servico      = one(module.airflow[*].servico)
+  }
+}
+
+output "fluxo" {
+  description = "Famílias das task definitions do fluxo, ou nulo com o Airflow desligado."
+  value       = one(module.fluxo[*].familias)
+}
+
+output "extracao" {
+  description = "Família da task definition da extração, ou nulo com o Airflow desligado."
+  value = {
+    familia = one(module.extracao[*].familia)
+  }
 }

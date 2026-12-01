@@ -1,5 +1,5 @@
-# Confere os segredos da homologação, sem credencial: só o par de chaves do dbt (a homologação
-# não tem Airflow). Só o nome nasce no código, sem versão nem valor.
+# Confere os segredos da homologação, sem credencial: os mesmos de prod (o Airflow e o fluxo leem
+# todos). Só o nome nasce no código, sem versão nem valor.
 # Fonte: https://developer.hashicorp.com/terraform/language/tests/mocking
 
 mock_provider "aws" {
@@ -36,11 +36,11 @@ override_data {
   }
 }
 
-run "so_a_chave_do_dbt" {
+run "os_mesmos_segredos_de_prod" {
   command = plan
 
   assert {
-    condition     = keys(module.segredos.arns) == ["dbt-chave"]
-    error_message = "A homologação tem só o segredo dbt-chave."
+    condition     = toset(keys(module.segredos.arns)) == toset(["dbt-chave", "airflow-banco-senha", "airflow-jwt", "hmac-chave", "qualidade-chave", "elimina-hmac-chave", "mes-fechado-chave"])
+    error_message = "A homologação tem os mesmos sete segredos da produção."
   }
 }

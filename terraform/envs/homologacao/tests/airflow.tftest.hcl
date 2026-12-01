@@ -1,0 +1,241 @@
+# Confere o Airflow e o fluxo da homologação, sem credencial: desligados por padrão, os interruptores
+# e suas validações, o isolamento por prefixo `homologacao-` (nada da produção) e a retenção de 7 dias
+# no mês fechado. O conteúdo dos módulos já é provado em prod: aqui só a ligação desta raiz.
+# A VPC e o NAT da produção entram por override_data.
+# Fonte: https://developer.hashicorp.com/terraform/language/tests/mocking
+
+mock_provider "aws" {
+  mock_data "aws_caller_identity" {
+    defaults = {
+      account_id = "123456789012"
+    }
+  }
+
+  mock_data "aws_availability_zones" {
+    defaults = {
+      names = ["us-east-2a", "us-east-2b", "us-east-2c"]
+    }
+  }
+
+  mock_data "aws_region" {
+    defaults = {
+      region = "us-east-2"
+    }
+  }
+
+  # O ARN do segredo precisa ser um ARN válido para entrar no bloco `secrets`.
+  mock_resource "aws_secretsmanager_secret" {
+    defaults = {
+      arn = "arn:aws:secretsmanager:us-east-2:123456789012:secret:homologacao-x-AbCdEf"
+    }
+  }
+
+  mock_resource "aws_iam_role" {
+    defaults = {
+      arn = "arn:aws:iam::123456789012:role/homologacao-x"
+    }
+  }
+
+  mock_resource "aws_ecs_cluster" {
+    defaults = {
+      arn = "arn:aws:ecs:us-east-2:123456789012:cluster/homologacao-airflow"
+    }
+  }
+
+  mock_resource "aws_ecs_task_definition" {
+    defaults = {
+      arn_without_revision = "arn:aws:ecs:us-east-2:123456789012:task-definition/homologacao-tarefa-teste"
+    }
+  }
+
+  mock_resource "aws_db_instance" {
+    defaults = {
+      address = "homologacao-airflow.abcdefghijkl.us-east-2.rds.amazonaws.com"
+    }
+  }
+
+  mock_ephemeral "aws_secretsmanager_secret_version" {
+    defaults = {
+      secret_string = "valorficticiodeteste"
+    }
+  }
+}
+
+override_data {
+  target = data.aws_vpc.prod
+  values = {
+    id = "vpc-0123456789abcdef0"
+  }
+}
+
+override_data {
+  target = data.aws_nat_gateway.prod[0]
+  values = {
+    id = "nat-0123456789abcdef0"
+  }
+}
+
+run "desligado_por_padrao" {
+  command = plan
+
+  assert {
+    condition     = length(module.airflow) == 0 && length(module.extracao) == 0 && length(module.fluxo) == 0
+    error_message = "Airflow, extração e fluxo da homologação nascem desligados."
+  }
+
+  assert {
+    condition     = output.fluxo == null && output.airflow.ligado == false
+    error_message = "Desligado, as saídas do fluxo e do Airflow ficam nulas."
+  }
+}
+
+# Os mesmos segredos de prod existem mesmo com o Airflow desligado: o desenvolvedor grava os valores
+# antes da fase 2.
+run "segredos_iguais_aos_de_prod" {
+  command = plan
+
+  assert {
+    condition     = toset(keys(module.segredos.arns)) == toset(["dbt-chave", "airflow-banco-senha", "airflow-jwt", "hmac-chave", "qualidade-chave", "elimina-hmac-chave", "mes-fechado-chave"])
+    error_message = "A homologação tem os mesmos sete segredos da produção."
+  }
+}
+
+run "ligado_sem_conta_falha" {
+  command = plan
+
+  variables {
+    airflow_ligado = true
+  }
+
+  expect_failures = [var.snowflake_conta]
+}
+
+run "servico_exige_airflow_ligado" {
+  command = plan
+
+  variables {
+    airflow_servico_ligado = true
+    nat_ligado             = true
+  }
+
+  expect_failures = [var.airflow_servico_ligado]
+}
+
+run "servico_exige_nat_ligado" {
+  command = plan
+
+  variables {
+    airflow_ligado         = true
+    airflow_servico_ligado = true
+    snowflake_conta        = "org-conta"
+  }
+
+  expect_failures = [var.airflow_servico_ligado]
+}
+
+# Fase 1: o Airflow nasce com o serviço em 0 e tudo com o prefixo da homologação.
+run "airflow_ligado_com_o_prefixo_da_homologacao" {
+  command = apply
+
+  variables {
+    airflow_ligado  = true
+    snowflake_conta = "org-conta"
+  }
+
+  assert {
+    condition     = length(module.airflow) == 1 && module.airflow[0].tarefas_desejadas == 0
+    error_message = "Ligado, o Airflow existe e o serviço nasce com 0 tarefas."
+  }
+
+  assert {
+    condition     = module.airflow[0].familia_tarefa_teste == "homologacao-tarefa-teste" && module.extracao[0].familia == "homologacao-tarefa-extracao"
+    error_message = "As famílias de task definition levam o prefixo homologacao-."
+  }
+
+  assert {
+    condition     = length(module.fluxo[0].familias) == 4 && alltrue([for f in values(module.fluxo[0].familias) : startswith(f, "homologacao-tarefa-")])
+    error_message = "As quatro tarefas do fluxo da homologação levam a família homologacao-tarefa-<tarefa>."
+  }
+
+  assert {
+    condition     = length(output.grupos_de_log) > 0 && alltrue([for g in values(output.grupos_de_log) : startswith(g, "homologacao-")])
+    error_message = "Os grupos de log da homologação levam o prefixo homologacao-, e nenhum é o de prod."
+  }
+
+  assert {
+    condition     = keys(module.airflow[0].repositorios_ecr) == ["airflow", "tarefas"]
+    error_message = "A homologação tem o próprio par de repositórios ECR (airflow e tarefas)."
+  }
+
+  assert {
+    condition     = alltrue([for n in values(module.airflow[0].tarefa_teste_ambiente_valores) : !strcontains(lower(n), "prod")])
+    error_message = "O ambiente da tarefa de teste não aponta para nada da produção."
+  }
+}
+
+# Isolamento: usuário, papel, warehouse e banco do Snowflake são os da homologação, e os buckets,
+# os dela.
+run "snowflake_e_buckets_so_da_homologacao" {
+  command = apply
+
+  variables {
+    airflow_ligado  = true
+    snowflake_conta = "org-conta"
+  }
+
+  assert {
+    condition     = module.airflow[0].tarefa_teste_ambiente_valores["SNOWFLAKE_USER"] == "ZELO_HOMOLOGACAO_DBT" && module.airflow[0].tarefa_teste_ambiente_valores["SNOWFLAKE_ROLE"] == "ZELO_HOMOLOGACAO_DBT" && module.airflow[0].tarefa_teste_ambiente_valores["SNOWFLAKE_WAREHOUSE"] == "ZELO_HOMOLOGACAO_XS"
+    error_message = "O Airflow da homologação conecta com o usuário, o papel e o warehouse da homologação."
+  }
+
+  assert {
+    condition     = module.extracao[0].ambiente["BUCKET_BRUTA"] == module.bucket_bruta.bucket && module.extracao[0].ambiente["BUCKET_REJEITADOS"] == module.bucket_rejeitados.bucket && module.extracao[0].ambiente["BUCKET_MAPA"] == module.bucket_mapa.bucket
+    error_message = "A extração da homologação lê e grava só nos buckets da homologação, nunca nos de prod."
+  }
+
+  assert {
+    condition     = length(module.fluxo[0].ambiente) == 4 && alltrue([for k, a in module.fluxo[0].ambiente : startswith(a["SNOWFLAKE_USER"], "ZELO_HOMOLOGACAO_") && startswith(a["SNOWFLAKE_ROLE"], "ZELO_HOMOLOGACAO_") && a["SNOWFLAKE_DATABASE"] == "ZELO_HOMOLOGACAO" && a["SNOWFLAKE_WAREHOUSE"] == "ZELO_HOMOLOGACAO_XS"])
+    error_message = "Toda tarefa do fluxo conecta no banco, no warehouse e com o usuário da homologação."
+  }
+
+  assert {
+    condition     = alltrue([for b in values(output.buckets) : startswith(b, "zelo-homologacao-")])
+    error_message = "Todo bucket da homologação leva o prefixo zelo-homologacao-."
+  }
+
+  assert {
+    condition     = module.fluxo[0].ambiente["mes_fechado"]["BUCKET_MES_FECHADO"] == module.bucket_mes_fechado.bucket && startswith(module.fluxo[0].ambiente["mes_fechado"]["BUCKET_MES_FECHADO"], "zelo-homologacao-")
+    error_message = "O mês fechado grava no bucket da homologação."
+  }
+}
+
+# A retenção por objeto do mês fechado é a mesma dos 7 dias do bucket, vinda de um só lugar.
+run "mes_fechado_recebe_a_retencao_de_7_dias" {
+  command = apply
+
+  variables {
+    airflow_ligado  = true
+    snowflake_conta = "org-conta"
+  }
+
+  assert {
+    condition     = module.fluxo[0].ambiente["mes_fechado"]["RETENCAO_DIAS"] == "7" && module.bucket_bruta.retencao_padrao_dias == 7
+    error_message = "O mês fechado trava cada objeto por 7 dias, a mesma janela da bruta."
+  }
+}
+
+run "servico_sobe_so_com_o_interruptor" {
+  command = apply
+
+  variables {
+    airflow_ligado         = true
+    airflow_servico_ligado = true
+    nat_ligado             = true
+    snowflake_conta        = "org-conta"
+  }
+
+  assert {
+    condition     = module.airflow[0].servico == "airflow" && module.airflow[0].tarefas_desejadas == 1
+    error_message = "O serviço se chama airflow e sobe com uma tarefa."
+  }
+}

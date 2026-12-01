@@ -1,5 +1,7 @@
-# Confere a ligação do Object Lock na homologação, sem credencial: nenhum bucket
-# travado. A VPC e o NAT da produção entram por override_data.
+# Confere o Object Lock da homologação, sem credencial: bruta e mês fechado travados em GOVERNANCE,
+# com versionamento e retenção curta de 7 dias; entrada, mapa e rejeitados sem trava. O conteúdo do
+# módulo bucket-travado já é provado em prod e nos testes do módulo: aqui só a ligação desta raiz.
+# A VPC e o NAT da produção entram por override_data.
 # Fonte: https://developer.hashicorp.com/terraform/language/tests/mocking
 
 mock_provider "aws" {
@@ -37,22 +39,47 @@ override_data {
 }
 
 # Padrão (NAT desligado): a busca do NAT some e a validação do módulo rede passa.
-run "nenhum_bucket_travado" {
+run "bruta_e_mes_fechado_travados_em_governanca" {
   command = plan
 
   assert {
-    condition     = module.bucket_entrada.object_lock == false
-    error_message = "O bucket de entrada da homologação não pode ter Object Lock."
+    condition     = module.bucket_bruta.object_lock == true && module.bucket_mes_fechado.object_lock == true
+    error_message = "A bruta e o mês fechado da homologação precisam de Object Lock."
   }
 
   assert {
-    condition     = module.bucket_bruta.object_lock == false
-    error_message = "O bucket da bruta da homologação não pode ter Object Lock."
+    condition     = module.bucket_bruta.modo_retencao == "GOVERNANCE" && module.bucket_mes_fechado.modo_retencao == "GOVERNANCE"
+    error_message = "A trava da homologação é em GOVERNANCE, o modo de prod."
   }
 
   assert {
-    condition     = module.bucket_mes_fechado.object_lock == false
-    error_message = "O bucket do mês fechado da homologação não pode ter Object Lock."
+    condition     = module.bucket_bruta.versionamento == "Enabled" && module.bucket_mes_fechado.versionamento == "Enabled"
+    error_message = "O Object Lock exige o versionamento ligado."
+  }
+}
+
+# A bruta tem retenção padrão de 7 dias, e não de 5 anos, para o teste real não prender o bucket.
+# O mês fechado não tem padrão (ADR 0011): o pipeline trava cada objeto por RETENCAO_DIAS.
+run "retencao_curta_em_dias" {
+  command = plan
+
+  assert {
+    condition     = module.bucket_bruta.retencao_padrao_dias == 7 && module.bucket_bruta.retencao_padrao_anos == null
+    error_message = "A bruta da homologação retém 7 dias, sem retenção em anos."
+  }
+
+  assert {
+    condition     = module.bucket_mes_fechado.retencao_padrao_dias == null && module.bucket_mes_fechado.retencao_padrao_anos == null
+    error_message = "O mês fechado da homologação não tem retenção padrão."
+  }
+}
+
+run "entrada_mapa_e_rejeitados_sem_object_lock" {
+  command = plan
+
+  assert {
+    condition     = module.bucket_entrada.object_lock == false && module.bucket_mapa.object_lock == false && module.bucket_rejeitados.object_lock == false
+    error_message = "Entrada, mapa e rejeitados da homologação não podem ter Object Lock."
   }
 }
 
@@ -69,10 +96,6 @@ run "nat_ligado_com_o_id_do_nat_da_producao" {
     error_message = "Com nat_ligado, o módulo rede deve usar o NAT da produção."
   }
 
-  assert {
-    condition     = module.bucket_bruta.object_lock == false
-    error_message = "Ligar o NAT não pode mudar o Object Lock dos buckets."
-  }
 }
 
 # Leitura do Snowflake (ti-32): um usuário IAM com chave de acesso, que lê só a pasta dlt/ da bruta e dos
