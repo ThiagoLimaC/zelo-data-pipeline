@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.9
-Atualizado em: 2026-11-18
+Versão: 1.10
+Atualizado em: 2026-12-01
 ---
 
 # Infrastructure design doc do pipeline v1: componentes e custo
@@ -96,9 +96,9 @@ Em R$ por mês, câmbio de R$ 5,50, no volume do v1. As linhas de componente sã
 | [7.3](./rede-e-chegada-dos-arquivos.md#saida-de-rede) | NAT, tráfego | 30 GB por mês 🧮 | R$ 15,00 |
 | [7.4](./rede-e-chegada-dos-arquivos.md#acesso-grafana-airflow) | Balanceador do Grafana | 1 balanceador, 730 h, 1 LCU 🧮 | R$ 181,00 |
 | [7.4](./rede-e-chegada-dos-arquivos.md#acesso-grafana-airflow) | Endereços IPv4 do balanceador | 2 endereços (2 zonas), 730 h 🧮 | R$ 40,00 |
-| | Ambientes não produtivos | homologação reduzida ligada N = 20 h por mês 🧮, conta em [4.4](./ambientes-operacao-e-recuperacao.md#custo-nao-producao) | R$ 441,20 |
-| | **Total** | | **R$ 6.469,80** |
-| | <a name="custo-total-pct-teto"></a>% do teto base (~R$ 301 mil) | | 2,1% |
+| | Ambientes não produtivos | homologação reduzida ligada N = 20 h por mês 🧮, conta em [4.4](./ambientes-operacao-e-recuperacao.md#custo-nao-producao) | R$ 454,40 |
+| | **Total** | | **R$ 6.483,00** |
+| | <a name="custo-total-pct-teto"></a>% do teto base (~R$ 301 mil) | | 2,2% |
 | | % do teto conservador (~R$ 95 mil) | | 6,8% |
 
 As linhas de rede somam R$ 629,00 (NAT R$ 408,00 e balanceador R$ 221,00), e a produção, sem a homologação, soma R$ 6.028,60. Contas: Snowflake, (60 × 3,10 + 0,1 × 40,50) × 5,50 = R$ 1.045; NAT, 0,093 × 730 × 5,50; IPv4, 0,005 × 730 × 5,50 por endereço; tráfego, 30 × 0,093 × 5,50; balanceador, (0,034 × 730 + 0,011 × 1 × 730) × 5,50, tudo com os preços da [seção 3.1](#31-premissas-de-custo). O total soma abaixo do teto base. O KMS, o único candidato da [seção 2](#candidatos), não está no total, e o [cenário pessimista](#custo-pessimista) o cobre, com a homologação ligada o mês inteiro.
@@ -110,8 +110,8 @@ As linhas de rede somam R$ 629,00 (NAT R$ 408,00 e balanceador R$ 221,00), e a p
 | | Teto base | Teto conservador |
 | --- | --- | --- |
 | Teto mensal | R$ 301.000,00 | R$ 95.000,00 |
-| Folga no v1 (R$ 6.469,80) | R$ 294.530,20 (o teto é 47 vezes o custo) | R$ 88.530,20 (o teto é 15 vezes o custo) |
-| Folga no pessimista (R$ 9.246,80) | R$ 291.753,20 (o teto é 33 vezes) | R$ 85.753,20 (o teto é 10 vezes) |
+| Folga no v1 (R$ 6.483,00) | R$ 294.517,00 (o teto é 46 vezes o custo) | R$ 88.517,00 (o teto é 15 vezes o custo) |
+| Folga no pessimista (R$ 9.260,00) | R$ 291.740,00 (o teto é 33 vezes) | R$ 85.740,00 (o teto é 10 vezes) |
 
 **Teste do teto conservador.** O v1 e o pessimista cabem no conservador sem mudar parâmetro nenhum, com 6,8% e 9,7% dele. A retenção de 5 anos do log operacional ([security design, seção 8.3](../security-design/acesso-segredos-e-logs.md#retencao-de-log)) não entra nas linhas do CloudWatch: o armazenamento acumulado chega a cerca de R$ 269 por mês no quinto ano (20 GB por mês, conta sem compressão 🧮), e cabe na folga do teto sem mudar a homologação. Os parâmetros que a homologação reduziria, se o teto apertasse, são a frequência da carga (que corta créditos do Snowflake e horas de tarefas em contêiner), a retenção da camada tratada e as horas N do ambiente de homologação ([seção 4.4](./ambientes-operacao-e-recuperacao.md#custo-nao-producao)). A retenção da camada bruta e a do mês fechado são de 5 anos pela trilha e não entram como alavanca.
 
@@ -126,9 +126,9 @@ As linhas de rede somam R$ 629,00 (NAT R$ 408,00 e balanceador R$ 221,00), e a p
 | KMS | 10 chaves e 1 mi de requisições por mês | (10 × 1 + 100 × 0,03) × 5,50 | R$ 72,00 |
 | Endereço IPv4 público | 6 endereços: 1 por gateway NAT e 1 por zona de cada balanceador, 730 h | 6 × 0,005 × 730 × 5,50 | R$ 120,00 |
 | Camada tratada em 5 anos | 511 GB (100 GB em 12 meses, [ADR 0005](../../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md)); os 100 GB do v1 já estão na linha do Snowflake, o acréscimo é de 411 GB, no armazenamento do Snowflake | 0,411 × 40,50 × 5,50 | R$ 92,00 |
-| Ambientes não produtivos | homologação reduzida ligada o mês inteiro, [conta em 4.4](./ambientes-operacao-e-recuperacao.md#custo-nao-producao) | soma da coluna "ligado o mês inteiro" | R$ 2.110,00 |
-| **Acréscimo** | | | **R$ 3.847,20** |
-| **Total pessimista** (5.399,60 + 3.847,20) | | | **R$ 9.246,80** |
+| Ambientes não produtivos | homologação reduzida ligada o mês inteiro, [conta em 4.4](./ambientes-operacao-e-recuperacao.md#custo-nao-producao) | soma da coluna "ligado o mês inteiro" | R$ 2.103,40 |
+| **Acréscimo** | | | **R$ 3.860,40** |
+| **Total pessimista** (5.399,60 + 3.860,40) | | | **R$ 9.260,00** |
 | % do teto base / do conservador | | | 3,1% / 9,7% |
 
 Os 511 GB inteiros custariam R$ 114 por mês no mesmo preço. A camada tratada não tem cópia agendada: a recuperação é o Time Travel de 1 dia mais a reexecução sobre a bruta ([seção 6.2](./ambientes-operacao-e-recuperacao.md#protecao-do-que-nao-se-refaz)), e o armazenamento de Time Travel e de fail-safe não está contado 🧭.
@@ -138,8 +138,8 @@ Os 511 GB inteiros custariam R$ 114 por mês no mesmo preço. A camada tratada n
 
 | | Custo total | Por contrato ativo por mês |
 | --- | --- | --- |
-| v1 | R$ 6.469,80 | R$ 0,0043 |
-| Pessimista | R$ 9.246,80 | R$ 0,0062 |
+| v1 | R$ 6.483,00 | R$ 0,0043 |
+| Pessimista | R$ 9.260,00 | R$ 0,0062 |
 | Teto base | R$ 301.000,00 | R$ 0,2007 |
 | Teto conservador | R$ 95.000,00 | R$ 0,0633 |
 
