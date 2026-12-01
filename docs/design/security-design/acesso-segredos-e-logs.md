@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.12
-Atualizado em: 2026-11-27
+Versão: 1.13
+Atualizado em: 2026-12-01
 ---
 
 # Security design doc: acesso por papel, segredos e logs
@@ -87,12 +87,14 @@ A LGPD exige medidas de segurança aptas a proteger de acesso não autorizado (a
 7. Quem entrega arquivo das sources 5, 7 e 8 grava com um papel restrito ao prefixo da sua source no bucket de entrada, sem acesso a outro prefixo nem à camada bruta ([documento de infraestrutura, chegada dos arquivos](../infrastructure-design/rede-e-chegada-dos-arquivos.md#bucket-de-entrada)).
 8. O Snowflake de produção é alcançado pelo endpoint público, e uma network policy admite só a origem do Power BI Service (service tag regional) e o IP fixo do NAT, de onde roda o dbt. O Power BI usa um usuário do tipo `SERVICE`, que lê só os marts e não aceita senha ([documento de infraestrutura, Power BI](../infrastructure-design/rede-e-chegada-dos-arquivos.md#power-bi-workgroup-publico)) 🧭.
 9. A autenticação do dbt e a do Power BI no Snowflake é por par de chaves, cada uma num usuário `SERVICE` próprio. A chave privada fica no Secrets Manager e chega à tarefa por injeção do ambiente (item 3). A chave pública fica no Snowflake ([ADR 0009](../../decisions/0009-transformar-com-dbt-core.md#ti-36-segredo-do-par-de-chaves), que decide o par do dbt, e [ADR 0008](../../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md)). O Soda e o Great Expectations reaproveitam o desenho. A rotação é manual, a cada 12 meses e em caso de vazamento, e usa a segunda chave pública do usuário (`RSA_PUBLIC_KEY_2`) para trocar sem parar o refresh. O prazo de 12 meses é premissa do projeto 🧮, e a decisão reabre se Compliance fixar outro prazo. Os dois pares somam 2 segredos à [tabela de custo](../infrastructure-design/componentes-e-custo.md#custo-mensal) 🧭.
-10. <a name="segredos-da-v1-por-nome"></a>Os segredos que o Terraform cria na v1 têm três nomes, sem o prefixo do ambiente, que o Terraform acrescenta como `prod-` ou `homologacao-` ([prefixo de nome por ambiente](../infrastructure-design/ambientes-operacao-e-recuperacao.md#ambientes)):
+10. <a name="segredos-da-v1-por-nome"></a>Os segredos que o Terraform cria na v1 têm sete nomes, sem o prefixo do ambiente, que o Terraform acrescenta como `prod-` ou `homologacao-` ([prefixo de nome por ambiente](../infrastructure-design/ambientes-operacao-e-recuperacao.md#ambientes)):
     - `dbt-chave` guarda a chave privada e a passphrase do usuário do dbt (item 9);
     - `airflow-banco-senha` guarda a senha do banco de metadados do Airflow;
     - `airflow-jwt` guarda o segredo que assina o token da API do Airflow, e o scheduler e o API server precisam ler o mesmo valor, por exigência do Airflow 3.3.2 (referência de configuração, seção `[api_auth]`).
+    - `hmac-chave` guarda a chave do HMAC da quarentena, em texto puro, que só o papel de execução da extração lê;
+    - `qualidade-chave`, `elimina-hmac-chave` e `mes-fechado-chave` guardam a chave privada e a passphrase do usuário do Snowflake de cada uma dessas tarefas do fluxo, no mesmo desenho do `dbt-chave` (item 9).
 
-    A homologação tem só o `dbt-chave`. O Terraform cria o nome do segredo, e o valor é gravado pelo desenvolvedor fora do código, sem passar pelo estado do Terraform. A senha do banco do Airflow tem só letras e números, com 16 caracteres ou mais: ela entra na URL de conexão sem codificação, e o RDS recusa alguns símbolos. A infraestrutura confere a regra antes de criar o banco. O `airflow-jwt` soma 1 segredo à [tabela de custo](../infrastructure-design/componentes-e-custo.md#custo-mensal), na premissa de que ele não está entre os 10 anteriores 🧮.
+    A homologação tem os mesmos segredos da produção, com o prefixo `homologacao-`. O Terraform cria o nome do segredo, e o valor é gravado pelo desenvolvedor fora do código, sem passar pelo estado do Terraform. A senha do banco do Airflow tem só letras e números, com 16 caracteres ou mais: ela entra na URL de conexão sem codificação, e o RDS recusa alguns símbolos. A infraestrutura confere a regra antes de criar o banco. O `airflow-jwt` soma 1 segredo à [tabela de custo](../infrastructure-design/componentes-e-custo.md#custo-mensal), na premissa de que ele não está entre os 10 anteriores 🧮.
 11. <a name="chave-de-acesso-snowflake-s3"></a>O Snowflake acessa o S3 por stage externo, com a chave de acesso de um usuário IAM de leitura e a de um de escrita, e não por integração de storage. É exceção aos itens 2 e 3: a chave tem vida longa e fica no estado do Terraform e no stage do Snowflake, fora do Secrets Manager. O motivo, o escopo de cada usuário e a condição para voltar à integração estão na [ADR 0020](../../decisions/0020-acessar-o-s3-do-snowflake-por-chave-de-acesso.md), que é a dona do fato.
 
 ### 8.2 Logs
