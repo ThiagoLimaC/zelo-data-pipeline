@@ -85,6 +85,30 @@ def test_copia_trava_cada_objeto_e_grava_os_metadados_travados():
     assert cofre.metadados[chave]["linhas_por_nivel"] == contagens
 
 
+def test_retencao_em_dias_vale_para_cada_objeto_e_para_os_metadados():
+    cofre = CofreFalso()
+    task_mes_fechado.executar(DATA, OrigemFalsa(cofre), cofre, AGORA, "abc123", "tarefas:v1", retencao_dias=7)
+    ate = mf.retencao_ate(AGORA, dias=7)
+    assert cofre.objetos["mart_n0_contratos/mes=2026-01/v1/data_0.parquet"].ate == ate
+    chave = "metadados/mes=2026-01/v1/metadados.json"
+    assert cofre.objetos[chave].ate == ate
+    assert cofre.metadados[chave]["retencao_ate"] == ate.isoformat()
+
+
+@pytest.mark.parametrize(
+    "ambiente, esperado", [({}, None), ({"RETENCAO_DIAS": ""}, None), ({"RETENCAO_DIAS": " 7 "}, 7)]
+)
+def test_ler_retencao_dias(ambiente, esperado):
+    assert task_mes_fechado.ler_retencao_dias(ambiente) == esperado
+
+
+@pytest.mark.parametrize("valor", ["0", "-3", "sete", "1.5"])
+def test_retencao_dias_invalida_aborta_sem_ecoar_o_valor(valor):
+    with pytest.raises(ValueError) as erro:
+        task_mes_fechado.ler_retencao_dias({"RETENCAO_DIAS": valor})
+    assert valor not in str(erro.value)
+
+
 def test_contagem_divergente_apaga_o_unload_e_aborta_sem_travar():
     cofre = CofreFalso()
     origem = OrigemFalsa(cofre, linhas_no_unload={"mart_n0_contratos": 5})

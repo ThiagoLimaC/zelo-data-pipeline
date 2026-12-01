@@ -9,6 +9,7 @@ Variáveis de ambiente (o ECS injeta as duas das chaves pelo bloco `secrets`):
   SNOWFLAKE_ACCOUNT, SNOWFLAKE_USER, SNOWFLAKE_WAREHOUSE, SNOWFLAKE_ROLE, SNOWFLAKE_DATABASE,
   MES_FECHADO_CHAVE_PEM (PKCS#8 cifrada), MES_FECHADO_CHAVE_PASSPHRASE, BUCKET_MES_FECHADO,
   AWS_DEFAULT_REGION, COMMIT_DO_CODIGO e IMAGEM_DAS_TAREFAS.
+Opcional: RETENCAO_DIAS, retenção por objeto em dias (ambiente de homologação). Ausente, vale o padrão de 5 anos.
 """
 
 from __future__ import annotations
@@ -98,6 +99,7 @@ def executar(
     agora: datetime,
     commit: str,
     imagem: str,
+    retencao_dias: int | None = None,
 ) -> dict[str, int]:
     """Copia, confere e trava o mês de `data_processamento`; devolve as linhas por nível.
 
@@ -122,7 +124,7 @@ def executar(
         )
     contagens, chaves = _copiar_e_conferir(periodo, origem, cofre)
 
-    ate = mes_fechado.retencao_ate(agora)
+    ate = mes_fechado.retencao_ate(agora, dias=retencao_dias)
     _travar_e_conferir(cofre, chaves, ate)
 
     # Já nasce travado: um `metadados.json` solto faria a reexecução dizer "publicada" sem retenção.
@@ -132,6 +134,20 @@ def executar(
         "mes fechado mes=%s versao=%s objetos=%d linhas=%s", periodo.mes, mes_fechado.VERSAO, len(chaves) + 1, contagens
     )
     return contagens
+
+
+def ler_retencao_dias(ambiente: Mapping[str, str]) -> int | None:
+    """Lê `RETENCAO_DIAS` do ambiente; ausente ou vazia devolve nulo (valem os 5 anos).
+
+    Raises:
+        ValueError: se o valor não é um inteiro positivo. A mensagem não traz o valor.
+    """
+    bruto = ambiente.get("RETENCAO_DIAS", "").strip()
+    if not bruto:
+        return None
+    if not bruto.isdecimal() or int(bruto) <= 0:
+        raise ValueError("RETENCAO_DIAS deve ser um inteiro positivo")
+    return int(bruto)
 
 
 def montar_bordas(
@@ -179,6 +195,7 @@ def main(argv: list[str] | None = None) -> int:
             datetime.now(UTC),
             os.environ["COMMIT_DO_CODIGO"],
             os.environ["IMAGEM_DAS_TAREFAS"],
+            ler_retencao_dias(os.environ),
         )
     finally:
         conexao.close()

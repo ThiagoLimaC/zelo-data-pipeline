@@ -5,6 +5,9 @@
 # O mês fechado passa retencao_padrao_anos = null: sem retenção padrão (ADR 0011), o pipeline
 # trava cada objeto depois de conferir a contagem, e um unload falho não fica preso por 5 anos.
 #
+# A retenção padrão é em anos ou em dias, nunca nos dois (a homologação usa dias para o teste real
+# não prender o bucket por 5 anos). Quem passa dias precisa passar retencao_padrao_anos = null.
+#
 # prevent_destroy não aceita valor condicional, por isso este módulo é separado
 # do bucket-simples. Desligar a janela exige s3:BypassGovernanceRetention e
 # retirar o prevent_destroy.
@@ -18,6 +21,17 @@ variable "retencao_padrao_anos" {
   description = "Retenção padrão do Object Lock, em anos (GOVERNANCE). Nulo cria o bucket travável, mas sem retenção padrão: a retenção é aplicada por objeto."
   type        = number
   default     = 5
+}
+
+variable "retencao_padrao_dias" {
+  description = "Retenção padrão do Object Lock, em dias (GOVERNANCE). Exclusiva com retencao_padrao_anos: quem usa dias passa os anos como nulo."
+  type        = number
+  default     = null
+
+  validation {
+    condition     = var.retencao_padrao_dias == null || var.retencao_padrao_anos == null
+    error_message = "Use retencao_padrao_dias ou retencao_padrao_anos, não os dois: passe retencao_padrao_anos = null ao usar dias."
+  }
 }
 
 variable "tags" {
@@ -59,11 +73,12 @@ resource "aws_s3_bucket_object_lock_configuration" "this" {
   bucket = aws_s3_bucket.this.id
 
   dynamic "rule" {
-    for_each = var.retencao_padrao_anos == null ? [] : [var.retencao_padrao_anos]
+    for_each = var.retencao_padrao_anos == null && var.retencao_padrao_dias == null ? [] : [1]
     content {
       default_retention {
         mode  = "GOVERNANCE"
-        years = rule.value
+        years = var.retencao_padrao_anos
+        days  = var.retencao_padrao_dias
       }
     }
   }
@@ -87,4 +102,19 @@ output "object_lock" {
 output "retencao_padrao_anos" {
   description = "Retenção padrão do bucket, em anos, ou nulo se a retenção é por objeto."
   value       = var.retencao_padrao_anos
+}
+
+output "retencao_padrao_dias" {
+  description = "Retenção padrão do bucket, em dias, ou nulo se a retenção é em anos ou por objeto."
+  value       = var.retencao_padrao_dias
+}
+
+output "modo_retencao" {
+  description = "Modo do Object Lock. Sempre GOVERNANCE neste módulo."
+  value       = "GOVERNANCE"
+}
+
+output "versionamento" {
+  description = "Estado do versionamento do bucket. Sempre Enabled, exigência do Object Lock."
+  value       = aws_s3_bucket_versioning.this.versioning_configuration[0].status
 }

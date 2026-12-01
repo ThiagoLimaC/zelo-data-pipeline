@@ -121,12 +121,21 @@ def exigir_hmac_eliminado(restantes: int) -> None:
         raise HmacNaoEliminado(f"{restantes} registros da quarentena ainda têm HMAC")
 
 
-def retencao_ate(agora: datetime, anos: int = ANOS_DE_RETENCAO) -> datetime:
-    """Devolve o fim da retenção: `anos` depois de `agora` (29 de fevereiro cai no dia 28).
+def retencao_ate(agora: datetime, anos: int = ANOS_DE_RETENCAO, dias: int | None = None) -> datetime:
+    """Devolve o fim da retenção: `dias` depois de `agora` ou, sem dias, `anos` depois.
+
+    Em anos, 29 de fevereiro cai no dia 28.
 
     Trunca ao segundo, porque o S3 devolve a data sem fração e a conferência compara com ela.
+
+    Raises:
+        ValueError: se `dias` não é positivo.
     """
     agora = agora.replace(microsecond=0)
+    if dias is not None:
+        if dias <= 0:
+            raise ValueError("dias da retenção deve ser positivo")
+        return agora + timedelta(days=dias)
     try:
         return agora.replace(year=agora.year + anos)
     except ValueError:
