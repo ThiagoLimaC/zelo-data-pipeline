@@ -40,7 +40,7 @@ run "os_mesmos_segredos_de_prod" {
   command = plan
 
   assert {
-    condition     = toset(keys(module.segredos.arns)) == toset(["dbt-chave", "airflow-banco-senha", "airflow-jwt", "hmac-chave", "qualidade-chave", "elimina-hmac-chave", "mes-fechado-chave"])
-    error_message = "A homologação tem os mesmos sete segredos da produção."
+    condition     = toset(keys(module.segredos.arns)) == toset(["dbt-chave", "airflow-banco-senha", "airflow-jwt", "airflow-senha", "hmac-chave", "qualidade-chave", "elimina-hmac-chave", "mes-fechado-chave"])
+    error_message = "A homologação tem os mesmos oito segredos da produção."
   }
 }
