@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.11
+Versão: 1.12
 Atualizado em: 2026-12-01
 ---
 
@@ -65,10 +65,11 @@ A homologação do v1 é reduzida (RDS micro, tarefas em Fargate mínimo, Airflo
 | Banco de metadados do Airflow | db.t4g.micro e 20 GB; 20 h, ou 730 h | (0,034 × h + 20 × 0,219) × 5,50 | R$ 28,00 | R$ 161,00 |
 | Banco sintético (papel da réplica) | db.t4g.micro e 20 GB; 20 h, ou 730 h | (0,034 × h + 20 × 0,219) × 5,50 | R$ 28,00 | R$ 161,00 |
 | Tarefas em contêiner e gerador-de-dados | 1 vCPU e 4 GB; 20 h, ou 90 h | (0,0696 + 4 × 0,0076) × h × 5,50 | R$ 11,00 | R$ 50,00 |
-| Secrets Manager | 7 segredos, os mesmos nomes de produção com o prefixo `homologacao-` ([segredos por nome](../security-design/acesso-segredos-e-logs.md#segredos-da-v1-por-nome)) | 7 × 0,40 × 5,50 | R$ 15,40 | R$ 15,40 |
+| Secrets Manager | 8 segredos, os mesmos nomes de produção com o prefixo `homologacao-` ([segredos por nome](../security-design/acesso-segredos-e-logs.md#segredos-da-v1-por-nome)) | 8 × 0,40 × 5,50 | R$ 17,60 | R$ 17,60 |
+| ECR (registro de imagens), sempre ligado | 2 repositórios (`airflow` e `tarefas`), cerca de 10 GB | 10 × 0,10 × 5,50 | R$ 5,50 | R$ 5,50 |
 | Buckets de homologação (S3), dois travados e versionados | 5 GB | 5 × 0,0405 × 5,50 | R$ 1,00 | R$ 1,00 |
 | CloudWatch | 5 alarmes e 1 GB de log | (5 × 0,135 + 1 × 0,90) × 5,50 | R$ 9,00 | R$ 9,00 |
-| **Total** | | | **R$ 454,40** | **R$ 2.103,40** |
+| **Total** | | | **R$ 462,10** | **R$ 2.111,10** |
 
 O primeiro total entra na [tabela 3.2](./componentes-e-custo.md#custo-mensal), e o segundo, no [cenário pessimista](./componentes-e-custo.md#custo-pessimista). A homologação não roda Grafana: a conferência do painel é feita em produção ([seção 5.1](#papeis-e-rotinas)). O disco dos bancos conta o mês inteiro nas duas colunas. A homologação usa o NAT da produção, sem linha de custo própria ([seção 7.3](./rede-e-chegada-dos-arquivos.md#saida-de-rede)), e o bucket de entrada de homologação cabe nos 5 GB dos buckets de homologação. As versões não correntes dos dois buckets travados somam armazenamento que a conta não mede 🧭, e o Airflow da homologação conta nas N horas só enquanto o serviço está ligado. Como ligar e desligar a homologação (parar o banco, subir a tarefa sob demanda) é detalhe de implementação.
 
