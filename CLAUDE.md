@@ -14,11 +14,13 @@ Resumo para a inteligência artificial (IA) que trabalha neste repositório. Cad
 - A regra de negócio é lógica pura, com leitura e escrita nas bordas. [Regra 2](docs/design/engineering-guidelines.md#regra-transformacao-separada-de-es)
 - Violação de contrato aborta o lote, e violação de qualidade vai para a quarentena. [Regra 12](docs/design/engineering-guidelines.md#regra-contrato-aborta-qualidade-quarentena)
 - Retry só em operação idempotente, com espera exponencial, jitter e teto. [Regra 13](docs/design/engineering-guidelines.md#regra-retry-so-com-idempotencia)
+- Código, comentário e docstring não citam número de issue (`#N`, `issue N`): a issue some, e o porquê fica no texto. Só a revisão confere. [`plan/prompt.md`, passo 3](plan/prompt.md#fluxo-da-tarefa)
 - A carga incremental publica os registros bons, e o dado fica provisório. Só o fechamento mensal aborta pelo limite de rejeitados. [Seção 2.3](docs/design/engineering-guidelines.md#limite-rejeitados-e-fechamento-mensal)
 
 ## Ao abrir uma sessão de issue
 
 - Leia a issue e o label dela (`gh issue view <N> --json title,labels`, fora do sandbox) antes de qualquer outra coisa. Com `documentation` entre os labels, siga a skill `.claude/skills/docs-writing-workflow`. Com `update_docs` (atualização rápida de documento existente, em geral filha de uma issue de implementação), siga a skill `.claude/skills/docs-update-workflow`. Sem nenhum dos dois, siga a skill `.claude/skills/cod-implementation-workflow`. Com `documentation` e `update_docs` juntos, ou sem label: pare e pergunte. Depois de conferir o label e antes de seguir a skill de implementação, leia a documentação que a issue toca ([`plan/prompt.md`, seção 2](plan/prompt.md#leitura-obrigatoria)). Cada skill confere o label de novo e para se ele não for o dela.
+- Na sessão de design, leia as engineering guidelines inteiras e os documentos de `docs/` que a task toca antes da primeira pergunta ([`plan/prompt.md`, seção 2](plan/prompt.md#leitura-obrigatoria)).
 - O nome e o aninhamento das sessões (intenção, design, implementação, manutenção, issue filha `update_docs`) e o peso do Effort no design estão na [seção 10 da metodologia](plan/metodologia.md#sessoes-aninhadas). Defeito de skill, correção de hook ou padrão de issue achado na implementação vai por mensagem à sessão de Manutenção, e não se corrige na hora.
 - A skill de implementação é a versão portátil do fluxo de [`plan/prompt.md`](plan/prompt.md), que é o dono dele (leitura obrigatória, rodada de design, gate local, e parar antes do commit). Em conflito entre os dois, vale o `plan/prompt.md`.
 

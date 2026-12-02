@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.5
+Versão: 1.6
 Atualizado em: 2026-12-01
 ---
 
@@ -26,7 +26,8 @@ Leia os documentos abaixo por completo, antes do próximo passo. Se a tarefa nã
 4. O `CLAUDE.md`.
 5. O diário da issue em `registry-plan/etapa-NN/`, se ele já existir, para retomar de onde parou ([modelo](./registry-plan/TEMPLATE.md)).
 6. O handoff de design da issue, se o desenvolvedor trouxer um.
-7. Os documentos de `docs/` que o "Rastro:" da tarefa aponta, e só eles.
+7. As [engineering guidelines](../docs/design/engineering-guidelines.md), inteiras.
+8. Os documentos de `docs/` que o "Rastro:" da tarefa aponta, e só eles. A sessão de design lê os itens 7 e 8 antes da primeira pergunta.
 
 <a name="fluxo-da-tarefa"></a>
 ## 3. Fluxo de uma tarefa
@@ -35,7 +36,7 @@ O fluxo roda em duas sessões da mesma issue, ligadas por um handoff de design. 
 
 1. **Rodada de design.** Traga o que ficou ambíguo na tarefa, sem limite de tamanho, uma pergunta por vez, antes de escrever código ([modo de trabalho](./metodologia.md#modo-de-trabalho)). Cada pergunta traz a recomendação, os trade-offs das alternativas e, quando ajudar, um exemplo de código ou de texto. Sem ambiguidade, diga isso e siga.
 2. **Plano.** Mostre o plano da implementação (passos, arquivos, testes) em plan mode. A aceitação do desenvolvedor no plan mode é a única aprovação do plano: a sessão aninhada não pede outra. Grave o plano aceito no handoff de design e no diário da issue.
-3. **Implementar de forma incremental.** Busque documentação externa (internet, docs oficiais de uma biblioteca) quando houver dúvida conceitual ou de implementação, em vez de assumir um comportamento. Um passo de cada vez, com TDD só nos casos da [seção 4.3 das guidelines](../docs/design/engineering-guidelines.md#tdd). Antes de mudar um alvo citado em `docs/`, rode `python3 .github/checks/tools/impacto.py`. Código, comentários e docstrings seguem a política de código e comentários da skill `cod-implementation-workflow` (Etapa 4).
+3. **Implementar de forma incremental.** Busque documentação externa (internet, docs oficiais de uma biblioteca) quando houver dúvida conceitual ou de implementação, em vez de assumir um comportamento. Um passo de cada vez, com TDD só nos casos da [seção 4.3 das guidelines](../docs/design/engineering-guidelines.md#tdd). Antes de mudar um alvo citado em `docs/`, rode `python3 .github/checks/tools/impacto.py`. Código, comentários e docstrings seguem a política de código e comentários da skill `cod-implementation-workflow` (Etapa 4), inclusive o item "sem número de issue no código nem em comentário".
 4. **Gate local.** Rode os gates de [onde os gates rodam](../docs/design/engineering-guidelines.md#onde-os-gates-rodam) antes de pedir revisão. Em caso de erro ou falha, isole a causa real com técnicas de debugging conhecidas até achar a causa raiz. Nunca contorne um teste, um erro de lint ou de verificação de tipos só para fazê-lo desaparecer.
 5. **Revisão por subagente.** Obrigatória nos casos da [seção 3.1 das guidelines](../docs/design/engineering-guidelines.md#revisao-tres-camadas): dado pessoal, contrato, reprocessamento, gate, dado real, documento com referência cruzada ou testes criados pela implementação. Nesse último caso, o subagente aplica a [checklist de qualidade dos testes](../docs/design/engineering-guidelines.md#politica-qualidade-dos-testes) e o resultado vai colado no PR. O subagente, em contexto novo, recebe a issue, o diff de código e de documentação e as regras que a mudança toca, e revisa com critério o pedido (critérios atendidos, sem escopo extra), o código (correção, bordas, idempotência, testes, teste com canário em função que recebe, devolve ou loga campo pessoal, alternativa mais simples), a documentação (código e doc dizem a mesma coisa) e as regras do projeto, incluindo a política de código e comentários da skill `cod-implementation-workflow` (Etapa 4), cujo achado sai com severidade baixa e não bloqueia. Para documento com referência cruzada, use também o pedido da [política de referências cruzadas](../docs/referencias-cruzadas.md). Registre a evidência no diário.
 6. **Registro.** Atualize o diário da issue (desvios e evidência) e marque a caixa `[x]` da tarefa no tópico.

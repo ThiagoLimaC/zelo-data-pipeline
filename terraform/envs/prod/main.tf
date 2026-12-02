@@ -133,8 +133,8 @@ moved {
   to   = module.ecr.aws_ecr_lifecycle_policy.this
 }
 
-# ECR sempre ligado, fora do `count` do Airflow: o `desligar` destrói o Airflow e mantém as imagens
-# (issue 199). O push-imagens.sh envia a imagem com a tag do commit, e o `ligar` só a referencia.
+# ECR sempre ligado, fora do `count` do Airflow: o `desligar` destrói o Airflow e mantém as imagens.
+# O push-imagens.sh envia a imagem com a tag do commit, e o `ligar` só a referencia.
 module "ecr" {
   source = "../../modules/ecr"
 

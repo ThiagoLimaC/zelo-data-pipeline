@@ -39,6 +39,10 @@ Regras:
 - Diga no início quantas etapas e quantas sessões prevê. Não deixe o desenvolvedor perguntar "quantas rodadas faltam?".
 - Sinais para sugerir nova sessão: a rodada de design passou de cerca de 8 perguntas, uma pergunta se repete, uma resposta contradiz o handoff, dois assuntos se misturaram, ou o desenvolvedor diz que está longa. Grave o estado antes de sugerir.
 
+## Lista de tarefas
+
+Em sessão de app com a ferramenta `update_plan`, mantenha a lista de tarefas viva: a primeira chamada de ferramenta da sessão leva a lista inteira (uma entrada por etapa), e **cada etapa concluída** chama `update_plan` com `{"advance": true}` junto da chamada que começa a seguinte. Lista que fica só com a versão inicial é falha de processo. Ao fim, `wrap_up` com o resumo do que ficou verdadeiro e do que não foi verificado.
+
 ## Etapa 0. Conferir o label
 
 **Exige:** antes de ler qualquer outra coisa, rode (fora do sandbox) `gh issue view <N> --json title,labels` e leia os labels.
@@ -57,7 +61,7 @@ Regras:
 **Exige:**
 
 - Nível 1, por completo: a issue (contexto, escopo, critérios, bloqueios), o resumo de regras do projeto para a IA, o handoff e o diário da issue se já existirem.
-- Nível 2, só o que a tarefa aponta: os documentos de regra e de design que a issue ou o plano da tarefa citam. Não leia o restante do repositório por precaução.
+- Nível 2: as engineering guidelines (ou o documento de regras equivalente do projeto), **inteiras**, e os documentos de `docs/` que a task toca, sempre, **antes da primeira pergunta de design**. Além disso, só o que a issue ou o plano da tarefa citam. Não leia o restante do repositório por precaução.
 - Verifique os bloqueios. Se a bloqueadora não foi mergeada, a issue é PR empilhado: a branch nasce da dela. Sugira o nome da branch no padrão do projeto, sem acento nem caractere especial.
 - Se a tarefa não está coberta por nenhum documento lido, é decisão nova: pergunte antes de assumir.
 - Avalie se a issue cabe num PR de um dia. Mais de 8 decisões em aberto ou escopo vago pedem quebrar a issue antes de começar.
@@ -110,6 +114,7 @@ Sem ambiguidade, diga isso e siga. Decisão que depende do comportamento de uma 
 - Mantenha o diff dentro do tamanho de um PR revisável. Se passar, pare e proponha dividir.
 - **Política de código e comentários.** Vale para o código novo ou tocado, e a revisão da etapa 6 a confere. O código antigo não é reescrito só para cumpri-la.
   - **Idioma e nomes:** identificadores, comentários e docstrings em português do Brasil, sem acento nos identificadores, em `snake_case` (constantes em `MAIUSCULA`, classes de teste `<Assunto>Test`). O termo vem do glossário, um por conceito. Nome imposto por biblioteca ou provedor fica como está (`dag_id`, `task_id`, `for_each`).
+  - **Sem número de issue:** código, comentário, docstring e cabeçalho de módulo não citam número de issue (`#N`, `issue N`). A issue some, e o porquê fica escrito no texto. Não há gate para isso: a conferência é desta política e da revisão da etapa 6.
   - **Tamanho:** função acima de cerca de 40 linhas pede divisão ou uma justificativa curta. Não há gate duro.
   - **Docstring e tipos:** toda função pública e toda função de lógica não óbvia tem docstring, com resumo de uma linha no imperativo. `Args`, `Returns` e `Raises` só entram quando dizem algo que o nome e o tipo não dizem. Função privada e teste dispensam docstring, e a privada de lógica não óbvia leva um comentário do porquê. Módulo novo leva docstring de uma a três linhas com o que ele faz e o que não faz. Toda função pública tem tipos completos.
   - **Comentário:** só o porquê (restrição, decisão não óbvia, armadilha, vínculo com ADR ou regra por ID). Não repita o que o nome e o tipo já dizem. Código comentado é apagado. Sem `TODO` no código: pendência vira issue ou ponto em aberto.
@@ -141,7 +146,7 @@ Em falha, isole a causa raiz com técnicas de depuração conhecidas, sem contor
 
 1. **Pedido:** a implementação atende a issue e cada critério de aceitação? O diff faz algo além do escopo?
 2. **Código e documentação:** correção, regras do projeto tocadas (idempotência, contrato, log sem dado pessoal, teste com canário em função que recebe, devolve ou loga campo pessoal) e se os documentos e ADRs citados continuam verdadeiros depois da mudança. Analise com critério, sem se limitar ao que foi pedido.
-3. **Política:** só itens verificáveis, cada um com trecho e regra: nome fora do glossário ou do padrão; função pública sem docstring ou sem tipos; função acima de cerca de 40 linhas sem justificativa; comentário que descreve o quê; código comentado ou `TODO`; `variable` ou `output` sem `type` e `description`; modelo ou coluna publicada sem `description`. Sem preferência de estilo.
+3. **Política:** só itens verificáveis, cada um com trecho e regra: nome fora do glossário ou do padrão; função pública sem docstring ou sem tipos; função acima de cerca de 40 linhas sem justificativa; comentário que descreve o quê; código comentado ou `TODO`; número de issue (`#N`, `issue N`) em código, comentário ou docstring; `variable` ou `output` sem `type` e `description`; modelo ou coluna publicada sem `description`. Sem preferência de estilo.
 
 4. **Testes** (só se a implementação criou testes): aplique a checklist de qualidade dos testes do projeto, que mora nas engineering guidelines, na seção de testes. Descubra-a lá, cole o texto dela no prompt do subagente e peça, para cada item, sim, não ou não se aplica, com o trecho do teste. Cobertura não conta como prova. Um "não" sem justificativa é achado. Cole o resultado no PR.
 
