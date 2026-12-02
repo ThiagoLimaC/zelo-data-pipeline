@@ -60,6 +60,11 @@ mock_provider "aws" {
   }
 }
 
+# Todo run que liga o Airflow precisa da tag; o run sem_tag_falha a anula.
+variables {
+  tag_imagem = "a1b2c3d4e5f6"
+}
+
 run "desligado_por_padrao" {
   command = plan
 
@@ -69,9 +74,26 @@ run "desligado_por_padrao" {
   }
 
   assert {
-    condition     = contains(keys(module.segredos.arns), "airflow-jwt") && contains(keys(module.segredos.arns), "dbt-chave") && contains(keys(module.segredos.arns), "airflow-banco-senha")
-    error_message = "Os três segredos existem mesmo com o Airflow desligado."
+    condition     = alltrue([for k in ["airflow-jwt", "dbt-chave", "airflow-banco-senha", "airflow-senha"] : contains(keys(module.segredos.arns), k)])
+    error_message = "Os quatro segredos do Airflow existem mesmo com o Airflow desligado."
   }
+
+  assert {
+    condition     = keys(module.ecr.repositorios) == ["airflow", "tarefas"]
+    error_message = "O ECR existe com o Airflow desligado: o desligar não o destrói."
+  }
+}
+
+run "ligado_sem_tag_falha" {
+  command = plan
+
+  variables {
+    airflow_ligado  = true
+    snowflake_conta = "org-conta"
+    tag_imagem      = null
+  }
+
+  expect_failures = [var.tag_imagem]
 }
 
 run "ligado_sem_conta_falha" {
@@ -136,7 +158,7 @@ run "tres_conteineres_da_mesma_imagem" {
   }
 
   assert {
-    condition     = keys(module.airflow[0].repositorios_ecr) == ["airflow", "tarefas"]
+    condition     = keys(module.ecr.repositorios) == ["airflow", "tarefas"]
     error_message = "Um ECR para a imagem do Airflow e outro para a da tarefa."
   }
 
@@ -188,6 +210,36 @@ run "tres_conteineres_da_mesma_imagem" {
   assert {
     condition     = module.airflow[0].tarefas_desejadas == 0
     error_message = "O serviço nasce com 0 tarefas até as imagens estarem no ECR."
+  }
+
+  assert {
+    condition     = length(distinct([for c, i in module.airflow[0].imagem_por_conteiner : split(":", i)[1]])) == 1 && alltrue([for c, i in module.airflow[0].imagem_por_conteiner : endswith(i, ":a1b2c3d4e5f6")])
+    error_message = "Os três contêineres usam a mesma tag, a de tag_imagem."
+  }
+
+  assert {
+    condition     = strcontains(module.airflow[0].comando_do_api_server, "json.dumps") && strcontains(module.airflow[0].comando_do_api_server, "export AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_PASSWORDS_FILE=/tmp/airflow-senhas.json") && strcontains(module.airflow[0].comando_do_api_server, "exec airflow api-server")
+    error_message = "O API server grava o JSON de senhas em /tmp, aponta o Airflow para ele e só então sobe."
+  }
+
+  assert {
+    condition     = module.airflow[0].segredos_por_conteiner["api-server"]["AIRFLOW_SENHA_ADMIN"] == module.segredos.arns["airflow-senha"] && !contains(keys(module.airflow[0].segredos_por_conteiner["scheduler"]), "AIRFLOW_SENHA_ADMIN") && !contains(keys(module.airflow[0].segredos_por_conteiner["dag-processor"]), "AIRFLOW_SENHA_ADMIN")
+    error_message = "A senha do admin chega só ao API server, pelo bloco secrets."
+  }
+
+  assert {
+    condition     = strcontains(module.airflow[0].comando_do_api_server, "os.environ[\"AIRFLOW_SENHA_ADMIN\"]") && !strcontains(module.airflow[0].comando_do_api_server, "AIRFLOW_SENHA_ADMIN=")
+    error_message = "O comando lê a senha do ambiente do contêiner e não a traz escrita."
+  }
+
+  assert {
+    condition     = contains(module.airflow[0].segredos_por_papel_de_execucao["airflow"], "airflow-senha") && !contains(module.airflow[0].segredos_por_papel_de_execucao["teste"], "airflow-senha")
+    error_message = "O papel de execução do Airflow lê airflow-senha e o da tarefa de teste não."
+  }
+
+  assert {
+    condition     = alltrue([for c, n in module.airflow[0].ambiente_por_conteiner : !contains(n, "AIRFLOW_SENHA_ADMIN")])
+    error_message = "A senha não pode aparecer como variável em texto nem no comando."
   }
 
   assert {

@@ -2,11 +2,13 @@
 # com uma task definition de três contêineres da mesma imagem (scheduler, API
 # server e processador de DAG), LocalExecutor, banco de metadados em RDS
 # PostgreSQL e ECS Exec. A tarefa de teste da T9 tem task definition própria,
-# disparada pela DAG por EcsRunTaskOperator.
+# disparada pela DAG por EcsRunTaskOperator. Os repositórios ECR vêm do módulo
+# ecr, que não se destrói junto com o Airflow.
 #
 # Os valores dos segredos nunca passam pelo código nem pelo estado: o ECS os
 # injeta pelo bloco `secrets`, e a senha do banco entra no RDS por argumento
-# write-only, lida de um recurso efêmero.
+# write-only, lida de um recurso efêmero. A senha do Airflow (airflow-senha) chega
+# só ao API server, que a grava num arquivo JSON em /tmp ao subir.
 
 variable "nome" {
   description = "Prefixo do ambiente (prod)."
@@ -34,12 +36,12 @@ variable "security_group_tarefas_id" {
 }
 
 variable "segredos_arns" {
-  description = "ARNs do módulo segredos, por nome sem prefixo. Precisa de dbt-chave, airflow-banco-senha e airflow-jwt."
+  description = "ARNs do módulo segredos, por nome sem prefixo. Precisa de dbt-chave, airflow-banco-senha, airflow-jwt e airflow-senha."
   type        = map(string)
 
   validation {
-    condition     = alltrue([for k in ["dbt-chave", "airflow-banco-senha", "airflow-jwt"] : contains(keys(var.segredos_arns), k)])
-    error_message = "Faltam segredos: são necessários dbt-chave, airflow-banco-senha e airflow-jwt."
+    condition     = alltrue([for k in ["dbt-chave", "airflow-banco-senha", "airflow-jwt", "airflow-senha"] : contains(keys(var.segredos_arns), k)])
+    error_message = "Faltam segredos: são necessários dbt-chave, airflow-banco-senha, airflow-jwt e airflow-senha."
   }
 }
 
@@ -78,16 +80,24 @@ variable "snowflake_papel" {
   type        = string
 }
 
-variable "tag_imagem_airflow" {
-  description = "Tag da imagem do Airflow no ECR (os repositórios são imutáveis: cada push traz uma tag nova)."
-  type        = string
-  default     = "v1"
+variable "repositorios_ecr" {
+  description = "URL dos repositórios do módulo ecr, por imagem (airflow e tarefas)."
+  type        = map(string)
+
+  validation {
+    condition     = alltrue([for k in ["airflow", "tarefas"] : contains(keys(var.repositorios_ecr), k)])
+    error_message = "São necessários os repositórios airflow e tarefas."
+  }
 }
 
-variable "tag_imagem_tarefas" {
-  description = "Tag da imagem da tarefa de teste no ECR."
+variable "tag_imagem" {
+  description = "Tag das duas imagens no ECR (hash curto do commit; os repositórios são imutáveis). Sem valor padrão: o push-imagens.sh e o ambiente.sh usam a mesma tag."
   type        = string
-  default     = "v1"
+
+  validation {
+    condition     = length(var.tag_imagem) > 0
+    error_message = "Informe a tag das imagens."
+  }
 }
 
 variable "desired_count" {
@@ -127,10 +137,8 @@ locals {
   regiao = data.aws_region.atual.region
   conta  = data.aws_caller_identity.atual.account_id
 
-  ecr = toset(["airflow", "tarefas"])
-
-  imagem_airflow = "${aws_ecr_repository.this["airflow"].repository_url}:${var.tag_imagem_airflow}"
-  imagem_tarefas = "${aws_ecr_repository.this["tarefas"].repository_url}:${var.tag_imagem_tarefas}"
+  imagem_airflow = "${var.repositorios_ecr["airflow"]}:${var.tag_imagem}"
+  imagem_tarefas = "${var.repositorios_ecr["tarefas"]}:${var.tag_imagem}"
 
   familia_teste = "${var.nome}-tarefa-teste"
 
@@ -152,6 +160,8 @@ locals {
     { name = "AIRFLOW__CORE__EXECUTOR", value = "LocalExecutor" },
     { name = "AIRFLOW__CORE__LOAD_EXAMPLES", value = "False" },
     { name = "AIRFLOW__CORE__EXECUTION_API_SERVER_URL", value = "http://localhost:8080/execution/" },
+    # Usuário fixo do SimpleAuthManager; a senha dele vem do arquivo que o API server monta.
+    { name = "AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS", value = "admin:admin" },
     { name = "ECS_CLUSTER", value = aws_ecs_cluster.this.name },
     { name = "ECS_TAREFA_TESTE", value = local.familia_teste },
     { name = "ECS_SUBNETS", value = join(",", var.subnet_ids) },
@@ -173,12 +183,27 @@ locals {
     { name = "AIRFLOW__API_AUTH__JWT_SECRET", valueFrom = var.segredos_arns["airflow-jwt"] },
   ]
 
+  # Só o API server lê a senha do Airflow (login do usuário admin).
+  segredos_api_server = concat(local.segredos_airflow, [
+    { name = "AIRFLOW_SENHA_ADMIN", valueFrom = var.segredos_arns["airflow-senha"] },
+  ])
+
   conexao_banco = "postgresql+psycopg2://airflow:$${AIRFLOW_BANCO_SENHA}@${aws_db_instance.this.address}:5432/airflow"
 
   # O export vale só para o processo que o roda: o healthcheck e a sessão de ECS
   # Exec são processos à parte e precisam repetir o export (a senha vem do
   # ambiente do contêiner, que recebe o bloco `secrets`).
   exporta_conexao = "export AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=\"${local.conexao_banco}\""
+
+  # O SimpleAuthManager lê um JSON usuário→senha a cada login e só gera senha para usuário ausente
+  # dele, então a senha fixa também some do log. O python monta o JSON (aspas e barras da senha
+  # escapadas por json.dumps) e o umask, num subshell, deixa o arquivo legível só pelo dono.
+  arquivo_de_senhas = "/tmp/airflow-senhas.json"
+
+  grava_senhas = join("; ", [
+    "(umask 077; python -c 'import json, os; print(json.dumps({\"admin\": os.environ[\"AIRFLOW_SENHA_ADMIN\"]}))' > ${local.arquivo_de_senhas})",
+    "export AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_PASSWORDS_FILE=${local.arquivo_de_senhas}",
+  ])
 
   log_airflow = {
     logDriver = "awslogs"
@@ -188,40 +213,6 @@ locals {
       "awslogs-stream-prefix" = "ecs"
     }
   }
-}
-
-# ECR: um repositório por imagem (Airflow e tarefas), tags imutáveis.
-resource "aws_ecr_repository" "this" {
-  for_each = local.ecr
-
-  name                 = "${var.nome}-${each.key}"
-  image_tag_mutability = "IMMUTABLE"
-
-  image_scanning_configuration {
-    scan_on_push = true
-  }
-
-  tags = var.tags
-}
-
-# Guarda as dez imagens mais recentes de cada repositório.
-resource "aws_ecr_lifecycle_policy" "this" {
-  for_each = local.ecr
-
-  repository = aws_ecr_repository.this[each.key].name
-
-  policy = jsonencode({
-    rules = [{
-      rulePriority = 1
-      description  = "Manter as dez imagens mais recentes"
-      selection = {
-        tagStatus   = "any"
-        countType   = "imageCountMoreThan"
-        countNumber = 10
-      }
-      action = { type = "expire" }
-    }]
-  })
 }
 
 # Banco de metadados: PostgreSQL db.t4g.micro, 20 GB, nas sub-redes privadas, sem
@@ -304,10 +295,10 @@ resource "aws_ecs_cluster" "this" {
 
 # Papéis de execução (puxam a imagem, gravam o log e leem os segredos que o bloco
 # `secrets` injeta), um por task definition, para cada uma ler só os seus:
-# o Airflow lê o banco e o JWT, e a tarefa de teste lê só a chave do dbt.
+# o Airflow lê o banco, o JWT e a senha do admin, e a tarefa de teste lê só a chave do dbt.
 locals {
   execucoes = {
-    airflow = ["airflow-banco-senha", "airflow-jwt"]
+    airflow = ["airflow-banco-senha", "airflow-jwt", "airflow-senha"]
     teste   = ["dbt-chave"]
   }
 }
@@ -492,9 +483,9 @@ resource "aws_ecs_task_definition" "airflow" {
       essential        = true
       cpu              = 512
       memory           = 1024
-      command          = ["bash", "-c", "${local.exporta_conexao}; exec airflow api-server"]
+      command          = ["bash", "-c", "${local.exporta_conexao}; ${local.grava_senhas}; exec airflow api-server"]
       environment      = local.ambiente_airflow
-      secrets          = local.segredos_airflow
+      secrets          = local.segredos_api_server
       logConfiguration = local.log_airflow
       dependsOn        = [{ containerName = "scheduler", condition = "HEALTHY" }]
     },
@@ -600,10 +591,6 @@ resource "aws_ecs_service" "airflow" {
   tags = var.tags
 }
 
-output "repositorios_ecr" {
-  value = { for k, r in aws_ecr_repository.this : k => r.repository_url }
-}
-
 output "imagem_tarefas" {
   description = "Imagem das tarefas com a tag, que a task definition da extração usa."
   value       = local.imagem_tarefas
@@ -672,6 +659,16 @@ locals {
   scheduler = one([for c in jsondecode(aws_ecs_task_definition.airflow.container_definitions) : c if c.name == "scheduler"])
 }
 
+output "comando_do_api_server" {
+  description = "Comando do contêiner api-server, que grava o arquivo de senhas antes de subir."
+  value       = one([for c in jsondecode(aws_ecs_task_definition.airflow.container_definitions) : c.command[2] if c.name == "api-server"])
+}
+
+output "imagem_por_conteiner" {
+  description = "Imagem (repositório e tag) de cada contêiner do Airflow."
+  value       = { for c in jsondecode(aws_ecs_task_definition.airflow.container_definitions) : c.name => c.image }
+}
+
 output "comando_do_scheduler" {
   value = local.scheduler.command[2]
 }
@@ -682,6 +679,11 @@ output "healthcheck_do_scheduler" {
 
 output "tarefa_teste_ambiente_valores" {
   value = { for e in jsondecode(aws_ecs_task_definition.teste.container_definitions)[0].environment : e.name => e.value }
+}
+
+output "segredos_por_papel_de_execucao" {
+  description = "Nomes dos segredos que cada papel de execução pode ler."
+  value       = local.execucoes
 }
 
 output "papeis_de_execucao" {
