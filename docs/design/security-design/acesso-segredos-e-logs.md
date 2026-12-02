@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.13
+Versão: 1.14
 Atualizado em: 2026-12-01
 ---
 
@@ -87,9 +87,10 @@ A LGPD exige medidas de segurança aptas a proteger de acesso não autorizado (a
 7. Quem entrega arquivo das sources 5, 7 e 8 grava com um papel restrito ao prefixo da sua source no bucket de entrada, sem acesso a outro prefixo nem à camada bruta ([documento de infraestrutura, chegada dos arquivos](../infrastructure-design/rede-e-chegada-dos-arquivos.md#bucket-de-entrada)).
 8. O Snowflake de produção é alcançado pelo endpoint público, e uma network policy admite só a origem do Power BI Service (service tag regional) e o IP fixo do NAT, de onde roda o dbt. O Power BI usa um usuário do tipo `SERVICE`, que lê só os marts e não aceita senha ([documento de infraestrutura, Power BI](../infrastructure-design/rede-e-chegada-dos-arquivos.md#power-bi-workgroup-publico)) 🧭.
 9. A autenticação do dbt e a do Power BI no Snowflake é por par de chaves, cada uma num usuário `SERVICE` próprio. A chave privada fica no Secrets Manager e chega à tarefa por injeção do ambiente (item 3). A chave pública fica no Snowflake ([ADR 0009](../../decisions/0009-transformar-com-dbt-core.md#ti-36-segredo-do-par-de-chaves), que decide o par do dbt, e [ADR 0008](../../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md)). O Soda e o Great Expectations reaproveitam o desenho. A rotação é manual, a cada 12 meses e em caso de vazamento, e usa a segunda chave pública do usuário (`RSA_PUBLIC_KEY_2`) para trocar sem parar o refresh. O prazo de 12 meses é premissa do projeto 🧮, e a decisão reabre se Compliance fixar outro prazo. Os dois pares somam 2 segredos à [tabela de custo](../infrastructure-design/componentes-e-custo.md#custo-mensal) 🧭.
-10. <a name="segredos-da-v1-por-nome"></a>Os segredos que o Terraform cria na v1 têm sete nomes, sem o prefixo do ambiente, que o Terraform acrescenta como `prod-` ou `homologacao-` ([prefixo de nome por ambiente](../infrastructure-design/ambientes-operacao-e-recuperacao.md#ambientes)):
+10. <a name="segredos-da-v1-por-nome"></a>Os segredos que o Terraform cria na v1 têm oito nomes, sem o prefixo do ambiente, que o Terraform acrescenta como `prod-` ou `homologacao-` ([prefixo de nome por ambiente](../infrastructure-design/ambientes-operacao-e-recuperacao.md#ambientes)):
     - `dbt-chave` guarda a chave privada e a passphrase do usuário do dbt (item 9);
     - `airflow-banco-senha` guarda a senha do banco de metadados do Airflow;
+    - `airflow-senha` guarda a senha do usuário admin do Airflow, que fica fixa por segredo em vez de gerada a cada subida;
     - `airflow-jwt` guarda o segredo que assina o token da API do Airflow, e o scheduler e o API server precisam ler o mesmo valor, por exigência do Airflow 3.3.2 (referência de configuração, seção `[api_auth]`).
     - `hmac-chave` guarda a chave do HMAC da quarentena, em texto puro, que só o papel de execução da extração lê;
     - `qualidade-chave`, `elimina-hmac-chave` e `mes-fechado-chave` guardam a chave privada e a passphrase do usuário do Snowflake de cada uma dessas tarefas do fluxo, no mesmo desenho do `dbt-chave` (item 9).
