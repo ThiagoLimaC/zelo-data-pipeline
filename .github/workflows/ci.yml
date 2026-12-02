@@ -54,6 +54,7 @@ jobs:
           - envs/prod
           - envs/homologacao
           - envs/snowflake
+          - envs/ci
     steps:
       - uses: actions/checkout@v4
       - uses: hashicorp/setup-terraform@v3
