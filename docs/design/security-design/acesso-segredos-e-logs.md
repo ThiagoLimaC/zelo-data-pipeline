@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
 Versão: 1.14
-Atualizado em: 2026-12-01
+Atualizado em: 2026-12-03
 ---
 
 # Security design doc: acesso por papel, segredos e logs
@@ -82,7 +82,7 @@ A LGPD exige medidas de segurança aptas a proteger de acesso não autorizado (a
 2. As credenciais têm acesso mínimo e, quando possível, vida curta com rotação automática. As exceções são o par de chaves do Snowflake (item 9), que não expira e se rotaciona à mão, e as chaves de acesso do Snowflake ao S3 (item 11), que não expiram. Cada acesso a um segredo é registrado (quem, quando e de onde) [18] 🔗.
 3. A credencial chega à execução por injeção do ambiente, a partir de um gerenciador de segredos. A ferramenta é o AWS Secrets Manager ([ADR 0008](../../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md)). A injeção por variável de ambiente só é aceitável se a origem for esse gerenciador [20].
 4. Em caso de vazamento, revoga-se a credencial e remove-se o segredo do histórico do repositório e dos logs [18] 🔗.
-5. A CI acessa a AWS por OIDC, assumindo um papel de vida curta, sem chave guardada no repositório nem na CI. O papel de cada ambiente é restrito por recurso e por prefixo, e o de produção só é assumido depois da aprovação do desenvolvedor ([documento de infraestrutura, deploy e promoção](../infrastructure-design/ambientes-operacao-e-recuperacao.md#deploy-e-promocao)) 🧭.
+5. A CI acessa a AWS por OIDC, assumindo um papel de vida curta, sem chave guardada no repositório nem na CI. O papel de cada ambiente é restrito por recurso e por prefixo: `zelo-ci-homologacao` só é assumido por push em `main`, e `zelo-ci-producao`, só por tag `producao-*`, que é a aprovação do desenvolvedor. Não há environment com revisor porque o plano da conta é Free e o repositório é privado, e a aprovação migra para environment quando o repositório ficar público 🧭 ([documento de infraestrutura, deploy e promoção](../infrastructure-design/ambientes-operacao-e-recuperacao.md#deploy-e-promocao)).
 6. A credencial da extração da source 1 é um usuário somente leitura, com a senha no gerenciador de segredos, e a rede só a deixa alcançar a réplica de leitura, nunca o banco primário ([documento de infraestrutura, credencial da extração](../infrastructure-design/rede-e-chegada-dos-arquivos.md#credencial-da-extracao)) 🧭.
 7. Quem entrega arquivo das sources 5, 7 e 8 grava com um papel restrito ao prefixo da sua source no bucket de entrada, sem acesso a outro prefixo nem à camada bruta ([documento de infraestrutura, chegada dos arquivos](../infrastructure-design/rede-e-chegada-dos-arquivos.md#bucket-de-entrada)).
 8. O Snowflake de produção é alcançado pelo endpoint público, e uma network policy admite só a origem do Power BI Service (service tag regional) e o IP fixo do NAT, de onde roda o dbt. O Power BI usa um usuário do tipo `SERVICE`, que lê só os marts e não aceita senha ([documento de infraestrutura, Power BI](../infrastructure-design/rede-e-chegada-dos-arquivos.md#power-bi-workgroup-publico)) 🧭.

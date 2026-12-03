@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
 Versão: 1.12
-Atualizado em: 2026-12-01
+Atualizado em: 2026-12-03
 ---
 
 # Infrastructure design doc do pipeline v1: ambientes, operação e recuperação
@@ -32,7 +32,7 @@ A mitigação do isolamento fraco tem três partes, e a implementação as confe
 
 - **Política de IAM por prefixo de nome e por recurso.** O papel de execução de homologação só alcança o bucket de homologação, o database e o warehouse de homologação do Snowflake e os recursos `homologacao-`. O de produção só alcança os de produção. Os segredos seguem a mesma divisão, e a regra de segredos e credenciais está no [security design](../security-design/acesso-segredos-e-logs.md#81-segredos-e-credenciais), sem repetir valor aqui.
 - **Resource monitor no warehouse de homologação.** É o teto de créditos da homologação: um uso que fuja do controle não consome o orçamento de produção. Que o monitor suspenda o warehouse ao atingir o teto não foi confirmado em página lida 🧭 ([`ti-38`](./pontos-em-aberto.md#ti-38-resource-monitor-homologacao)).
-- **Papel da CI restrito por recurso e por prefixo.** O papel de homologação não alcança produção, e o de produção só é assumido depois da aprovação ([seção 5.2](#deploy-e-promocao)).
+- **Papel da CI restrito por recurso e por prefixo.** O papel de homologação não alcança produção, e o de produção só é assumido por tag `producao-*` ([seção 5.2](#deploy-e-promocao)).
 
 Duas alternativas ficam fora: uma conta por ambiente, que a AWS recomenda e que custa mais operação, e a homologação efêmera sob demanda, que exige um procedimento repetível de criação e remoção. A infraestrutura como código mínima da v1 está na [ADR 0016](../../decisions/0016-adotar-terraform-como-iac-minima-da-v1.md), e a homologação efêmera fica com o resto da IaC da v2.
 
@@ -83,7 +83,7 @@ A [restrição 5](../../intention/business-context.md#restricao-operavel-por-um-
 
 | Papel | O que faz | Quando |
 | --- | --- | --- |
-| Engenheiro de dados | age nos alarmes, aprova o deploy em produção e faz o backfill | no alarme, no deploy e quando o painel mostra um período a refazer |
+| Engenheiro de dados | age nos alarmes, cria a tag que promove o deploy em produção e faz o backfill | no alarme, no deploy e quando o painel mostra um período a refazer |
 | Time de dados | recebe o alerta de source atrasada e consulta o painel de estado | diariamente, depois da carga |
 | Controladoria | consome o estado do fechamento no painel | entre D+1 e D+5 |
 
@@ -97,24 +97,28 @@ O monitoramento em si (alarmes, métricas e o painel por papel) é o da [ADR 001
 <a name="deploy-e-promocao"></a>
 ### 5.2 Deploy e promoção
 
-A CI faz o deploy na homologação e, com a aprovação do desenvolvedor, em produção. O ambiente de produção na CI exige aprovação manual, e o acesso à AWS é por OIDC, sem chave guardada: a CI assume um papel de vida curta, e o papel de cada ambiente está restrito por recurso e por prefixo ([seção 4.1](#ambientes)). O papel OIDC aparece no [security design](../security-design/acesso-segredos-e-logs.md#81-segredos-e-credenciais). O papel OIDC e o workflow de deploy são a T8 da etapa 0 do plano, e este documento descreve o procedimento e o desenho da CI. A ferramenta de infraestrutura como código é a da [ADR 0016](../../decisions/0016-adotar-terraform-como-iac-minima-da-v1.md).
+O deploy da CI é só de imagem no ECR. A homologação é automática: um push em `main` que muda o que entra nas imagens constrói as imagens e as envia ao ECR da homologação. A produção é por tag: o desenvolvedor cria a tag `producao-<hash12>`, e a CI promove a imagem. A tag é a aprovação de produção, porque o plano da conta é Free e o repositório é privado, e por isso não há environment com revisor obrigatório. A decisão migra para environment quando o repositório ficar público.
+
+O acesso à AWS é por OIDC, sem chave guardada: a CI assume um papel de vida curta, e o papel de cada ambiente está restrito por recurso e por prefixo ([seção 4.1](#ambientes)). O papel `zelo-ci-homologacao` só é assumido por push em `main`, e o `zelo-ci-producao`, só por tag `producao-*`. O papel OIDC aparece no [security design](../security-design/acesso-segredos-e-logs.md#81-segredos-e-credenciais). A ferramenta de infraestrutura como código é a da [ADR 0016](../../decisions/0016-adotar-terraform-como-iac-minima-da-v1.md), e o Terraform segue dono das task definitions e dos serviços.
 
 O procedimento de base, para cada alteração:
 
-1. A CI constrói a imagem e a registra com o digest fixo, o identificador imutável da imagem (a tag pode mudar de alvo, o digest não).
-2. A CI cria uma revisão nova da task definition da homologação, apontando para esse digest, e faz o deploy na homologação.
+1. A CI constrói a imagem e a envia ao ECR com a tag do hash do commit (12 caracteres). O que fixa a imagem é o digest, o identificador imutável (a tag pode mudar de alvo, o digest não), e a tag é imutável no repositório.
+2. A CI só envia a imagem, sem tocar na task definition. O Terraform escolhe o digest da homologação ao ligar o ambiente e registra a task definition apontando para ele.
 3. O gerador-de-dados semeia a homologação, a carga roda e os testes de dados conferem o resultado.
-4. Com a aprovação do desenvolvedor, a CI promove a mesma imagem: cria uma revisão nova da task definition de produção, com o mesmo digest, e faz o deploy. Nada é reconstruído entre os dois ambientes, então o que foi testado é o que vai para produção.
+4. Com a tag `producao-<hash12>`, a CI promove a mesma imagem: copia o digest de `homologacao-*` para `prod-*` e confere que o digest é igual. O Terraform de produção escolhe esse digest. Nada é reconstruído entre os dois ambientes, então o que foi testado é o que vai para produção.
+
+O `ops/ambiente.sh` é só o interruptor que liga e desliga os ambientes, e não escolhe a imagem.
 
 Ficam descartadas a promoção manual por comando como procedimento final e o checklist no console com tag mutável, que perdem a reprodutibilidade (o aprendizado e a prática de mercado da CI pesaram na escolha). A escolha de empacotar o Airflow e as tarefas em contêiner é da [ADR 0008](../../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md).
 
 <a name="rollback"></a>
 ### 5.3 Rollback
 
-O rollback volta à revisão anterior da task definition, que a CI deixa ativa. Vale por tipo de componente:
+O rollback volta ao digest anterior pelo Terraform: o desenvolvedor fixa `tag_imagem` na tag da versão anterior (por exemplo, `terraform apply -var tag_imagem=<hash12>` na raiz do ambiente) e aplica. A tag anterior serve enquanto estiver entre as dez imagens mais recentes do repositório, que é o que a política de ciclo de vida guarda, e a tag é imutável. A trava persiste: sem ela, o `ligar` seguinte volta à imagem mais recente. O Terraform registra a task definition com esse digest. Vale por tipo de componente:
 
-- **Serviços do ECS (Airflow e Grafana).** O circuit breaker de deploy fica ligado: se o deploy não estabiliza, o ECS reverte sozinho para a última versão estável ([AWS, circuit breaker](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-circuit-breaker.html)). O rollback manual aponta o serviço de volta para a revisão anterior. Isso vale só para serviços.
-- **Tarefas avulsas (dlt e dbt).** Não são serviços e não têm circuit breaker. O rollback é rodar de novo a tarefa na revisão anterior. A revisão anterior precisa continuar ativa, porque uma revisão desregistrada passa a INACTIVE e não roda tarefa nova ([AWS, estado da task definition](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-definition-state.html)), então a CI nunca desregistra a revisão anterior. Não há página da AWS que use o termo "rollback" para tarefa avulsa, e o procedimento em si é inferência 🧭 a confirmar na implementação.
+- **Serviços do ECS (Airflow e Grafana).** O circuit breaker de deploy fica ligado: se o deploy não estabiliza, o ECS reverte sozinho para a última versão estável ([AWS, circuit breaker](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-circuit-breaker.html)). No Airflow, o rollback manual fixa `tag_imagem` na tag anterior e aplica, e o serviço volta ao digest anterior. O Grafana ainda não tem imagem na CI nem no Terraform 🧭. Isso vale só para serviços.
+- **Tarefas avulsas (dlt e dbt).** Não são serviços e não têm circuit breaker. O rollback é fixar `tag_imagem` na tag anterior e aplicar, para que a próxima execução da tarefa use o digest anterior. A tarefa nova só roda numa revisão ativa, porque uma revisão desregistrada passa a INACTIVE e não roda tarefa nova ([AWS, estado da task definition](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-definition-state.html)), e o Terraform é quem registra a revisão. Não há página da AWS que use o termo "rollback" para tarefa avulsa, e o procedimento em si é inferência 🧭, que o Terraform ainda não rodou para voltar um digest.
 
 O rollback de código não desfaz o dado que a versão ruim gravou. Para isso, o engenheiro de dados reexecuta o período pelo [backfill](#backfill), seguro de repetir porque a carga é idempotente por data ([regra 1](../engineering-guidelines.md#regra-determinismo-idempotencia)).
 
@@ -170,6 +174,6 @@ Uma linha por cenário de ponta a ponta. A coluna "Meta" aponta para a camada at
 | Banco de metadados do Airflow perdido | agenda e histórico de execuções; o dado não | scheduler fora do ar e alarme | restaurar do backup em ponto no tempo; sem ele, recriar o Airflow do código e aceitar perder o histórico | engenheiro de dados | orquestrador |
 | Camada bruta apagada ou corrompida | reprodutibilidade e backfill | conferência de contagem e soma de verificação na reexecução do período | o Object Lock mantém a versão protegida; restaurar a versão anterior do objeto. Sem cópia fora do bucket, o dado de uma versão não protegida se perde | engenheiro de dados, com a Controladoria informada | bruta |
 | Mês fechado apagado ou trocado | mês fechado | conferência de contagem e soma de verificação no fechamento | o Object Lock mantém a versão publicada; restaurar a versão, ou reexecutar o período sobre a bruta | engenheiro de dados, com a Controladoria informada | mês fechado |
-| Deploy ruim | Airflow, Grafana ou tarefas avulsas | circuit breaker nos serviços; falha de tarefa e alarme nas avulsas | rollback à revisão anterior ([5.3](#rollback)) e, se houve dado ruim, backfill | engenheiro de dados | orquestrador |
+| Deploy ruim | Airflow, Grafana ou tarefas avulsas | circuit breaker nos serviços; falha de tarefa e alarme nas avulsas | rollback ao digest anterior ([5.3](#rollback)) e, se houve dado ruim, backfill | engenheiro de dados | orquestrador |
 | Saída de rede (NAT) indisponível | extração das sources 3 e 4 e tarefas que usam a internet | falha da tarefa e alarme | esperar a zona voltar e executar o backfill do dia ([7.3](./rede-e-chegada-dos-arquivos.md#saida-de-rede)) | engenheiro de dados | tratada |
 | Grafana fora do ar | painel por papel | conferência diária do painel pelo time de dados | rollback ou redeploy do serviço; os alarmes seguem pelo CloudWatch | engenheiro de dados | nenhuma camada perde dado |
