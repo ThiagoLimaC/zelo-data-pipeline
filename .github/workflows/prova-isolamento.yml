@@ -1,0 +1,58 @@
+# DESCARTÁVEL: prova, com o token real do GitHub e sem simulador, que um pull request não
+# assume os papéis da CI. O sub de um PR é ...:pull_request, e as trust policies só aceitam
+# refs/heads/main (homologação) e refs/tags/producao-* (produção). O job passa só quando a
+# AWS responde AccessDenied nos dois papéis; papel assumido ou qualquer outro erro reprova.
+# O desenvolvedor apaga este arquivo antes do merge.
+#
+# Limite da prova: AccessDenied também vem de papel inexistente ou conta errada, então a
+# prova só vale com o mesmo AWS_ACCOUNT_ID dos workflows de deploy e com os papéis aplicados.
+# A prova cobre só o token de pull request: não testa uma tag producao-* assumindo o papel de
+# homologação, nem a main assumindo o de produção, e só roda quando este arquivo muda.
+# Não usa a action de credenciais: ela só diz "falhou", e aqui o código do erro é o que conta.
+name: prova-isolamento
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/prova-isolamento.yml"
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  prova:
+    runs-on: ubuntu-latest
+    env:
+      CONTA: ${{ vars.AWS_ACCOUNT_ID }}
+      AWS_DEFAULT_REGION: us-east-2
+    steps:
+      - name: Tentar assumir os dois papéis
+        run: |
+          set -euo pipefail
+          if [[ ! "${CONTA}" =~ ^[0-9]{12}$ ]]; then
+            echo "::error::A variável de repositório AWS_ACCOUNT_ID falta ou não tem 12 dígitos."
+            exit 1
+          fi
+
+          token="$(curl -sSf -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com" | jq -r .value)"
+          echo "::add-mask::${token}"
+
+          reprovou=0
+          for papel in zelo-ci-homologacao zelo-ci-producao; do
+            # Em caso de sucesso a saída traz credenciais, então ela nunca é impressa.
+            if saida="$(aws sts assume-role-with-web-identity --no-sign-request \
+              --role-arn "arn:aws:iam::${CONTA}:role/${papel}" \
+              --role-session-name prova-isolamento \
+              --web-identity-token "${token}" 2>&1)"; then
+              echo "::error::${papel} foi assumido a partir de um pull request."
+              reprovou=1
+            elif [[ "${saida}" == *"(AccessDenied)"* ]]; then
+              echo "${papel}: AccessDenied, como esperado."
+            else
+              echo "::error::${papel}: erro diferente de AccessDenied: ${saida}"
+              reprovou=1
+            fi
+          done
+          exit "${reprovou}"
