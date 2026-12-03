@@ -1,0 +1,112 @@
+# Promoção para produção (ADR 0016): a tag producao-<hash> é a aprovação do desenvolvedor.
+# A CI copia o mesmo digest que está em homologacao-* para prod-*, sem reconstruir, e confere
+# que o digest chegou igual. A tag é criada por ops/gerar-tag.sh, que o desenvolvedor roda.
+#
+# O papel zelo-ci-producao só é assumido por refs/tags/producao-* e só lê homologacao-* e
+# escreve em prod-*. Não há environment com revisor porque o repositório é privado e o plano
+# é Free; quando o repositório ficar público, a aprovação migra para um environment e mudam só
+# a trust policy e o gatilho. A conta da AWS vem da variável de repositório AWS_ACCOUNT_ID.
+#
+# Idempotente: a tag já existente em prod-* com o mesmo digest passa sem enviar; com digest
+# diferente falha, porque a tag é imutável e o prod-* não seria o que homologação aprovou.
+name: deploy-prod
+
+on:
+  push:
+    tags: ["producao-*"]
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  promover:
+    runs-on: ubuntu-latest
+    env:
+      CONTA: ${{ vars.AWS_ACCOUNT_ID }}
+      REGIAO: us-east-2
+    steps:
+      # O papel aceita qualquer producao-*; o formato exato é conferido aqui, antes de usar a AWS.
+      - name: Validar o nome da tag
+        run: |
+          if [[ ! "${GITHUB_REF_NAME}" =~ ^producao-[0-9a-f]{12}$ ]]; then
+            echo "::error::A tag ${GITHUB_REF_NAME} não segue producao-<12 caracteres hexadecimais>. Use ops/gerar-tag.sh."
+            exit 1
+          fi
+          if [[ ! "${CONTA}" =~ ^[0-9]{12}$ ]]; then
+            echo "::error::A variável de repositório AWS_ACCOUNT_ID falta ou não tem 12 dígitos."
+            exit 1
+          fi
+      # v6.3.2
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e
+        with:
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/zelo-ci-producao
+          aws-region: us-east-2
+      - name: Copiar as imagens de homologação para produção
+        run: |
+          set -euo pipefail
+          hash="${GITHUB_REF_NAME#producao-}"
+          registro="${CONTA}.dkr.ecr.${REGIAO}.amazonaws.com"
+          arquivo_erro="$(mktemp)"
+
+          aws ecr get-login-password | docker login --username AWS --password-stdin "${registro}"
+
+          # Imprime o digest da tag no repositório, ou nada se a tag não existe. Só
+          # ImageNotFoundException significa "ausente"; qualquer outro erro aborta.
+          digest_da_tag() {
+            local repositorio="$1" digest
+            if digest="$(aws ecr describe-images --repository-name "${repositorio}" \
+              --image-ids "imageTag=${hash}" \
+              --query 'imageDetails[0].imageDigest' --output text 2>"${arquivo_erro}")"; then
+              echo "${digest}"
+              return 0
+            elif grep -q "ImageNotFoundException" "${arquivo_erro}"; then
+              return 0
+            fi
+            echo "Falha ao conferir ${repositorio}:${hash}: $(cat "${arquivo_erro}")" >&2
+            exit 1
+          }
+
+          # Copia uma imagem de homologacao-* para prod-*. A ordem importa: primeiro o digest da
+          # origem (sem ele não há o que promover), depois o destino (para a reexecução ser
+          # idempotente e a tag imutável não ser reenviada), depois a cópia e, por último, a
+          # conferência de que o digest chegou igual. O destino é imutável: se a cópia chegar
+          # com outro digest, a tag fica ocupada e só se corrige apagando a imagem fora da CI.
+          promover() {
+            local imagem="$1"
+            local origem="homologacao-${imagem}" destino="prod-${imagem}"
+            local digest_origem digest_destino digest_final
+
+            digest_origem="$(digest_da_tag "${origem}")"
+            if [[ -z "${digest_origem}" ]]; then
+              echo "::error::A tag ${hash} não existe em ${origem}: só se promove o que a homologação já recebeu. Confira o hash em ops/gerar-tag.sh."
+              exit 1
+            fi
+
+            digest_destino="$(digest_da_tag "${destino}")"
+            if [[ -n "${digest_destino}" ]]; then
+              if [[ "${digest_destino}" == "${digest_origem}" ]]; then
+                echo "${destino}:${hash} já está em produção com o mesmo digest, pulando."
+                return 0
+              fi
+              echo "::error::${destino}:${hash} já existe com outro digest (${digest_destino}); homologação tem ${digest_origem}. A tag é imutável: não há o que reenviar."
+              exit 1
+            fi
+
+            # Pull por digest: copia exatamente o que a homologação aprovou, mesmo que a tag mude.
+            docker pull "${registro}/${origem}@${digest_origem}"
+            docker tag "${registro}/${origem}@${digest_origem}" "${registro}/${destino}:${hash}"
+            docker push "${registro}/${destino}:${hash}"
+
+            digest_final="$(digest_da_tag "${destino}")"
+            if [[ "${digest_final}" != "${digest_origem}" ]]; then
+              echo "::error::${destino}:${hash} chegou com o digest ${digest_final}, mas homologação tem ${digest_origem}. Não use essa imagem em produção."
+              exit 1
+            fi
+            echo "${destino}:${hash} promovida (${digest_origem})."
+          }
+
+          promover airflow
+          promover tarefas
+
+          echo "Pronto: as imagens ${hash} estão no ECR de produção."

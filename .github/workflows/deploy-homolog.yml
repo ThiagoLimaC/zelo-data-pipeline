@@ -1,0 +1,108 @@
+# Deploy da homologação (ADR 0016): a cada push em main que muda o que entra nas imagens,
+# a CI constrói as imagens do Airflow e das tarefas e as envia ao ECR de homologação, com
+# os 12 primeiros caracteres do commit como tag. Só o ECR: as task definitions e os
+# serviços são do Terraform, que escolhe a imagem por digest.
+#
+# O papel zelo-ci-homologacao só é assumido por refs/heads/main e só alcança os dois
+# repositórios homologacao-*. A conta da AWS vem da variável de repositório AWS_ACCOUNT_ID
+# (não é segredo, mas o repositório não a guarda). A produção copia depois o digest
+# aprovado (deploy-prod.yml), sem reconstruir.
+#
+# O paths abaixo espelha o que os Dockerfile copiam: tasks/Dockerfile copia pyproject.toml,
+# uv.lock, src/, contracts/, dbt/ e tasks/*.py; airflow/Dockerfile copia airflow/dags/.
+# Mudou um COPY, mude esta lista.
+name: deploy-homolog
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "contracts/**"
+      - "dbt/**"
+      - "tasks/**"
+      - "airflow/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/deploy-homolog.yml"
+
+# id-token: write é o que deixa o job pedir o token OIDC; sem ele a AWS não é alcançada.
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  imagens:
+    runs-on: ubuntu-latest
+    env:
+      CONTA: ${{ vars.AWS_ACCOUNT_ID }}
+      REGIAO: us-east-2
+    steps:
+      # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Conferir a variável da conta
+        run: |
+          if [[ ! "${CONTA}" =~ ^[0-9]{12}$ ]]; then
+            echo "::error::A variável de repositório AWS_ACCOUNT_ID falta ou não tem 12 dígitos."
+            exit 1
+          fi
+      # v6.3.2
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e
+        with:
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/zelo-ci-homologacao
+          aws-region: us-east-2
+      - name: Construir e enviar as imagens
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_SHA::12}"
+          registro="${CONTA}.dkr.ecr.${REGIAO}.amazonaws.com"
+
+          # A senha vai por stdin, para não aparecer na lista de processos.
+          aws ecr get-login-password | docker login --username AWS --password-stdin "${registro}"
+
+          # Devolve 0 se a tag já está no repositório e 1 se não está. Só ImageNotFoundException
+          # significa "ausente"; credencial expirada ou rede abortam, em vez de seguir para um
+          # build que falharia no push. A tag é imutável, então enviar de novo falharia sempre.
+          imagem_no_ecr() {
+            local repositorio="$1" erro
+            if erro="$(aws ecr describe-images --repository-name "${repositorio}" \
+              --image-ids "imageTag=${tag}" 2>&1 >/dev/null)"; then
+              return 0
+            elif [[ "${erro}" == *"ImageNotFoundException"* ]]; then
+              return 1
+            fi
+            echo "Falha ao conferir ${repositorio}:${tag}: ${erro}" >&2
+            exit 1
+          }
+
+          # Constrói e envia uma imagem, a menos que a tag já esteja no ECR. Os argumentos são
+          # o nome da imagem (airflow ou tarefas), o Dockerfile e o contexto de build; o que
+          # sobra vai ao `docker build` (build-args).
+          # - O Fargate das task definitions é X86_64, e o runner também, mas a plataforma
+          #   fica explícita.
+          # - `--provenance=false` evita o índice OCI com atestado que o buildx anexa, para o
+          #   ECR guardar um manifesto único (o digest que a produção copia).
+          enviar() {
+            local imagem="$1" dockerfile="$2" contexto="$3"
+            shift 3
+            local repositorio="homologacao-${imagem}"
+            local referencia="${registro}/${repositorio}:${tag}"
+            if imagem_no_ecr "${repositorio}"; then
+              echo "${repositorio}:${tag} já está no ECR, pulando."
+              return 0
+            fi
+            docker build --platform linux/amd64 --provenance=false \
+              "$@" -t "${referencia}" -f "${dockerfile}" "${contexto}"
+            docker push "${referencia}"
+          }
+
+          # O contexto do Airflow é a pasta dele; o das tarefas é a raiz, porque a imagem copia
+          # src/, contracts/, dbt/, tasks/ e o uv.lock.
+          enviar airflow airflow/Dockerfile airflow
+          # O commit completo vai à imagem das tarefas, para o metadados.json do mês fechado
+          # dizer qual código rodou.
+          enviar tarefas tasks/Dockerfile . --build-arg "COMMIT_DO_CODIGO=${GITHUB_SHA}"
+
+          echo "Pronto: as imagens ${tag} estão no ECR de homologação."
