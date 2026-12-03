@@ -57,7 +57,7 @@ variable "airflow_ligado" {
 }
 
 variable "airflow_servico_ligado" {
-  description = "Sobe o serviço do Airflow da homologação (1 tarefa). Só depois do push das duas imagens ao ECR (com a tag de tag_imagem)."
+  description = "Sobe o serviço do Airflow da homologação (1 tarefa). Exige airflow_ligado, que já exige as duas imagens enviadas pela CI ao ECR."
   type        = bool
   default     = false
 
@@ -147,7 +147,7 @@ moved {
 }
 
 # ECR sempre ligado, fora do `count` do Airflow: o `desligar` destrói o Airflow e mantém as imagens.
-# O push-imagens.sh envia a imagem com a tag do commit, e o `ligar` só a referencia.
+# A CI envia as imagens com o hash do commit como tag, e o Airflow só as referencia por digest.
 module "ecr" {
   source = "../../modules/ecr"
 
@@ -155,14 +155,9 @@ module "ecr" {
 }
 
 variable "tag_imagem" {
-  description = "Tag das imagens no ECR (hash curto do commit, a mesma do push-imagens.sh). Exigida com airflow_ligado; nula com o Airflow desligado."
+  description = "Trava opcional: tag das imagens no ECR (hash curto do commit). Nula, o Terraform usa a imagem mais recente do repositório do Airflow e as tarefas usam a mesma tag dela."
   type        = string
   default     = null
-
-  validation {
-    condition     = !var.airflow_ligado || try(length(var.tag_imagem) > 0, false)
-    error_message = "Com airflow_ligado, informe tag_imagem (hash curto do commit das imagens no ECR)."
-  }
 }
 
 # Os nomes seguem o módulo snowflake: usuário e papel ZELO_HOMOLOGACAO_DBT, warehouse ZELO_HOMOLOGACAO_XS.

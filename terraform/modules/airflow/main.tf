@@ -91,17 +91,13 @@ variable "repositorios_ecr" {
 }
 
 variable "tag_imagem" {
-  description = "Tag das duas imagens no ECR (hash curto do commit; os repositórios são imutáveis). Sem valor padrão: o push-imagens.sh e o ambiente.sh usam a mesma tag."
+  description = "Trava opcional: tag das duas imagens no ECR (hash curto do commit). Nula, o Airflow usa a imagem mais recente do repositório e as tarefas usam a mesma tag dela."
   type        = string
-
-  validation {
-    condition     = length(var.tag_imagem) > 0
-    error_message = "Informe a tag das imagens."
-  }
+  default     = null
 }
 
 variable "desired_count" {
-  description = "Tarefas do serviço do Airflow. 0 até as imagens estarem no ECR (apply em fases), depois 1."
+  description = "Tarefas do serviço do Airflow: 0 mantém o Airflow criado e sem tarefa rodando, 1 o sobe."
   type        = number
   default     = 0
 
@@ -133,12 +129,41 @@ data "aws_region" "atual" {}
 
 data "aws_caller_identity" "atual" {}
 
+# As imagens vêm da CI, que é a dona delas. O nome do repositório sai da URL
+# (`<conta>.dkr.ecr.<região>.amazonaws.com/<nome>`). Sem imagem no repositório, o plano falha aqui.
+data "aws_ecr_image" "airflow" {
+  repository_name = split("/", var.repositorios_ecr["airflow"])[1]
+  image_tag       = var.tag_imagem
+  most_recent     = var.tag_imagem == null ? true : null
+
+  lifecycle {
+    # Uma imagem com mais de uma tag, ou sem tag, não diz qual é a do par. A condição fica aqui,
+    # e não na leitura das tarefas, para falhar antes de o `one()` do local tentar a tag.
+    postcondition {
+      condition     = var.tag_imagem != null || length(self.image_tags) == 1
+      error_message = "A imagem mais recente do Airflow precisa ter uma tag só: use tag_imagem para escolher o par."
+    }
+  }
+}
+
+data "aws_ecr_image" "tarefas" {
+  repository_name = split("/", var.repositorios_ecr["tarefas"])[1]
+  image_tag       = local.tag_das_imagens
+}
+
 locals {
   regiao = data.aws_region.atual.region
   conta  = data.aws_caller_identity.atual.account_id
 
-  imagem_airflow = "${var.repositorios_ecr["airflow"]}:${var.tag_imagem}"
-  imagem_tarefas = "${var.repositorios_ecr["tarefas"]}:${var.tag_imagem}"
+  # A tag das duas imagens: a trava, ou a única tag da imagem mais recente do Airflow. Os dois
+  # repositórios são escolhidos pela mesma tag porque o mais recente de cada um, sozinho, não
+  # garante o par que a CI enviou junto.
+  tag_das_imagens = var.tag_imagem != null ? var.tag_imagem : one(data.aws_ecr_image.airflow.image_tags)
+
+  # Por digest, e não por tag: a task definition só muda quando a imagem muda, e reaplicar sem
+  # imagem nova não substitui o serviço.
+  imagem_airflow = "${var.repositorios_ecr["airflow"]}@${data.aws_ecr_image.airflow.image_digest}"
+  imagem_tarefas = "${var.repositorios_ecr["tarefas"]}@${data.aws_ecr_image.tarefas.image_digest}"
 
   familia_teste = "${var.nome}-tarefa-teste"
 
@@ -592,8 +617,13 @@ resource "aws_ecs_service" "airflow" {
 }
 
 output "imagem_tarefas" {
-  description = "Imagem das tarefas com a tag, que a task definition da extração usa."
+  description = "Imagem das tarefas por digest (repositório@digest), que as task definitions da extração e do fluxo usam."
   value       = local.imagem_tarefas
+}
+
+output "tag_das_imagens" {
+  description = "Tag que escolheu as duas imagens: a trava tag_imagem ou a tag da imagem mais recente do Airflow."
+  value       = local.tag_das_imagens
 }
 
 output "cluster" {
@@ -665,7 +695,7 @@ output "comando_do_api_server" {
 }
 
 output "imagem_por_conteiner" {
-  description = "Imagem (repositório e tag) de cada contêiner do Airflow."
+  description = "Imagem (repositório@digest) de cada contêiner do Airflow."
   value       = { for c in jsondecode(aws_ecs_task_definition.airflow.container_definitions) : c.name => c.image }
 }
 

@@ -4,10 +4,10 @@
 # e a envia aos dois ambientes (prod e homologacao); com `prod` ou `homologacao`,
 # envia só a esse. O que já está no ECR com a tag é pulado, e o build só roda se
 # alguma imagem faltar. O ECR é persistente (o `ops/ambiente.sh desligar` não o
-# toca), então este roteiro roda uma vez por commit, e o `ops/ambiente.sh ligar`
-# só confere que a tag existe. Este é um passo manual: a automação de deploy da CI
-# o assume depois. O desenvolvedor roda este roteiro com as credenciais da AWS; a IA
-# nunca o executa.
+# toca). Este roteiro é contingência: a CI é a dona das imagens (deploy-homolog.yml e
+# deploy-prod.yml) e o Terraform escolhe a mais recente por digest, então ele só serve
+# quando a CI está fora do ar. O desenvolvedor roda este roteiro com as credenciais da
+# AWS; a IA nunca o executa.
 #
 # Requisitos: AWS CLI v2, Docker com buildx, git, jq e terraform. Este roteiro não lê o
 # `.env`: as credenciais da AWS vêm do perfil ou do ambiente. O `terraform init`

@@ -75,9 +75,36 @@ override_data {
   }
 }
 
-# Todo run que liga o Airflow precisa da tag; o run sem_tag_falha a anula.
-variables {
-  tag_imagem = "a1b2c3d4e5f6"
+# Os repositórios do mock não têm URL real: o módulo airflow tira o nome do repositório dela.
+override_resource {
+  target = module.ecr.aws_ecr_repository.this["airflow"]
+  values = {
+    repository_url = "123456789012.dkr.ecr.us-east-2.amazonaws.com/homologacao-airflow"
+  }
+}
+
+override_resource {
+  target = module.ecr.aws_ecr_repository.this["tarefas"]
+  values = {
+    repository_url = "123456789012.dkr.ecr.us-east-2.amazonaws.com/homologacao-tarefas"
+  }
+}
+
+# As imagens que a CI enviou: o mais recente do Airflow (uma tag só) e a das tarefas com a mesma tag.
+# Os digests diferem para um teste pegar as duas imagens trocadas.
+override_data {
+  target = module.airflow[0].data.aws_ecr_image.airflow
+  values = {
+    image_digest = "sha256:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+    image_tags   = ["a1b2c3d4e5f6"]
+  }
+}
+
+override_data {
+  target = module.airflow[0].data.aws_ecr_image.tarefas
+  values = {
+    image_digest = "sha256:b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+  }
 }
 
 run "desligado_por_padrao" {
@@ -108,18 +135,6 @@ run "segredos_iguais_aos_de_prod" {
     condition     = toset(keys(module.segredos.arns)) == toset(["dbt-chave", "airflow-banco-senha", "airflow-jwt", "airflow-senha", "hmac-chave", "qualidade-chave", "elimina-hmac-chave", "mes-fechado-chave"])
     error_message = "A homologação tem os mesmos oito segredos da produção."
   }
-}
-
-run "ligado_sem_tag_falha" {
-  command = plan
-
-  variables {
-    airflow_ligado  = true
-    snowflake_conta = "org-conta"
-    tag_imagem      = null
-  }
-
-  expect_failures = [var.tag_imagem]
 }
 
 run "ligado_sem_conta_falha" {
@@ -190,8 +205,18 @@ run "airflow_ligado_com_o_prefixo_da_homologacao" {
   }
 
   assert {
-    condition     = length(distinct([for c, i in module.airflow[0].imagem_por_conteiner : split(":", i)[1]])) == 1 && alltrue([for c, i in module.airflow[0].imagem_por_conteiner : endswith(i, ":a1b2c3d4e5f6")])
-    error_message = "Os três contêineres usam a mesma tag, a de tag_imagem."
+    condition     = module.airflow[0].imagem_por_conteiner == { for c in ["scheduler", "api-server", "dag-processor"] : c => "123456789012.dkr.ecr.us-east-2.amazonaws.com/homologacao-airflow@sha256:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" }
+    error_message = "Os três contêineres usam a imagem do Airflow por repositório@digest, e nenhum por tag."
+  }
+
+  assert {
+    condition     = module.airflow[0].imagem_tarefas == "123456789012.dkr.ecr.us-east-2.amazonaws.com/homologacao-tarefas@sha256:b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+    error_message = "A imagem das tarefas é a do repositório de tarefas, por digest, e não a do Airflow."
+  }
+
+  assert {
+    condition     = module.airflow[0].tag_das_imagens == "a1b2c3d4e5f6"
+    error_message = "Sem trava, a tag das tarefas é a única tag da imagem mais recente do Airflow."
   }
 
   assert {
@@ -289,5 +314,21 @@ run "servico_sobe_so_com_o_interruptor" {
   assert {
     condition     = module.airflow[0].servico == "airflow" && module.airflow[0].tarefas_desejadas == 1
     error_message = "O serviço se chama airflow e sobe com uma tarefa."
+  }
+}
+
+# A trava `tag_imagem` vence a imagem mais recente: a tag das duas imagens é a dela.
+run "tag_imagem_trava_o_par" {
+  command = apply
+
+  variables {
+    airflow_ligado  = true
+    snowflake_conta = "org-conta"
+    tag_imagem      = "ffffffffffff"
+  }
+
+  assert {
+    condition     = module.airflow[0].tag_das_imagens == "ffffffffffff"
+    error_message = "Com tag_imagem, as duas imagens são escolhidas por ela, e não pela mais recente."
   }
 }

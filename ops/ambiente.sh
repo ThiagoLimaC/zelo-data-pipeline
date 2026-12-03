@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Liga e desliga o ambiente pago, que cobra por hora, nos dois ambientes (prod e
 # homologação): NAT, RDS de metadados do Airflow, Airflow e o serviço. É só o
-# interruptor de custo: não constrói nem envia imagem. O desenvolvedor roda este
-# roteiro com as credenciais da AWS; a IA nunca o executa nem aplica Terraform.
+# interruptor de custo: não constrói, não envia e não escolhe imagem. A CI é a dona das imagens,
+# e o Terraform escolhe por digest a mais recente do ECR. O desenvolvedor roda este roteiro com
+# as credenciais da AWS; a IA nunca o executa nem aplica Terraform.
 #
 # Uso: ops/ambiente.sh ligar|desligar [--sim]
 #   --sim  pula só a pergunta antes de cada apply (o plano e os textos saem iguais).
@@ -10,11 +11,11 @@
 # ligar: um apply por ambiente, com NAT, Airflow e serviço ligados, na ordem prod e
 # homologação (ela acha o NAT da produção por tag, então vem depois). O NAT sobe junto
 # do Airflow porque o `validation` de terraform/envs/prod/main.tf exige `nat_ligado`
-# com `airflow_ligado`. Antes de qualquer apply, um pré-voo confere nos dois ambientes
-# que a imagem da tag (o hash curto do commit atual) já está nos dois repositórios ECR e
-# que o segredo airflow-senha tem valor; sem isso o roteiro aborta e diz o passo que
-# resolve. O ECR é persistente e não é tocado aqui: as imagens vêm de
-# ops/push-imagens.sh, que é um passo manual até a automação de deploy da CI assumi-lo.
+# com `airflow_ligado`. Antes de qualquer apply, um pré-voo confere nos dois ambientes que o
+# segredo airflow-senha tem valor; sem isso o roteiro aborta e diz o passo que resolve. O ECR é
+# persistente e não é tocado aqui. Com o ECR já criado e sem imagem, o plano do Terraform falha na
+# leitura da imagem e nada é aplicado: o desenvolvedor espera o deploy da CI. Sem o ECR criado, a leitura
+# adia para o apply, que falha no meio; rode `desligar` antes para criá-lo.
 #
 # desligar faz o inverso: homologação sem NAT, sem Airflow e sem serviço, e depois
 # prod, no mesmo estado. O RDS é destruído sem snapshot (já é assim no módulo): o
@@ -22,8 +23,9 @@
 #
 # Os dois ambientes sobem e descem juntos de propósito: aplicar um ambiente sem os
 # `-var` de ligado derrubaria o Airflow dele. Reexecutar `ligar` com tudo ligado é
-# seguro: com a mesma tag o plano não muda nada, e o resumo diz isso. Com outra tag, o plano
-# substitui as task definitions e o serviço do Airflow, e o resumo conta isso como esperado.
+# seguro: com o mesmo digest o plano não muda nada, e o resumo diz isso. Com um digest novo (a CI
+# enviou uma imagem), o plano substitui as task definitions e o serviço do Airflow, e o resumo
+# conta isso como esperado.
 #
 # Precisa do `.env` na raiz, com TF_VAR_snowflake_conta (e as credenciais da AWS,
 # se não vierem do perfil). Na primeira vez, os segredos dos dois ambientes já têm de
@@ -73,7 +75,7 @@ if [[ "${acao}" == "ligar" && -z "${TF_VAR_snowflake_conta:-}" ]]; then
   exit 1
 fi
 
-for ferramenta in aws terraform jq git; do
+for ferramenta in aws terraform jq; do
   if ! command -v "${ferramenta}" >/dev/null 2>&1; then
     echo "Falta o comando ${ferramenta} no PATH." >&2
     exit 1
@@ -100,7 +102,7 @@ texto_da_acao() {
   local acao_do_texto="$1" ambiente="$2"
   case "${acao_do_texto}:${ambiente}" in
     ligar:prod)
-      echo "Liga o NAT, o RDS novo e vazio, o cluster e o serviço do Airflow de prod, com as imagens que já estão no ECR. O NAT e o RDS passam a cobrar por hora."
+      echo "Liga o NAT, o RDS novo e vazio, o cluster e o serviço do Airflow de prod, com a imagem mais recente do ECR. O NAT e o RDS passam a cobrar por hora."
       ;;
     ligar:homologacao)
       echo "Liga o RDS novo e vazio, o cluster e o serviço do Airflow da homologação, com a rota de saída pelo NAT de prod. O RDS passa a cobrar por hora."
@@ -137,31 +139,6 @@ abortar_preparo() {
   exit 1
 }
 
-# Confere num repositório ECR se a tag existe. Só ImageNotFoundException e
-# RepositoryNotFoundException são respostas esperadas; credencial expirada ou rede
-# abortam com o erro original.
-conferir_imagem() {
-  local ambiente="$1" repositorio="$2" tag="$3" erro
-  if erro="$(aws ecr describe-images --repository-name "${repositorio}" \
-    --image-ids "imageTag=${tag}" 2>&1 >/dev/null)"; then
-    return 0
-  fi
-  case "${erro}" in
-    *ImageNotFoundException*)
-      abortar_preparo "a imagem ${repositorio}:${tag} não está no ECR de ${ambiente}." \
-        "ops/push-imagens.sh (com a árvore git limpa, no commit ${tag})."
-      ;;
-    *RepositoryNotFoundException*)
-      abortar_preparo "o repositório ${repositorio} não existe." \
-        "ops/ambiente.sh desligar (aplica o módulo do ECR) e depois ops/push-imagens.sh."
-      ;;
-    *)
-      echo "Falha ao conferir ${repositorio}:${tag}: ${erro}" >&2
-      exit 1
-      ;;
-  esac
-}
-
 # Confere que o segredo airflow-senha do ambiente tem uma versão corrente, sem ler o
 # valor.
 conferir_segredo_da_senha() {
@@ -187,14 +164,10 @@ conferir_segredo_da_senha() {
 # Pré-voo do `ligar`: nos dois ambientes, antes de qualquer apply, para o segundo
 # ambiente não falhar depois de o primeiro já ter ligado e começado a cobrar.
 pre_voo() {
-  local tag="$1" ambiente repositorio
+  local ambiente
   echo
-  echo "== Pré-voo: imagens ${tag} e senha do Airflow nos dois ambientes =="
+  echo "== Pré-voo: senha do Airflow nos dois ambientes =="
   for ambiente in "${AMBIENTES_DO_LIGAR[@]}"; do
-    for repositorio in "${ambiente}-airflow" "${ambiente}-tarefas"; do
-      conferir_imagem "${ambiente}" "${repositorio}" "${tag}"
-      echo "  ${repositorio}:${tag} no ECR."
-    done
     conferir_segredo_da_senha "${ambiente}"
     echo "  ${ambiente}-airflow-senha tem valor."
   done
@@ -205,7 +178,7 @@ pre_voo() {
 # fora da lista esperada da ação (segundo argumento, ligar ou desligar). Um recurso
 # substituído conta como substituição, e não como criação nem destruição. Lista
 # esperada do `desligar`: o Airflow, o fluxo, a extração, o NAT e a rota dele. No `ligar`,
-# só a substituição de task definition e de serviço ECS é esperada (a tag nova entra no
+# só a substituição de task definition e de serviço ECS é esperada (o digest novo entra no
 # contêiner); qualquer outra destruição é destacada.
 resumir_plano() {
   local json="$1" acao_do_resumo="$2"
@@ -275,16 +248,12 @@ trap 'avisar_estado_parcial' ERR
 painel_inicial
 
 if [[ "${acao}" == "ligar" ]]; then
-  if [[ -n "$(git status --porcelain)" ]]; then
-    echo "Aviso: a árvore git tem mudanças. O ligar usa a tag do commit atual, a mesma do último push-imagens.sh." >&2
-  fi
-  tag="$(git rev-parse --short=12 HEAD)"
-  pre_voo "${tag}"
+  pre_voo
   passo=0
   for ambiente in "${ambientes[@]}"; do
     passo=$((passo + 1))
     aplicar "${passo}" "${ambiente}" ligar -var=nat_ligado=true -var=airflow_ligado=true \
-      -var=airflow_servico_ligado=true "-var=tag_imagem=${tag}"
+      -var=airflow_servico_ligado=true
   done
   echo
   echo "Ambientes ligados. Lembre de rodar ops/ambiente.sh desligar ao terminar."
