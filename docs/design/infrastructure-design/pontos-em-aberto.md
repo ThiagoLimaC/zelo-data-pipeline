@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
 Versão: 1.6
-Atualizado em: 2026-11-13
+Atualizado em: 2026-12-03
 ---
 
 # Infrastructure design doc do pipeline v1: pontos em aberto
@@ -17,7 +17,7 @@ Atualizado em: 2026-11-13
 | Ponto | Dono | Gatilho |
 | --- | --- | --- |
 | <a name="ti-18-medicao-rpo-rto-n"></a>**Medição real:** os valores de RPO e RTO, o valor de N (20 h) e o dimensionamento da homologação reduzida são 🧮 até a implementação medir o reprocesso e o uso. | desenvolvedor | a implementação medir o reprocesso e o uso |
-| **Rollback de tarefa avulsa:** a exigência de manter a revisão anterior ativa tem fonte. Voltar a ela como procedimento é inferência, sem página da AWS que use o termo "rollback" para tarefa avulsa. | desenvolvedor | sem gatilho, revisar se aparecer caso real |
+| **Rollback de tarefa avulsa:** a exigência de uma revisão ativa para rodar a tarefa tem fonte. Voltar ao digest anterior pelo Terraform, com `tag_imagem`, como procedimento é inferência, sem página da AWS que use o termo "rollback" para tarefa avulsa. | desenvolvedor | sem gatilho, revisar se aparecer caso real |
 | **Backup da réplica de leitura:** a documentação lida diz só que a réplica nasce de um snapshot da origem e não descreve backup dela. Sem efeito, porque ela se recria. | desenvolvedor | sem gatilho, revisar se aparecer caso real |
 | **Retenção do RDS e RTO do orquestrador:** o período de retenção é parâmetro registrado (faixa de 0 a 35 dias na API), e o RTO de 1 dia útil do orquestrador segue premissa 🧮. O padrão de 7 dias do console não foi confirmado em página lida. | desenvolvedor | sem gatilho, revisar se aparecer caso real |
 | **Fonte da matriz de falhas:** não foi localizada uma página da AWS sobre análise de modos de falha (REL12-BP04 trata de engenharia do caos). A matriz se apoia nas práticas 6.2 a 6.4 do Data Analytics Lens, e o formato das colunas é proposta do projeto. | desenvolvedor | sem gatilho, revisar se aparecer caso real |
