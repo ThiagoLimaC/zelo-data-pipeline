@@ -14,7 +14,7 @@ variable "nome" {
 }
 
 variable "imagem" {
-  description = "Imagem das tarefas no ECR, com a tag (repositório e tag do módulo airflow)."
+  description = "Imagem das tarefas no ECR, por digest (repositório@digest do módulo airflow)."
   type        = string
 }
 
