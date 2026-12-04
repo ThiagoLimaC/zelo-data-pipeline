@@ -46,11 +46,12 @@ class CofreFalso(CofreDoMesFechado):
 
 
 class OrigemFalsa(OrigemDoMesFechado):
-    def __init__(self, cofre, contagens=None, linhas_no_unload=None, dias=31):
+    def __init__(self, cofre, contagens=None, linhas_no_unload=None, dias=31, somas=None):
         self._dias = dias
         self._cofre = cofre
         self._contagens = contagens or {"mart_n0_contratos": 6, "quarentena_contratos": 0}
         self._unload = linhas_no_unload or {}
+        self.somas = somas or {"mart_n0_contratos": 111, "quarentena_contratos": 0}
         self.comandos = []
 
     def niveis(self):
@@ -63,10 +64,10 @@ class OrigemFalsa(OrigemDoMesFechado):
         return self._contagens[nivel]
 
     def soma_de_hash(self, nivel, periodo):
-        return 0
+        return self.somas[nivel]
 
     def dias_com_particao(self, periodo):
-        return []
+        return [date(2026, 1, 1), date(2026, 1, 15)]
 
     def descarregar(self, nivel, prefixo, periodo):
         self.comandos.append(("descarregar", nivel))
@@ -77,28 +78,293 @@ class OrigemFalsa(OrigemDoMesFechado):
         return [ArquivoDescarregado("data_0.parquet", linhas)]
 
 
-def rodar(origem, cofre):
-    return task_mes_fechado.executar(DATA, origem, cofre, AGORA, "abc123", "tarefas:v1")
+CHAVE_MART = "mart_n0_contratos/mes=2026-01/v1/data_0.parquet"
+CHAVE_METADADOS = "metadados/mes=2026-01/v1/metadados.json"
 
 
-def test_copia_trava_cada_objeto_e_grava_os_metadados_travados():
+def copiar(origem, cofre):
+    return task_mes_fechado.copiar(DATA, origem, cofre, AGORA, "abc123")
+
+
+def comparar(origem, cofre, copia, retencao_dias=None):
+    return task_mes_fechado.comparar(
+        DATA, copia.niveis, origem, cofre, AGORA, "abc123", "tarefas:v1", retencao_dias=retencao_dias
+    )
+
+
+def copiar_e_reexecutar(cofre, somas_depois=None, contagens_depois=None):
+    """Copia com a origem original e devolve a origem 'reexecutada', com o que mudou depois."""
+    copia = copiar(OrigemFalsa(cofre), cofre)
+    depois = OrigemFalsa(cofre, contagens=contagens_depois, somas=somas_depois)
+    return copia, depois
+
+
+def test_copiar_nao_trava_nem_grava_metadados_e_devolve_a_assinatura_e_os_dias():
     cofre = CofreFalso()
-    contagens = rodar(OrigemFalsa(cofre), cofre)
+    copia = copiar(OrigemFalsa(cofre), cofre)
+    assert copia.niveis == {
+        "mart_n0_contratos": mf.Assinatura(6, 111),
+        "quarentena_contratos": mf.Assinatura(0, 0),
+    }
+    assert copia.dias == [date(2026, 1, 1), date(2026, 1, 15)]
+    assert cofre.objetos == {CHAVE_MART: None}  # copiado, sem retenção e sem metadados
+
+
+def test_soma_igual_trava_cada_objeto_e_grava_os_metadados_travados_com_as_somas():
+    cofre = CofreFalso()
+    copia, depois = copiar_e_reexecutar(cofre)
+    contagens = comparar(depois, cofre, copia)
     assert contagens == {"mart_n0_contratos": 6, "quarentena_contratos": 0}
-    assert cofre.objetos["mart_n0_contratos/mes=2026-01/v1/data_0.parquet"].modo == "GOVERNANCE"
-    chave = "metadados/mes=2026-01/v1/metadados.json"
-    assert cofre.objetos[chave].ate == mf.retencao_ate(AGORA)
-    assert cofre.metadados[chave]["linhas_por_nivel"] == contagens
+    assert cofre.objetos[CHAVE_MART].modo == "GOVERNANCE"
+    assert cofre.objetos[CHAVE_METADADOS].ate == mf.retencao_ate(AGORA)
+    assert cofre.metadados[CHAVE_METADADOS]["linhas_por_nivel"] == contagens
+    assert cofre.metadados[CHAVE_METADADOS]["somas_de_hash"] == {
+        "mart_n0_contratos": "111",
+        "quarentena_contratos": "0",
+    }
 
 
 def test_retencao_em_dias_vale_para_cada_objeto_e_para_os_metadados():
     cofre = CofreFalso()
-    task_mes_fechado.executar(DATA, OrigemFalsa(cofre), cofre, AGORA, "abc123", "tarefas:v1", retencao_dias=7)
+    copia, depois = copiar_e_reexecutar(cofre)
+    comparar(depois, cofre, copia, retencao_dias=7)
     ate = mf.retencao_ate(AGORA, dias=7)
-    assert cofre.objetos["mart_n0_contratos/mes=2026-01/v1/data_0.parquet"].ate == ate
-    chave = "metadados/mes=2026-01/v1/metadados.json"
-    assert cofre.objetos[chave].ate == ate
-    assert cofre.metadados[chave]["retencao_ate"] == ate.isoformat()
+    assert cofre.objetos[CHAVE_MART].ate == ate
+    assert cofre.objetos[CHAVE_METADADOS].ate == ate
+    assert cofre.metadados[CHAVE_METADADOS]["retencao_ate"] == ate.isoformat()
+
+
+def test_soma_diferente_aborta_apaga_a_copia_e_nao_trava_nada():
+    cofre = CofreFalso()
+    copia, depois = copiar_e_reexecutar(cofre, somas_depois={"mart_n0_contratos": 112, "quarentena_contratos": 0})
+    with pytest.raises(mf.ReproducaoDivergente, match="mart_n0_contratos"):
+        comparar(depois, cofre, copia)
+    assert cofre.objetos == {} and cofre.metadados == {}
+
+
+def test_contagem_diferente_na_reexecucao_aborta_apaga_a_copia_e_nao_trava_nada():
+    cofre = CofreFalso()
+    copia, depois = copiar_e_reexecutar(cofre, contagens_depois={"mart_n0_contratos": 7, "quarentena_contratos": 0})
+    with pytest.raises(mf.ReproducaoDivergente):
+        comparar(depois, cofre, copia)
+    assert cofre.objetos == {} and cofre.metadados == {}
+
+
+def test_comparar_so_com_a_reexecucao_do_segundo_nivel_diferente_tambem_apaga_tudo():
+    cofre = CofreFalso()
+    copia, depois = copiar_e_reexecutar(cofre, somas_depois={"mart_n0_contratos": 111, "quarentena_contratos": 5})
+    with pytest.raises(mf.ReproducaoDivergente, match="quarentena_contratos"):
+        comparar(depois, cofre, copia)
+    assert cofre.objetos == {}
+
+
+def test_comparar_com_metadados_ja_gravados_recusa_sem_apagar_nem_medir():
+    cofre = CofreFalso()
+    copia, depois = copiar_e_reexecutar(cofre)
+    cofre.objetos[CHAVE_METADADOS] = Retencao("GOVERNANCE", AGORA)
+    with pytest.raises(mf.VersaoJaExiste, match="publicada"):
+        comparar(depois, cofre, copia)
+    assert CHAVE_MART in cofre.objetos
+
+
+def test_comparar_com_niveis_diferentes_dos_da_origem_aborta_e_apaga_a_copia():
+    cofre = CofreFalso()
+    copia, depois = copiar_e_reexecutar(cofre)
+    del copia.niveis["quarentena_contratos"]
+    with pytest.raises(ValueError, match="níveis"):
+        comparar(depois, cofre, copia)
+    assert cofre.objetos == {}
+
+
+def test_comparar_com_a_copia_ja_apagada_aborta_sem_gravar_metadados():
+    cofre = CofreFalso()
+    copia, depois = copiar_e_reexecutar(cofre)
+    task_mes_fechado.descartar(DATA, depois, cofre)
+    with pytest.raises(mf.ContagemDivergente, match="não está mais no bucket"):
+        comparar(depois, cofre, copia)
+    assert cofre.metadados == {}
+
+
+def test_retencao_nao_conferida_aborta_a_publicacao_sem_metadados():
+    cofre = CofreFalso()
+    copia, depois = copiar_e_reexecutar(cofre)
+    cofre.sem_retencao.add(CHAVE_MART)
+    with pytest.raises(mf.RetencaoNaoConferida):
+        comparar(depois, cofre, copia)
+    assert CHAVE_METADADOS not in cofre.objetos
+
+
+def test_descartar_apaga_a_copia_que_nunca_foi_travada():
+    cofre = CofreFalso()
+    copiar(OrigemFalsa(cofre), cofre)
+    task_mes_fechado.descartar(DATA, OrigemFalsa(cofre), cofre)
+    assert cofre.objetos == {}
+
+
+def test_descartar_sem_copia_nao_faz_nada():
+    cofre = CofreFalso()
+    task_mes_fechado.descartar(DATA, OrigemFalsa(cofre), cofre)
+    assert cofre.objetos == {}
+
+
+def test_descartar_recusa_objeto_travado_e_nao_apaga_nada():
+    cofre = CofreFalso()
+    copia, depois = copiar_e_reexecutar(cofre)
+    cofre.objetos["quarentena_contratos/mes=2026-01/v1/data_0.parquet"] = None
+    cofre.travar(CHAVE_MART, AGORA)
+    with pytest.raises(task_mes_fechado.DescarteRecusado, match="retenção"):
+        task_mes_fechado.descartar(DATA, depois, cofre)
+    assert set(cofre.objetos) == {CHAVE_MART, "quarentena_contratos/mes=2026-01/v1/data_0.parquet"}
+
+
+def test_descartar_recusa_mes_ja_publicado_e_nao_apaga_nada():
+    cofre = CofreFalso()
+    copia, depois = copiar_e_reexecutar(cofre)
+    comparar(depois, cofre, copia)
+    antes = dict(cofre.objetos)
+    with pytest.raises(task_mes_fechado.DescarteRecusado, match="publicada"):
+        task_mes_fechado.descartar(DATA, depois, cofre)
+    assert cofre.objetos == antes
+
+
+def test_copia_ida_e_volta_em_json_com_soma_acima_de_64_bits_em_texto():
+    copia = task_mes_fechado.Copia({"par": mf.Assinatura(3, 2**70 + 1)}, [date(2026, 1, 2)])
+    texto = task_mes_fechado.copia_em_json(copia)
+    assert '"1180591620717411303425"' in texto  # 2**70 + 1 calculado à mão: texto, não número
+    assert "\n" not in texto
+    assert task_mes_fechado.copia_do_json(texto) == copia
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "",
+        "CANARIO_PESSOAL_NOME",
+        "[]",
+        '{"niveis": {"par": {"linhas": 1, "soma_de_hash": "-4"}}, "dias": []}',
+        '{"niveis": {}}',
+    ],
+)
+def test_copia_do_json_invalido_aborta_sem_ecoar_o_texto(texto):
+    with pytest.raises(ValueError) as erro:
+        task_mes_fechado.copia_do_json(texto)
+    assert "CANARIO_PESSOAL_NOME" not in str(erro.value) and "-4" not in str(erro.value)
+
+
+def test_copiar_com_contagem_divergente_apaga_o_unload_e_aborta_sem_travar():
+    cofre = CofreFalso()
+    origem = OrigemFalsa(cofre, linhas_no_unload={"mart_n0_contratos": 5})
+    with pytest.raises(mf.ContagemDivergente):
+        copiar(origem, cofre)
+    assert cofre.objetos == {}
+
+
+def test_copiar_versao_escondida_por_marca_de_exclusao_tambem_aborta():
+    cofre = CofreFalso()
+    cofre.marcas.add("mart_n0_contratos/mes=2026-01/v1/")
+    origem = OrigemFalsa(cofre)
+    with pytest.raises(mf.VersaoJaExiste):
+        copiar(origem, cofre)
+    assert origem.comandos == []
+
+
+@pytest.mark.parametrize("fase", ["copiar", "comparar"])
+def test_data_no_meio_do_mes_aborta_antes_de_tocar_no_snowflake_e_no_s3(fase):
+    cofre = CofreFalso()
+    origem = OrigemFalsa(cofre)
+    meio = date(2026, 1, 20)
+    with pytest.raises(mf.MesNaoTerminado):
+        if fase == "copiar":
+            task_mes_fechado.copiar(meio, origem, cofre, AGORA, "abc123")
+        else:
+            task_mes_fechado.comparar(meio, {}, origem, cofre, AGORA, "abc123", "tarefas:v1")
+    assert origem.comandos == [] and cofre.objetos == {}
+
+
+def test_mes_que_ainda_nao_terminou_aborta():
+    cofre = CofreFalso()
+    with pytest.raises(mf.MesNaoTerminado):
+        task_mes_fechado.copiar(date(2026, 11, 30), OrigemFalsa(cofre), cofre, AGORA, "abc123")
+
+
+def test_mes_com_dias_faltando_fecha_mas_registra_os_dias_cobertos(caplog):
+    cofre = CofreFalso()
+    with caplog.at_level(logging.WARNING):
+        copia = copiar(OrigemFalsa(cofre, dias=1), cofre)
+    assert "mes incompleto" in caplog.text
+    comparar(OrigemFalsa(cofre, dias=1), cofre, copia)
+    meta = cofre.metadados[CHAVE_METADADOS]
+    assert (meta["dias_cobertos"], meta["dias_do_mes"]) == (1, 31)
+
+
+def test_divergencia_no_segundo_nivel_apaga_o_primeiro_e_nao_trava_nada():
+    cofre = CofreFalso()
+    origem = OrigemFalsa(cofre, linhas_no_unload={"quarentena_contratos": 1})
+    with pytest.raises(mf.ContagemDivergente):
+        copiar(origem, cofre)
+    assert cofre.objetos == {}
+
+
+@pytest.mark.parametrize("fase", ["copiar", "comparar"])
+def test_imagem_sem_o_hash_do_commit_aborta_antes_de_copiar_ou_comparar(fase):
+    cofre = CofreFalso()
+    origem = OrigemFalsa(cofre)
+    with pytest.raises(ValueError, match="commit"):
+        if fase == "copiar":
+            task_mes_fechado.copiar(DATA, origem, cofre, AGORA, "desconhecido")
+        else:
+            task_mes_fechado.comparar(DATA, {}, origem, cofre, AGORA, "desconhecido", "tarefas:v1")
+    assert origem.comandos == []
+
+
+def test_copiar_versao_parcial_sem_metadados_diz_que_e_parcial():
+    cofre = CofreFalso()
+    cofre.objetos[CHAVE_MART] = None
+    origem = OrigemFalsa(cofre)
+    with pytest.raises(mf.VersaoJaExiste, match="parcial, sem metadados"):
+        copiar(origem, cofre)
+    assert origem.comandos == []
+
+
+def test_copiar_versao_publicada_com_metadados_diz_que_e_publicada():
+    cofre = CofreFalso()
+    cofre.objetos[CHAVE_MART] = None
+    cofre.objetos[CHAVE_METADADOS] = None
+    origem = OrigemFalsa(cofre)
+    with pytest.raises(mf.VersaoJaExiste, match="publicada"):
+        copiar(origem, cofre)
+    assert origem.comandos == []
+
+
+def test_copiar_arquivo_a_menos_no_bucket_aborta():
+    cofre = CofreFalso()
+
+    class OrigemSemArquivo(OrigemFalsa):
+        def descarregar(self, nivel, prefixo, periodo):
+            return [ArquivoDescarregado("data_0.parquet", self._contagens[nivel])]
+
+    with pytest.raises(mf.ContagemDivergente, match="bucket"):
+        copiar(OrigemSemArquivo(cofre), cofre)
+
+
+def test_log_de_copiar_e_comparar_nao_carrega_dado_pessoal(caplog):
+    cofre = CofreFalso()
+    with caplog.at_level(logging.INFO):
+        copia, depois = copiar_e_reexecutar(cofre)
+        comparar(depois, cofre, copia)
+    assert verificar_registros(caplog.records) == []
+
+
+def test_log_da_fase_descartar_e_da_divergencia_nao_carregam_dado_pessoal(caplog):
+    cofre = CofreFalso()
+    copia, depois = copiar_e_reexecutar(cofre, somas_depois={"mart_n0_contratos": 9, "quarentena_contratos": 0})
+    with caplog.at_level(logging.INFO), pytest.raises(mf.ReproducaoDivergente) as erro:
+        comparar(depois, cofre, copia)
+    copiar(OrigemFalsa(cofre), cofre)
+    with caplog.at_level(logging.INFO):
+        task_mes_fechado.descartar(DATA, depois, cofre)
+    assert verificar_registros(caplog.records) == []
+    assert verificar_registros([logging.makeLogRecord({"msg": str(erro.value)})]) == []
 
 
 @pytest.mark.parametrize(
@@ -113,107 +379,6 @@ def test_retencao_dias_invalida_aborta_sem_ecoar_o_valor(valor):
     with pytest.raises(ValueError) as erro:
         task_mes_fechado.ler_retencao_dias({"RETENCAO_DIAS": valor})
     assert valor not in str(erro.value)
-
-
-def test_contagem_divergente_apaga_o_unload_e_aborta_sem_travar():
-    cofre = CofreFalso()
-    origem = OrigemFalsa(cofre, linhas_no_unload={"mart_n0_contratos": 5})
-    with pytest.raises(mf.ContagemDivergente):
-        rodar(origem, cofre)
-    assert cofre.objetos == {}
-
-
-def test_versao_escondida_por_marca_de_exclusao_tambem_aborta():
-    cofre = CofreFalso()
-    cofre.marcas.add("mart_n0_contratos/mes=2026-01/v1/")
-    origem = OrigemFalsa(cofre)
-    with pytest.raises(mf.VersaoJaExiste):
-        rodar(origem, cofre)
-    assert origem.comandos == []
-
-
-def test_data_no_meio_do_mes_aborta_antes_de_tocar_no_snowflake_e_no_s3():
-    cofre = CofreFalso()
-    origem = OrigemFalsa(cofre)
-    with pytest.raises(mf.MesNaoTerminado):
-        task_mes_fechado.executar(date(2026, 1, 20), origem, cofre, AGORA, "abc123", "tarefas:v1")
-    assert origem.comandos == [] and cofre.objetos == {}
-
-
-def test_mes_que_ainda_nao_terminou_aborta():
-    cofre = CofreFalso()
-    with pytest.raises(mf.MesNaoTerminado):
-        task_mes_fechado.executar(date(2026, 11, 30), OrigemFalsa(cofre), cofre, AGORA, "abc123", "tarefas:v1")
-
-
-def test_mes_com_dias_faltando_fecha_mas_registra_os_dias_cobertos(caplog):
-    cofre = CofreFalso()
-    with caplog.at_level(logging.WARNING):
-        rodar(OrigemFalsa(cofre, dias=1), cofre)
-    meta = cofre.metadados["metadados/mes=2026-01/v1/metadados.json"]
-    assert (meta["dias_cobertos"], meta["dias_do_mes"]) == (1, 31)
-    assert "mes incompleto" in caplog.text
-
-
-def test_divergencia_no_segundo_nivel_apaga_o_primeiro_e_nao_trava_nada():
-    cofre = CofreFalso()
-    origem = OrigemFalsa(cofre, linhas_no_unload={"quarentena_contratos": 1})
-    with pytest.raises(mf.ContagemDivergente):
-        rodar(origem, cofre)
-    assert cofre.objetos == {}
-
-
-def test_imagem_sem_o_hash_do_commit_aborta_antes_de_copiar():
-    cofre = CofreFalso()
-    origem = OrigemFalsa(cofre)
-    with pytest.raises(ValueError, match="commit"):
-        task_mes_fechado.executar(DATA, origem, cofre, AGORA, "desconhecido", "tarefas:v1")
-    assert origem.comandos == []
-
-
-def test_versao_parcial_sem_metadados_diz_que_e_parcial():
-    cofre = CofreFalso()
-    cofre.objetos["mart_n0_contratos/mes=2026-01/v1/data_0.parquet"] = None
-    origem = OrigemFalsa(cofre)
-    with pytest.raises(mf.VersaoJaExiste, match="parcial, sem metadados"):
-        rodar(origem, cofre)
-    assert origem.comandos == []
-
-
-def test_versao_publicada_com_metadados_diz_que_e_publicada():
-    cofre = CofreFalso()
-    cofre.objetos["mart_n0_contratos/mes=2026-01/v1/data_0.parquet"] = None
-    cofre.objetos["metadados/mes=2026-01/v1/metadados.json"] = None
-    origem = OrigemFalsa(cofre)
-    with pytest.raises(mf.VersaoJaExiste, match="publicada"):
-        rodar(origem, cofre)
-    assert origem.comandos == []
-
-
-def test_retencao_nao_conferida_aborta_a_publicacao():
-    cofre = CofreFalso()
-    cofre.sem_retencao.add("mart_n0_contratos/mes=2026-01/v1/data_0.parquet")
-    with pytest.raises(mf.RetencaoNaoConferida):
-        rodar(OrigemFalsa(cofre), cofre)
-    assert "metadados/mes=2026-01/v1/metadados.json" not in cofre.objetos
-
-
-def test_arquivo_a_menos_no_bucket_aborta():
-    cofre = CofreFalso()
-
-    class OrigemSemArquivo(OrigemFalsa):
-        def descarregar(self, nivel, prefixo, periodo):
-            return [ArquivoDescarregado("data_0.parquet", self._contagens[nivel])]
-
-    with pytest.raises(mf.ContagemDivergente, match="bucket"):
-        rodar(OrigemSemArquivo(cofre), cofre)
-
-
-def test_log_da_tarefa_nao_carrega_dado_pessoal(caplog):
-    cofre = CofreFalso()
-    with caplog.at_level(logging.INFO):
-        rodar(OrigemFalsa(cofre), cofre)
-    assert verificar_registros(caplog.records) == []
 
 
 def test_variavel_ausente_aborta_so_com_o_nome():
