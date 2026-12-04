@@ -1,20 +1,22 @@
 #!/usr/bin/env bash
-# Roda o fluxo sintético da T5, da borda ao mês fechado, e espera o fim. O desenvolvedor roda este
-# roteiro com as credenciais da AWS; a IA nunca o executa.
+# Roda uma DAG do fluxo sintético e espera o fim: `fluxo_sintetico` (extração, qualidade e dbt do dia, o padrão) ou
+# `fechar_mes_sintetico` (fechamento do mês, com reexecução e comparação). O desenvolvedor roda este roteiro com as
+# credenciais da AWS; a IA nunca o executa.
 #
-# Uso: ops/rodar-fluxo-sintetico.sh <ambiente> AAAA-MM-DD
-#   O ambiente é prod ou homologacao. A data tem de ser o último dia de um mês já terminado
-#   (por exemplo 2026-10-31): a tarefa do mês fechado recusa qualquer outra, para não gravar um mês
-#   parcial como v1, que fica travada pela retenção do ambiente (5 anos em prod, 7 dias na homologação).
+# Uso: [DAG=<fluxo_sintetico|fechar_mes_sintetico>] ops/rodar-fluxo-sintetico.sh <ambiente> AAAA-MM-DD
+#   O ambiente é prod ou homologacao. Para `fechar_mes_sintetico` a data tem de ser o último dia de um mês já
+#   terminado (por exemplo 2026-10-31): a fase de cópia recusa qualquer outra, para não gravar um mês parcial como v1,
+#   que fica travada pela retenção do ambiente (5 anos em prod, 7 dias na homologação). O roteiro confere o último
+#   dia do mês antes de disparar; a recusa de mês ainda não terminado é da tarefa. Para `fluxo_sintetico` vale qualquer data.
 #
 # O que faz: abre o túnel do ECS Exec até a API do Airflow do ambiente (ops/airflow-ui.sh), pega um token,
-# tira a DAG `fluxo_sintetico` da pausa, dispara uma execução com `conf.data` (que vira
-# `params.data`) e acompanha até o fim. A data é o parâmetro de processamento e o mês dela é o do
-# fechamento (guidelines, regra 1).
+# tira a DAG da pausa, dispara uma execução com `conf.data` (que vira `params.data`) e acompanha até o fim.
+# A data é o parâmetro de processamento e, no fechamento, o mês dela é o do fechamento (guidelines, regra 1).
 #
-# Sai com 0 só se a execução termina em `success`. A última tarefa da DAG (mês fechado) só passa se
-# a contagem por arquivo do `COPY INTO` bate com a da tabela e a retenção de cada objeto está
-# conferida, então o código 0 quer dizer isso. A reexecução e a soma de hash são da T6.
+# Sai com 0 só se a execução termina em `success`. No fechamento, isso quer dizer que a reexecução do mês reproduziu
+# a cópia (contagem e soma de hash por nível), a contagem por arquivo do `COPY INTO` bateu com a da tabela e a
+# retenção de cada objeto está conferida. Se a comparação falha, a DAG falha e a cópia é descartada, sem objeto
+# travado.
 #
 # Precisa do `.env` na raiz, com AIRFLOW_SENHA_<AMBIENTE> (AIRFLOW_SENHA_PROD ou
 # AIRFLOW_SENHA_HOMOLOGACAO: a senha do usuário do Airflow daquele ambiente, que o gerenciador de
@@ -26,7 +28,7 @@
 set -euo pipefail
 
 REGIAO="us-east-2"
-DAG="fluxo_sintetico"
+DAG="${DAG:-fluxo_sintetico}"
 INTERVALO=15
 
 raiz="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -34,11 +36,21 @@ cd "${raiz}"
 
 if (($# != 2)) || [[ ! "$1" =~ ^(prod|homologacao)$ ]] ||
   [[ ! "$2" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || ! date -d "$2" >/dev/null 2>&1; then
-  echo "Uso: ops/rodar-fluxo-sintetico.sh <prod|homologacao> AAAA-MM-DD" >&2
+  echo "Uso: [DAG=<fluxo_sintetico|fechar_mes_sintetico>] ops/rodar-fluxo-sintetico.sh <prod|homologacao> AAAA-MM-DD" >&2
   exit 2
 fi
 ambiente="$1"
 data="$2"
+
+if [[ ! "${DAG}" =~ ^(fluxo_sintetico|fechar_mes_sintetico)$ ]]; then
+  echo "DAG inválida: use fluxo_sintetico ou fechar_mes_sintetico." >&2
+  exit 2
+fi
+# O fechamento só vale no último dia do mês: confere aqui, antes de abrir o túnel, em vez de falhar na DAG.
+if [[ "${DAG}" == "fechar_mes_sintetico" && "$(date -d "${data} + 1 day" +%d)" != "01" ]]; then
+  echo "Para fechar_mes_sintetico a data tem de ser o último dia do mês (${data} não é)." >&2
+  exit 2
+fi
 
 # O .env entra por `source`, em tempo de execução: o valor nunca passa pela IA.
 if [[ ! -f .env ]]; then
@@ -138,7 +150,7 @@ while :; do
   echo "[$((SECONDS - inicio))s] estado: ${estado}"
   case "${estado}" in
     success)
-      echo "Fluxo concluído: contagem por arquivo conferida e retenção de cada objeto conferida."
+      echo "DAG ${DAG} concluída."
       exit 0
       ;;
     failed)
