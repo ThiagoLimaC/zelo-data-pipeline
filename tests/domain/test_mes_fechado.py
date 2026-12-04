@@ -1,11 +1,11 @@
-"""Testes da regra do mês fechado: período, prefixo, conferência de contagem e de retenção, metadados."""
+"""Testes da regra do mês fechado: período, prefixo, conferência de contagem, de retenção e de reprodução, metadados."""
 
 from datetime import UTC, date, datetime
 
 import pytest
 
 from zelo_pipeline.domain import mes_fechado as mf
-from zelo_pipeline.domain.mes_fechado import ArquivoDescarregado, Retencao
+from zelo_pipeline.domain.mes_fechado import ArquivoDescarregado, Assinatura, Retencao
 
 AGORA = datetime(2026, 11, 24, 12, 0, tzinfo=UTC)
 
@@ -142,3 +142,74 @@ class MetadadosTest:
             "retencao_ate": "2031-11-24T12:00:00+00:00",
             "retencao_conferida": True,
         }
+
+    def test_somas_de_hash_por_nivel_entram_no_registro(self):
+        periodo = mf.periodo_do_mes(date(2026, 3, 17))
+        somas = {"par": "123456789012345678901234567890", "quarentena_parcelas": "0"}
+        dados = mf.metadados(
+            periodo, {"par": 12}, "abc123", "tarefas:v1", AGORA, mf.retencao_ate(AGORA), 3, somas_de_hash=somas
+        )
+        assert dados["somas_de_hash"] == somas
+        assert dados["linhas_por_nivel"] == {"par": 12}
+
+
+class ReproducaoTest:
+    def test_mesma_contagem_e_mesma_soma_devolve_a_assinatura_da_reexecucao(self):
+        antes = Assinatura(linhas=12, soma_de_hash=987654321)
+        assert mf.conferir_reproducao("par", antes, Assinatura(12, 987654321)) == Assinatura(12, 987654321)
+
+    def test_mes_vazio_nos_dois_lados_confere(self):
+        vazia = Assinatura(linhas=0, soma_de_hash=0)
+        assert mf.conferir_reproducao("quarentena_parcelas", vazia, Assinatura(0, 0)) == vazia
+
+    def test_linha_a_mais_aborta_e_diz_o_nivel_e_so_os_numeros(self):
+        with pytest.raises(mf.ReproducaoDivergente) as erro:
+            mf.conferir_reproducao("par", Assinatura(12, 500), Assinatura(13, 500))
+        assert str(erro.value) == "nível par: contagem 12 antes e 13 depois"
+
+    def test_linha_a_menos_aborta(self):
+        with pytest.raises(mf.ReproducaoDivergente) as erro:
+            mf.conferir_reproducao("par", Assinatura(13, 500), Assinatura(12, 500))
+        assert str(erro.value) == "nível par: contagem 13 antes e 12 depois"
+
+    def test_mesma_contagem_com_soma_diferente_aborta(self):
+        with pytest.raises(mf.ReproducaoDivergente) as erro:
+            mf.conferir_reproducao("mart_n0_contratos", Assinatura(6, 100), Assinatura(6, 101))
+        assert str(erro.value) == "nível mart_n0_contratos: soma de hash 100 antes e 101 depois"
+
+    def test_contagem_e_soma_diferentes_dizem_as_duas(self):
+        with pytest.raises(mf.ReproducaoDivergente) as erro:
+            mf.conferir_reproducao("par", Assinatura(1, 2), Assinatura(3, 4))
+        assert "contagem 1 antes e 3 depois" in str(erro.value)
+        assert "soma de hash 2 antes e 4 depois" in str(erro.value)
+
+    def test_soma_de_um_registro_a_menos_e_um_a_mais_nao_se_cancela_com_a_contagem(self):
+        with pytest.raises(mf.ReproducaoDivergente):
+            mf.conferir_reproducao("par", Assinatura(2, 10), Assinatura(2, 7))
+
+    def test_contagem_negativa_e_recusada(self):
+        with pytest.raises(ValueError):
+            Assinatura(linhas=-1, soma_de_hash=0)
+
+    def test_soma_negativa_e_recusada(self):
+        with pytest.raises(ValueError):
+            Assinatura(linhas=1, soma_de_hash=-1)
+
+    def test_no_sintetico_nenhuma_coluna_fica_fora_do_criterio_de_igual(self):
+        assert mf.COLUNAS_FORA_DO_IGUAL == ()
+
+
+class SomaEmTextoTest:
+    def test_soma_acima_de_2_elevado_a_53_vai_e_volta_sem_perder_precisao(self):
+        soma = 18446744073709551615
+        assert mf.soma_em_texto(soma) == "18446744073709551615"
+        assert mf.soma_do_texto("18446744073709551615") == soma
+
+    def test_zero_vai_e_volta(self):
+        assert mf.soma_do_texto(mf.soma_em_texto(0)) == 0
+
+    @pytest.mark.parametrize("texto", ["", "-1", "1.5", "abc", " 7", "1e3", "٣"])
+    def test_texto_que_nao_e_decimal_sem_sinal_aborta_sem_o_valor(self, texto):
+        with pytest.raises(ValueError) as erro:
+            mf.soma_do_texto(texto)
+        assert texto not in str(erro.value) or texto == ""
