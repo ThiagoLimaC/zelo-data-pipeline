@@ -1,16 +1,15 @@
-"""DAG do fluxo sintético da T5: extração, qualidade, dbt, eliminação do HMAC e mês fechado.
+"""DAG do fluxo diário sintético: extração, qualidade e dbt.
 
 A ordem é obrigatória: o Soda roda antes do dbt, porque o `int` tira da publicação o que a
 quarentena rejeitou (`NOT EXISTS` nas visões de chave); sem a qualidade antes, o dado ruim é
-publicado sem erro. O HMAC sai da quarentena antes da cópia (security design, seção 4.4), e o mês
-fechado só passa se a contagem por arquivo e a retenção de cada objeto conferem.
+publicado sem erro. O fechamento do mês é outra DAG (`fechar_mes_sintetico`), porque ele reexecuta o mês.
 
 `max_active_runs=1`: o mapa de identificadores no S3 não tem lock, então duas execuções ao mesmo
-tempo corromperiam o mapa. A data é o parâmetro `data` (AAAA-MM-DD, e o mês dela é o do fechamento),
-e entra por {{ params.data }}. Nenhuma tarefa tenta de novo: o retry só vale em operação idempotente
-(regra 13), e cada tarefa já cuida da própria idempotência. As chaves chegam pelo bloco `secrets`
-das task definitions (nunca por variável da DAG), e os nomes das famílias, da rede e do log vêm
-de variáveis de ambiente do serviço do Airflow.
+tempo corromperiam o mapa. A data é o parâmetro `data` (AAAA-MM-DD) e entra por {{ params.data }}.
+Nenhuma tarefa tenta de novo: o retry só vale em operação idempotente (regra 13), e cada tarefa já
+cuida da própria idempotência. As chaves chegam pelo bloco `secrets` das task definitions (nunca por
+variável da DAG), e os nomes das famílias, da rede e do log vêm de variáveis de ambiente do serviço do
+Airflow.
 """
 
 from __future__ import annotations
@@ -66,7 +65,5 @@ with DAG(
     dbt = _tarefa(
         "transformar_no_dbt", "ECS_TAREFA_DBT", ["build", "--vars", '{"data_processamento": "{{ params.data }}"}']
     )
-    elimina_hmac = _tarefa("eliminar_hmac", "ECS_TAREFA_ELIMINA_HMAC", data)
-    mes_fechado = _tarefa("fechar_o_mes", "ECS_TAREFA_MES_FECHADO", data)
 
-    extracao >> qualidade >> dbt >> elimina_hmac >> mes_fechado
+    extracao >> qualidade >> dbt
