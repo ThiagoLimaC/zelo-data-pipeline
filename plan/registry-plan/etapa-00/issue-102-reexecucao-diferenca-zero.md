@@ -43,3 +43,28 @@ Issues filhas previstas (nenhuma edição em `docs/` nos PRs de implementação)
 - `documentation`: tirar a aprovação da Controladoria e o sensor (LLD 4.2 e 5.2, HLD 5.2, ADR 0011); destino do limite de rejeitados do fechamento; lacuna da quarentena regenerada de `rejeitados/` (60 dias) contra o limite de 5 anos da revisão.
 
 Pontos em aberto (verificar na implementação): `OBJECT_CONSTRUCT(*)` e a conversão hex do hash (teste 6); dia do mês sem partição como no-op no Soda e no dbt; consumidores lendo a viva do mês fechado durante uma reexecução que falha.
+
+## Evidência da revisão (PR B)
+### PR B (fases da tarefa e DAG de fechamento)
+Gate local: 402 testes, `ruff check` e `ruff format`, gitleaks, gate de citações e shellcheck do script passam. Nada em `docs/` mudou, então `impacto.py` não se aplica. As DAGs não foram carregadas no Airflow (não está instalado no ambiente local): os testes delas leem o arquivo, e o comportamento real (`.partial().expand()`, XCom da última linha do log do ECS) fica para o PR C.
+
+Revisão por subagente de contexto novo (pedido, código, política e checklist da seção 4.7). Achados e tratamento:
+- Alta: `descartar_copia` era a única folha da DAG, e o Airflow dá o estado do run pelas folhas; com a comparação falhando e o descarte bem-sucedido, o run terminava em `success` e o roteiro saía com 0. Corrigido: `fechamento_concluido`, folha única com a regra padrão, depois de `comparar_e_travar` e `descartar_copia`; teste da cadeia e da regra.
+- Média: o JSON da fase `copiar` era impresso antes de `conexao.close()`, que loga. Corrigido: imprime depois do `finally`.
+- Média: `comparar` com a cópia já apagada (XCom antigo) gravaria `metadados.json` sem nenhum Parquet. Corrigido: nível com linhas e sem objeto no bucket aborta; teste.
+- Média, risco aceito: a reexecução sobrescreve a viva, então rodar de novo depois de uma divergência copia o resultado reexecutado e passa por construção; o número original se perde (consequência da decisão de reexecutar na viva; entra nos pontos em aberto).
+- Média, para o teste real: a reexecução roda o Soda de todos os dias e depois o dbt de todos os dias, e o fluxo diário os alterna por dia; um modelo que dependa de dias seguintes pode divergir pela ordem.
+- Baixa: mês sem dia com partição compara 0 contra 0 e trava (`eliminar_hmac_de_novo` com `none_failed` evita só que a DAG termine sem comparar); `descartar` abre conexão no Snowflake só para listar os níveis; tipos frouxos em `tarefa_mapeada`; item 15 da checklist sem teste de propriedade para a ida e volta do JSON.
+- Checklist 4.7: itens 2, 4, 6, 12 sim; 13 não se aplica; 3 sim na tarefa e (após a correção) na ordem da DAG; 5, 7, 8, 10, 11 parciais nos testes de DAG, que leem o texto do arquivo (único meio sem Airflow instalado); 1 sim; 9 e 14 parciais (faltam `main`, `dias=[]` e `--copia` ausente, do teste real); 15 não, sem justificativa além de a ida e volta ter casos de borda fixos.
+
+## Desvios do PR B
+- 2026-12-04: a fábrica `_tarefa` fica duplicada nas duas DAGs (e `_tarefa_mapeada` só na do fechamento), sem módulo compartilhado: com duas DAGs não compensa um arquivo a mais em `airflow/dags/`, que o Airflow varre como se fosse DAG. O diff tem 10 arquivos.
+- 2026-12-04: `ops/fechar-mes-sintetico.sh` é um roteiro fino só para o fechamento: fixa `DAG=fechar_mes_sintetico` e delega ao `rodar-fluxo-sintetico.sh`, que segue aceitando `DAG` por variável.
+- 2026-12-04: `metadados()` no domínio segue com `somas_de_hash` opcional (o PR A o deixou assim); a tarefa sempre o passa. Tornar obrigatório custaria dois arquivos e passaria do limite de 10; fica para uma correção própria.
+- 2026-12-04: a saída da fase `copiar` leva também a contagem por nível (`linhas`) e os dias com partição, além da soma em texto, porque `conferir_reproducao` compara as duas; a fase `comparar` recebe a linha inteira por `--copia`, lida do XCom.
+- 2026-12-04: a `fluxo_sintetico` perdeu também o `eliminar_hmac`, que só fazia sentido antes da cópia; o fechamento o roda duas vezes. O teto de 60 dias da quarentena sem HMAC passa a depender do fechamento.
+- 2026-12-04: `eliminar_hmac_de_novo` usa `none_failed` e a DAG tem a folha `fechamento_concluido`, para um mês sem partição e para o descarte não esconderem a falha; não estavam no plano.
+
+## Pontos em aberto do PR B
+- Teste real: XCom da última linha do log do ECS, `.partial().expand()`, ordem Soda e dbt por dia contra todos os dias, mês sem partição (PR C).
+- Reexecução depois de uma divergência passa por construção, porque a viva já tem o resultado novo; decidir se o descarte exige registro.

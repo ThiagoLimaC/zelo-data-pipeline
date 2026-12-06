@@ -1,4 +1,4 @@
-"""Testes da DAG do fluxo sintético: leitura estática do arquivo, sem Airflow instalado nem AWS.
+"""Testes da DAG do fluxo diário sintético: leitura estática do arquivo, sem Airflow instalado nem AWS.
 
 A ordem das tarefas e o `max_active_runs` são o que a DAG tem de regra; o resto é configuração.
 """
@@ -28,8 +28,8 @@ def _cadeias(arvore: ast.Module) -> list[list[str]]:
     return [_cadeia(n.value) for n in ast.walk(arvore) if isinstance(n, ast.Expr) and isinstance(n.value, ast.BinOp)]
 
 
-def test_a_qualidade_roda_antes_do_dbt_e_o_hmac_sai_antes_da_copia(arvore):
-    assert _cadeias(arvore) == [["extracao", "qualidade", "dbt", "elimina_hmac", "mes_fechado"]]
+def test_a_qualidade_roda_antes_do_dbt_e_o_fechamento_nao_e_desta_dag(arvore):
+    assert _cadeias(arvore) == [["extracao", "qualidade", "dbt"]]
 
 
 def _argumentos_do_dag(arvore: ast.Module) -> dict[str, ast.expr]:
@@ -51,13 +51,7 @@ def test_cada_tarefa_usa_uma_familia_que_o_airflow_conhece(arvore):
         for n in ast.walk(arvore)
         if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "_tarefa" and isinstance(n.args[1], ast.Constant)
     }
-    assert familias == {
-        "ECS_TAREFA_EXTRACAO",
-        "ECS_TAREFA_QUALIDADE",
-        "ECS_TAREFA_DBT",
-        "ECS_TAREFA_ELIMINA_HMAC",
-        "ECS_TAREFA_MES_FECHADO",
-    }
+    assert familias == {"ECS_TAREFA_EXTRACAO", "ECS_TAREFA_QUALIDADE", "ECS_TAREFA_DBT"}
 
 
 def test_a_data_entra_por_parametro_e_nao_pelo_relogio(arvore):
