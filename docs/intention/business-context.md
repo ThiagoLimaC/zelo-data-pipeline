@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.8
-Atualizado em: 2026-11-07
+Versão: 1.9
+Atualizado em: 2026-12-06
 ---
 
 # Contexto de negócio do pipeline v1
@@ -119,7 +119,7 @@ O alvo de cada baseline (para onde o indicador deve ir) está na tabela da [seç
 
 Os baselines de K1, K2, K6 e K7 são premissas (🧮), com a derivação em P19 a P22 ([seção 3](#premissas-numeradas)). Os alvos de prazo (5 dias úteis, defasagens e datas esperadas) são premissas de projeto: P23 a P26 ([seção 3](#premissas-numeradas)). K3, K4 e K5 não têm baseline numérica: K3 depende de dados internos, e K4/K5 não têm preço de mercado público ([seção 3](#premissas-numeradas)). K8 também é premissa (🧮), mas leve: o alvo vem do calendário da [seção 8.3](#calendario-entrega-esperado-sources), e a baseline só marca que hoje não existe alerta automatizado.
 
-K1 e K7 usam as definições de prévia gerencial e mês fechado da [seção 8.1](#previa-gerencial-e-mes-fechado). A prévia gerencial sai em D+1 e é o que o CFO usa para decidir sem esperar; o mês fechado é o número definitivo, publicado depois da conciliação aprovada, em até D+5.
+K1 e K7 usam as definições de prévia gerencial e mês fechado da [seção 8.1](#previa-gerencial-e-mes-fechado). A prévia gerencial sai em D+1 e é o que o CFO usa para decidir sem esperar; o mês fechado é o número definitivo, publicado em até D+5.
 
 K1 e K2 respondem à dor central, K3 gera receita, K6 e K7 dizem se o pipeline entrega, e K8 dá visibilidade operacional ao time de dados antes do fechamento.
 
@@ -180,7 +180,7 @@ Frescor é a defasagem tolerável entre o fato acontecer e a decisão poder usá
 O mês tem duas versões da rentabilidade, e os termos abaixo valem em todos os documentos. **D+n** é o n-ésimo dia útil depois do fim do mês de referência (D+1 é o 1º dia útil).
 
 - **Prévia gerencial:** versão da rentabilidade publicada em D+1, com as sources 1, 3, 4 e 5 e com as sources 7 e 8 estimadas pelo último dado conhecido, marcado como estimado. A prévia sai sempre, mesmo com source faltante, e indica qual source falta e o que foi estimado.
-- **Mês fechado:** versão definitiva, publicada depois que a Controladoria aprova a conciliação, em até D+5 (P23). Só fecha com as sources reais, sem estimativa.
+- **Mês fechado:** versão definitiva, publicada em até D+5 (P23). Só fecha com as sources reais, sem estimativa. A Controladoria concilia com a contabilidade na janela de D+4 a D+5, e a conciliação não é etapa do pipeline.
 
 <a name="janela-indisponibilidade-regua"></a>
 **Janela tolerada de indisponibilidade (🧮).** O prazo de cada régua, D+1 para a prévia gerencial e D+5 para o mês fechado, é a janela que o negócio tolera para a plataforma ficar indisponível. Uma falha que impeça a publicação dentro do prazo atrasa a decisão do CFO ou a conciliação da Controladoria, e fora dessa janela a indisponibilidade não custa decisão. É premissa de projeto, sem dado de mercado. As metas de RPO e RTO que decorrem dela estão no [documento de infraestrutura](../design/infrastructure-design/ambientes-operacao-e-recuperacao.md#metas-rpo-rto).
