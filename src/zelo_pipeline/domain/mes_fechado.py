@@ -1,6 +1,6 @@
-"""Regra do mês fechado (ADR 0011): período, prefixo, conferência de contagem e de retenção, metadados.
+"""Regra do mês fechado (ADR 0011): período, prefixo, conferência de contagem, de retenção e de reprodução, metadados.
 
-Lógica pura: não fala com o Snowflake nem com o S3. A reexecução e a soma de hash são da T6.
+Lógica pura: não fala com o Snowflake nem com o S3. A soma de hash é calculada pelo adaptador; aqui só se compara.
 """
 
 from __future__ import annotations
@@ -13,6 +13,10 @@ VERSAO = "v1"
 MOTIVO = "publicação inicial"
 ANOS_DE_RETENCAO = 5
 MODO_DE_RETENCAO = "GOVERNANCE"
+
+# Colunas que o critério de "igual" ignora na soma de hash. O dicionário das sources do domínio sintético
+# declara "nenhuma"; uma source real com `updated_at` entraria aqui.
+COLUNAS_FORA_DO_IGUAL: tuple[str, ...] = ()
 
 _NIVEL = re.compile(r"^[a-z][a-z0-9_]*$")
 
@@ -27,6 +31,10 @@ class MesNaoTerminado(Exception):
 
 class HmacNaoEliminado(Exception):
     """Sobrou HMAC na quarentena do mês: a cópia não sai com ele."""
+
+
+class ReproducaoDivergente(Exception):
+    """A reexecução do mês não reproduz a cópia (contagem ou soma de hash): o mês não fecha."""
 
 
 class VersaoJaExiste(Exception):
@@ -65,6 +73,19 @@ class Retencao:
 
     modo: str
     ate: datetime
+
+
+@dataclass(frozen=True)
+class Assinatura:
+    """O que se compara entre a cópia e a reexecução de um nível: a contagem de linhas e a soma de hash."""
+
+    linhas: int
+    soma_de_hash: int
+
+    def __post_init__(self) -> None:
+        """Recusa contagem ou soma negativa: o hash lido como inteiro sem sinal nunca dá valor negativo."""
+        if self.linhas < 0 or self.soma_de_hash < 0:
+            raise ValueError("linhas e soma de hash não podem ser negativas")
 
 
 def periodo_do_mes(data: date) -> Periodo:
@@ -115,6 +136,34 @@ def conferir_contagem(nivel: str, arquivos: list[ArquivoDescarregado], linhas_da
     return descarregadas
 
 
+def soma_em_texto(soma: int) -> str:
+    """Escreve a soma de hash em texto decimal, o formato do `metadados.json`."""
+    return str(soma)
+
+
+def soma_do_texto(texto: str) -> int:
+    """Lê a soma de hash do `metadados.json`; recusa o que não é inteiro sem sinal, sem pôr o valor na mensagem."""
+    if not texto.isascii() or not texto.isdigit():
+        raise ValueError("soma de hash fora do formato: esperado texto decimal sem sinal")
+    return int(texto)
+
+
+def conferir_reproducao(nivel: str, antes: Assinatura, depois: Assinatura) -> Assinatura:
+    """Compara a assinatura da cópia (`antes`) com a da reexecução (`depois`); devolve a segunda ou aborta.
+
+    Raises:
+        ReproducaoDivergente: se a contagem ou a soma de hash diferem. A mensagem traz só o nível e números.
+    """
+    diferencas = []
+    if antes.linhas != depois.linhas:
+        diferencas.append(f"contagem {antes.linhas} antes e {depois.linhas} depois")
+    if antes.soma_de_hash != depois.soma_de_hash:
+        diferencas.append(f"soma de hash {antes.soma_de_hash} antes e {depois.soma_de_hash} depois")
+    if diferencas:
+        raise ReproducaoDivergente(f"nível {nivel}: {', '.join(diferencas)}")
+    return depois
+
+
 def exigir_hmac_eliminado(restantes: int) -> None:
     """Aborta se a quarentena do mês ainda tem HMAC: a ordem do fechamento é eliminar e só então copiar."""
     if restantes:
@@ -160,14 +209,16 @@ def metadados(
     publicado_em: datetime,
     ate: datetime,
     dias_cobertos: int,
+    somas_de_hash: dict[str, str] | None = None,
 ) -> dict[str, object]:
     """Monta o `metadados.json` da versão. Só tem contagens e identificadores, nunca dado pessoal.
 
     Chamar só depois de conferir a retenção de todos os objetos: o campo `retencao_conferida`
     afirma isso. `dias_cobertos` diz quantos dias do mês têm partição, para um mês incompleto ficar
-    visível no registro imutável. Sem o registro da aprovação, que fica fora da T5.
+    visível no registro imutável. `somas_de_hash` é a soma por nível que a reexecução reproduziu, em texto decimal
+    (`soma_em_texto`), para um leitor que usa double não perder precisão; sem ela o campo não entra.
     """
-    return {
+    dados: dict[str, object] = {
         "mes_de_referencia": periodo.mes,
         "versao": VERSAO,
         "motivo": MOTIVO,
@@ -180,3 +231,6 @@ def metadados(
         "retencao_ate": ate.isoformat(),
         "retencao_conferida": True,
     }
+    if somas_de_hash is not None:
+        dados["somas_de_hash"] = somas_de_hash
+    return dados

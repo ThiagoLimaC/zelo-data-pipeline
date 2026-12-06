@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from datetime import datetime
+from datetime import date, datetime
 
 from zelo_pipeline.domain.mes_fechado import ArquivoDescarregado, Periodo, Retencao
 
@@ -22,6 +22,14 @@ class OrigemDoMesFechado(ABC):
     @abstractmethod
     def contar(self, nivel: str, periodo: Periodo) -> int:
         """Conta as linhas do nível no mês."""
+
+    @abstractmethod
+    def soma_de_hash(self, nivel: str, periodo: Periodo) -> int:
+        """Soma o hash de 64 bits de cada linha do nível no mês, sobre a mesma relação que `descarregar` lê."""
+
+    @abstractmethod
+    def dias_com_particao(self, periodo: Periodo) -> list[date]:
+        """Lista, em ordem, os dias do mês com partição no mart, no par ou na quarentena: os que a reexecução refaz."""
 
     @abstractmethod
     def descarregar(self, nivel: str, prefixo: str, periodo: Periodo) -> list[ArquivoDescarregado]:

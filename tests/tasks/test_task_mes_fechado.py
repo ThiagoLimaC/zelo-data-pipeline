@@ -62,6 +62,12 @@ class OrigemFalsa(OrigemDoMesFechado):
     def contar(self, nivel, periodo):
         return self._contagens[nivel]
 
+    def soma_de_hash(self, nivel, periodo):
+        return 0
+
+    def dias_com_particao(self, periodo):
+        return []
+
     def descarregar(self, nivel, prefixo, periodo):
         self.comandos.append(("descarregar", nivel))
         linhas = self._unload.get(nivel, self._contagens[nivel])
