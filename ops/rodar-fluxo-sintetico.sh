@@ -9,7 +9,8 @@
 #   que fica travada pela retenção do ambiente (5 anos em prod, 7 dias na homologação). O roteiro confere o último
 #   dia do mês antes de disparar; a recusa de mês ainda não terminado é da tarefa. Para `fluxo_sintetico` vale qualquer data.
 #
-# O que faz: abre o túnel do ECS Exec até a API do Airflow do ambiente (ops/airflow-ui.sh), pega um token,
+# O que faz: abre o túnel do ECS Exec até a API do Airflow do ambiente (ops/airflow-ui.sh), ou reaproveita um já
+# aberto na mesma porta, pega um token,
 # tira a DAG da pausa, dispara uma execução com `conf.data` (que vira `params.data`) e acompanha até o fim.
 # A data é o parâmetro de processamento e, no fechamento, o mês dela é o do fechamento (guidelines, regra 1).
 #
@@ -84,12 +85,19 @@ done
 
 base="http://localhost:${porta}"
 
-# O túnel roda em segundo plano e cai junto com este roteiro.
-ops/airflow-ui.sh "${ambiente}" "${porta}" >/dev/null &
-tunel=$!
+# Se a API já responde na porta (túnel aberto à mão com ops/airflow.sh), reaproveita-o em vez de abrir outro. Confira
+# que o túnel aberto é do mesmo ambiente: a senha é de cada ambiente, então um túnel de outro ambiente falha no token.
+# Sem túnel prévio, o túnel roda em segundo plano e cai junto com este roteiro.
+tunel=""
+if curl -sf "${base}/api/v2/monitor/health" >/dev/null 2>&1; then
+  echo "API do Airflow já responde em ${base}: reaproveitando o túnel aberto."
+else
+  ops/airflow-ui.sh "${ambiente}" "${porta}" >/dev/null &
+  tunel=$!
+fi
 cabecalho=""
 limpar() {
-  kill "${tunel}" 2>/dev/null || true
+  [[ -z "${tunel}" ]] || kill "${tunel}" 2>/dev/null || true
   [[ -z "${cabecalho}" ]] || rm -f "${cabecalho}"
 }
 trap limpar EXIT
