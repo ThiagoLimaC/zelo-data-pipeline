@@ -14,8 +14,8 @@
 # de terraform/envs/<ambiente> precisa ter rodado, porque as URLs dos repositórios
 # saem do estado, e o ECR precisa existir (o `ops/ambiente.sh desligar` o cria).
 #
-# A árvore git tem de estar limpa: a tag é o hash do commit, e uma imagem construída
-# com mudança não commitada teria uma tag que não a descreve.
+# A tag é o hash do HEAD, mas o build usa a árvore de trabalho: com mudança não commitada
+# o roteiro avisa e segue, e a imagem pode não ser a do commit da tag.
 #
 # O `docker push` tem até 3 tentativas, com espera exponencial e jitter. Só ele
 # repete, e depois de cada falha confere no ECR se a imagem chegou (a tag é imutável,
@@ -54,8 +54,7 @@ for ferramenta in aws docker git jq terraform; do
 done
 
 if [[ -n "$(git status --porcelain)" ]]; then
-  echo "A árvore git tem mudanças não commitadas. Faça o commit (ou guarde-as) antes: a tag da imagem é o hash do commit." >&2
-  exit 1
+  echo "Aviso: a árvore git tem mudanças não commitadas; a imagem sai da árvore de trabalho, com a tag do HEAD." >&2
 fi
 tag="$(git rev-parse --short=12 HEAD)"
 commit_completo="$(git rev-parse HEAD)"
