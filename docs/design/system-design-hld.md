@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.17
+Versão: 1.18
 Atualizado em: 2026-12-06
 ---
 
@@ -181,17 +181,17 @@ O CPF malformado e o HMAC dele vão só para os rejeitados em S3, e a camada bru
 
 ### 5.2 Fechamento mensal
 
-Cobre o mês fechado reproduzível. Só o fechamento mensal aborta pelo limite de rejeitados, e a versão 1 é a publicada na aprovação da conciliação.
+Cobre o mês fechado reproduzível. Só o fechamento mensal aborta pelo limite de rejeitados, e a versão 1 é a publicada quando a comparação dá diferença zero.
 
 ```mermaid
 sequenceDiagram
   autonumber
-  participant CT as Controladoria
+  participant TD as Time de dados
   participant AF as Airflow
   participant DBT as dbt Core
   participant SF as Snowflake
   participant S3 as Mês fechado (S3)
-  CT->>AF: grava a marca de aprovação no S3, e o sensor a detecta
+  TD->>AF: dispara o fechamento do mês
   AF->>DBT: constrói contrato e parcelas na mesma execução
   DBT->>SF: grava o par por unidade de consistência
   AF->>AF: aplica o limite de rejeitados do fechamento (guidelines 2.3)
@@ -205,9 +205,9 @@ sequenceDiagram
   AF->>S3: trava cada objeto e grava os metadados
 ```
 
-A ordem é: eliminar o HMAC, copiar sem trava, reexecutar, eliminar o HMAC de novo, comparar e só então travar. Uma falha antes da trava apaga a cópia. O objeto fica sem proteção até a trava, durante a reexecução e a comparação ([ADR 0011](../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)).
+A ordem é: aplicar o limite de rejeitados, eliminar o HMAC, copiar sem trava, reexecutar, eliminar o HMAC de novo, comparar e só então travar. Uma falha antes da trava apaga a cópia. O objeto fica sem proteção até a trava, durante a reexecução e a comparação ([ADR 0011](../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)).
 
-A marca de aprovação, o conteúdo da cópia e a revisão de um mês já fechado estão no [LLD de consistência e mês fechado](./lld/consistencia-mes-fechado.md). A forma de copiar a camada tratada para o Parquet é inferência a testar 🧭. Ela, o modo de Object Lock (governança no v1) e a decisão da Controladoria sobre o modo conformidade estão na [ADR 0011](../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md).
+O disparo e o limite de rejeitados, o conteúdo da cópia e a revisão de um mês já fechado estão no [LLD de consistência e mês fechado](./lld/consistencia-mes-fechado.md). A forma de copiar a camada tratada para o Parquet é inferência a testar 🧭. Ela, o modo de Object Lock (governança no v1) e a decisão da Controladoria sobre o modo conformidade estão na [ADR 0011](../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md).
 
 ### 5.3 Alerta de atraso
 
@@ -266,7 +266,7 @@ A coluna "Operado pelo time" é o principal risco da [restrição 5](../intentio
 Só decisões de design. O que é detalhe de implementação fica fora deste documento.
 
 - **Rede e chegada dos arquivos:** o teste do refresh agendado do Power BI e os demais pontos de rede estão nos [pontos em aberto do documento de infraestrutura](./infrastructure-design/pontos-em-aberto.md#pontos-em-aberto-rede-e-chegada).
-- **Consistência e mês fechado:** o mecanismo de gravação atômica do par ([`ti-34`](./lld/consistencia-mes-fechado.md#ti-34-gravacao-atomica-do-par)) tem dono e gatilho nos [pontos em aberto do LLD](./lld/consistencia-mes-fechado.md#pontos-em-aberto), e o isolamento e a transação entre tabelas do Snowflake, no [`ti-25` da ADR 0017](../decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md#ti-25-isolamento-e-transacao). A ferramenta com que a Controladoria grava a marca de aprovação, o prazo mínimo de uma revisão e a leitura do prefixo do N1 são premissas 🧭 na mesma seção.
+- **Consistência e mês fechado:** o mecanismo de gravação atômica do par ([`ti-34`](./lld/consistencia-mes-fechado.md#ti-34-gravacao-atomica-do-par)) tem dono e gatilho nos [pontos em aberto do LLD](./lld/consistencia-mes-fechado.md#pontos-em-aberto), e o isolamento e a transação entre tabelas do Snowflake, no [`ti-25` da ADR 0017](../decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md#ti-25-isolamento-e-transacao). O prazo mínimo de uma revisão e a leitura do prefixo do N1 são premissas 🧭 na mesma seção.
 
 ## 8. Fontes
 
