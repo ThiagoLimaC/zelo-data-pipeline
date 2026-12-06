@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.16
-Atualizado em: 2026-11-22
+Versão: 1.17
+Atualizado em: 2026-12-06
 ---
 
 # System design doc (HLD) do pipeline v1
@@ -198,10 +198,14 @@ sequenceDiagram
   Note over AF: acima do limite aborta, salvo exceção justificada pelo desenvolvedor
   AF->>SF: elimina o HMAC da quarentena do mês
   AF->>SF: copia a camada tratada e a quarentena em Parquet 🧭
-  SF->>S3: grava a versão por mês, com Object Lock e metadados
-  AF->>AF: reexecuta o período sobre a camada bruta
+  SF->>S3: grava a versão por mês, sem trava ainda
+  AF->>AF: reexecuta o período sobre a camada bruta, na tabela viva
+  AF->>SF: elimina o HMAC da quarentena de novo
   AF->>S3: compara contagem e soma de verificação (diferença zero)
+  AF->>S3: trava cada objeto e grava os metadados
 ```
+
+A ordem é: eliminar o HMAC, copiar sem trava, reexecutar, eliminar o HMAC de novo, comparar e só então travar. Uma falha antes da trava apaga a cópia. O objeto fica sem proteção até a trava, durante a reexecução e a comparação ([ADR 0011](../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)).
 
 A marca de aprovação, o conteúdo da cópia e a revisão de um mês já fechado estão no [LLD de consistência e mês fechado](./lld/consistencia-mes-fechado.md). A forma de copiar a camada tratada para o Parquet é inferência a testar 🧭. Ela, o modo de Object Lock (governança no v1) e a decisão da Controladoria sobre o modo conformidade estão na [ADR 0011](../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md).
 
