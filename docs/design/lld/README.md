@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.7
-Atualizado em: 2026-11-06
+Versão: 1.8
+Atualizado em: 2026-12-06
 ---
 
 # Low-level design (LLD) de dados do pipeline v1: índice
@@ -33,4 +33,4 @@ O LLD tem duas faces. A das **sources** diz o que entra e como: cargas, dicioná
 
 | Documento | Tema |
 |---|---|
-| [`consistencia-mes-fechado.md`](./consistencia-mes-fechado.md) | A unidade de consistência do par contrato e parcelas (ponto único de leitura e ordem de tentativa do mecanismo de gravação), a reexecução de período e o backfill, a cópia do mês fechado e a marca de aprovação, a revisão de mês fechado, o que é "igual" no teste de reprodutibilidade, a fonte faltante na prévia e o roteiro dos testes em ambiente real. |
+| [`consistencia-mes-fechado.md`](./consistencia-mes-fechado.md) | A unidade de consistência do par contrato e parcelas (ponto único de leitura e ordem de tentativa do mecanismo de gravação), a reexecução de período e o backfill, o disparo do fechamento e o limite de rejeitados, a cópia do mês fechado, a revisão de mês fechado, o que é "igual" no teste de reprodutibilidade, a fonte faltante na prévia e o roteiro dos testes em ambiente real. |

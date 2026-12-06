@@ -1,12 +1,12 @@
 ---
 Status: Em vigor
-Versão: 1.5
+Versão: 1.6
 Atualizado em: 2026-12-06
 ---
 
 # Low-level design (LLD) de consistência e mês fechado
 
-> **Escopo:** define como o contrato e as parcelas fecham juntos, como um período se reexecuta (inclusive backfill e revisão de mês fechado), como o mês fechado é copiado e aprovado, e como a prévia sinaliza a fonte faltante. Detalha o que as [ADRs 0009](../../decisions/0009-transformar-com-dbt-core.md) e [0011](../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md) decidiram e não as reabre. O mecanismo de gravação atômica é **provisório**: a escolha final depende de teste no Snowflake real ([seção 8](#roteiro-ambiente-real)). A terminologia segue o [glossário](../../glossario.md).
+> **Escopo:** define como o contrato e as parcelas fecham juntos, como um período se reexecuta (inclusive backfill e revisão de mês fechado), como o mês fechado é disparado e copiado, e como a prévia sinaliza a fonte faltante. Detalha o que as [ADRs 0009](../../decisions/0009-transformar-com-dbt-core.md) e [0011](../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md) decidiram e não as reabre. O mecanismo de gravação atômica é **provisório**: a escolha final depende de teste no Snowflake real ([seção 8](#roteiro-ambiente-real)). A terminologia segue o [glossário](../../glossario.md).
 
 <a name="escopo-e-nao-metas"></a>
 ## 1. Escopo e não-metas
@@ -15,7 +15,7 @@ Atualizado em: 2026-12-06
 
 - a unidade de consistência, o ponto único de leitura e a ordem de tentativa do mecanismo de gravação do par ([seção 2](#unidade-de-consistencia));
 - a reexecução de período e o backfill ([seção 3](#reexecucao-e-backfill));
-- a cópia do mês fechado e a marca de aprovação ([seção 4](#mes-fechado));
+- o disparo do fechamento, o limite de rejeitados e a cópia do mês fechado ([seção 4](#mes-fechado));
 - a revisão de mês fechado, com motivo, versão e limite ([seção 5](#revisao));
 - o que é "igual" no teste de reprodutibilidade ([seção 6](#igual-na-reproducao));
 - a sinalização de fonte faltante na prévia ([seção 7](#fonte-faltante));
@@ -27,7 +27,7 @@ Atualizado em: 2026-12-06
 - Não define as camadas, o grão dos marts nem o modelo temporal: o dono é [camadas e modelo temporal](./modelo-dimensional/camadas-e-modelo-temporal.md).
 - Não define a ficha de carga, o critério de "igual" da deduplicação nem o dado tardio: o dono é [cargas](./sources/cargas.md).
 - Não define o contrato nem as colunas que ele exige: o dono é o [contrato por source](./sources/contrato-por-source.md).
-- Não define a ferramenta que a Controladoria usa para gravar a marca de aprovação, nem a conversão do hash em inteiro e o limite da soma de verificação: são detalhes de implementação, e o teste 6 da [seção 8](#roteiro-ambiente-real) fecha os dois últimos.
+- Não define a conversão do hash em inteiro nem o limite da soma de verificação: são detalhes de implementação, e o teste 6 da [seção 8](#roteiro-ambiente-real) fecha os dois.
 - Não copia valor de outro documento: aponta para o dono do fato.
 
 <a name="unidade-de-consistencia"></a>
@@ -84,34 +84,34 @@ Reexecutar um período, fazer backfill e fechar o mês usam **o mesmo caminho**.
 O fluxo de falha e recuperação do [HLD, seção 5.4](../system-design-hld.md#54-falha-e-recuperação) aponta para este caminho.
 
 <a name="mes-fechado"></a>
-## 4. Mês fechado: cópia e marca de aprovação
+## 4. Mês fechado: cópia, disparo e limite de rejeitados
 
 <a name="copia-do-mes-fechado"></a>
 ### 4.1 Conteúdo da cópia
 
 A cópia do mês fechado leva **N1, N0, o par contrato e parcelas do `int` e a quarentena do mês**, cada um em prefixo próprio por nível no S3. O N1 traz o identificador substituto do cliente e o N0 não, então o acesso à cópia segue o acesso por nível ([camadas e modelo temporal](./modelo-dimensional/camadas-e-modelo-temporal.md#camadas)).
 
-O par entra porque a [ADR 0011](../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md) pede contagem e soma de verificação por unidade de consistência, e a unidade é o par: sem ele na cópia, o teste não teria com o que comparar. A quarentena entra porque a [regra 12 das guidelines](../engineering-guidelines.md#regra-contrato-aborta-qualidade-quarentena) a põe no que se reproduz no mês fechado. Ela só é copiada **depois de o papel separado eliminar o HMAC** do campo omitido ([security design, quarentena](../security-design/classificacao-e-mascaramento.md#quarentena-registro-mascarado)), então a cópia guarda o registro mascarado, a regra violada, a versão da regra e, nos campos omitidos, só o motivo. O acesso ao prefixo da quarentena é o do N1, porque o registro traz o identificador substituto. A ordem do fechamento é: eliminar o HMAC, copiar sem trava, reexecutar, eliminar o HMAC de novo, comparar e só então travar, e uma falha antes da trava apaga a cópia. O objeto fica sem proteção até a trava, e a janela cobre a reexecução e a comparação ([ADR 0011](../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)).
+O par entra porque a [ADR 0011](../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md) pede contagem e soma de verificação por unidade de consistência, e a unidade é o par: sem ele na cópia, o teste não teria com o que comparar. A quarentena entra porque a [regra 12 das guidelines](../engineering-guidelines.md#regra-contrato-aborta-qualidade-quarentena) a põe no que se reproduz no mês fechado. Ela só é copiada **depois de o papel separado eliminar o HMAC** do campo omitido ([security design, quarentena](../security-design/classificacao-e-mascaramento.md#quarentena-registro-mascarado)), então a cópia guarda o registro mascarado, a regra violada, a versão da regra e, nos campos omitidos, só o motivo. O acesso ao prefixo da quarentena é o do N1, porque o registro traz o identificador substituto. A ordem do fechamento é: aplicar o limite de rejeitados ([seção 4.2](#disparo-e-limite-de-rejeitados)), eliminar o HMAC, copiar sem trava, reexecutar, eliminar o HMAC de novo, comparar e só então travar, e uma falha antes da trava apaga a cópia. O objeto fica sem proteção até a trava, e a janela cobre a reexecução e a comparação ([ADR 0011](../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)).
 
 Os pagamentos ficam de fora, porque a bruta guarda a origem pelo prazo de retenção do [security design](../security-design/retencao-e-exclusao.md#retencao-camada-bruta).
 
 A saída para o Parquet é por `COPY INTO <location>` direto no bucket final, um comando por nível (N1, N0, par e quarentena), sem `PARTITION BY`, com `INCLUDE_QUERY_ID = TRUE`, `HEADER = TRUE` e `DETAILED_OUTPUT = TRUE`, que devolve a contagem de linhas por arquivo ([Snowflake, `COPY INTO <location>`](https://docs.snowflake.com/en/sql-reference/sql/copy-into-location)). O bucket não tem retenção padrão: o pipeline aplica a retenção em cada objeto depois que a contagem por arquivo bate e a reexecução reproduz a cópia com diferença zero, e só publica a versão depois de conferir a retenção ([ADR 0011](../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)). Se o unload falha, o pipeline apaga os arquivos antes de travar. O comportamento do `COPY INTO` com Object Lock não está documentado 🧭 (teste 5 da seção 8).
 
-<a name="marca-de-aprovacao"></a>
-### 4.2 Marca de aprovação
+<a name="disparo-e-limite-de-rejeitados"></a>
+### 4.2 Disparo e limite de rejeitados
 
-A aprovação da conciliação pela Controladoria chega ao pipeline por uma **marca de aprovação** no S3: um arquivo pequeno com o mês de referência, a versão e o aprovador, sem dado pessoal, gravado num prefixo próprio com versionamento e Object Lock. Um sensor do Airflow detecta a marca.
+O time de dados dispara a DAG de fechamento com o mês de referência (o parâmetro `data`), e nenhuma etapa externa a antecede: o mês fecha quando a comparação da [seção 6](#igual-na-reproducao) dá diferença zero. A conciliação com a contabilidade é atividade da Controladoria na janela de D+4 a D+5 ([contexto de negócio, seção 8.1](../../intention/business-context.md#previa-gerencial-e-mes-fechado)) e não é etapa do pipeline.
 
-- **Registro da aprovação.** A marca é o registro da aprovação que a [ADR 0011](../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md) pede nos metadados de cada versão, e vira evidência imutável para a [US3](../../intention/user-stories.md).
-- **Versão 1.** A marca do mês e da versão 1 dispara o fechamento do [HLD, seção 5.2](../system-design-hld.md#52-fechamento-mensal): construção do par, limite de rejeitados, eliminação do HMAC da quarentena, cópia sem trava, reexecução, nova eliminação do HMAC, comparação e trava.
-- **Versão n+1.** A construção é disparada pela revisão ([seção 5](#revisao)), e a versão só é publicada no registro de versões com a marca do mês e da versão.
+- **Versão 1.** O disparo manual abre o fechamento do [HLD, seção 5.2](../system-design-hld.md#52-fechamento-mensal): construção do par, limite de rejeitados, eliminação do HMAC da quarentena, cópia sem trava, reexecução, nova eliminação do HMAC, comparação e trava.
+- **Versão n+1.** A construção é disparada pela revisão ([seção 5](#revisao)) e passa pelo mesmo caminho.
+- **Limite de rejeitados.** Vem depois da construção do par e antes de eliminar o HMAC e de copiar, e aplica o limite de cada regra ([guidelines, seção 2.3, itens 1 e 4](../engineering-guidelines.md#limite-rejeitados-efeito-incremental-e-mensal)) sobre a quarentena do mês. A unidade da contagem no mês, que a guidelines define por lote, fecha na implementação do passo 🧭. Acima do limite o fechamento aborta e o mês não fecha. A exceção justificada é do desenvolvedor, e a IA não a concede ([guidelines, seção 2.3](../engineering-guidelines.md#limite-rejeitados-e-fechamento-mensal)). O número de rejeitados e o limite aplicado entram no log da execução. O passo ainda não existe na DAG de fechamento 🧭: a implementação é tarefa de código própria ([seção 9](#pontos-em-aberto)).
 
-**Descartadas:** parâmetro manual da DAG, porque a aprovação viraria um clique do time de dados. **Até a Controladoria ter ferramenta de escrita** 🧭, a aprovação vale como uma linha de aprovação no registro de versões, que pede uma interface que a Controladoria não tem hoje ([seção 9](#pontos-em-aberto)).
+**Descartada:** tirar o aborto do fechamento e deixar o limite só como alerta, porque o mês fecharia com dado ruim acima do limite, e a carga incremental já tem esse efeito.
 
 <a name="revisao"></a>
 ## 5. Revisão de mês fechado
 
-A **revisão** é a versão nova de um mês já fechado. O número fechado só muda com a Controladoria, e a versão anterior continua guardada ([guidelines, seção 2.3, item 7](../engineering-guidelines.md#limite-rejeitados-correcao-quarentena-mes-fechado)).
+A **revisão** é a versão nova de um mês já fechado. O número fechado só muda por uma versão nova, e a versão anterior continua guardada ([guidelines, seção 2.3, item 7](../engineering-guidelines.md#limite-rejeitados-correcao-quarentena-mes-fechado)).
 
 <a name="gatilho-da-revisao"></a>
 ### 5.1 Gatilho e motivo
@@ -124,14 +124,16 @@ O **time de dados dispara** a DAG com o período e um **motivo de lista fechada*
 4. ajuste contábil depois do fechamento ([cargas, source 8](./sources/cargas.md#ficha-source-8));
 5. correção de código.
 
-A versão n+1 fica pendente e **só é publicada com a marca de aprovação do mês e da versão** ([seção 4.2](#marca-de-aprovacao)). A Controladoria continua dona do número, sem canal novo, e o registro da aprovação fica completo em toda versão.
+A versão n+1 fica pendente e **só é publicada no registro de versões depois de passar pelo mesmo fechamento da versão 1**, com comparação de diferença zero ([seção 4.2](#disparo-e-limite-de-rejeitados)).
 
-**Descartadas:** revisão direta pelo desenvolvedor, e pedido e aprovação pela Controladoria em canal novo.
+**Descartada:** pedido e aprovação em canal novo, porque o projeto não tem a aprovação como etapa.
 
 <a name="limite-da-revisao"></a>
 ### 5.2 Limite de tempo e pré-condição
 
 O limite de tempo da revisão é a **retenção da bruta** do [security design](../security-design/retencao-e-exclusao.md#retencao-camada-bruta), sem número novo ([ADR 0003](../../decisions/0003-admitir-padrao-de-arquitetura-so-com-fato-do-contexto.md)). Além do tempo, vale uma **pré-condição**: a reexecução do período, com o código e as versões fixados daquela versão, reproduz a versão anterior com diferença zero ([seção 6](#igual-na-reproducao)). Se não reproduz, a revisão para e o desenvolvedor investiga antes de seguir.
+
+**Quarentena depois de 60 dias.** A reexecução refaz a quarentena a partir da bruta e de `rejeitados/`, que expira em 60 dias ([security design, quarentena](../security-design/classificacao-e-mascaramento.md#quarentena-registro-mascarado)). Passado esse prazo, a parte da quarentena que veio de `rejeitados/` não se regenera. Nesse caso a revisão herda essa parte da cópia fechada da versão anterior, que fica travada por 5 anos e já está sem o HMAC (o HMAC está fora da soma, [seção 6](#igual-na-reproducao)), e a reexecução não a verifica: a diferença zero cobre só o que se regenera (N1, N0, o par e os registros reprovados na qualidade, que vêm da bruta) 🧭. **Descartadas:** comparar a parte herdada, que seria a cópia contra ela mesma, e estender a expiração de `rejeitados/` para 5 anos, que guardaria o HMAC além do teto de 60 dias do security design.
 
 **Descartadas:** um número fixo de meses com exceção, e limite só por tempo. A Controladoria pode fixar um prazo menor que a retenção ([seção 9](#pontos-em-aberto)).
 
@@ -193,7 +195,8 @@ A linha com 🧭 é premissa do projeto, não validada, com o gatilho que a reab
 | <a name="ti-03-run-operation-call-troca-esquema"></a>Substituído pelo [`ti-34`](#ti-34-gravacao-atomica-do-par): `run_operation`, `CALL` em post-hook e troca de esquema, agora `SWAP` | desenvolvedor | testes 2 e 3 da seção 8 |
 | <a name="ti-34-gravacao-atomica-do-par"></a>🧭 Mecanismo de gravação atômica do par no Snowflake, que fecha os pontos `ti-02` e `ti-03` e o teste de transação do `ti-25`: (a) o procedimento armazenado e o `ROLLBACK` na exceção; (b) direitos do dono ou de quem chama dentro da transação; (c) `TRUNCATE` e `CREATE OR REPLACE` dentro de transação; (d) o `SWAP` de esquema com leitor concorrente; (e) o `begin;` no SQL compilado do `delete+insert`. Os testes 2, 3 e 7 a 9 responderam (a) a (e) na homologação (seção 8): falta só escolher entre A e B | desenvolvedor | escolher o mecanismo, antes de implementar o `int` |
 | 🧭 Até a Controladoria fixar o prazo mínimo para aceitar uma revisão, o limite é a retenção da bruta, de 5 anos ([ADR 0011](../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)) | Controladoria | a Controladoria fixar o prazo |
-| 🧭 A marca de aprovação é gravada como linha de aprovação no registro de versões, até a Controladoria ter ferramenta para gravá-la no S3 ([seção 4.2](#marca-de-aprovacao)) | Controladoria | definir a ferramenta de escrita |
+| O limite de rejeitados do fechamento ainda não é um passo da DAG de fechamento ([seção 4.2](#disparo-e-limite-de-rejeitados)) | desenvolvedor | implementar o passo e fechar a unidade da contagem no mês, antes de usar o fechamento fora do domínio sintético |
+| 🧭 Na revisão depois de 60 dias, a parte da quarentena que veio de `rejeitados/` é lida da cópia fechada da versão anterior ([seção 5.2](#limite-da-revisao)) | desenvolvedor | antes de implementar a revisão |
 | 🧭 A leitura do prefixo do N1 é por papel, e as versões antigas do mês fechado ficam só no S3, com o Snowflake guardando a vigente | Controladoria e desenvolvedor | antes de implementar o `COPY INTO` |
 | <a name="ti-04-unload-object-lock"></a>Substituído pelo [`ti-33`](../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md#ti-33-saida-do-mes-fechado) da ADR 0011: `COPY INTO` com Object Lock, retenção por objeto, `DeleteObject`, unload falho e unload dentro de bloco de transação | desenvolvedor | teste 5 da seção 8 |
 

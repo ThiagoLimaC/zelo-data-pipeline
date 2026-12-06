@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.20
-Atualizado em: 2026-11-22
+Versão: 1.21
+Atualizado em: 2026-12-06
 ---
 
 # Glossário do projeto
@@ -21,7 +21,7 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | User story (US) | fatia de entrega tática, com critério de aceite verificável, indicador e frescor | história, User Stories (com S maiúsculo, fora de nome próprio) |
 | Até o dia anterior | frescor em que o dado cobre até o dia anterior à decisão | D-1, dia D |
 | Prévia gerencial | versão da rentabilidade publicada em D+1, com as sources 1, 3, 4 e 5 e com as sources 7 e 8 estimadas pelo último dado conhecido, marcado como estimado; sai sempre, indicando o que falta | gerencial provisório, fechamento preliminar |
-| Mês fechado | versão definitiva da rentabilidade, publicada depois que a Controladoria aprova a conciliação, em até D+5, só com sources reais | fechamento definitivo, mês encerrado |
+| Mês fechado | versão definitiva da rentabilidade, publicada em até D+5, só com sources reais | fechamento definitivo, mês encerrado |
 | D+n | n-ésimo dia útil depois do fim do mês de referência; D+1 é o 1º dia útil | D+1 calendário, dia útil +n |
 | Res. CMN 4.966 | Resolução 4.966 do Conselho Monetário Nacional, na forma curta depois da primeira ocorrência por extenso em cada documento | 4.966 solto, Res. 4.966 |
 | PLD-FT | grafia adotada de prevenção à lavagem de dinheiro e ao financiamento do terrorismo | PLD/FT |
@@ -72,8 +72,7 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | Corte de conhecimento | data de processamento até a qual uma consulta considera a versão conhecida (`processamento_origem ≤ corte`); é parâmetro, a data de processamento na carga diária e a data de fechamento no mês fechado ([LLD](./design/lld/modelo-dimensional/camadas-e-modelo-temporal.md#join-temporal)) | as-of, data de corte (sem qualificar) |
 | Versão da publicação | rótulo de uma publicação de um mês de referência nos marts: a prévia gerencial e as versões numeradas do mês fechado (v1, v2 e seguintes, [ADR 0011](./decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)); entra na chave do N1 e do N0 ([LLD](./design/lld/modelo-dimensional/modelo-dimensional-marts.md#versao-da-publicacao)) | release, versão do mês (sem qualificar) |
 | Registro de versões | tabela que diz, para cada mês de referência, qual versão da publicação está publicada; é o ponto único de leitura do par contrato e parcelas, e uma versão pendente não aparece nele ([LLD](./design/lld/consistencia-mes-fechado.md#ponto-unico-de-leitura)) | catálogo de versões, tabela de releases |
-| Marca de aprovação | arquivo pequeno, com mês, versão e aprovador e sem dado pessoal, que a Controladoria grava no S3 para aprovar a conciliação; um sensor do Airflow o detecta e ele é o registro da aprovação nos metadados da versão ([LLD](./design/lld/consistencia-mes-fechado.md#marca-de-aprovacao)) | sinal de aprovação, flag de aprovação |
-| Revisão de mês fechado | versão nova de um mês já fechado, disparada pelo time de dados com um motivo de lista fechada e publicada só com a marca de aprovação; a versão anterior continua guardada ([LLD](./design/lld/consistencia-mes-fechado.md#revisao)) | reabertura, reprocesso do mês fechado |
+| Revisão de mês fechado | versão nova de um mês já fechado, disparada pelo time de dados com um motivo de lista fechada e publicada só depois do mesmo fechamento da versão 1; a versão anterior continua guardada ([LLD](./design/lld/consistencia-mes-fechado.md#revisao)) | reabertura, reprocesso do mês fechado |
 | Tabela de controle de sources | tabela com o estado (recebida, atrasada ou estimada) e a data esperada de cada source em cada mês de referência; alimenta a sinalização de fonte faltante na prévia e o fechamento ([LLD](./design/lld/consistencia-mes-fechado.md#fonte-faltante)) | tabela de status, painel de sources |
 | Chave de versão | chave por linha do histórico de uma entidade (uma por versão do contrato, da parcela, do acordo ou da proposta); não é o identificador substituto do cliente ([LLD](./design/lld/modelo-dimensional/camadas-e-modelo-temporal.md#scd2-derivado)) | chave substituta, surrogate key |
 | Chave da dimensão | chave inteira e sem significado de negócio de uma linha de dimensão (por exemplo, `chave_produto`); o fato guarda só essa chave ([LLD](./design/lld/modelo-dimensional/modelo-dimensional-marts.md#dimensoes)) | surrogate key de dimensão |
