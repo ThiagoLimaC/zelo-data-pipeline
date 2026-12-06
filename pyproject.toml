@@ -34,6 +34,8 @@ addopts = "--import-mode=importlib"
 pythonpath = [".github/checks", ".github/checks/tools", "tasks", "tests"]
 python_classes = ["Test*", "*Test"]
 testpaths = ["tests"]
+# Os testes de tests/ambiente_real falam com o Snowflake e o S3 reais: o conftest deles os pula, a não ser com ZELO_AMBIENTE_REAL=1.
+markers = ["ambiente_real: roda só no ambiente real, pelo desenvolvedor"]
 
 [tool.ruff]
 line-length = 120
