@@ -68,3 +68,74 @@ Revisão por subagente de contexto novo (pedido, código, política e checklist 
 ## Pontos em aberto do PR B
 - Teste real: XCom da última linha do log do ECS, `.partial().expand()`, ordem Soda e dbt por dia contra todos os dias, mês sem partição (PR C).
 - Reexecução depois de uma divergência passa por construção, porque a viva já tem o resultado novo; decidir se o descarte exige registro.
+
+## PR C (roteiro em ambiente real)
+### Plano e escolhas
+`tests/ambiente_real/` com o marcador `ambiente_real` (registrado no `pyproject.toml`) e a saída `ZELO_AMBIENTE_REAL=1`: sem a variável o `pytest` do gate local pula os 26 testes. Um teste por número do roteiro de consistência (1 a 4 e 6 a 9; o 5 já foi respondido na T5, no diário da issue do fluxo sintético), mais a conferência da reexecução real e do caso de falha. Cada teste registra o que observou, e o resumo "Observações para o diário" sai no fim da execução. As variáveis de ambiente estão no cabeçalho de `tests/ambiente_real/conftest.py`; o passo a passo do desenvolvedor não é versionado, e os testes ficam como documentação e gatilho.
+
+Escolhas confirmadas pelo desenvolvedor em 2026-12-04: homologação e novembro de 2026, com 17 dias extraídos (1 a 17) e fechamento em 2026-11-30; se faltar volume, o fluxo roda os 30 dias. Na execução, o laço de extração de novembro parou e o fechamento de novembro travou a `v1` com só 2 dias; janeiro falhou por outro laço interrompido; **fevereiro de 2026 (dias 1 a 17, fechamento em 2026-02-28) virou o mês da prova de sucesso**.
+
+### Desvios do PR C
+- 2026-12-04: o caso de falha usa **setembro com um só dia**, e não novembro, e reextrai o dia com outra semente **antes** do fechamento (depois de a viva estar construída), e não "depois da cópia". Motivo: a cópia sai da viva, e a reexecução relê a bruta, então a divergência é a mesma, sem corrida dentro da DAG; e novembro não se gasta, porque a `v1` fica travada por 7 dias e o mês da falha precisa estar livre. Sem gancho de teste no código de produção.
+- 2026-12-04: o teste 2B, o 8 e o 9 são de observação: fixam o que não depende da resposta do Snowflake (estado visto pelo leitor) e registram o resto. O post-hook (teste 3) é simulado por duas instruções em autocommit; o SQL que o dbt manda ao hook só se confere pelo log do teste 8.
+- 2026-12-04: o passo a passo `tests/ambiente_real/roteiro.md` não entra no PR (decisão do desenvolvedor); as variáveis de ambiente foram para o cabeçalho do `conftest.py`. A marca da T6 só foi posta depois de o desenvolvedor rodar o passo a passo e a reexecução dar diferença zero.
+
+### Evidência da revisão (PR C)
+Gate local: 402 testes passam e 26 pulam, `ruff check` e `ruff format --check`, gitleaks e gate de citações passam. Nada em `docs/` mudou, então `impacto.py` não se aplica. Os testes não foram executados contra o Snowflake nem a AWS (limite da IA): o SQL e o SQL scripting foram escritos sem execução.
+
+Revisão por subagente de contexto novo (pedido, código, política e checklist da seção 4.7). Achados e tratamento:
+- Média: a falha forçada do 2B e do 8 só era vista pelo leitor, e a asserção passaria mesmo se o script nem tivesse gravado. Corrigido: o escritor lê o próprio estado antes do `ROLLBACK`, e o valor vai ao registro (0 prova que o `delete` rodou).
+- Média: o nome do 2B prometia a transação aberta, que só é observada. Corrigido: renomeado para o que a asserção fixa.
+- Média: o leitor do SWAP podia terminar sem ler nada. Corrigido: falha na abertura da sessão vai a `erros`, e o teste exige ao menos uma leitura.
+- Média: os esquemas do SWAP vazavam em falha. Corrigido: `DROP SCHEMA IF EXISTS` num `finally`.
+- Baixas tratadas: `timeout` no `dbt run`; `DBT_CHAVE_PASSPHRASE` na lista de variáveis exigidas; variáveis `ZELO_*` e o papel do chamador no cabeçalho do `conftest.py`; `# noqa` inócuos removidos; docstrings de `conftest`, `test_reexecucao_real` e `test_delete_insert` encurtadas.
+- Aceitos: o post-hook é simulado (desvio acima); `_embrulhado` é heurística (falso negativo é achado legítimo do teste); o teste do limite da soma observa 20 mil linhas e calcula o teto em Python; o teste 6 tem chance de 1/256 de não ter hash com o bit alto ligado (a precondição falha com mensagem clara); `test_soma_de_hash` e `test_transacao_ddl_e_procedimento` seguem com docstring de módulo de 5 a 6 linhas (baixa); sem trava contra rodar em banco de produção além do texto do cabeçalho do `conftest.py`.
+- Checklist 4.7: 2, 4, 5, 9, 10, 14 sim; 1 sim com ressalva (o texto serializado vem do próprio Snowflake; nos testes de observação o esperado é a hipótese do LLD); 3 sim só no teste 6; 6 e 15 não se aplicam; 7 sim; 8, 11, 12 parciais (laço de SWAP, `if` do teste 7, asserções agrupadas, `uuid`, `RANDOM()` e thread isolados e justificados); 13 não se aplica nesta camada (a lógica tem teste unitário nos PRs A e B).
+
+### Pontos em aberto do PR C (verificar na execução)
+- Se a extração com outra semente substitui a partição da bruta ou só anexa arquivos; em ambos os casos a comparação deve divergir, e o `test_b` confere o efeito.
+- Estado do run no sucesso, com `descartar_copia` e `fechamento_concluido` em `skipped`.
+- XCom da última linha do log do ECS, `.partial().expand()`, ordem Soda e dbt por dia, e dia do mês sem partição (herdados do PR B).
+- A conversão hex, o limite da soma e `OBJECT_CONSTRUCT(*)` (teste 6): desvio no PR A se alguma hipótese falhar.
+
+### Resultado do desenvolvedor
+Passos 3, 4 e 5 rodados na homologação (banco `ZELO_HOMOLOGACAO`, usuário e papel de serviço do dbt).
+
+**Passo 3: testes 1 a 4 e 6 a 9.** Resultado final: todos passam (o teste do dbt, 8, rodou à parte). O que saiu da execução:
+- **Teste 1** (`READ COMMITTED`): o leitor vê 0 linhas antes do `COMMIT` do escritor e 1 depois. Na mesma transação do leitor, a 1ª instrução viu 1 linha e a 2ª viu 2: cada instrução vê o que estava commitado quando começou.
+- **Teste 2** (gravação atômica do par): com falha forçada entre contrato e parcelas, o leitor viu `(0, 0)` tanto no procedimento quanto no script `begin/commit`. No script, o escritor viu `(1, 0)` antes do `ROLLBACK`, o que prova que o script começou a gravar.
+- **Teste 3** (`SWAP` e post-hook): o `SWAP` de esquema com leitor concorrente deu contagens `[1, 2]` e zero leituras com erro. O post-hook em autocommit deixa o par parcial visível: o leitor viu `(v2, v1)` e depois `(v2, v2)`.
+- **Teste 4** (ponto único de leitura): o registro de versões esconde a versão pendente (`v1` durante a gravação e com a pendente já commitada, `v2` só depois de publicar). Duas instruções na mesma transação do leitor podem misturar versões: viu 0 contrato `v2` e depois 1 parcela `v2`.
+- **Teste 6** (soma de hash): a soma em SQL bateu com o cálculo independente em Python (`94575803482655694628`). A conversão hexadecimal com `TO_NUMBER`, a serialização de `OBJECT_CONSTRUCT(*)` e a soma em `NUMBER(38)` se confirmaram. A ordem física das colunas não muda o hash, e a coluna nula some da serialização. 20 mil linhas somaram 24 dígitos (acima de 2^64) e o `NUMBER(38)` comporta 5,4 × 10^18 linhas no pior caso. A cópia idêntica dá diferença zero, e a revisão de uma linha e a perda de uma linha divergem em contratos e quarentena. O `NUMBER(12,2)` serializa como `100.5`, sem o zero final, o que não importa porque a viva e a reexecução usam o mesmo motor.
+- **Teste 7** (DDL em transação): `TRUNCATE` depois de um `INSERT` na transação é desfeito pelo `ROLLBACK` (3 linhas, como antes). `CREATE OR REPLACE` **não**: a transação já tinha fechado e a tabela ficou com 1 linha em vez de 3.
+- **Teste 8** (`delete+insert`): o `dbt run` envia `BEGIN`, o `delete`, o `insert` e `COMMIT`, sem commit no meio. A falha entre o `delete` e o `insert` deixa o dia como estava (2 linhas para o leitor, 0 para o escritor antes do `ROLLBACK`). Sem transação, o dia perde as 2 linhas.
+- **Teste 9** (procedimento armazenado): o `ROLLBACK` desfaz o par nos modos `OWNER` e `CALLER`. Um `CREATE TABLE` dentro do bloco **comita** o `INSERT` anterior: o leitor viu 1 contrato e 0 parcela. Um papel sem direito nas tabelas chama o procedimento no modo `OWNER` sem erro, e no modo `CALLER` recebe erro de objeto inexistente ou sem autorização (002003), que prova os direitos do chamador, mas não distingue só a falta de `INSERT`.
+
+**Ajustes feitos nos testes durante a execução (desvios):**
+- Teste 8: a heurística procurava o texto `begin;` e `commit;`, e o dbt manda `BEGIN` e `COMMIT` como instruções soltas. Passou a procurar a palavra inteira e foi conferida contra o log real do dbt.
+- Teste 6: a preparação usava `'linha' || CHR(10) || 'dois'` dentro de `VALUES`, que o Snowflake recusa. Passou a usar `'linha\ndois'`.
+- Teste 9, chamador sem direito: com papéis secundários ligados (padrão do usuário), a sessão do chamador herdava o `INSERT` do dono das tabelas e o `CALLER` não negava. O teste passou a executar `USE SECONDARY ROLES NONE` na sessão do chamador. Achado de desenho: quem chama um procedimento no modo `CALLER` herda os direitos dos papéis secundários da sessão.
+- Para criar o esquema temporário, o papel do dbt não tinha `CREATE SCHEMA` no banco: foi concedido só para o teste (revogar depois). O papel do chamador do teste 9 é um papel de teste criado à parte (sem `INSERT`, com `USAGE` no banco e no warehouse, dado ao usuário que conecta e apagado no fim).
+
+**Passo 4: caso de falha (setembro, dia 15 com outra semente).** A DAG `fechar_mes_sintetico` falhou em `comparar_e_travar`, e `descartar_copia` rodou com sucesso: nenhum objeto ficou no bucket de mês fechado, não houve `metadados.json` e nada foi travado. O `test_b` passou. Não foram colados o código de saída do roteiro nem a mensagem de divergência do log da tarefa.
+
+**Passo 5: mês de sucesso (fevereiro de 2026).**
+- Novembro de 2026 fechou com só 2 partições na bruta (o laço de extração parou antes do fim), então a `v1` dele ficou travada com 2 dias e não serve de prova. Janeiro também não serviu (o laço foi interrompido, e o dia 1 ficou sem contratos na bruta, provavelmente por um defeito plantado num contrato único do dia, hipótese não confirmada no bucket de rejeitados).
+- Fevereiro, 17 dias extraídos (1 a 17): DAG `fechar_mes_sintetico` em `success`, duração de 1 h 10 min. `eliminar_hmac`, `copiar_mes`, as duas tarefas de sobrescrita, `eliminar_hmac_de_novo` e `comparar_e_travar` em sucesso, com `medir_qualidade` e `transformar_no_dbt` mapeadas por dia. `descartar_copia` e `fechamento_concluido` em `skipped`, como previsto para o sucesso; o run termina em `success`.
+- O roteiro passou de 3600 s sem a DAG terminar e avisou para conferir na interface; a DAG terminou em `success` depois disso. O tempo por dia (Soda e dbt em série) leva o fechamento a mais de uma hora.
+- `test_a` com `ZELO_MES=2026-02`: **diferença zero** em linhas e soma de hash nas quatro relações, com 17 dias cobertos de 28 (a `v1` fica retida em modo GOVERNANCE até 2026-12-12):
+
+  | Relação | Linhas | Soma de hash |
+  | --- | --- | --- |
+  | `mart_n0_contratos` | 85 | 769291750686393988960 |
+  | `int_contrato_parcelas` | 1462 | 13442345112817881639762 |
+  | `quarentena_contratos` | 17 | 171113259287068980138 |
+  | `quarentena_parcelas` | 17 | 175101050789553702614 |
+
+**Ajustes feitos nos testes e nos scripts durante o passo 5 (desvios):**
+- O guarda de log da regra 17 reprovou o `test_a` no encerramento: o log DEBUG do botocore tem números hexadecimais longos (assinaturas, identificadores de requisição) que passam por acaso na conferência de CPF, e o log ainda traz a chave de acesso. O `conftest.py` de `tests/ambiente_real` passou a limitar `botocore`, `boto3`, `urllib3` e `snowflake` a WARNING durante o teste. O `test_a` rodado de novo passou limpo.
+- `ops/rodar-fluxo-sintetico.sh` reaproveita o túnel do Airflow se a API já responde na porta, em vez de abrir outro. Não confere o ambiente do túnel aberto.
+
+**Surpresas e achados para a Manutenção:** não existe script em `ops/` para reextrair com `--semente` (o caso de falha usou a CLI da AWS direto); o `fluxo_sintetico` não tem parâmetro de semente; `metadados()` ainda aceita `somas_de_hash` opcional; nada impede os testes reais de rodar contra um banco de produção; o laço de extração pode parar sem aviso; o gerador planta defeito mesmo em dia com poucos contratos e pode zerar a bruta de contratos do dia; o `rodar-fluxo-sintetico.sh` reaproveita qualquer túnel na porta.
+
+**Marca da T6:** `[x]`, porque o desenvolvedor rodou o roteiro e o fechamento de fevereiro deu diferença zero.
