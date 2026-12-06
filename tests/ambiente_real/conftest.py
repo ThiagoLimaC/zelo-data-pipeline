@@ -3,7 +3,10 @@
 Só rodam com `ZELO_AMBIENTE_REAL=1` (o `pytest` do gate local e o CI os pulam) e imprimem o que observaram no fim,
 na seção "Observações para o diário". A IA nunca executa estes testes, e nenhum valor de variável vai ao repositório.
 
+Trava de ambiente: sem `ZELO_AMBIENTE=homologacao` a execução é recusada, antes de tocar o S3 ou o Snowflake.
+
 Variáveis de ambiente:
+- `ZELO_AMBIENTE`: tem de valer `homologacao`.
 - `SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_USER`, `SNOWFLAKE_WAREHOUSE`, `SNOWFLAKE_DATABASE`: a conta e o banco da homologação.
 - `SNOWFLAKE_ROLE`: papel com `CREATE SCHEMA` no banco (cria e apaga o esquema temporário dos testes de Snowflake).
 - `DBT_CHAVE_PEM`, `DBT_CHAVE_PASSPHRASE`: a chave do usuário que conecta; o teste do dbt (8) também lê as variáveis
@@ -29,7 +32,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from ambiente_real.apoio import executar
+from ambiente_real.apoio import VARIAVEL_DE_AMBIENTE, executar, exigir_homologacao
 from task_teste_snowflake import chave_privada_der
 
 VARIAVEL_DE_SAIDA = "ZELO_AMBIENTE_REAL"
@@ -85,6 +88,18 @@ def _conectar(papel: str | None = None) -> Any:
         "private_key": chave_privada_der(os.environ["DBT_CHAVE_PEM"], os.environ["DBT_CHAVE_PASSPHRASE"]),
     }
     return snowflake.connector.connect(**parametros)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _trava_de_ambiente() -> None:
+    """Recusa a execução fora da homologação, antes de qualquer fixture abrir conexão.
+
+    Nível de sessão, para rodar antes dos fixtures de sessão que conectam. Um teste pulado não chega aqui.
+    """
+    try:
+        exigir_homologacao(os.environ.get(VARIAVEL_DE_AMBIENTE))
+    except RuntimeError as erro:
+        pytest.exit(str(erro), returncode=2)
 
 
 @pytest.fixture(scope="session")
