@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.3
-Atualizado em: 2026-11-15
+Versão: 1.4
+Atualizado em: 2026-12-06
 ---
 
 # Etapa 0: base compartilhada e esqueleto
@@ -10,7 +10,7 @@ Atualizado em: 2026-11-15
 
 **Estado:** a executar. Quando a etapa fechar, esta linha passa a "concluída em `<data>`, PR `<link>`" e o arquivo fica congelado.
 **Milestone:** uma só para a etapa (tópico, etapa e milestone são 1 para 1 para 1), de 2026-11-09 a 2026-11-20, valor inicial a revisar quando a T9 abrir ([prazo e justificativa](../plano-global.md#milestones)).
-**Tempo gasto:** a registrar quando a etapa fechar.
+**Tempo gasto:** de 2026-11-09 a 2026-12-06, 28 dias de calendário, contra 12 dias planejados (os dois períodos contam os extremos); as horas de trabalho não foram medidas.
 
 <a name="objetivo-e-fatia"></a>
 ## 1. Objetivo e fatia
@@ -61,7 +61,7 @@ Premissas da conta, todas 🧮: a janela é de 2 h, premissa do desenvolvedor, e
 | Verificação de qualidade (Soda Core) | sim (ECS) | incluído nas tarefas em contêiner | software em tarefa em contêiner |
 | Quarentena | não se aplica | incluído no Snowflake | tabela do Snowflake |
 | Transformação (dbt Core) | sim (ECS) | incluído nas tarefas em contêiner | software em tarefa em contêiner |
-| Snowflake (warehouse XS) | não | até 2 créditos | fora do crédito AWS; o trial de 30 dias, o crédito e a região dele não foram verificados ([`ti-28`](../../docs/decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md#ti-28-trial)); a US$ 3,10 por crédito, o preço de São Paulo da ADR 0017, seriam US$ 6,20 |
+| Snowflake (warehouse XS) | não | até 2 créditos | fora do crédito AWS; o trial de 30 dias teve a região medida, e o crédito e a edição dele não foram verificados ([`ti-28`](../../docs/decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md#ti-28-trial)); a US$ 3,10 por crédito, o preço de São Paulo da ADR 0017, seriam US$ 6,20 |
 | Mês fechado (S3) | sim (S3) | menos de 0,01 | S3 sem buckets hoje |
 | Airflow (plano de controle) | sim (ECS) | 0,20 | 2 vCPU e 4 GB no Fargate por 2 h |
 | Banco de metadados do Airflow | sim (RDS) | 0,04 | `db.t4g.micro` e 20 GB por 2 h; RDS sem bancos hoje |
