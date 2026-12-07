@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.9
-Atualizado em: 2026-11-27
+Versão: 2.0
+Atualizado em: 2026-12-06
 ---
 
 # 0005. Armazenar em S3 com Parquet e a camada tratada em tabelas nativas do Snowflake
@@ -78,9 +78,10 @@ O v1 usa ~0,1% do teto base (~R$ 301 mil) e ~0,3% do conservador (~R$ 95 mil). O
 - Alternativas registradas para a tabela externa, não adotadas: o pacote `dbt-external-tables` (README lido direto), que cria e atualiza a tabela pelo dbt e acrescenta uma dependência; o `AUTO_REFRESH` por notificação SQS, que o Snowflake cobra como Snowpipe e limita a 100 notificações por bucket, e cujo registro assíncrono não garante a ordem antes do dbt 🧭; e a partição `USER_SPECIFIED` com `ADD PARTITION`, que fixa o modo na criação. O Parquet Direct, em preview na nota de 2026-10-16, fica fora por não ser estável.
 - Gatilhos de revisão: os da [ADR 0017](./0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md), e o teste do ponto em aberto de leitura da bruta, se ele falhar.
 - Pontos em aberto, a verificar na implementação:
-  - <a name="ti-32-leitura-da-bruta"></a>**Leitura da bruta por tabela externa:** testar no ambiente real (a) o comportamento da tabela externa sobre bucket com versionamento, que a documentação não descreve 🧭; (b) o custo e o tempo do `REFRESH` por data de processamento e da leitura por volume em São Paulo; (c) a poda de partição pelo subcaminho da data; (d) a leitura da tabela externa pelo dbt como `source()` comum 🧭, já que a página de sources do dbt não menciona tabela externa. Substitui o `ti-06` do [LLD de camadas e modelo temporal](../design/lld/modelo-dimensional/camadas-e-modelo-temporal.md#ti-06-reler-bruta-tabela-externa).
+  - <a name="ti-32-leitura-da-bruta"></a>**Leitura da bruta por tabela externa:** testar no ambiente real (a) o comportamento da tabela externa sobre bucket com versionamento, que a documentação não descreve 🧭; (b) o custo e o tempo do `REFRESH` por data de processamento e da leitura por volume em São Paulo; (c) a poda de partição pelo subcaminho da data; (d) a leitura da tabela externa pelo dbt como `source()` comum 🧭, já que a página de sources do dbt não menciona tabela externa. Substitui o `ti-06` do [LLD de camadas e modelo temporal](../design/lld/modelo-dimensional/camadas-e-modelo-temporal.md#ti-06-reler-bruta-tabela-externa). Verificado em 2026-11-25: a tabela externa lê os Parquet da bruta pelo stage com chave de acesso (o Soda leu 30 contratos e 90 parcelas), e o `dbt build` do fluxo sintético passou (21 passes e 1 aviso). Em aberto, com gatilho na etapa 1: (a) se a tabela externa lê só a versão atual quando o arquivo é regravado, porque a reexecução da partição não foi exercitada; (b) o custo e o tempo do `REFRESH` e da leitura por volume, que não foram medidos; (c) a poda de partição pelo subcaminho da data; (d) a leitura pelo dbt como `source()` comum, que não foi conferida isoladamente.
   - **Backup:** a política de backup da camada tratada é a do [documento de infraestrutura](../design/infrastructure-design/ambientes-operacao-e-recuperacao.md#protecao-do-que-nao-se-refaz). Como Time Travel e fail-safe do Snowflake protegem a tabela nativa, o que eles cobrem e por quanto tempo não foi pesquisado nesta revisão 🧭. A reexecução sobre a camada bruta segue como recuperação.
   - **Armazenamento da tratada em 5 anos:** não dimensionado. A 100 GB em 12 meses, a tratada em 5 anos seria ~511 GB.
+- Revisão de 2026-12-06 (versão 2.0): o `ti-32` ganha o resultado da etapa 0, dividido entre o que foi verificado e o que segue em aberto. A decisão de armazenamento não mudou.
 - Revisão de 2026-11-27 (versão 1.9): o Snowflake lê a bruta por stage com chave de acesso de usuário IAM, e não por integração de storage, pelo motivo e com o escopo da [ADR 0020](./0020-acessar-o-s3-do-snowflake-por-chave-de-acesso.md). A decisão de armazenamento não mudou.
 - Revisão de 2026-11-12 (troca do Redshift pelo Snowflake): a versão 1.7 mantinha a camada tratada em tabelas nativas do Redshift e lia a bruta por tabelas externas do Redshift com o Glue Data Catalog. Está no histórico do git.
 - Revisão de 2026-10-13 (troca do Iceberg pela tabela nativa): a versão anterior mantinha a camada tratada em Iceberg com um registro de controle de publicação. Está no histórico do git.
