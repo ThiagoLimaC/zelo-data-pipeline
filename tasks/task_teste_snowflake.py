@@ -17,8 +17,9 @@ import argparse
 import logging
 import os
 import sys
+from collections.abc import Callable, Mapping
 from datetime import date
-from typing import Any, Mapping
+from typing import Any, Protocol
 
 from cryptography.hazmat.primitives import serialization
 
@@ -32,6 +33,34 @@ VARIAVEIS = (
     "DBT_CHAVE_PEM",
     "DBT_CHAVE_PASSPHRASE",
 )
+
+
+class Cursor(Protocol):
+    """O que a consulta usa do cursor do conector."""
+
+    def execute(self, sql: str) -> object:
+        """Executa a consulta."""
+        ...
+
+    def fetchone(self) -> tuple[str, ...]:
+        """Devolve a próxima linha do resultado."""
+        ...
+
+    def close(self) -> None:
+        """Fecha o recurso."""
+        ...
+
+
+class Conexao(Protocol):
+    """O que a tarefa usa da conexão: só o suficiente para os testes trocarem o conector."""
+
+    def cursor(self) -> Cursor:
+        """Abre um cursor."""
+        ...
+
+    def close(self) -> None:
+        """Fecha o recurso."""
+        ...
 
 
 def ler_data(texto: str) -> date:
@@ -64,7 +93,7 @@ def parametros_conexao(ambiente: Mapping[str, str]) -> dict[str, Any]:
     }
 
 
-def consultar_versao(conexao: Any) -> str:
+def consultar_versao(conexao: Conexao) -> str:
     """Lê a versão do Snowflake. Borda de leitura, separada da regra."""
     cursor = conexao.cursor()
     try:
@@ -74,7 +103,7 @@ def consultar_versao(conexao: Any) -> str:
         cursor.close()
 
 
-def executar(data_processamento: date, ambiente: Mapping[str, str], conectar: Any) -> str:
+def executar(data_processamento: date, ambiente: Mapping[str, str], conectar: Callable[..., Conexao]) -> str:
     """Conecta, lê a versão e registra a data. `conectar` entra por parâmetro, para o teste."""
     conexao = conectar(**parametros_conexao(ambiente))
     try:
