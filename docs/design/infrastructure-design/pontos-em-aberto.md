@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.7
-Atualizado em: 2026-12-06
+Versão: 1.8
+Atualizado em: 2026-12-07
 ---
 
 # Infrastructure design doc do pipeline v1: pontos em aberto
@@ -23,6 +23,7 @@ Atualizado em: 2026-12-06
 | **Fonte da matriz de falhas:** não foi localizada uma página da AWS sobre análise de modos de falha (REL12-BP04 trata de engenharia do caos). A matriz se apoia nas práticas 6.2 a 6.4 do Data Analytics Lens, e o formato das colunas é proposta do projeto. | desenvolvedor | sem gatilho, revisar se aparecer caso real |
 | **Ensaio de restauração:** o Data Analytics Lens recomenda testar o backup restaurando-o periodicamente (BP 6.5, sugestão 6.5.3). O v1 não tem ensaio agendado, que foi descartado junto com o RTO de 4 horas úteis. | desenvolvedor | sem gatilho, revisar se aparecer caso real |
 | **Evolução registrada:** a cópia SRR da bruta, a DAG de reprocesso própria e o resto da infraestrutura como código da v2 (a homologação efêmera entre eles) ficam como gatilhos de revisão, sem decisão tomada. A IaC mínima da v1 está decidida na [ADR 0016](../../decisions/0016-adotar-terraform-como-iac-minima-da-v1.md). | desenvolvedor | sem gatilho, revisar se aparecer caso real |
+| <a name="ti-40-retry-escrita-s3"></a>**Camadas de retry na escrita no S3** ([seção 6.4](./ambientes-operacao-e-recuperacao.md#retry-escrita-s3)): o que a documentação não resolve e a implementação testa com o dlt real. (1) O `config_kwargs.retries` em `destination.filesystem.kwargs` chega ao `S3FileSystem`: a documentação do dlt cita `kwargs` e `config_kwargs` (com `max_pool_connections`), mas não `retries`. (2) O modo de retry efetivo do botocore 1.43.117 e o efeito de `AWS_NEW_RETRIES_2026`: a documentação diz `standard` como padrão, e o guia dos SDKs condiciona o comportamento novo a essa variável. (3) O valor efetivo de `raise_on_max_retries`: a documentação do dlt só o cita como exemplo, com 5. (4) Os outros caminhos do dlt que chamam o S3 (estado, `_dlt_loads`, `_dlt_version`, `init`, listagens) foram lidos só no código instalado, e a execução confirma que a listagem paginada passa pelas mesmas camadas e que o `s3fs` repete só os erros esperados. | desenvolvedor | a issue de implementação que aplica a recomendação rodar com o dlt real |
 
 <a name="pontos-em-aberto-rede-e-chegada"></a>
 ### 9.2 Rede e chegada dos arquivos
