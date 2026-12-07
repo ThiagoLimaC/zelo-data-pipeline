@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.13
-Atualizado em: 2026-12-01
+Versão: 1.14
+Atualizado em: 2026-12-07
 ---
 
 # Engineering guidelines
@@ -30,7 +30,7 @@ Nenhuma seção exige uma ferramenta de dados. Onde é preciso dizer o que uma e
 
 > **Portas e adaptadores.** A ideia vem da arquitetura hexagonal, descrita por Alistair Cockburn em 2005 [1]. Nela, a aplicação se comunica com o exterior por portas, cada uma com um protocolo próprio, e um adaptador converte esse protocolo para uma tecnologia concreta. Assim a lógica de negócio pode ser testada e mudar de tecnologia sem alteração. Cockburn descreve o padrão para aplicações com interface de usuário e banco de dados. A aplicação a pipelines de dados é uma posição deste projeto 🧭 e não foi comparada com literatura de engenharia de dados.
 >
-> Aqui o vocabulário serve para uma coisa: dizer o que uma etapa garante sem dizer com qual ferramenta. **Porta** é a abstração do que uma etapa exige ou oferece (ler um lote de uma source, gravar uma partição, medir a qualidade, registrar um log). **Adaptador** é a implementação dessa porta com uma ferramenta concreta. A [regra 2](#regra-transformacao-separada-de-es) da seção 2 é a consequência prática: a regra de negócio depende de portas, nunca de um adaptador.
+> Aqui o vocabulário serve para uma coisa: dizer o que uma etapa garante sem dizer com qual ferramenta. **Porta** é a abstração do que uma etapa exige ou oferece (ler um lote de uma source, gravar uma partição e medir a qualidade). **Adaptador** é a implementação dessa porta com uma ferramenta concreta. A [regra 2](#regra-transformacao-separada-de-es) da seção 2 é a consequência prática: a regra de negócio depende de portas, nunca de um adaptador.
 
 <a name="donos-dos-fatos-copiados"></a>
 ### 1.4 Donos dos fatos copiados
