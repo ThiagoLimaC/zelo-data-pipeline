@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.11
-Atualizado em: 2026-12-01
+Versão: 1.12
+Atualizado em: 2026-12-06
 ---
 
 # Infrastructure design doc do pipeline v1: componentes e custo
@@ -176,7 +176,7 @@ O dimensionamento do design usa o volume do v1 (P28). O volume em linhas e GB po
 
 O total do ×10 é ~7,0% do teto base e ~22,2% do conservador, ou seja, a sensibilidade cabe nos dois tetos, sem contar o degrau do escalonador do Airflow, que ainda não tem número.
 
-**Capacidade do warehouse XS.** O limite de colunas por tabela do Snowflake não tem número oficial lido, e o esquema real de contratos e parcelas (19 e 7 colunas na source, [dicionário](../lld/sources/dicionario-das-sources.md#dicionario-source-1)) se confere no [ponto em aberto de XS e esquema da ADR 0017](../../decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md#ti-26-xs-e-esquema) 🧭. O gatilho de latência da ADR 0017 cobre a falta de capacidade do XS, e ela só se mede no uso real.
+**Capacidade do warehouse XS.** O limite de colunas por tabela do Snowflake não tem número oficial lido, e o esquema real de contratos e parcelas (19 e 7 colunas na source, [dicionário](../lld/sources/dicionario-das-sources.md#dicionario-source-1)) segue no [ponto de XS e esquema da ADR 0017](../../decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md#ti-26-xs-e-esquema), que registra o teste de 2026-11-18 no XS com um esquema menor (14 e 8 colunas, sem as colunas do `int`), a refazer quando o `int` existir. O gatilho de latência da ADR 0017 cobre a falta de capacidade do XS, e ela só se mede no uso real.
 
 ### 3.5 Gestão do custo ao longo do tempo
 
