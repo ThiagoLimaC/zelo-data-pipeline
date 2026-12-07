@@ -124,6 +124,7 @@ module "homologacao" {
 }
 
 output "bancos" {
+  description = "Nome do banco do Snowflake, por ambiente."
   value = {
     prod        = module.prod.banco
     homologacao = module.homologacao.banco
@@ -131,6 +132,7 @@ output "bancos" {
 }
 
 output "warehouses" {
+  description = "Nome do warehouse do Snowflake, por ambiente."
   value = {
     prod        = module.prod.warehouse
     homologacao = module.homologacao.warehouse
@@ -138,6 +140,7 @@ output "warehouses" {
 }
 
 output "usuarios_dbt" {
+  description = "Nome do usuário de serviço do dbt, por ambiente."
   value = {
     prod        = module.prod.usuario_dbt
     homologacao = module.homologacao.usuario_dbt

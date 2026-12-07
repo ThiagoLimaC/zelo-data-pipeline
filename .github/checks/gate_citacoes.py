@@ -5,6 +5,7 @@ import os
 import re
 import sys
 from collections import namedtuple
+from typing import TextIO
 
 # impacto.py mora em tools/, ao lado deste arquivo; o caminho é relativo a ele para rodar de qualquer diretório.
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "tools"))
@@ -23,7 +24,10 @@ MENSAGEM = (
 )
 
 
-def _links_internos(documento, linha):
+LinkInterno = tuple[str, str, str, tuple[int, int]]
+
+
+def _links_internos(documento: str, linha: str) -> list[LinkInterno]:
     """Quádruplas (texto, destino, fragmento, intervalo do texto) dos links não externos."""
     links = []
     for link in impacto.LINK.finditer(linha):
@@ -34,7 +38,7 @@ def _links_internos(documento, linha):
     return links
 
 
-def _numero_coberto(raiz, tipo, n, links):
+def _numero_coberto(raiz: str, tipo: str, n: str, links: list[LinkInterno]) -> bool:
     """Cobertura de 'regra N' ou 'restrição N'.
 
     Só chegam à função reaproveitada do impacto os links ao alvo do tipo com
@@ -45,14 +49,15 @@ def _numero_coberto(raiz, tipo, n, links):
     return impacto.coberta_por_link(raiz, alvo, tipo, n, listados)
 
 
-def _tem_secao(raiz, documento, n):
+def _tem_secao(raiz: str, documento: str, n: str) -> bool:
+    """Diz se o documento tem a seção `n`; documento ilegível conta como sem a seção."""
     try:
         return impacto.resolver_secao(impacto.ler(raiz, documento), n) is not None
     except (OSError, UnicodeDecodeError):
         return False
 
 
-def _secao_coberta(raiz, documento, citacao, links):
+def _secao_coberta(raiz: str, documento: str, citacao: re.Match[str], links: list[LinkInterno]) -> bool:
     """Cobertura de 'seção N'.
 
     Citada no texto de um link, quem decide é esse link: precisa de âncora.
@@ -71,7 +76,7 @@ def _secao_coberta(raiz, documento, citacao, links):
     return _tem_secao(raiz, documento, n)
 
 
-def citacoes_soltas(raiz):
+def citacoes_soltas(raiz: str) -> list[Falha]:
     """Citações por número sem link que as cubra, em todos os documentos do gate."""
     falhas = []
     for documento in impacto.documentos_do_gate(raiz):
@@ -88,7 +93,7 @@ def citacoes_soltas(raiz):
     return falhas
 
 
-def main(argv=None, saida=None, erro=None):
+def main(argv: list[str] | None = None, saida: TextIO | None = None, erro: TextIO | None = None) -> int:
     """Roda o gate sobre os documentos e devolve o código de saída."""
     saida = saida or sys.stdout
     erro = erro or sys.stderr

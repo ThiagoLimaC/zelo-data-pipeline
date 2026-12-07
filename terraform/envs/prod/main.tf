@@ -276,6 +276,7 @@ output "usuarios_snowflake_arn" {
 }
 
 output "buckets" {
+  description = "Nome de cada bucket do fluxo, por camada."
   value = {
     entrada     = module.bucket_entrada.bucket
     bruta       = module.bucket_bruta.bucket
@@ -286,26 +287,32 @@ output "buckets" {
 }
 
 output "vpc_id" {
-  value = module.rede.vpc_id
+  description = "Identificador da VPC de produção."
+  value       = module.rede.vpc_id
 }
 
 output "nat_ligado" {
-  value = var.nat_ligado
+  description = "Diz se o NAT gateway está ligado."
+  value       = var.nat_ligado
 }
 
 output "subnet_ids_privadas" {
-  value = module.rede.subnet_ids_privadas
+  description = "Identificadores das subnets privadas de produção."
+  value       = module.rede.subnet_ids_privadas
 }
 
 output "segredos_arns" {
-  value = module.segredos.arns
+  description = "ARN de cada segredo de produção."
+  value       = module.segredos.arns
 }
 
 output "grupos_de_log" {
-  value = module.observabilidade.grupos_de_log
+  description = "Nome de cada grupo de log de produção."
+  value       = module.observabilidade.grupos_de_log
 }
 
 output "airflow" {
+  description = "Estado do Airflow de produção: interruptor, repositórios ECR, cluster e serviço (nulos com o Airflow desligado)."
   value = {
     ligado       = var.airflow_ligado
     repositorios = module.ecr.repositorios

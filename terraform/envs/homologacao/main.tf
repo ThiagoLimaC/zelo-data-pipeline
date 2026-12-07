@@ -300,6 +300,7 @@ output "usuarios_snowflake_arn" {
 }
 
 output "buckets" {
+  description = "Nome de cada bucket do fluxo, por camada."
   value = {
     entrada     = module.bucket_entrada.bucket
     bruta       = module.bucket_bruta.bucket
@@ -310,15 +311,18 @@ output "buckets" {
 }
 
 output "subnet_ids_privadas" {
-  value = module.rede.subnet_ids_privadas
+  description = "Identificadores das subnets privadas da homologação."
+  value       = module.rede.subnet_ids_privadas
 }
 
 output "grupos_de_log" {
-  value = module.observabilidade.grupos_de_log
+  description = "Nome de cada grupo de log da homologação."
+  value       = module.observabilidade.grupos_de_log
 }
 
 output "segredos_arns" {
-  value = module.segredos.arns
+  description = "ARN de cada segredo da homologação."
+  value       = module.segredos.arns
 }
 
 output "airflow" {

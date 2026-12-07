@@ -87,11 +87,13 @@ resource "aws_s3_bucket_object_lock_configuration" "this" {
 }
 
 output "bucket" {
-  value = aws_s3_bucket.this.bucket
+  description = "Nome do bucket."
+  value       = aws_s3_bucket.this.bucket
 }
 
 output "arn" {
-  value = aws_s3_bucket.this.arn
+  description = "ARN do bucket."
+  value       = aws_s3_bucket.this.arn
 }
 
 output "object_lock" {
