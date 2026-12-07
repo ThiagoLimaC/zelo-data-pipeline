@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.6
+Versão: 1.7
 Atualizado em: 2026-12-06
 ---
 
@@ -193,7 +193,7 @@ A linha com 🧭 é premissa do projeto, não validada, com o gatilho que a reab
 | <a name="ti-02-gravacao-atomica-par"></a>Substituído pelo [`ti-34`](#ti-34-gravacao-atomica-do-par): mecanismo de gravação atômica do par no `int` | desenvolvedor | testes 2, 3, 7 e 9 da seção 8 |
 | <a name="ti-01-isolamento-redshift"></a>Substituído pelo [`ti-25`](../../decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md#ti-25-isolamento-e-transacao) da ADR 0017: isolamento padrão e transação entre tabelas no Snowflake. O teste dele está no teste 1 da seção 8 e no [`ti-34`](#ti-34-gravacao-atomica-do-par) | desenvolvedor | teste 1 da seção 8, na conta real |
 | <a name="ti-03-run-operation-call-troca-esquema"></a>Substituído pelo [`ti-34`](#ti-34-gravacao-atomica-do-par): `run_operation`, `CALL` em post-hook e troca de esquema, agora `SWAP` | desenvolvedor | testes 2 e 3 da seção 8 |
-| <a name="ti-34-gravacao-atomica-do-par"></a>🧭 Mecanismo de gravação atômica do par no Snowflake, que fecha os pontos `ti-02` e `ti-03` e o teste de transação do `ti-25`: (a) o procedimento armazenado e o `ROLLBACK` na exceção; (b) direitos do dono ou de quem chama dentro da transação; (c) `TRUNCATE` e `CREATE OR REPLACE` dentro de transação; (d) o `SWAP` de esquema com leitor concorrente; (e) o `begin;` no SQL compilado do `delete+insert`. Os testes 2, 3 e 7 a 9 responderam (a) a (e) na homologação (seção 8): falta só escolher entre A e B | desenvolvedor | escolher o mecanismo, antes de implementar o `int` |
+| <a name="ti-34-gravacao-atomica-do-par"></a>🧭 Mecanismo de gravação atômica do par no Snowflake, que fecha os pontos `ti-02` e `ti-03` e o teste de transação do `ti-25`: (a) o procedimento armazenado e o `ROLLBACK` na exceção; (b) direitos do dono ou de quem chama dentro da transação; (c) `TRUNCATE` e `CREATE OR REPLACE` dentro de transação; (d) o `SWAP` de esquema com leitor concorrente; (e) o `begin;` no SQL compilado do `delete+insert`. Os testes 2, 3 e 7 a 9 responderam (a) a (e) na homologação, verificados até 2026-12-06 (seção 8). Em aberto, com gatilho antes de implementar o `int`: escolher entre A e B | desenvolvedor | escolher o mecanismo, antes de implementar o `int` |
 | 🧭 Até a Controladoria fixar o prazo mínimo para aceitar uma revisão, o limite é a retenção da bruta, de 5 anos ([ADR 0011](../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)) | Controladoria | a Controladoria fixar o prazo |
 | O limite de rejeitados do fechamento ainda não é um passo da DAG de fechamento ([seção 4.2](#disparo-e-limite-de-rejeitados)) | desenvolvedor | implementar o passo e fechar a unidade da contagem no mês, antes de usar o fechamento fora do domínio sintético |
 | 🧭 Na revisão depois de 60 dias, a parte da quarentena que veio de `rejeitados/` é lida da cópia fechada da versão anterior ([seção 5.2](#limite-da-revisao)) | desenvolvedor | antes de implementar a revisão |
