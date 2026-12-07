@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.2
-Atualizado em: 2026-10-28
+Versão: 1.3
+Atualizado em: 2026-12-07
 ---
 
 # 0006. Ingerir por snapshot de réplica, com dlt atrás de uma porta
@@ -36,7 +36,7 @@ A source 1 tem dois bancos PostgreSQL, um de crédito (contratos e parcelas) e u
 
 **Com que ferramenta.**
 
-- **Opção F: dlt (biblioteca Python de código aberto, licença Apache-2.0) atrás de uma porta.** Cuida de esquema, gravação em Parquet no S3, estado e retry. A extração de todas as sources do v1 (1, 3, 4, 5, 7 e 8) é uma função nossa que valida o contrato, descarta em memória a coluna não declarada e troca o CPF pelo identificador substituto, quando ele vem, antes de o dlt receber a linha. O dlt só grava a partição. A fonte pronta do dlt não é usada. A estrutura do lote dentro da função é a da [ADR 0013](./0013-manipular-o-lote-da-extracao-em-polars.md).
+- **Opção F: dlt (biblioteca Python de código aberto, licença Apache-2.0) atrás de uma porta.** Cuida de esquema, gravação em Parquet no S3 e estado, e repete por baixo o job de carga (ver [Mais informações](#mais-informações)). A extração de todas as sources do v1 (1, 3, 4, 5, 7 e 8) é uma função nossa que valida o contrato, descarta em memória a coluna não declarada e troca o CPF pelo identificador substituto, quando ele vem, antes de o dlt receber a linha. O dlt só grava a partição. A fonte pronta do dlt não é usada. A estrutura do lote dentro da função é a da [ADR 0013](./0013-manipular-o-lote-da-extracao-em-polars.md).
 - **Opção G: Airbyte Core.** Conectores prontos. Os mapeamentos de campo (hash, criptografia, renomear, filtrar) não estão no Core nem no Standard, só nos planos Plus, Pro e Enterprise Flex, e um hash não gera valor aleatório com tabela de mapeamento. O mascaramento da [restrição 2](../intention/business-context.md#restricao-dado-bureau-minimizado-mascarado) teria de acontecer fora dele, antes de a linha chegar.
 - **Opção H: código próprio sem biblioteca.** Controle total, e o maior volume de código para o time manter, contra a [restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro).
 
@@ -44,7 +44,7 @@ AWS DMS e Fivetran não foram avaliados.
 
 ## Decisão
 
-Opção escolhida: "B, D e F", porque a réplica protege o core ([restrição 3](../intention/business-context.md#restricao-extracao-nao-degrada-core)), o snapshot completo é o único formato que enxerga o delete e a mudança retroativa dos fatos da [seção 7.2](../intention/business-context.md#72-comportamento-das-sources-do-v1-), e o dlt cobre esquema, Parquet, estado e retry sem exigir o mascaramento fora da nossa função.
+Opção escolhida: "B, D e F", porque a réplica protege o core ([restrição 3](../intention/business-context.md#restricao-extracao-nao-degrada-core)), o snapshot completo é o único formato que enxerga o delete e a mudança retroativa dos fatos da [seção 7.2](../intention/business-context.md#72-comportamento-das-sources-do-v1-), e o dlt cobre esquema, Parquet e estado sem exigir o mascaramento fora da nossa função.
 
 - **Réplica por banco:** a extração lê só da réplica, nunca do primário. O custo é medido por banco na calculadora, e os dois bancos da source 1 são premissa de projeto ([premissa dos bancos](../intention/business-context.md#premissa-bancos-source-1)).
 - **Frescor:** o batch diário é consequência das restrições e do frescor ([seção 8.3](../intention/business-context.md#calendario-entrega-esperado-sources)), e o modelo de processamento é decidido à parte.
@@ -83,4 +83,5 @@ No v1 as réplicas são cerca de 0,9% do teto base (~R$ 301 mil) e ~2,8% do cons
 
 - Gatilho de revisão: o snapshot noturno passar do início do horário comercial do core, ou um fato novo exigir frescor menor que um dia na source 1. Os dois apontam para a captura de mudança (opção C).
 - Fontes: [dlt, como funciona](https://dlthub.com/docs/reference/explainers/how-dlt-works), o repositório do dlt (licença Apache-2.0) e a documentação de mapeamentos (mappers) do Airbyte, lidos durante a avaliação desta decisão.
+- O dlt repete por baixo o job de carga, e o `s3fs` e o botocore repetem a chamada ao S3. No pior caso, são 125 chamadas por `pipeline.run`, e o dlt repete até `AccessDenied`. A conclusão é deixar o botocore como única camada, conforme a [regra 13](../design/engineering-guidelines.md#regra-retry-so-com-idempotencia). A decisão acima não muda, e as camadas, a conta e os pontos em aberto estão nas [camadas de retry na escrita no S3](../design/infrastructure-design/ambientes-operacao-e-recuperacao.md#retry-escrita-s3).
 - O dlt não foi comparado em instalação ou em medição de tempo. A medição de duração do snapshot completo é objeto de uma issue de implementação.
