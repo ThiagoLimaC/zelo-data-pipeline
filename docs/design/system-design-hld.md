@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.18
-Atualizado em: 2026-12-06
+Versão: 1.19
+Atualizado em: 2026-12-07
 ---
 
 # System design doc (HLD) do pipeline v1
@@ -99,7 +99,7 @@ A tabela dá, por elemento do diagrama, a responsabilidade, a ADR que o justific
 | Snowflake | camada tratada em tabelas nativas, com SCD Type 2 para contratos e parcelas, e os marts: um esquema por nível de acesso, N0 agregado e N1 por contrato com identificador substituto | [0005](../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md), [0017](../decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md) | gerenciado, fora da AWS |
 | Mês fechado | cópia em Parquet, por mês e versão, com Object Lock e o commit do código nos metadados | [0011](../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md) | gerenciado (S3) |
 | Airflow | agenda, repete e passa a data de processamento; scheduler, API server, processador de DAG e banco de metadados | [0007](../decisions/0007-processar-em-batch-diario-com-sql-serverless.md), [0008](../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md) | time |
-| CloudWatch | logs, métricas e alarmes, atrás da porta de observabilidade, e o estado de cada source | [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | gerenciado |
+| CloudWatch | logs, métricas e alarmes; o log usa o `logging` do Python, com o destino configurado na tarefa; e o estado de cada source | [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | gerenciado |
 | Grafana | painel de operação por papel, lendo o CloudWatch, que continua de pé se o consumo ou o Snowflake falharem | [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | time |
 | Power BI e Excel | consumo em modo de importação, um modelo e um workspace por nível, pelo endpoint público do Snowflake com network policy; o gateway é o plano B 🧭; o Excel consome o modelo do Power BI 🧭 | [0017](../decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md), [documento de infraestrutura](./infrastructure-design/rede-e-chegada-dos-arquivos.md#power-bi-workgroup-publico) | cliente (o gateway, se o refresh o exigir, seria do time) |
 
