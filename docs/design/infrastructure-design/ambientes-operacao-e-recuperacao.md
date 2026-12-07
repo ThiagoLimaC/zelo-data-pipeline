@@ -1,12 +1,12 @@
 ---
 Status: Em vigor
-Versão: 1.12
-Atualizado em: 2026-12-03
+Versão: 1.13
+Atualizado em: 2026-12-07
 ---
 
 # Infrastructure design doc do pipeline v1: ambientes, operação e recuperação
 
-> **Escopo:** parte do [Infrastructure design doc do pipeline v1](./README.md). Seções 4, 5 e 6.
+> **Escopo:** parte do [Infrastructure design doc do pipeline v1](./README.md). Seções 4, 5 e 6, a última com as camadas de retry na escrita no S3.
 
 ## 4. Ambientes e implantação por ambiente
 
@@ -177,3 +177,34 @@ Uma linha por cenário de ponta a ponta. A coluna "Meta" aponta para a camada at
 | Deploy ruim | Airflow, Grafana ou tarefas avulsas | circuit breaker nos serviços; falha de tarefa e alarme nas avulsas | rollback ao digest anterior ([5.3](#rollback)) e, se houve dado ruim, backfill | engenheiro de dados | orquestrador |
 | Saída de rede (NAT) indisponível | extração das sources 3 e 4 e tarefas que usam a internet | falha da tarefa e alarme | esperar a zona voltar e executar o backfill do dia ([7.3](./rede-e-chegada-dos-arquivos.md#saida-de-rede)) | engenheiro de dados | tratada |
 | Grafana fora do ar | painel por papel | conferência diária do painel pelo time de dados | rollback ou redeploy do serviço; os alarmes seguem pelo CloudWatch | engenheiro de dados | nenhuma camada perde dado |
+
+<a name="retry-escrita-s3"></a>
+### 6.4 Camadas de retry na escrita no S3
+
+A [regra 13](../engineering-guidelines.md#regra-retry-so-com-idempotencia) pede uma única camada de retry, porque repetições em camadas multiplicam a carga. Na escrita do dlt no S3, o padrão instalado empilha quatro camadas: o botocore, o aiobotocore, o `s3fs` e o job de carga do dlt. Esta seção é o dono dos fatos de retry dessa escrita. A leitura é de 2026-12-07, nas versões dlt 1.32.0, s3fs 2026.9.0, fsspec 2026.9.0, aiobotocore 3.10.0, botocore e boto3 1.43.117. "Código instalado" significa que o comportamento foi lido no código do pacote, sem execução contra o S3.
+
+| Camada | Padrão | O que repete | Como configurar | Fonte e status |
+| --- | --- | --- | --- | --- |
+| botocore, modo `legacy` (o padrão do pacote instalado) | 5 tentativas no total, espera `rand() * 2^(n-1)` s, sem teto | conexão, `ReadTimeoutError`, HTTP 500, 502, 503, 504, 509 e 429, códigos de throttling, `RequestTimeout` e `BadDigest` no S3 | `Config(retries=...)`, `AWS_MAX_ATTEMPTS`, `AWS_RETRY_MODE` | código instalado (`configprovider.py`, `args.py`, `data/_retry.json`, `retryhandler.py`). A [documentação do boto3](https://docs.aws.amazon.com/boto3/latest/guide/retries.html) (1.44.19) diz que o padrão é `standard`, e o [guia dos SDKs](https://docs.aws.amazon.com/sdkref/latest/guide/feature-retry-behavior.html) diz que o comportamento de retry novo exige `AWS_NEW_RETRIES_2026=true`. Qual modo vale no 1.43.117 se confirma na execução |
+| botocore, modo `standard` | 3 tentativas no total, espera de até 20 s, com quota de retry | erros transitórios e throttling (14 códigos) | `mode: 'standard'`; `total_max_attempts` conta as tentativas totais, e `max_attempts` conta só as retentativas | código instalado (`retries/standard.py`), documentação oficial de retries do boto3 e [referência do `Config` do botocore](https://docs.aws.amazon.com/botocore/latest/reference/config.html) |
+| aiobotocore, usado pelo `s3fs` | modo `legacy`, 5 tentativas | os erros do botocore e os do aiohttp | `config_kwargs={'retries': ...}` do `S3FileSystem` | código instalado (`aiobotocore/client.py`) |
+| `s3fs`, `_error_wrapper` | 5 execuções, espera de 0,1 a 0,83 s, sem jitter | `S3_RETRYABLE_ERRORS` e `ClientError` com `SlowDown` ou `reduce your request rate` | atributo de classe `S3FileSystem.retries`; o construtor não o aceita | código instalado (`s3fs/core.py`). A documentação só trata `config_kwargs` |
+| fsspec | sem retry próprio em `asyn.py` | nada | não se aplica | código instalado, só `asyn.py` lido |
+| dlt, retry do job de carga | `raise_on_max_retries = 5`, sem espera própria | qualquer exceção do upload que não seja terminal, inclusive `AccessDenied` | `[load] raise_on_max_retries` (0 é ilimitado) | código instalado (`load/load.py`, `common/destination/client.py`); a [documentação do dlt](https://dlthub.com/docs/running-in-production/running) confirma o retry do job sem espera e dá 5 só como exemplo de `raise_on_max_retries`, sem declarar o padrão |
+| dlt, `runtime.request_*` | 5 tentativas, teto de 300 s | só o cliente HTTP do dlt, não a escrita no S3 | `[runtime]` | código instalado; nenhuma página da documentação do dlt lida cita essas chaves |
+| `CofreS3` | 5 no total, espera com jitter e teto de 30 s | `SlowDown`, `RequestTimeout`, `InternalError`, `ServiceUnavailable`, `Throttling`, HTTP 500 ou maior, conexão e leitura | constantes do módulo | `src/zelo_pipeline/adapters/cofre_s3.py` |
+| `MapaS3` | `Config` com `max_attempts: 5`, que dá 6 chamadas; o laço próprio só repete em conflito de ETag | erro transitório, só pelo botocore | `Config` | `src/zelo_pipeline/adapters/mapa_s3.py` e `tasks/task_extracao.py` |
+
+**Pior caso.** A conta supõe erro persistente e retentável em todas as camadas, um arquivo pequeno de um `put_object` e nenhuma variável `AWS_*`:
+
+- **Escrita do dlt:** 5 (botocore) × 5 (`s3fs`) × 5 (job do dlt) = 125 chamadas HTTP por `pipeline.run`. Com `AccessDenied`, que o botocore não repete, são 5, porque só o job do dlt repete.
+- **Outros caminhos do dlt no S3:** o estado, `_dlt_loads`, `_dlt_version`, o arquivo `init` e as listagens usam o mesmo `S3FileSystem` e não têm retry próprio do dlt, que repete só o job de upload. Cada operação soma 5 × 5 = 25 chamadas, e cada página de listagem também, sem o fator do job. Leitura do código instalado do dlt, sem execução.
+- **`CofreS3`:** 5 (código próprio) × 2 (botocore) = 10 por operação, e não 5, porque o `max_attempts: 1` do `Config` conta retentativas, e não chamadas.
+- **`MapaS3`:** 6 chamadas por `get_object` ou `put_object`, pela mesma razão.
+
+**Recomendação.** O botocore fica como única camada de retry da escrita do dlt, no modo `standard` com 3 tentativas no total (`total_max_attempts`), e as outras duas camadas caem para 1: o job do dlt (`[load] raise_on_max_retries`) e o `_error_wrapper` do `s3fs` (`S3FileSystem.retries`). Com isso a escrita chega a 3 chamadas no pior caso, e `AccessDenied` deixa de ser repetido. A escolha cumpre a [regra de uma única camada de retry](../engineering-guidelines.md#regra-retry-so-com-idempotencia) sem depender de a tarefa inteira ser idempotente. Duas alternativas ficam fora:
+
+- **Aceitar o desvio e registrá-lo:** mantém as 125 chamadas e a repetição de `AccessDenied`, contra a regra.
+- **Retry só na tarefa, com tudo embaixo em 1:** exige a idempotência da tarefa de ponta a ponta, que não está comprovada.
+
+A mudança de configuração é trabalho de implementação, em issue própria, porque o PR que criou a escrita do dlt no S3 já foi mergeado. Ela leva junto a correção do `max_attempts` dos `Config` em `tasks/` e do comentário que o descreve, porque o valor certo depende da camada que sobrar, e a verificação com o dlt real de que a configuração chega ao `S3FileSystem`. O que ainda não foi confirmado em fonte primária está no [ponto em aberto `ti-40`](./pontos-em-aberto.md#ti-40-retry-escrita-s3), e nenhuma linha da tabela marcada só como código instalado é fato de documentação.
