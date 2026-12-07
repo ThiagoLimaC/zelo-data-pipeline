@@ -7,6 +7,8 @@ import posixpath
 import re
 import sys
 from collections import namedtuple
+from collections.abc import Callable, Iterator
+from typing import TextIO
 
 TITULO = re.compile(r"^#{1,6}\s+(.+?)\s*#*\s*$")
 ANCORA_HTML = re.compile(r"""<a\s+(?:name|id)\s*=\s*["']([^"']+)["']""", re.IGNORECASE)
@@ -26,14 +28,14 @@ APELIDOS = {GUIDELINES: ("guidelines",), CONTEXTO: ("contexto",)}
 ISENTOS_DE_MARCA = {"regra": {GUIDELINES, "CLAUDE.md"}}
 
 
-def ancora_de_titulo(titulo):
+def ancora_de_titulo(titulo: str) -> str:
     """Âncora de um título no padrão do GitHub."""
     texto = titulo.strip().lower()
     texto = re.sub(r"[^\w\- ]", "", texto)
     return texto.replace(" ", "-")
 
 
-def linhas_fora_de_codigo(texto):
+def linhas_fora_de_codigo(texto: str) -> Iterator[tuple[int, str]]:
     """Gera (número da linha, linha) ignorando blocos cercados."""
     em_codigo = False
     for numero, linha in enumerate(texto.splitlines(), start=1):
@@ -47,7 +49,7 @@ def linhas_fora_de_codigo(texto):
 Secao = namedtuple("Secao", "titulo ancoras")
 
 
-def _secoes(texto):
+def _secoes(texto: str) -> tuple[list[Secao], set[str]]:
     """Seções do documento e os <a name> que não pertencem a nenhuma.
 
     Um <a name> colado ao título (só linhas em branco entre os dois) pertence
@@ -79,7 +81,7 @@ def _secoes(texto):
     return secoes, soltas
 
 
-def resolver_secao(texto, numero):
+def resolver_secao(texto: str, numero: str) -> set[str] | None:
     """Âncoras da seção `numero` (ex.: "8.3"), ou None se não existir."""
     secoes, _ = _secoes(texto)
     for secao in secoes:
@@ -88,7 +90,7 @@ def resolver_secao(texto, numero):
     return None
 
 
-def itens_da_secao(texto, numero):
+def itens_da_secao(texto: str, numero: str) -> list[tuple[str, set[str]]]:
     """Itens numerados ("N. ...") da seção `numero`: lista de (número, âncoras)."""
     itens, nivel = [], None
     for _, linha in linhas_fora_de_codigo(texto):
@@ -107,7 +109,7 @@ def itens_da_secao(texto, numero):
     return itens
 
 
-def ancoras_do_documento(texto):
+def ancoras_do_documento(texto: str) -> set[str]:
     """Âncoras válidas: títulos (com sufixo para repetidos) e <a name|id>."""
     secoes, soltas = _secoes(texto)
     return soltas.union(*(secao.ancoras for secao in secoes))
@@ -116,7 +118,7 @@ def ancoras_do_documento(texto):
 Dependente = namedtuple("Dependente", "arquivo linha tipo trecho")
 
 
-def documentos_do_gate(raiz):
+def documentos_do_gate(raiz: str) -> list[str]:
     """Caminhos (relativos, com /) de docs/**/*.md e *.md da raiz."""
     achados = set()
     for pasta, _, nomes in os.walk(os.path.join(raiz, "docs")):
@@ -129,13 +131,13 @@ def documentos_do_gate(raiz):
     return sorted(p.replace(os.sep, "/") for p in achados)
 
 
-def ler(raiz, caminho):
+def ler(raiz: str, caminho: str) -> str:
     """Lê o texto de um documento do repositório."""
     with open(os.path.join(raiz, caminho), encoding="utf-8") as arquivo:
         return arquivo.read()
 
 
-def destino_do_link(documento, destino):
+def destino_do_link(documento: str, destino: str) -> str | None:
     """Resolve o destino de um link relativo ao documento; None para link externo."""
     if "://" in destino or destino.startswith("mailto:"):
         return None
@@ -144,13 +146,13 @@ def destino_do_link(documento, destino):
     return posixpath.normpath(posixpath.join(posixpath.dirname(documento), destino))
 
 
-def citacao_da_secao(linha, numero):
+def citacao_da_secao(linha: str, numero: str) -> re.Match[str] | None:
     """Devolve o match da citação "seção N" na linha, ou None."""
     padrao = rf"se[cç][aã]o\s+{re.escape(numero)}(?![\d]|\.\d)"
     return re.search(padrao, linha, re.IGNORECASE)
 
 
-def citacoes_de_numero(linha):
+def citacoes_de_numero(linha: str) -> list[tuple[str, str]]:
     """Citações por número fora de link: pares (tipo, número)."""
     achadas = [("restrição", numero) for m in RESTRICAO.finditer(linha) for numero in re.findall(r"\d+", m.group(1))]
     achadas += [("restrição", m.group(1)) for m in RESTRICAO_DE_NEGOCIO.finditer(linha)]
@@ -162,7 +164,7 @@ SECAO_DO_TIPO = {"restrição": "12", "regra": None}
 
 
 @functools.lru_cache(maxsize=None)
-def ancoras_da_citacao(raiz, arquivo, tipo):
+def ancoras_da_citacao(raiz: str, arquivo: str, tipo: str) -> set[str]:
     """Âncoras das seções em que moram os itens citados por número."""
     texto = ler(raiz, arquivo)
     numeros = ("12",) if tipo == "restrição" else ("2.1", "2.2")
@@ -172,7 +174,7 @@ def ancoras_da_citacao(raiz, arquivo, tipo):
     return ancoras
 
 
-def coberta_por_link(raiz, arquivo, tipo, numero, listados):
+def coberta_por_link(raiz: str, arquivo: str, tipo: str, numero: str, listados: list[tuple[str, str]]) -> bool:
     """Diz se um link listado na linha cobre a citação por número.
 
     Cobre quando o texto dele a traz ou quando leva à seção em que o item mora.
@@ -189,7 +191,7 @@ def coberta_por_link(raiz, arquivo, tipo, numero, listados):
     return False
 
 
-def _aceita_numero(raiz, arquivo, secao, ancora):
+def _aceita_numero(raiz: str, arquivo: str, secao: str | None, ancora: str | None) -> Callable[[str, str], bool]:
     """Diz se a citação por número (tipo, número) aponta para o alvo."""
     ancoras_dos_itens, regras = [], set()
     if arquivo == CONTEXTO and ancora:
@@ -201,7 +203,7 @@ def _aceita_numero(raiz, arquivo, secao, ancora):
             if secao in (None, parte):
                 regras.update(n for n, _ in itens_da_secao(texto, parte))
 
-    def aceita(tipo, numero):
+    def aceita(tipo: str, numero: str) -> bool:
         if tipo == "regra":
             return numero in regras
         if arquivo != CONTEXTO:
@@ -218,7 +220,7 @@ class AlvoInexistente(Exception):
     """O alvo pedido não existe no arquivo."""
 
 
-def _ancoras_do_alvo(raiz, arquivo, secao, ancora):
+def _ancoras_do_alvo(raiz: str, arquivo: str, secao: str | None, ancora: str | None) -> set[str] | None:
     """Âncoras que contam como citação do alvo; None = qualquer fragmento."""
     try:
         texto = ler(raiz, arquivo)
@@ -236,7 +238,7 @@ def _ancoras_do_alvo(raiz, arquivo, secao, ancora):
     return None
 
 
-def _citacao_textual(linha, arquivo, secao, ancora):
+def _citacao_textual(linha: str, arquivo: str, secao: str | None, ancora: str | None) -> re.Match[str] | None:
     """Citação fora de link: 'seção N' (alvo seção) ou o nome do arquivo."""
     if secao:
         return citacao_da_secao(CODIGO_INLINE.sub(" ", linha), secao)
@@ -245,14 +247,19 @@ def _citacao_textual(linha, arquivo, secao, ancora):
     return re.search(re.escape(posixpath.basename(arquivo)), linha)
 
 
-def link_de_outra_secao(texto_do_link, secao):
+def link_de_outra_secao(texto_do_link: str, secao: str | None) -> bool:
     """Diz se o texto do link nomeia uma seção diferente da buscada."""
     outra = re.search(r"se[cç][aã]o\s+\d", texto_do_link, re.IGNORECASE)
     return bool(secao and outra and not citacao_da_secao(texto_do_link, secao))
 
 
-def dependentes(raiz, arquivo, secao=None, ancora=None):
-    """Lista os achados que dependem do alvo (arquivo, seção ou âncora)."""
+def dependentes(raiz: str, arquivo: str, secao: str | None = None, ancora: str | None = None) -> list[Dependente]:
+    """Lista os achados que dependem do alvo (arquivo, seção ou âncora).
+
+    Passa de 40 linhas de propósito: link, citação textual e citação numérica da mesma linha
+    dividem o estado (`listados`, `link_ao_alvo`) e a ordem dos achados, e separar os três
+    espalharia esse estado em argumentos.
+    """
     ancoras = _ancoras_do_alvo(raiz, arquivo, secao, ancora)
     nome = posixpath.splitext(posixpath.basename(arquivo))[0]
     nomes = (nome, *APELIDOS.get(arquivo, ()))
@@ -311,7 +318,7 @@ def dependentes(raiz, arquivo, secao=None, ancora=None):
     return achados
 
 
-def dependentes_de_id(raiz, identificador):
+def dependentes_de_id(raiz: str, identificador: str) -> list[Dependente]:
     """Linhas que citam o ID (K8, US3...) como palavra inteira."""
     padrao = re.compile(rf"(?<!\w){re.escape(identificador)}(?!\w)")
     achados = []
@@ -326,7 +333,7 @@ TIPOS = ("link-com-ancora", "link-sem-ancora", "texto-solto")
 PADRAO_DE_ID = re.compile(r"^[A-Za-z]+-?\d+$")
 
 
-def main(argv=None, saida=None, erro=None):
+def main(argv: list[str] | None = None, saida: TextIO | None = None, erro: TextIO | None = None) -> int:
     """Roda a ferramenta e devolve o código de saída."""
     saida = saida or sys.stdout
     erro = erro or sys.stderr
