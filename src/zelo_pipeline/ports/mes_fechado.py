@@ -3,9 +3,38 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
 from datetime import date, datetime
 
-from zelo_pipeline.domain.mes_fechado import ArquivoDescarregado, Periodo, Retencao
+
+@dataclass(frozen=True)
+class Periodo:
+    """Mês de referência, de `inicio` (inclusive) até `fim` (exclusivo)."""
+
+    mes: str
+    inicio: date
+    fim: date
+
+
+@dataclass(frozen=True)
+class ArquivoDescarregado:
+    """Um arquivo do unload, com a contagem de linhas que o `DETAILED_OUTPUT` devolveu."""
+
+    nome: str
+    linhas: int
+
+    def __post_init__(self) -> None:
+        """Recusa contagem negativa."""
+        if self.linhas < 0:
+            raise ValueError("linhas do arquivo não pode ser negativo")
+
+
+@dataclass(frozen=True)
+class Retencao:
+    """Retenção de um objeto, como o S3 a devolve."""
+
+    modo: str
+    ate: datetime
 
 
 class OrigemDoMesFechado(ABC):

@@ -5,7 +5,8 @@ from datetime import UTC, date, datetime
 import pytest
 
 from zelo_pipeline.domain import mes_fechado as mf
-from zelo_pipeline.domain.mes_fechado import ArquivoDescarregado, Assinatura, Retencao
+from zelo_pipeline.domain.mes_fechado import Assinatura
+from zelo_pipeline.ports.mes_fechado import ArquivoDescarregado, Retencao
 
 AGORA = datetime(2026, 11, 24, 12, 0, tzinfo=UTC)
 

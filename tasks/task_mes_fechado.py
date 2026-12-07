@@ -33,7 +33,7 @@ from task_teste_snowflake import chave_privada_der, ler_data
 from zelo_pipeline.adapters.cofre_s3 import CofreS3
 from zelo_pipeline.adapters.mes_fechado_snowflake import OrigemSnowflake
 from zelo_pipeline.domain import contrato, mes_fechado
-from zelo_pipeline.ports.mes_fechado import CofreDoMesFechado, OrigemDoMesFechado
+from zelo_pipeline.ports.mes_fechado import CofreDoMesFechado, OrigemDoMesFechado, Periodo
 
 log = logging.getLogger("task_mes_fechado")
 
@@ -99,7 +99,7 @@ def copia_do_json(texto: str) -> Copia:
     return Copia(niveis, dias)
 
 
-def _prefixos(origem: OrigemDoMesFechado, periodo: mes_fechado.Periodo) -> dict[str, str]:
+def _prefixos(origem: OrigemDoMesFechado, periodo: Periodo) -> dict[str, str]:
     return {nivel: mes_fechado.prefixo(nivel, periodo.mes) for nivel in origem.niveis()}
 
 
@@ -109,7 +109,7 @@ def _apagar_copia(cofre: CofreDoMesFechado, prefixos: dict[str, str]) -> None:
 
 
 def _copiar_e_conferir(
-    periodo: mes_fechado.Periodo, origem: OrigemDoMesFechado, cofre: CofreDoMesFechado
+    periodo: Periodo, origem: OrigemDoMesFechado, cofre: CofreDoMesFechado
 ) -> dict[str, mes_fechado.Assinatura]:
     """Mede e copia cada nível e confere a contagem. Em falha, apaga o que o unload gravou (ainda sem trava)."""
     prefixos = _prefixos(origem, periodo)
@@ -151,7 +151,7 @@ def _travar_e_conferir(cofre: CofreDoMesFechado, chaves: list[str], ate: datetim
         mes_fechado.conferir_retencao(chave, cofre.retencao(chave), ate)
 
 
-def _exigir_mes_e_commit(data_processamento: date, agora: datetime, commit: str) -> mes_fechado.Periodo:
+def _exigir_mes_e_commit(data_processamento: date, agora: datetime, commit: str) -> Periodo:
     if commit == COMMIT_DESCONHECIDO:
         raise ValueError("a imagem não traz o hash do commit: reenvie-a por ops/push-imagens.sh")
     mes_fechado.exigir_mes_terminado(data_processamento, agora.date())
@@ -192,9 +192,7 @@ def copiar(
     return Copia(niveis, dias)
 
 
-def _medir_de_novo(
-    periodo: mes_fechado.Periodo, antes: dict[str, mes_fechado.Assinatura], origem: OrigemDoMesFechado
-) -> None:
+def _medir_de_novo(periodo: Periodo, antes: dict[str, mes_fechado.Assinatura], origem: OrigemDoMesFechado) -> None:
     """Mede cada nível depois da reexecução e confere com a cópia."""
     if set(antes) != set(origem.niveis()):
         raise ValueError("os níveis da cópia não são os da origem")

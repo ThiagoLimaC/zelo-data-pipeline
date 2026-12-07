@@ -21,8 +21,8 @@ from typing import Any, TypeVar
 from botocore.exceptions import ClientError, ReadTimeoutError
 from botocore.exceptions import ConnectionError as ErroDeConexao
 
-from zelo_pipeline.domain.mes_fechado import MODO_DE_RETENCAO, Retencao
-from zelo_pipeline.ports.mes_fechado import CofreDoMesFechado
+from zelo_pipeline.domain.mes_fechado import MODO_DE_RETENCAO
+from zelo_pipeline.ports.mes_fechado import CofreDoMesFechado, Retencao
 
 log = logging.getLogger("cofre_s3")
 

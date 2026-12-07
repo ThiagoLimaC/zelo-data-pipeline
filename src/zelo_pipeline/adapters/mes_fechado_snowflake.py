@@ -14,8 +14,8 @@ from typing import Any
 
 from zelo_pipeline.adapters.checks_soda import COLUNA_PARTICAO, ESQUEMA_QUARENTENA, identificador, relacao_quarentena
 from zelo_pipeline.domain import contrato
-from zelo_pipeline.domain.mes_fechado import COLUNAS_FORA_DO_IGUAL, ArquivoDescarregado, Periodo
-from zelo_pipeline.ports.mes_fechado import EliminadorDeHmac, OrigemDoMesFechado
+from zelo_pipeline.domain.mes_fechado import COLUNAS_FORA_DO_IGUAL
+from zelo_pipeline.ports.mes_fechado import ArquivoDescarregado, EliminadorDeHmac, OrigemDoMesFechado, Periodo
 
 log = logging.getLogger("mes_fechado_snowflake")
 

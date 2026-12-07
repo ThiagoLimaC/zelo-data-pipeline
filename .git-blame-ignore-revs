@@ -12,3 +12,6 @@ d2ca219520d533af27eb9f4243bf37f73276aee6
 
 # Corrigir os achados do ruff check e aplicar o ruff format (#187)
 b4d7a7caa78e80d585790f81106d3c893d4c6f27
+
+# Corrigir código pré ruff check adicionado na CI (#237)
+07e1d8335c5c2603f1b66895e6c5c6b0c92e93ce
