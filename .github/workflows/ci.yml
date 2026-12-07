@@ -39,6 +39,8 @@ jobs:
       # --frozen reprova se o uv.lock não bate com o pyproject.toml e nunca o reescreve.
       - name: Instalar as dependências do uv.lock
         run: uv sync --frozen
+      - name: Conferir os contratos de importação
+        run: uv run lint-imports
       - name: Rodar os testes (inclui o log sem dado pessoal)
         run: uv run pytest
 
