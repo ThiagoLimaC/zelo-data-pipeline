@@ -52,7 +52,7 @@ A conexão com os contêineres do desenho está na [seção 3.1 do HLD](../desig
 
 - Cada ferramenta ganha uma porta e um adaptador, uma indireção a mais para quem lê e para quem escreve.
 - O formato das portas vira convenção de código, e quem escreve uma porta nova precisa seguir o mesmo modelo.
-- Nada impõe a direção da dependência hoje. Um gate de regra de importação, que reprove o domínio que importe um adaptador, é candidato e fica para uma issue própria.
+- A direção da dependência é imposta por um gate de regra de importação, que bloqueia o merge ([gates](../design/engineering-guidelines.md#gates)). A lista de SDKs proibidos ao domínio e às portas passa a ser mais um ponto a manter a cada ferramenta nova.
 
 ## Mais informações
 
