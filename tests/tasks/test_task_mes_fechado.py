@@ -8,8 +8,7 @@ import task_mes_fechado
 from log_sem_dado_pessoal import verificar_registros
 
 from zelo_pipeline.domain import mes_fechado as mf
-from zelo_pipeline.domain.mes_fechado import ArquivoDescarregado, Retencao
-from zelo_pipeline.ports.mes_fechado import CofreDoMesFechado, OrigemDoMesFechado
+from zelo_pipeline.ports.mes_fechado import ArquivoDescarregado, CofreDoMesFechado, OrigemDoMesFechado, Retencao
 
 DATA = date(2026, 1, 31)
 AGORA = datetime(2026, 11, 24, 12, 0, 0, 345678, tzinfo=UTC)
