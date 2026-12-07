@@ -1,12 +1,12 @@
 ---
 Status: Em vigor
-Versão: 1.7
-Atualizado em: 2026-12-01
+Versão: 1.8
+Atualizado em: 2026-12-07
 ---
 
 # Infrastructure design doc do pipeline v1
 
-> **Escopo:** detalha a infraestrutura do v1 abaixo da visão geral da [implantação no HLD](../system-design-hld.md#4-implantação): quais componentes existem e por quê, quanto custam por mês contra os dois tetos do [orçamento](../../intention/business-context.md#orcamento-teto-plataforma), até onde a infraestrutura cresce e como o custo é acompanhado. Descreve também os ambientes e o que roda em cada um, a operação (papéis, deploy, rollback e backfill), a falha e recuperação, com a matriz de falhas e as metas de RPO e RTO, a rede e o acesso (ligação com o core, saída de rede, Grafana, Airflow e Power BI) e a chegada dos arquivos das sources 5, 7 e 8. Absorve o custo que antes morava no documento de matriz de custo, que deixa de existir. Não decide nenhuma escolha de ferramenta: cada uma está na ADR citada, e este documento reúne a evidência. A terminologia segue o [glossário](../../glossario.md).
+> **Escopo:** detalha a infraestrutura do v1 abaixo da visão geral da [implantação no HLD](../system-design-hld.md#4-implantação): quais componentes existem e por quê, quanto custam por mês contra os dois tetos do [orçamento](../../intention/business-context.md#orcamento-teto-plataforma), até onde a infraestrutura cresce e como o custo é acompanhado. Descreve também os ambientes e o que roda em cada um, a operação (papéis, deploy, rollback e backfill), a falha e recuperação, com a matriz de falhas, as metas de RPO e RTO e as [camadas de retry na escrita no S3](./ambientes-operacao-e-recuperacao.md#retry-escrita-s3), a rede e o acesso (ligação com o core, saída de rede, Grafana, Airflow e Power BI) e a chegada dos arquivos das sources 5, 7 e 8. Absorve o custo que antes morava no documento de matriz de custo, que deixa de existir. Não decide nenhuma escolha de ferramenta: cada uma está na ADR citada, e este documento reúne a evidência. A terminologia segue o [glossário](../../glossario.md).
 
 ## Índice dos arquivos
 
@@ -14,7 +14,7 @@ Atualizado em: 2026-12-01
 |---|---|---|
 | [`README.md`](./README.md) | 1 | Cabeçalho, escopo, índice dos arquivos e a seção 1, com a tabela dos donos dos fatos. |
 | [`componentes-e-custo.md`](./componentes-e-custo.md) | 2 e 3 | Os componentes e sua justificativa e o custo, a capacidade e o crescimento. |
-| [`ambientes-operacao-e-recuperacao.md`](./ambientes-operacao-e-recuperacao.md) | 4, 5 e 6 | Os ambientes e a implantação, a operação e a falha e recuperação. |
+| [`ambientes-operacao-e-recuperacao.md`](./ambientes-operacao-e-recuperacao.md) | 4, 5 e 6 | Os ambientes e a implantação, a operação, a falha e recuperação e as camadas de retry na escrita no S3. |
 | [`rede-e-chegada-dos-arquivos.md`](./rede-e-chegada-dos-arquivos.md) | 7 e 8 | A rede e o acesso e a chegada dos arquivos das sources 5, 7 e 8. |
 | [`pontos-em-aberto.md`](./pontos-em-aberto.md) | 9 | Os pontos em aberto de ambientes, operação, recuperação, rede e chegada dos arquivos. É o dono único deles. |
 
