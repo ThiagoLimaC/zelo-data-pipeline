@@ -387,3 +387,19 @@ def test_variavel_ausente_aborta_so_com_o_nome():
     with pytest.raises(ValueError) as erro:
         task_mes_fechado.montar_bordas({"SNOWFLAKE_ACCOUNT": "conta-secreta"}, odcs)
     assert "BUCKET_MES_FECHADO" in str(erro.value) and "conta-secreta" not in str(erro.value)
+
+
+def test_o_cliente_do_cofre_nao_repete_no_botocore_porque_a_repeticao_e_do_cofre(monkeypatch):
+    import boto3
+    import snowflake.connector
+
+    from zelo_pipeline.domain import contrato
+
+    configs = []
+    monkeypatch.setattr(boto3, "client", lambda _servico, config: configs.append(config))
+    monkeypatch.setattr(snowflake.connector, "connect", lambda **_: object())
+    monkeypatch.setattr(task_mes_fechado, "chave_privada_der", lambda *_: b"chave-ficticia")
+    odcs = contrato.carregar_contrato(contrato.CAMINHO_PADRAO)
+    ambiente = {nome: "valor-ficticio" for nome in task_mes_fechado.VARIAVEIS}
+    task_mes_fechado.montar_bordas(ambiente, odcs)
+    assert [c.retries for c in configs] == [{"mode": "standard", "total_max_attempts": 1}]

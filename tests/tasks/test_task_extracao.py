@@ -160,6 +160,15 @@ class MontarBordasTest:
             task_extracao.montar_bordas({"BUCKET_BRUTA": "b", "HMAC_CHAVE": "segredo-de-teste"})
         assert "segredo-de-teste" not in str(erro.value)
 
+    def test_o_cliente_do_mapa_repete_so_pelo_botocore_com_tres_tentativas_totais(self, monkeypatch):
+        import boto3
+
+        configs = []
+        monkeypatch.setattr(boto3, "client", lambda _servico, config: configs.append(config))
+        ambiente = {nome: "valor-ficticio" for nome in task_extracao.VARIAVEIS}
+        task_extracao.montar_bordas(ambiente)
+        assert [c.retries for c in configs] == [{"mode": "standard", "total_max_attempts": 3}]
+
     def test_ler_data_aceita_iso_e_recusa_o_resto(self):
         assert task_extracao.ler_data("2026-01-20") == DATA
         with pytest.raises(ValueError):

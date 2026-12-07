@@ -95,8 +95,8 @@ def montar_bordas(ambiente: Mapping[str, str]) -> tuple[MapaDeIdentificadores, G
     import boto3
     from botocore.config import Config
 
-    # Uma só camada de retry, a do cliente, com espera exponencial e jitter (regra 13).
-    cliente = boto3.client("s3", config=Config(retries={"mode": "standard", "max_attempts": 5}))
+    # Uma só camada de retry, a do cliente, com espera exponencial e jitter (regra 13): 3 tentativas totais.
+    cliente = boto3.client("s3", config=Config(retries={"mode": "standard", "total_max_attempts": 3}))
     return (
         MapaS3(cliente, ambiente["BUCKET_MAPA"]),
         GravadorDlt(f"s3://{ambiente['BUCKET_BRUTA']}", dataset=DATASET_DLT),
