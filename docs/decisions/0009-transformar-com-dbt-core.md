@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.6
-Atualizado em: 2026-11-25
+Versão: 1.7
+Atualizado em: 2026-12-06
 ---
 
 # 0009. Transformar com dbt Core
@@ -52,7 +52,7 @@ Opção escolhida: "Opção 1", porque entrega o que a [restrição 5](../intent
 
 ### Negativas
 
-- O modelo derivado lê a camada bruta por tabela externa a cada derivação, e o custo e a viabilidade dessa leitura ainda não foram medidos. A releitura precisa ser incremental por partição ([ADR 0005, `ti-32`](./0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md#ti-32-leitura-da-bruta) e [LLD](../design/lld/modelo-dimensional/camadas-e-modelo-temporal.md#pontos-em-aberto)).
+- O modelo derivado lê a camada bruta por tabela externa a cada derivação, e o custo dessa leitura ainda não foi medido, e a viabilidade se verificou só em parte. A releitura precisa ser incremental por partição ([ADR 0005, `ti-32`](./0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md#ti-32-leitura-da-bruta) e [LLD](../design/lld/modelo-dimensional/camadas-e-modelo-temporal.md#pontos-em-aberto)).
 - O `delete+insert` por data não apaga a partição que esvazia: o `delete` só alcança as chaves presentes no resultado novo, então uma reexecução cujo resultado vem vazio deixa as linhas antigas. O gerador sintético não produz esse caso, e o tratamento ainda não foi decidido 🧭.
 - O anti-join do `int` com a quarentena depende da ordem Soda antes do dbt, que a orquestração precisa garantir. Contrato sem parcela publicada e parcela sem contrato publicado saem do `int` sem registro, e um teste do dbt só avisa a contagem.
 - O time mantém a lógica de fechar intervalos que o snapshot do dbt entregaria pronta, e o teste de `check_cols` em tabela nativa ainda está por rodar.
@@ -70,9 +70,10 @@ Sem licença: o dbt Core é de código aberto. A computação da tarefa de trans
 
 - Fontes: documentação do dbt sobre snapshots, sobre as versões do dbt Core, sobre as [configurações do Snowflake](https://docs.getdbt.com/reference/resource-configs/snowflake-configs) e sobre as [estratégias incrementais](https://docs.getdbt.com/docs/build/incremental-strategy) (lidas); documentação do Snowflake sobre [transações](https://docs.snowflake.com/en/sql-reference/transactions) e sobre o [uso de procedimentos armazenados](https://docs.snowflake.com/en/developer-guide/stored-procedure/stored-procedures-usage) (lidas); o código `connections.py` do `dbt-snowflake` (lido); as issues [dbt-adapters#388](https://github.com/dbt-labs/dbt-adapters/issues/388) e o PR [dbt-adapters#887](https://github.com/dbt-labs/dbt-adapters/pull/887) (relatos, não documentação oficial). O embrulho `begin;` … `commit;` do `delete+insert` vem do código do dbt-adapters, devolvido por um modelo menor, sem garantia byte a byte. Para SQLMesh e para a transição do dbt, vale a pesquisa da avaliação original.
 - Pontos em aberto, a verificar na implementação:
-  - <a name="ti-36-segredo-do-par-de-chaves"></a>**Segredo do par de chaves (`ti-36`) 🧭:** definir onde guardar a chave privada e a passphrase, a rotação do par e a entrega ao contêiner, pelo canal do Secrets Manager já decidido na [ADR 0008](./0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md). O par soma pelo menos 1 segredo (R$ 2,20) à tabela de 10 segredos (R$ 22) dessa ADR.
+  - <a name="ti-36-segredo-do-par-de-chaves"></a>**Segredo do par de chaves (`ti-36`) 🧭:** definir onde guardar a chave privada e a passphrase, a rotação do par e a entrega ao contêiner, pelo canal do Secrets Manager já decidido na [ADR 0008](./0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md). O par soma pelo menos 1 segredo (R$ 2,20) à tabela de 10 segredos (R$ 22) dessa ADR. Verificado em 2026-11-18 e 2026-11-25: a guarda é um segredo por usuário de serviço no Secrets Manager, com `chave_privada_pem` e `passphrase`, e a entrega ao contêiner é pelo bloco `secrets` do ECS; a autenticação do dbt e das tarefas funcionou na conta real. A rotação pelo segundo par (`RSA_PUBLIC_KEY_2`) não foi testada nem está no Terraform, e o gatilho é a primeira rotação, na etapa 1.
   - **Dialeto do Snowflake 🧭:** conferir no texto cru das documentações (a) o fuso da sessão, cujo padrão é `America/Los_Angeles`; (b) o `LAST_VALUE` sem frame, que olha a partição inteira; (c) o `TIMESTAMP`, que é NTZ, contra o `CURRENT_TIMESTAMP`, que é LTZ; (d) o identificador sem aspas, que vira maiúsculo; (e) o `REAL`, que vira dupla precisão; (f) o `VARCHAR`, que passa de bytes a caracteres. O [LLD de consistência](../design/lld/consistencia-mes-fechado.md#ti-34-gravacao-atomica-do-par) e o teste 6 dependem de (a) e (c).
 - Gatilhos de revisão: o modelo derivado não reconstruir a camada bruta com o mesmo resultado no teste do LLD (o SCD Type 2 volta ao snapshot do dbt); a licença ou o caminho de atualização do dbt mudar de forma que a fixação da 1.x deixe de ser sustentável; ou o motor de consulta mudar.
 - Revisão de 2026-10-23 (escrita do LLD de dados): o SCD Type 2 deixa de ser o snapshot do dbt e passa a ser um modelo derivado dos snapshots diários da bruta. Está no histórico do git.
 - Revisão de 2026-11-12 (migração para o Snowflake): o adaptador passa de `dbt-redshift` a `dbt-snowflake`, o mecanismo do par e a sobrescrita por partição seguem o Snowflake, e entra a autenticação por par de chaves. O arquivo foi renomeado para tirar o motor do nome. Está no histórico do git.
 - Revisão de 2026-11-25 (dbt do fluxo sintético): entram o esquema por camada (`generate_schema_name`), o contrato do mart sintético em ODCS próprio, o anti-join do `int` com a quarentena e a ordem Soda antes do dbt, e o limite do `delete+insert` com a partição que esvazia. Está no histórico do git.
+- Revisão de 2026-12-06 (versão 1.7): o `ti-36` ganha o resultado da etapa 0 (guarda, entrega e autenticação verificadas; rotação em aberto). A decisão sobre o dbt não mudou.
