@@ -309,8 +309,8 @@ def montar_bordas(
         private_key=chave_privada_der(ambiente["MES_FECHADO_CHAVE_PEM"], ambiente["MES_FECHADO_CHAVE_PASSPHRASE"]),
     )
     origem = OrigemSnowflake(conexao, odcs, ambiente["SNOWFLAKE_DATABASE"])
-    # Uma tentativa só no botocore: a repetição é do `CofreS3` (regra 13), para não somar duas camadas.
-    cliente = boto3.client("s3", config=Config(retries={"mode": "standard", "max_attempts": 1}))
+    # Uma tentativa total no botocore: a repetição é do `CofreS3` (regra 13), para não somar duas camadas.
+    cliente = boto3.client("s3", config=Config(retries={"mode": "standard", "total_max_attempts": 1}))
     return origem, CofreS3(cliente, ambiente["BUCKET_MES_FECHADO"]), conexao
 
 
