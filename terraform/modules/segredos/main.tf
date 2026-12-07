@@ -34,5 +34,6 @@ resource "aws_secretsmanager_secret" "this" {
 }
 
 output "arns" {
-  value = { for k, s in aws_secretsmanager_secret.this : k => s.arn }
+  description = "ARN de cada segredo do Secrets Manager, por nome lógico."
+  value       = { for k, s in aws_secretsmanager_secret.this : k => s.arn }
 }

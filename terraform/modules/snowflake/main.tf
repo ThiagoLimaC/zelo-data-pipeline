@@ -558,15 +558,18 @@ resource "snowflake_grant_privileges_to_account_role" "dbt_quarentena" {
 }
 
 output "banco" {
-  value = snowflake_database.this.name
+  description = "Nome do banco do Snowflake."
+  value       = snowflake_database.this.name
 }
 
 output "warehouse" {
-  value = snowflake_warehouse.this.name
+  description = "Nome do warehouse."
+  value       = snowflake_warehouse.this.name
 }
 
 output "esquemas" {
-  value = keys(snowflake_schema.this)
+  description = "Nomes dos esquemas criados no banco."
+  value       = keys(snowflake_schema.this)
 }
 
 output "esquemas_do_dbt" {
@@ -580,27 +583,33 @@ output "leituras_futuras" {
 }
 
 output "warehouse_tamanho" {
-  value = snowflake_warehouse.this.warehouse_size
+  description = "Tamanho do warehouse."
+  value       = snowflake_warehouse.this.warehouse_size
 }
 
 output "warehouse_auto_suspend" {
-  value = snowflake_warehouse.this.auto_suspend
+  description = "Segundos de inatividade até o warehouse suspender."
+  value       = snowflake_warehouse.this.auto_suspend
 }
 
 output "quarentena_transiente" {
-  value = snowflake_schema.this["QUARENTENA"].is_transient
+  description = "Diz se o esquema da quarentena é transiente."
+  value       = snowflake_schema.this["QUARENTENA"].is_transient
 }
 
 output "quarentena_retencao" {
-  value = snowflake_schema.this["QUARENTENA"].data_retention_time_in_days
+  description = "Dias de retenção do Time Travel no esquema da quarentena."
+  value       = snowflake_schema.this["QUARENTENA"].data_retention_time_in_days
 }
 
 output "usuario_dbt" {
-  value = snowflake_service_user.dbt.name
+  description = "Nome do usuário de serviço do dbt."
+  value       = snowflake_service_user.dbt.name
 }
 
 output "papel_dbt" {
-  value = snowflake_account_role.dbt.name
+  description = "Nome do papel do dbt."
+  value       = snowflake_account_role.dbt.name
 }
 
 output "leitura_s3" {

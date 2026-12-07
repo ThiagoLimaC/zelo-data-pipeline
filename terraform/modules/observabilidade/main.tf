@@ -31,5 +31,6 @@ resource "aws_cloudwatch_log_group" "this" {
 }
 
 output "grupos_de_log" {
-  value = { for k, g in aws_cloudwatch_log_group.this : k => g.name }
+  description = "Nome de cada grupo de log do CloudWatch, por componente."
+  value       = { for k, g in aws_cloudwatch_log_group.this : k => g.name }
 }

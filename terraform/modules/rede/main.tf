@@ -209,17 +209,21 @@ resource "aws_vpc_security_group_egress_rule" "tarefas_saida" {
 }
 
 output "vpc_id" {
-  value = local.vpc_id
+  description = "Identificador da VPC."
+  value       = local.vpc_id
 }
 
 output "nat_gateway_id" {
-  value = local.nat_id
+  description = "Identificador do NAT gateway: o criado pelo módulo ou o existente informado (nulo se não houver)."
+  value       = local.nat_id
 }
 
 output "subnet_ids_privadas" {
-  value = aws_subnet.privada[*].id
+  description = "Identificadores das subnets privadas."
+  value       = aws_subnet.privada[*].id
 }
 
 output "security_group_tarefas_id" {
-  value = aws_security_group.tarefas.id
+  description = "Identificador do grupo de segurança das tarefas."
+  value       = aws_security_group.tarefas.id
 }

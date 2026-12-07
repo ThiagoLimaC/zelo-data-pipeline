@@ -627,59 +627,73 @@ output "tag_das_imagens" {
 }
 
 output "cluster" {
-  value = aws_ecs_cluster.this.name
+  description = "Nome do cluster ECS do Airflow."
+  value       = aws_ecs_cluster.this.name
 }
 
 output "servico" {
-  value = aws_ecs_service.airflow.name
+  description = "Nome do serviço ECS do Airflow."
+  value       = aws_ecs_service.airflow.name
 }
 
 output "familia_tarefa_teste" {
-  value = aws_ecs_task_definition.teste.family
+  description = "Família da task definition da tarefa de teste do Snowflake."
+  value       = aws_ecs_task_definition.teste.family
 }
 
 output "banco_endereco" {
-  value = aws_db_instance.this.address
+  description = "Endereço do banco de metadados do Airflow."
+  value       = aws_db_instance.this.address
 }
 
 output "banco_classe" {
-  value = aws_db_instance.this.instance_class
+  description = "Classe da instância do banco de metadados do Airflow."
+  value       = aws_db_instance.this.instance_class
 }
 
 output "ecs_exec_ligado" {
-  value = aws_ecs_service.airflow.enable_execute_command
+  description = "Diz se o ECS Exec está ligado no serviço do Airflow."
+  value       = aws_ecs_service.airflow.enable_execute_command
 }
 
 output "conteineres_do_airflow" {
-  value = [for c in jsondecode(aws_ecs_task_definition.airflow.container_definitions) : c.name]
+  description = "Nomes dos contêineres da task definition do Airflow."
+  value       = [for c in jsondecode(aws_ecs_task_definition.airflow.container_definitions) : c.name]
 }
 
 output "tarefa_teste_segredos" {
-  value = { for s in jsondecode(aws_ecs_task_definition.teste.container_definitions)[0].secrets : s.name => s.valueFrom }
+  description = "Segredos injetados na tarefa de teste, por nome da variável, com o ARN de origem."
+  value       = { for s in jsondecode(aws_ecs_task_definition.teste.container_definitions)[0].secrets : s.name => s.valueFrom }
 }
 
 output "tarefa_teste_ambiente" {
-  value = [for e in jsondecode(aws_ecs_task_definition.teste.container_definitions)[0].environment : e.name]
+  description = "Nomes das variáveis de ambiente da tarefa de teste."
+  value       = [for e in jsondecode(aws_ecs_task_definition.teste.container_definitions)[0].environment : e.name]
 }
 
 output "ambiente_do_airflow" {
-  value = [for e in jsondecode(aws_ecs_task_definition.airflow.container_definitions)[0].environment : e.name]
+  description = "Nomes das variáveis de ambiente do primeiro contêiner do Airflow."
+  value       = [for e in jsondecode(aws_ecs_task_definition.airflow.container_definitions)[0].environment : e.name]
 }
 
 output "tarefas_desejadas" {
-  value = aws_ecs_service.airflow.desired_count
+  description = "Quantidade de tarefas desejada no serviço do Airflow."
+  value       = aws_ecs_service.airflow.desired_count
 }
 
 output "segredos_por_conteiner" {
-  value = { for c in jsondecode(aws_ecs_task_definition.airflow.container_definitions) : c.name => { for s in c.secrets : s.name => s.valueFrom } }
+  description = "Segredos injetados em cada contêiner do Airflow, por nome da variável, com o ARN de origem."
+  value       = { for c in jsondecode(aws_ecs_task_definition.airflow.container_definitions) : c.name => { for s in c.secrets : s.name => s.valueFrom } }
 }
 
 output "ambiente_por_conteiner" {
-  value = { for c in jsondecode(aws_ecs_task_definition.airflow.container_definitions) : c.name => [for e in c.environment : e.name] }
+  description = "Nomes das variáveis de ambiente de cada contêiner do Airflow."
+  value       = { for c in jsondecode(aws_ecs_task_definition.airflow.container_definitions) : c.name => [for e in c.environment : e.name] }
 }
 
 output "dependencias_por_conteiner" {
-  value = { for c in jsondecode(aws_ecs_task_definition.airflow.container_definitions) : c.name => try(c.dependsOn, []) }
+  description = "Contêineres de que cada contêiner do Airflow depende para subir."
+  value       = { for c in jsondecode(aws_ecs_task_definition.airflow.container_definitions) : c.name => try(c.dependsOn, []) }
 }
 
 # Depois do apply, o provedor devolve os contêineres em ordem alfabética
@@ -700,15 +714,18 @@ output "imagem_por_conteiner" {
 }
 
 output "comando_do_scheduler" {
-  value = local.scheduler.command[2]
+  description = "Comando que o contêiner do scheduler executa."
+  value       = local.scheduler.command[2]
 }
 
 output "healthcheck_do_scheduler" {
-  value = local.scheduler.healthCheck.command[1]
+  description = "Comando da verificação de saúde do scheduler."
+  value       = local.scheduler.healthCheck.command[1]
 }
 
 output "tarefa_teste_ambiente_valores" {
-  value = { for e in jsondecode(aws_ecs_task_definition.teste.container_definitions)[0].environment : e.name => e.value }
+  description = "Variáveis de ambiente da tarefa de teste, com o valor de cada uma."
+  value       = { for e in jsondecode(aws_ecs_task_definition.teste.container_definitions)[0].environment : e.name => e.value }
 }
 
 output "segredos_por_papel_de_execucao" {
@@ -717,5 +734,6 @@ output "segredos_por_papel_de_execucao" {
 }
 
 output "papeis_de_execucao" {
-  value = { for k, r in aws_iam_role.execucao : k => r.arn }
+  description = "ARN de cada papel de execução do ECS, por tarefa."
+  value       = { for k, r in aws_iam_role.execucao : k => r.arn }
 }
