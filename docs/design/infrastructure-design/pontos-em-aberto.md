@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.6
-Atualizado em: 2026-12-03
+Versão: 1.7
+Atualizado em: 2026-12-06
 ---
 
 # Infrastructure design doc do pipeline v1: pontos em aberto
@@ -36,6 +36,6 @@ Atualizado em: 2026-12-03
 | **Autenticação dos remetentes:** do security design ([ponto 27](../security-design/pontos-em-aberto.md#pontos-em-aberto)). Os remetentes estão na [seção 8.1](./rede-e-chegada-dos-arquivos.md#bucket-de-entrada). | desenvolvedor | ver o [ponto 27 do security design](../security-design/pontos-em-aberto.md#pontos-em-aberto) |
 | <a name="ti-07-papeis-replica"></a>**Propagação de papéis do primário para a réplica:** apoiada na documentação do PostgreSQL, sem confirmação na do RDS 🧭 ([seção 7.2](./rede-e-chegada-dos-arquivos.md#credencial-da-extracao)). | desenvolvedor | a implementação executar o teste ou a medição |
 | **Cobertura da service tag no refresh do conector Redshift:** substituído pelo [`ti-37`](#ti-37-power-bi-refresh-snowflake). | desenvolvedor | ver [`ti-37`](#ti-37-power-bi-refresh-snowflake) |
-| <a name="ti-08-sobrescrita-data-modificacao"></a>**Sobrescrita e data de modificação:** que um novo envio atualize a data de modificação do objeto é inferência 🧭, a testar na implementação ([seção 8.2](./rede-e-chegada-dos-arquivos.md#deteccao-da-chegada)). | desenvolvedor | a implementação executar o teste ou a medição |
-| <a name="ti-09-ecs-exec"></a>**ECS Exec:** o custo e a versão mínima da plataforma do Fargate não constam na documentação lida ([seção 7.4](./rede-e-chegada-dos-arquivos.md#acesso-grafana-airflow)). | desenvolvedor | a implementação executar o teste ou a medição |
-| <a name="ti-10-trafego-nat"></a>**Tráfego do NAT:** o v1 conta 30 GB por mês (APIs mais log). O tráfego de imagens e de chamadas a serviços da AWS pelo NAT não está contado 🧭, e se mede na implementação. | desenvolvedor | a implementação executar o teste ou a medição |
+| <a name="ti-08-sobrescrita-data-modificacao"></a>**Sobrescrita e data de modificação:** que um novo envio atualize a data de modificação do objeto é inferência 🧭 ([seção 8.2](./rede-e-chegada-dos-arquivos.md#deteccao-da-chegada)). Não medido na etapa 0, que usa dado sintético sem remetente real. | desenvolvedor | o primeiro envio real ao bucket de entrada, na etapa 1 |
+| <a name="ti-09-ecs-exec"></a>**ECS Exec:** o custo e a versão mínima da plataforma do Fargate não constam na documentação lida ([seção 7.4](./rede-e-chegada-dos-arquivos.md#acesso-grafana-airflow)). Verificado em 2026-11-18: o acesso por ECS Exec ao serviço do Airflow funcionou na plataforma 1.4.0. O custo não foi medido na etapa 0. | desenvolvedor | a primeira fatura com o Airflow ligado, na etapa 1 |
+| <a name="ti-10-trafego-nat"></a>**Tráfego do NAT:** o v1 conta 30 GB por mês (APIs mais log). O tráfego de imagens e de chamadas a serviços da AWS pelo NAT não está contado 🧭. Não medido na etapa 0: o fluxo sintético rodou, mas o tráfego do NAT não foi lido. | desenvolvedor | a medição do NAT no primeiro mês de fluxo, na etapa 1 |
