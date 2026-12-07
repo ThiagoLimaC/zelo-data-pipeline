@@ -7,7 +7,7 @@ import pytest
 from botocore.exceptions import ClientError
 
 from zelo_pipeline.adapters.cofre_s3 import CofreS3
-from zelo_pipeline.domain.mes_fechado import Retencao
+from zelo_pipeline.ports.mes_fechado import Retencao
 
 ATE = datetime(2031, 11, 24, tzinfo=UTC)
 
