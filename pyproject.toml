@@ -36,7 +36,10 @@ pythonpath = [".github/checks", ".github/checks/tools", "tasks", "tests"]
 python_classes = ["Test*", "*Test"]
 testpaths = ["tests"]
 # Os testes de tests/ambiente_real falam com o Snowflake e o S3 reais: o conftest deles os pula, a não ser com ZELO_AMBIENTE_REAL=1.
-markers = ["ambiente_real: roda só no ambiente real, pelo desenvolvedor"]
+markers = [
+    "ambiente_real: roda só no ambiente real, pelo desenvolvedor",
+    "retry_dlt: dlt real contra servidor HTTP local, com a espera de retry real do botocore",
+]
 
 [tool.ruff]
 line-length = 120
