@@ -17,9 +17,10 @@ from task_mes_fechado import CHAVE_DOS_METADADOS
 from zelo_pipeline.adapters.cofre_s3 import CofreS3
 from zelo_pipeline.adapters.mes_fechado_snowflake import OrigemSnowflake
 from zelo_pipeline.domain import contrato, mes_fechado
+from zelo_pipeline.ports.mes_fechado import Periodo
 
 
-def _periodo(variavel: str, padrao: str) -> mes_fechado.Periodo:
+def _periodo(variavel: str, padrao: str) -> Periodo:
     ano, mes = os.environ.get(variavel, padrao).split("-")
     return mes_fechado.periodo_do_mes(date(int(ano), int(mes), 1))
 
