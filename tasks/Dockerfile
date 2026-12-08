@@ -22,7 +22,7 @@ COPY contracts/ contracts/
 # DBT_PROJECT_DIR para cá e manda o destino e o log para /tmp.
 COPY dbt/ dbt/
 COPY tasks/*.py ./
-# O hash do commit entra por build-arg (ops/push-imagens.sh) e vai ao metadados.json do mês fechado.
+# O hash do commit entra por build-arg (workflow deploy-homolog.yml) e vai ao metadados.json do mês fechado.
 ARG COMMIT_DO_CODIGO=desconhecido
 ENV COMMIT_DO_CODIGO=${COMMIT_DO_CODIGO} \
     PYTHONPATH=/app/src \

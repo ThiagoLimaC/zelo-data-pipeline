@@ -168,7 +168,7 @@ def _travar_e_conferir(cofre: CofreDoMesFechado, chaves: list[str], ate: datetim
 
 def _exigir_mes_e_commit(data_processamento: date, agora: datetime, commit: str) -> Periodo:
     if commit == COMMIT_DESCONHECIDO:
-        raise ValueError("a imagem não traz o hash do commit: reenvie-a por ops/push-imagens.sh")
+        raise ValueError("a imagem não traz o hash do commit: publique-a de novo pelo workflow deploy-homolog.yml")
     mes_fechado.exigir_mes_terminado(data_processamento, agora.date())
     return mes_fechado.periodo_do_mes(data_processamento)
 
