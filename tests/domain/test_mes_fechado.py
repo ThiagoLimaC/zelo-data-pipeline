@@ -129,7 +129,9 @@ class RetencaoTest:
 class MetadadosTest:
     def test_traz_so_os_campos_da_adr_sem_dado_pessoal(self):
         periodo = mf.periodo_do_mes(date(2026, 3, 17))
-        dados = mf.metadados(periodo, {"par": 12}, "abc123", "tarefas:v1", AGORA, mf.retencao_ate(AGORA), 3)
+        dados = mf.metadados(
+            periodo, {"par": 12}, "abc123", "tarefas:v1", AGORA, mf.retencao_ate(AGORA), 3, somas_de_hash={"par": "7"}
+        )
         assert dados == {
             "mes_de_referencia": "2026-03",
             "versao": "v1",
@@ -137,6 +139,7 @@ class MetadadosTest:
             "commit": "abc123",
             "imagem": "tarefas:v1",
             "linhas_por_nivel": {"par": 12},
+            "somas_de_hash": {"par": "7"},
             "dias_cobertos": 3,
             "dias_do_mes": 31,
             "publicado_em": "2026-11-24T12:00:00+00:00",
@@ -152,6 +155,11 @@ class MetadadosTest:
         )
         assert dados["somas_de_hash"] == somas
         assert dados["linhas_por_nivel"] == {"par": 12}
+
+    def test_sem_somas_de_hash_a_chamada_e_recusada(self):
+        periodo = mf.periodo_do_mes(date(2026, 3, 17))
+        with pytest.raises(TypeError, match="somas_de_hash"):
+            mf.metadados(periodo, {"par": 12}, "abc123", "tarefas:v1", AGORA, mf.retencao_ate(AGORA), 3)
 
 
 class ReproducaoTest:
