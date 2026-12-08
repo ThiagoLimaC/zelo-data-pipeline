@@ -3,14 +3,14 @@
 Etapa: 00. Tarefa: sem tarefa `T#` (achados da T6, issue 102). Data de abertura: 2026-12-08.
 
 ## Plano aprovado
-A issue vai em dois PRs por tema (limite de 10 arquivos): o PR A é o roteiro e a operação, e o PR B o fechamento e os metadados. Este diário cobre o PR A.
+A issue vai em dois PRs por tema (limite de 10 arquivos): o PR A é o roteiro e a operação, e o PR B o fechamento e os metadados. Este diário cobre o PR A e o PR B.
 
 - **Gerador:** de 1 a 5 contratos novos por dia de origem (`dias_de_origem=30`, `contratos_por_dia_max=5`), ids sequenciais, só a semente decide. Defeito de CPF e de valor negativo só entra em lote com mais de um registro, porque o dia 1 tinha um contrato e o defeito zerava a bruta. Descartados: zero contratos num dia, sortear só o total.
 - **DAG `fluxo_sintetico`:** `Param` `semente` (padrão 7) e `somente_extracao` (padrão falso), `--semente {{ params.semente }}` na extração e um porteiro de curto-circuito entre a extração e a qualidade. Com `somente_extracao`, `medir_qualidade` e `transformar_no_dbt` ficam `skipped`. Descartados: DAG nova e `aws ecs run-task` direto.
 - **Roteiro `ops/rodar-fluxo-sintetico.sh`:** `SEMENTE` e `SOMENTE_EXTRACAO` no `conf`; espera padrão por DAG (3600 s no fluxo, 10800 s no fechamento), com `ESPERA_MAXIMA` mandando; estouro sai com código 3 ("a DAG segue rodando"); túnel só reaproveitado com `REUTILIZAR_TUNEL=<ambiente>` igual ao argumento, e porta ocupada sem isso aborta com código 2; aviso de que rodar de novo depois de falha do fechamento passa por construção.
 - **`ops/reextrair-dia.sh <ambiente> AAAA-MM-DD --semente N`:** delega ao roteiro com `SOMENTE_EXTRACAO=1`. O `somente_extracao` é necessário: rodar o fluxo inteiro refaria a viva e não divergiria.
 - **Testes:** `tests/adapters/test_gerador_sintetico.py` novo, escrito antes do código (TDD: a regra está escrita e o contrato é estável); `tests/tasks/test_task_extracao.py` e `tests/integration/test_fluxo_sintetico.py` só trocam os números do semente 7 por propriedades calculadas do lote lido; `tests/airflow/test_dag_fluxo_sintetico.py` confere a cadeia com o porteiro, os parâmetros e a semente na extração, por leitura estática.
-- **Fora do escopo:** o laço de extração que avisa ao parar (foi um Ctrl+C do desenvolvedor, não defeito); o teste que carrega as DAGs (decisão do desenvolvedor: o sandbox do pré-voo com Airflow descartável é dele; sem dependência Airflow nem job novo na CI); `eliminar_hmac` no fluxo diário; a ordem Soda e dbt; `docs/`. `metadados()`, `comparar` e o log da divergência são do PR B.
+- **Fora do escopo:** o laço de extração que avisa ao parar (foi um Ctrl+C do desenvolvedor, não defeito); o teste que carrega as DAGs (decisão do desenvolvedor: o sandbox do pré-voo com Airflow descartável é dele; sem dependência Airflow nem job novo na CI); `eliminar_hmac` no fluxo diário; a ordem Soda e dbt; `docs/`. `metadados()`, `comparar` e o log da divergência são do PR B (seção abaixo).
 
 ## Decisões de design sem código neste PR
 - **Descarte depois de divergência:** sem registro novo. Rodar o fechamento de novo depois de uma divergência passa por construção, porque a viva já tem o resultado novo; o roteiro avisa, e o `comparar` passa a logar a assinatura das duas pontas no PR B. Descartados: registro no S3 (exige Terraform) e bloqueio por parâmetro (exige estado).
@@ -34,3 +34,20 @@ Gates locais (2026-12-08): `uv run pytest` com 552 passando e 26 pulados; `uv ru
 
 ## Decisões que viraram ADR ou correção
 Nenhuma neste PR. Uma só issue filha `update_docs`, por decisão do desenvolvedor em 2026-12-08, acumula o que o PR A e o PR B pedirem e só é aberta depois do PR B. Do PR A entram a seção 3 do LLD (rodar de novo depois de divergência passa por construção) e a seção 4.4 do security design (o teto do HMAC depende de fechar no prazo).
+
+## PR B: fechamento e metadados
+Escopo: `metadados()` com `somas_de_hash` obrigatório e o log da divergência no `comparar`. Quatro arquivos de código e este diário.
+
+- **`metadados()`:** `somas_de_hash` sem padrão e sem o ramo que omitia o campo; o campo entra sempre. O único chamador de produção (`comparar`) já o passava. Teste primeiro (TDD: regra escrita, contrato estável): a chamada sem o argumento levanta `TypeError`.
+- **Log da divergência:** em `_medir_de_novo`, ao `conferir_reproducao` levantar `ReproducaoDivergente`, loga um aviso com mês, nível, contagem e soma de hash da cópia e da reexecução, e relança a mesma exceção. Só números e nível, sem dado pessoal. O comportamento do fechamento não muda: a cópia é apagada e nada é travado, como antes. Para no primeiro nível que diverge, e o docstring diz isso.
+- **Rodar de novo:** sem registro novo, como decidido no PR A. A viva já tem o resultado novo, então o aviso é o único rastro das duas assinaturas.
+
+## Evidência da revisão (PR B)
+Revisão por subagente (contexto novo; obrigatória: testes criados, reprocessamento, dado pessoal em log, gate): sem achado alto; pedido atendido, sem escopo extra. Tratados: o log não trazia o mês (agora `mes=`); só o primeiro nível divergente é logado (aceito, dito no docstring, com teste da divergência só no segundo nível); o teste do canário no cofre não exercia o risco, porque a função só vê inteiros e o nome do nível, e foi removido (a função não recebe nem devolve campo pessoal; o plugin de log sem dado pessoal e `verificar_registros` seguem cobrindo o aviso); o teste do caso "igual" afirmava uma substring fraca (agora nenhum registro de nível aviso ou acima). Sem tratamento (baixa): `match="somas_de_hash"` do `TypeError` depende do texto do Python (estável); o filtro por nível no teste é só seleção; log em `chave=valor` no texto, o padrão do módulo.
+
+Checklist da seção 4.7 aplicada pelo revisor: itens 1, 2, 4 a 6, 9 a 13 em sim; 15 não se aplica; itens 3, 7, 8 e 14 com "parcial" nos pontos acima, tratados ou aceitos.
+
+Gates locais (2026-12-08): `uv run pytest` com 556 passando e 26 pulados; `uv run ruff check --no-cache .` e `uv run ruff format --check --no-cache .` limpos; `uv run lint-imports` com 2 contratos mantidos; `gitleaks dir` sem vazamento; `python3 .github/checks/gate_citacoes.py` ok. Nenhum script alterado, então sem shellcheck. Execução real (fechamento na homologação) é do desenvolvedor.
+
+## Pendências do PR B para a issue filha `update_docs`
+A decisão do desenvolvedor de 2026-12-08 mantém uma só issue filha, aberta depois do PR B. Além do que veio do PR A (LLD seção 3 e security design 4.4), o PR B pede: o ponto em aberto da ADR 0011 sobre a reexecução depois de divergência (`ti-35`), que passa a ter resposta (sem registro novo; o `comparar` loga as duas assinaturas); e a linha do LLD que descreve o `metadados.json`, se citar a soma como opcional (conferir). Nada de `docs/` entra neste PR.
