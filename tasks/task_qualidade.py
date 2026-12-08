@@ -19,7 +19,7 @@ from collections.abc import Mapping
 from datetime import date
 from typing import Any
 
-from task_teste_snowflake import chave_privada_der, ler_data
+from cryptography.hazmat.primitives import serialization
 
 from zelo_pipeline.adapters.medidor_soda import MedidorSoda, fonte_snowflake_yaml
 from zelo_pipeline.adapters.quarentena_snowflake import QuarentenaSnowflake
@@ -38,6 +38,21 @@ VARIAVEIS = (
     "QUALIDADE_CHAVE_PEM",
     "QUALIDADE_CHAVE_PASSPHRASE",
 )
+
+
+def ler_data(texto: str) -> date:
+    """Converte AAAA-MM-DD na data de processamento, ou levanta ValueError."""
+    return date.fromisoformat(texto)
+
+
+def chave_privada_der(pem: str, passphrase: str) -> bytes:
+    """Decifra a chave PKCS#8 e a devolve em DER, o formato que o conector pede."""
+    chave = serialization.load_pem_private_key(pem.encode(), password=passphrase.encode())
+    return chave.private_bytes(
+        encoding=serialization.Encoding.DER,
+        format=serialization.PrivateFormat.PKCS8,
+        encryption_algorithm=serialization.NoEncryption(),
+    )
 
 
 def executar(

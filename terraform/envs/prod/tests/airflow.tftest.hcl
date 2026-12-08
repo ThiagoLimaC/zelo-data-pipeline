@@ -41,12 +41,6 @@ mock_provider "aws" {
     }
   }
 
-  mock_resource "aws_ecs_task_definition" {
-    defaults = {
-      arn_without_revision = "arn:aws:ecs:us-east-2:123456789012:task-definition/prod-tarefa-teste"
-    }
-  }
-
   mock_resource "aws_db_instance" {
     defaults = {
       address = "prod-airflow.abcdefghijkl.us-east-2.rds.amazonaws.com"
@@ -178,18 +172,8 @@ run "tres_conteineres_da_mesma_imagem" {
   }
 
   assert {
-    condition     = endswith(module.airflow[0].tarefa_teste_segredos["DBT_CHAVE_PEM"], ":chave_privada_pem::") && endswith(module.airflow[0].tarefa_teste_segredos["DBT_CHAVE_PASSPHRASE"], ":passphrase::")
-    error_message = "A chave e a passphrase chegam pelo bloco secrets, com arn:chave-json::."
-  }
-
-  assert {
-    condition     = !contains(module.airflow[0].tarefa_teste_ambiente, "DBT_CHAVE_PEM") && !contains(module.airflow[0].tarefa_teste_ambiente, "DBT_CHAVE_PASSPHRASE")
-    error_message = "A chave não pode aparecer como variável em texto."
-  }
-
-  assert {
-    condition     = alltrue([for c in ["scheduler", "api-server", "dag-processor"] : alltrue([for n in ["ECS_CLUSTER", "ECS_TAREFA_TESTE", "ECS_SUBNETS", "ECS_SECURITY_GROUPS", "ECS_LOG_GROUP"] : contains(module.airflow[0].ambiente_por_conteiner[c], n)])])
-    error_message = "Os três contêineres enxergam as cinco variáveis ECS_* que a DAG exige."
+    condition     = alltrue([for c in ["scheduler", "api-server", "dag-processor"] : alltrue([for n in ["ECS_CLUSTER", "ECS_TAREFA_EXTRACAO", "ECS_TAREFA_QUALIDADE", "ECS_TAREFA_DBT", "ECS_TAREFA_ELIMINA_HMAC", "ECS_TAREFA_MES_FECHADO", "ECS_SUBNETS", "ECS_SECURITY_GROUPS", "ECS_LOG_GROUP"] : contains(module.airflow[0].ambiente_por_conteiner[c], n)])])
+    error_message = "Os três contêineres enxergam as variáveis ECS_* que as DAGs exigem."
   }
 
   assert {
@@ -210,16 +194,6 @@ run "tres_conteineres_da_mesma_imagem" {
   assert {
     condition     = strcontains(module.airflow[0].healthcheck_do_scheduler, "export AIRFLOW__DATABASE__SQL_ALCHEMY_CONN")
     error_message = "O healthcheck é outro processo e precisa exportar a URL do banco."
-  }
-
-  assert {
-    condition     = module.airflow[0].tarefa_teste_ambiente_valores["SNOWFLAKE_USER"] == "ZELO_PROD_DBT" && module.airflow[0].tarefa_teste_ambiente_valores["SNOWFLAKE_WAREHOUSE"] == "ZELO_PROD_XS" && module.airflow[0].tarefa_teste_ambiente_valores["SNOWFLAKE_ROLE"] == "ZELO_PROD_DBT" && module.airflow[0].tarefa_teste_ambiente_valores["SNOWFLAKE_ACCOUNT"] == "org-conta"
-    error_message = "A tarefa de teste recebe conta, usuário, warehouse e papel."
-  }
-
-  assert {
-    condition     = keys(module.airflow[0].papeis_de_execucao) == ["airflow", "teste"]
-    error_message = "Cada task definition tem o próprio papel de execução."
   }
 
   assert {
@@ -258,8 +232,8 @@ run "tres_conteineres_da_mesma_imagem" {
   }
 
   assert {
-    condition     = contains(module.airflow[0].segredos_por_papel_de_execucao["airflow"], "airflow-senha") && !contains(module.airflow[0].segredos_por_papel_de_execucao["teste"], "airflow-senha")
-    error_message = "O papel de execução do Airflow lê airflow-senha e o da tarefa de teste não."
+    condition     = keys(module.airflow[0].segredos_por_papel_de_execucao) == ["airflow"] && contains(module.airflow[0].segredos_por_papel_de_execucao["airflow"], "airflow-senha")
+    error_message = "Só o papel de execução do Airflow existe no módulo, e ele lê airflow-senha."
   }
 
   assert {
@@ -267,10 +241,6 @@ run "tres_conteineres_da_mesma_imagem" {
     error_message = "A senha não pode aparecer como variável em texto nem no comando."
   }
 
-  assert {
-    condition     = module.airflow[0].familia_tarefa_teste == "prod-tarefa-teste"
-    error_message = "A DAG aponta para a família prod-tarefa-teste."
-  }
 }
 
 run "servico_sobe_so_com_o_interruptor" {
@@ -334,6 +304,13 @@ run "tarefas_do_fluxo_ligadas" {
   variables {
     airflow_ligado  = true
     snowflake_conta = "org-conta"
+  }
+
+  # A imagem das tarefas não tem ENTRYPOINT padrão: as cinco task definitions que a usam (extração e as
+  # quatro do fluxo) declaram o próprio. A do Airflow fica de fora: usa a imagem oficial e só define `command`.
+  assert {
+    condition     = module.extracao[0].entrypoint == ["python", "task_extracao.py"] && length(module.fluxo[0].entrypoints) == 4 && alltrue([for e in values(module.fluxo[0].entrypoints) : length(e) > 0])
+    error_message = "Toda task definition da imagem das tarefas declara o próprio entryPoint."
   }
 
   assert {

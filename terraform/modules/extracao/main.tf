@@ -204,6 +204,11 @@ output "papeis" {
   value       = { execucao = aws_iam_role.execucao.arn, tarefa = aws_iam_role.tarefa.arn }
 }
 
+output "entrypoint" {
+  description = "O entryPoint da task definition da extração."
+  value       = jsondecode(aws_ecs_task_definition.this.container_definitions)[0].entryPoint
+}
+
 output "ambiente" {
   description = "Variáveis de ambiente em texto da tarefa, por nome."
   value       = { for e in jsondecode(aws_ecs_task_definition.this.container_definitions)[0].environment : e.name => e.value }

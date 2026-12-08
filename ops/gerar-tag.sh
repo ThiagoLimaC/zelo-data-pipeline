@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Cria a tag producao-<hash> que aprova a promoção de uma imagem para produção. O hash são os
-# 12 caracteres que a CI deu à imagem em homologacao-*. Este roteiro confere que as duas
+# 12 primeiros caracteres do commit, que a CI deu à imagem em homologacao-*. Aceita também o hash
+# completo (como o graph do editor o copia) e usa só os 12 primeiros. Este roteiro confere que as duas
 # imagens (airflow e tarefas) existem em homologacao-* e cria a tag, local, na main atual
 # (origin/main). Ele não envia a tag: imprime o `git push` para o desenvolvedor rodar, e o
 # push é o que dispara o deploy-prod.yml.
@@ -12,17 +13,17 @@
 #
 # Requisitos: AWS CLI v2 e git. Só lê o ECR (describe-images).
 #
-# Uso: ops/gerar-tag.sh <hash de 12 caracteres>
+# Uso: ops/gerar-tag.sh <hash de 12 a 40 caracteres>
 set -euo pipefail
 
 REGIAO="us-east-2"
 export AWS_DEFAULT_REGION="${REGIAO}"
 
-if (($# != 1)) || [[ ! "$1" =~ ^[0-9a-f]{12}$ ]]; then
-  echo "Uso: ops/gerar-tag.sh <hash de 12 caracteres hexadecimais>" >&2
+if (($# != 1)) || [[ ! "$1" =~ ^[0-9a-f]{12,40}$ ]]; then
+  echo "Uso: ops/gerar-tag.sh <hash de 12 a 40 caracteres hexadecimais>" >&2
   exit 2
 fi
-hash="$1"
+hash="${1:0:12}"
 tag="producao-${hash}"
 
 raiz="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

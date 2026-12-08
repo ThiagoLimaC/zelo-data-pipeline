@@ -1,5 +1,5 @@
 # Imagem das tarefas (ADR 0008: cada tarefa roda em contêiner próprio, fora da imagem do
-# Airflow). Serve a tarefa de teste da T9 e as da T5 (extração, qualidade, dbt, eliminação do HMAC e
+# Airflow). Serve as tarefas da T5 (extração, qualidade, dbt, eliminação do HMAC e
 # mês fechado); a task definition escolhe qual roda pelo entryPoint. O contexto de build é a raiz do repositório (decisão 13 do design):
 #   docker build -f tasks/Dockerfile .
 # A imagem base entra por tag (o digest fica para depois). Versões conferidas no PyPI em 2026-11-23.
@@ -33,6 +33,6 @@ ENV COMMIT_DO_CODIGO=${COMMIT_DO_CODIGO} \
 RUN useradd --create-home tarefa
 USER tarefa
 
-# A data entra por parâmetro: o DAG passa --data {{ params.data }}. Cada task definition troca o
-# entryPoint pelo programa da tarefa (task_extracao.py, task_qualidade.py, dbt e as do mês fechado).
-ENTRYPOINT ["python", "task_teste_snowflake.py"]
+# Sem ENTRYPOINT padrão: cada task definition declara o próprio entryPoint (task_extracao.py,
+# task_qualidade.py, dbt e as do mês fechado), para que uma tarefa nova sem ele falhe em vez de rodar outra.
+# A data entra por parâmetro: o DAG passa --data {{ params.data }}.

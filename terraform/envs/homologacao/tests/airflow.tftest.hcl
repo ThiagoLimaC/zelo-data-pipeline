@@ -42,12 +42,6 @@ mock_provider "aws" {
     }
   }
 
-  mock_resource "aws_ecs_task_definition" {
-    defaults = {
-      arn_without_revision = "arn:aws:ecs:us-east-2:123456789012:task-definition/homologacao-tarefa-teste"
-    }
-  }
-
   mock_resource "aws_db_instance" {
     defaults = {
       address = "homologacao-airflow.abcdefghijkl.us-east-2.rds.amazonaws.com"
@@ -179,13 +173,20 @@ run "airflow_ligado_com_o_prefixo_da_homologacao" {
     snowflake_conta = "org-conta"
   }
 
+  # A imagem das tarefas não tem ENTRYPOINT padrão: as cinco task definitions que a usam (extração e as
+  # quatro do fluxo) declaram o próprio. A do Airflow fica de fora: usa a imagem oficial e só define `command`.
+  assert {
+    condition     = module.extracao[0].entrypoint == ["python", "task_extracao.py"] && length(module.fluxo[0].entrypoints) == 4 && alltrue([for e in values(module.fluxo[0].entrypoints) : length(e) > 0])
+    error_message = "Toda task definition da imagem das tarefas declara o próprio entryPoint."
+  }
+
   assert {
     condition     = length(module.airflow) == 1 && module.airflow[0].tarefas_desejadas == 0
     error_message = "Ligado, o Airflow existe e o serviço nasce com 0 tarefas."
   }
 
   assert {
-    condition     = module.airflow[0].familia_tarefa_teste == "homologacao-tarefa-teste" && module.extracao[0].familia == "homologacao-tarefa-extracao"
+    condition     = module.extracao[0].familia == "homologacao-tarefa-extracao"
     error_message = "As famílias de task definition levam o prefixo homologacao-."
   }
 
@@ -235,8 +236,8 @@ run "airflow_ligado_com_o_prefixo_da_homologacao" {
   }
 
   assert {
-    condition     = contains(module.airflow[0].segredos_por_papel_de_execucao["airflow"], "airflow-senha") && !contains(module.airflow[0].segredos_por_papel_de_execucao["teste"], "airflow-senha")
-    error_message = "O papel de execução do Airflow lê airflow-senha e o da tarefa de teste não."
+    condition     = keys(module.airflow[0].segredos_por_papel_de_execucao) == ["airflow"] && contains(module.airflow[0].segredos_por_papel_de_execucao["airflow"], "airflow-senha")
+    error_message = "Só o papel de execução do Airflow existe no módulo, e ele lê airflow-senha."
   }
 
   assert {
@@ -244,10 +245,6 @@ run "airflow_ligado_com_o_prefixo_da_homologacao" {
     error_message = "A senha não pode aparecer como variável em texto nem no comando."
   }
 
-  assert {
-    condition     = alltrue([for n in values(module.airflow[0].tarefa_teste_ambiente_valores) : !strcontains(lower(n), "prod")])
-    error_message = "O ambiente da tarefa de teste não aponta para nada da produção."
-  }
 }
 
 # Isolamento: usuário, papel, warehouse e banco do Snowflake são os da homologação, e os buckets,
@@ -258,11 +255,6 @@ run "snowflake_e_buckets_so_da_homologacao" {
   variables {
     airflow_ligado  = true
     snowflake_conta = "org-conta"
-  }
-
-  assert {
-    condition     = module.airflow[0].tarefa_teste_ambiente_valores["SNOWFLAKE_USER"] == "ZELO_HOMOLOGACAO_DBT" && module.airflow[0].tarefa_teste_ambiente_valores["SNOWFLAKE_ROLE"] == "ZELO_HOMOLOGACAO_DBT" && module.airflow[0].tarefa_teste_ambiente_valores["SNOWFLAKE_WAREHOUSE"] == "ZELO_HOMOLOGACAO_XS"
-    error_message = "O Airflow da homologação conecta com o usuário, o papel e o warehouse da homologação."
   }
 
   assert {
