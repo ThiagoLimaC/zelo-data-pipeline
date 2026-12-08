@@ -7,11 +7,11 @@ from datetime import date
 import polars as pl
 import pytest
 import task_extracao
+from adapters.test_gravador_em_memoria import GravadorEmMemoria
+from adapters.test_mapa_em_memoria import MapaEmMemoria
 from log_sem_dado_pessoal import achar_dado_pessoal
 
 from zelo_pipeline.adapters.gerador_sintetico import Defeito, GeradorSintetico
-from zelo_pipeline.adapters.gravador_em_memoria import GravadorEmMemoria
-from zelo_pipeline.adapters.mapa_em_memoria import MapaEmMemoria
 from zelo_pipeline.domain import contrato, mascaramento
 from zelo_pipeline.ports.leitor_de_lote import LeitorDeLote
 

@@ -5,9 +5,9 @@ from datetime import date
 
 import polars as pl
 import pytest
+from adapters.test_mapa_em_memoria import MapaEmMemoria
 from log_sem_dado_pessoal import achar_dado_pessoal
 
-from zelo_pipeline.adapters.mapa_em_memoria import MapaEmMemoria
 from zelo_pipeline.domain import contrato, mascaramento
 
 CPF_A = "52998224725"
