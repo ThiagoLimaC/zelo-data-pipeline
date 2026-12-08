@@ -1,13 +1,38 @@
-"""Testes do adaptador em memória do mapa de identificadores."""
+"""Dublê em memória da porta `MapaDeIdentificadores` e os testes dele.
+
+Os testes de domínio, de tarefa e de integração o importam.
+"""
 
 import itertools
+import secrets
+from collections.abc import Callable, Iterable
 
 import pytest
 
-from zelo_pipeline.adapters.mapa_em_memoria import MapaEmMemoria
+from zelo_pipeline.ports.mapa_de_identificadores import MapaDeIdentificadores
 
 CPF_A = "52998224725"
 CPF_B = "11144477735"
+
+
+class MapaEmMemoria(MapaDeIdentificadores):
+    """Guarda o mapa num dicionário; o identificador é aleatório e `gerar_id` é injetável."""
+
+    def __init__(self, gerar_id: Callable[[], str] | None = None) -> None:
+        self._gerar_id = gerar_id or (lambda: secrets.token_hex(16))
+        self._mapa: dict[str, str] = {}
+
+    def resolver(self, cpfs: Iterable[str]) -> dict[str, str]:
+        """Devolve o substituto de cada CPF, gerando um aleatório para o que ainda não tem."""
+        cpfs = list(cpfs)
+        for cpf in cpfs:
+            if cpf not in self._mapa:
+                novo = self._gerar_id()
+                if novo in self._mapa.values():
+                    # Dois titulares com o mesmo substituto virariam um só; nunca o valor na mensagem.
+                    raise ValueError("o gerador devolveu um identificador substituto repetido")
+                self._mapa[cpf] = novo
+        return {cpf: self._mapa[cpf] for cpf in cpfs}
 
 
 class MapaEmMemoriaTest:
