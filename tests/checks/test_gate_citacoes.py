@@ -6,7 +6,7 @@ from unittest import mock
 
 import gate_citacoes
 
-FIXTURES = os.path.join(os.path.dirname(__file__), "..", "fixtures", "gate")
+FIXTURES = os.path.join(os.path.dirname(__file__), "fixtures", "gate")
 BASE = os.path.join(FIXTURES, "base")
 
 

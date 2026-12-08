@@ -3,7 +3,7 @@ import subprocess
 import unittest
 
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-FIXTURES = os.path.join(RAIZ, "tests", "fixtures", "importacoes")
+FIXTURES = os.path.join(RAIZ, "tests", "checks", "fixtures", "importacoes")
 CONFIGURACAO = os.path.join(RAIZ, "pyproject.toml")
 
 CAMADAS = "Camadas: adaptadores dependem do domínio, e o domínio das portas"
