@@ -147,7 +147,6 @@ variable "tag_imagem" {
   default     = null
 }
 
-# Os nomes seguem o módulo snowflake: usuário e papel ZELO_PROD_DBT, warehouse ZELO_PROD_XS.
 module "airflow" {
   source = "../../modules/airflow"
   count  = var.airflow_ligado ? 1 : 0
@@ -160,10 +159,6 @@ module "airflow" {
   grupos_de_log             = module.observabilidade.grupos_de_log
   repositorios_ecr          = module.ecr.repositorios
   tag_imagem                = var.tag_imagem
-  snowflake_conta           = var.snowflake_conta
-  snowflake_usuario         = "ZELO_PROD_DBT"
-  snowflake_warehouse       = "ZELO_PROD_XS"
-  snowflake_papel           = "ZELO_PROD_DBT"
   desired_count             = var.airflow_servico_ligado ? 1 : 0
   versao_senha_banco        = var.airflow_versao_senha_banco
 }
