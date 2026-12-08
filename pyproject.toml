@@ -60,7 +60,7 @@ convention = "google"
 # O nome do teste descreve o comportamento; docstring em todo teste seria ruído.
 "tests/**" = ["D"]
 # As fixtures de importação existem para importar sem usar o que importam.
-"tests/fixtures/importacoes/**" = ["F401", "I", "D"]
+"tests/checks/fixtures/importacoes/**" = ["F401", "I", "D"]
 
 [tool.importlinter]
 root_package = "zelo_pipeline"

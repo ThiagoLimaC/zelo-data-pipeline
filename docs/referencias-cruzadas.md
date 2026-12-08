@@ -185,7 +185,7 @@ Passa uma `seção N` sem link quando o próprio documento tem a seção N. Uma 
 
 O gate difere do `impacto` em três pontos: bloqueia em vez de aconselhar, varre toda citação em vez de listar os dependentes de um alvo, e roda na CI. Ele não substitui o `impacto`, que continua sendo a ferramenta para medir uma mudança, nem a revisão por subagente (seção 5). Duas lacunas ficam com o subagente: a citação por número ao próprio documento, que o gate aceita quando a seção existe (seção 7), e as formas que ele não detecta.
 
-Os testes do script rodam sem rede e leem as fixtures de `tests/fixtures`. Rode-os antes de mudar o `.github/checks/tools/impacto.py`:
+Os testes do script rodam sem rede e leem as fixtures de `tests/checks/fixtures`. Rode-os antes de mudar o `.github/checks/tools/impacto.py`:
 
 ```bash
 uv run pytest tests/checks
