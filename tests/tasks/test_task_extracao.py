@@ -89,9 +89,11 @@ class SepararTest:
 
 class ExecutarTest:
     def test_fluxo_sintetico_grava_a_bruta_e_os_rejeitados_por_tabela(self, odcs):
-        bruta, rejeitados, resultado = rodar(odcs, GeradorSintetico(semente=7))
-        # 21 linhas (20 contratos e a duplicata exata): a deduplicação é do `int`, não da extração.
-        assert resultado["contratos"] == (20, 1)
+        gerador = GeradorSintetico(semente=7)
+        bruta, rejeitados, resultado = rodar(odcs, gerador)
+        # O lote lido traz a duplicata exata: a deduplicação é do `int`, não da extração.
+        lido = gerador.ler("contratos", DATA).height
+        assert resultado["contratos"] == (lido - 1, 1)
         assert set(bruta.particoes) == {("contratos", DATA), ("parcelas", DATA)}
         assert set(rejeitados.particoes) == {("contratos", DATA)}
         assert resultado["parcelas"][1] == 0
