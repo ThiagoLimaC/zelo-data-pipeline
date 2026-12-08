@@ -19,7 +19,7 @@ from collections.abc import Mapping
 from datetime import UTC, date, datetime
 from typing import Any
 
-from task_teste_snowflake import chave_privada_der, ler_data
+from cryptography.hazmat.primitives import serialization
 
 from zelo_pipeline.adapters.mes_fechado_snowflake import EliminadorSnowflake
 from zelo_pipeline.domain import contrato, mes_fechado
@@ -34,6 +34,21 @@ VARIAVEIS = (
     "ELIMINA_HMAC_CHAVE_PEM",
     "ELIMINA_HMAC_CHAVE_PASSPHRASE",
 )
+
+
+def ler_data(texto: str) -> date:
+    """Converte AAAA-MM-DD na data de processamento, ou levanta ValueError."""
+    return date.fromisoformat(texto)
+
+
+def chave_privada_der(pem: str, passphrase: str) -> bytes:
+    """Decifra a chave PKCS#8 e a devolve em DER, o formato que o conector pede."""
+    chave = serialization.load_pem_private_key(pem.encode(), password=passphrase.encode())
+    return chave.private_bytes(
+        encoding=serialization.Encoding.DER,
+        format=serialization.PrivateFormat.PKCS8,
+        encryption_algorithm=serialization.NoEncryption(),
+    )
 
 
 def executar(data_processamento: date, eliminador: EliminadorDeHmac, hoje: date) -> int:

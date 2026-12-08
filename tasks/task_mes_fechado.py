@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import Any
 
-from task_teste_snowflake import chave_privada_der, ler_data
+from cryptography.hazmat.primitives import serialization
 
 from zelo_pipeline.adapters.cofre_s3 import CofreS3
 from zelo_pipeline.adapters.mes_fechado_snowflake import OrigemSnowflake
@@ -53,6 +53,21 @@ VARIAVEIS = (
 COMMIT_DESCONHECIDO = "desconhecido"  # o ARG padrão do tasks/Dockerfile
 CHAVE_DOS_METADADOS = f"metadados/mes={{mes}}/{mes_fechado.VERSAO}/metadados.json"
 FASES = ("copiar", "comparar", "descartar")
+
+
+def ler_data(texto: str) -> date:
+    """Converte AAAA-MM-DD na data de processamento, ou levanta ValueError."""
+    return date.fromisoformat(texto)
+
+
+def chave_privada_der(pem: str, passphrase: str) -> bytes:
+    """Decifra a chave PKCS#8 e a devolve em DER, o formato que o conector pede."""
+    chave = serialization.load_pem_private_key(pem.encode(), password=passphrase.encode())
+    return chave.private_bytes(
+        encoding=serialization.Encoding.DER,
+        format=serialization.PrivateFormat.PKCS8,
+        encryption_algorithm=serialization.NoEncryption(),
+    )
 
 
 class DescarteRecusado(Exception):

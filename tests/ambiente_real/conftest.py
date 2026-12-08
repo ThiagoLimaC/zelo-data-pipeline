@@ -33,7 +33,7 @@ from typing import Any
 
 import pytest
 from ambiente_real.apoio import VARIAVEL_DE_AMBIENTE, executar, exigir_homologacao
-from task_teste_snowflake import chave_privada_der
+from task_qualidade import chave_privada_der
 
 VARIAVEL_DE_SAIDA = "ZELO_AMBIENTE_REAL"
 PASTA = Path(__file__).parent
