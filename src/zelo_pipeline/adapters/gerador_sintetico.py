@@ -14,7 +14,8 @@ import polars as pl
 
 from zelo_pipeline.ports.leitor_de_lote import LeitorDeLote
 
-# Primeiro dia de origem de contrato do universo sintético; um contrato novo por dia.
+# Primeiro dia de origem de contrato do universo sintético; cada dia de origem traz de 1 a
+# `contratos_por_dia_max` contratos novos, e o lote de um dia acumula os dos dias anteriores.
 INICIO = date(2026, 1, 1)
 PARCELAS_POR_CONTRATO = 3
 STATUS = ("ativo", "em_atraso", "quitado", "renegociado", "baixado")
@@ -68,11 +69,13 @@ class GeradorSintetico(LeitorDeLote):
         self,
         semente: int,
         defeitos: frozenset[Defeito] = DEFEITOS_DE_QUALIDADE,
-        quantidade_contratos: int = 30,
+        dias_de_origem: int = 30,
+        contratos_por_dia_max: int = 5,
     ) -> None:
         self._semente = semente
         self._defeitos = defeitos
-        self._quantidade = quantidade_contratos
+        self._dias_de_origem = dias_de_origem
+        self._contratos_por_dia_max = contratos_por_dia_max
 
     def ler(self, tabela: str, data: date) -> pl.DataFrame:
         """Devolve o lote de `tabela` na data: os contratos com origem até ela, e suas parcelas."""
@@ -88,21 +91,24 @@ class GeradorSintetico(LeitorDeLote):
         """Gera os registros bons. Só a semente decide, para o contrato ser o mesmo todo dia."""
         rng = random.Random(self._semente)
         contratos, parcelas = [], []
-        for i in range(self._quantidade):
-            origem = INICIO + timedelta(days=i)
-            principal = float(rng.randrange(1_000, 20_000, 100))
-            id_contrato = f"C{i:04d}"
-            contratos.append(
-                {
-                    "id_contrato": id_contrato,
-                    "cpf_cliente": _cpf(rng),
-                    "status": rng.choice(STATUS),
-                    "data_origem": origem,
-                    "valor_principal": principal,
-                    "saldo_devedor": round(rng.uniform(0, principal), 2),
-                }
-            )
-            parcelas.extend(_parcelas(id_contrato, origem, principal, data))
+        sequencia = 0
+        for dia in range(self._dias_de_origem):
+            origem = INICIO + timedelta(days=dia)
+            for _ in range(rng.randint(1, self._contratos_por_dia_max)):
+                principal = float(rng.randrange(1_000, 20_000, 100))
+                id_contrato = f"C{sequencia:04d}"
+                sequencia += 1
+                contratos.append(
+                    {
+                        "id_contrato": id_contrato,
+                        "cpf_cliente": _cpf(rng),
+                        "status": rng.choice(STATUS),
+                        "data_origem": origem,
+                        "valor_principal": principal,
+                        "saldo_devedor": round(rng.uniform(0, principal), 2),
+                    }
+                )
+                parcelas.extend(_parcelas(id_contrato, origem, principal, data))
         esquema_c = {"valor_principal": pl.Float64, "saldo_devedor": pl.Float64, "data_origem": pl.Date}
         esquema_p = {"valor_devido": pl.Float64, "data_vencimento": pl.Date}
         return (
@@ -115,9 +121,13 @@ class GeradorSintetico(LeitorDeLote):
     def _plantar(
         self, contratos: pl.DataFrame, parcelas: pl.DataFrame, data: date
     ) -> tuple[pl.DataFrame, pl.DataFrame]:
-        """Planta os defeitos pedidos. Os alvos saem de um sorteio da semente e da data."""
+        """Planta os defeitos pedidos. Os alvos saem de um sorteio da semente e da data.
+
+        Defeito de CPF e de valor negativo só entra em lote com mais de um registro: num lote de um
+        registro, ele tiraria o único registro bom e zeraria a bruta do dia.
+        """
         rng = random.Random(f"{self._semente}:{data.isoformat()}")
-        if Defeito.CPF_MALFORMADO in self._defeitos and contratos.height:
+        if Defeito.CPF_MALFORMADO in self._defeitos and contratos.height > 1:
             alvo = rng.randrange(contratos.height)
             contratos = contratos.with_columns(
                 pl.when(pl.int_range(pl.len()) == alvo)
@@ -125,7 +135,7 @@ class GeradorSintetico(LeitorDeLote):
                 .otherwise(pl.col("cpf_cliente"))
                 .alias("cpf_cliente")
             )
-        if Defeito.VALOR_DEVIDO_NEGATIVO in self._defeitos and parcelas.height:
+        if Defeito.VALOR_DEVIDO_NEGATIVO in self._defeitos and parcelas.height > 1:
             alvo = rng.randrange(parcelas.height)
             parcelas = parcelas.with_columns(
                 pl.when(pl.int_range(pl.len()) == alvo)
