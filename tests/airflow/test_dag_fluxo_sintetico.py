@@ -1,6 +1,6 @@
 """Testes da DAG do fluxo diário sintético: leitura estática do arquivo, sem Airflow instalado nem AWS.
 
-A ordem das tarefas e o `max_active_runs` são o que a DAG tem de regra; o resto é configuração.
+A ordem das tarefas, o porteiro, os parâmetros e o `max_active_runs` são a regra da DAG; o resto é configuração.
 """
 
 import ast
@@ -28,8 +28,8 @@ def _cadeias(arvore: ast.Module) -> list[list[str]]:
     return [_cadeia(n.value) for n in ast.walk(arvore) if isinstance(n, ast.Expr) and isinstance(n.value, ast.BinOp)]
 
 
-def test_a_qualidade_roda_antes_do_dbt_e_o_fechamento_nao_e_desta_dag(arvore):
-    assert _cadeias(arvore) == [["extracao", "qualidade", "dbt"]]
+def test_o_porteiro_fica_entre_a_extracao_e_a_qualidade_que_roda_antes_do_dbt(arvore):
+    assert _cadeias(arvore) == [["extracao", "porteiro", "qualidade", "dbt"]]
 
 
 def _argumentos_do_dag(arvore: ast.Module) -> dict[str, ast.expr]:
@@ -57,3 +57,48 @@ def test_cada_tarefa_usa_uma_familia_que_o_airflow_conhece(arvore):
 def test_a_data_entra_por_parametro_e_nao_pelo_relogio(arvore):
     texto = CAMINHO.read_text(encoding="utf-8")
     assert "{{ params.data }}" in texto and "{{ ds }}" not in texto and "now(" not in texto
+
+
+def _chamada(arvore: ast.Module, nome: str) -> ast.Call:
+    return next(n for n in ast.walk(arvore) if isinstance(n, ast.Call) and getattr(n.func, "id", "") == nome)
+
+
+def _parametros(arvore: ast.Module) -> dict[str, ast.Call]:
+    dicionario = _argumentos_do_dag(arvore)["params"]
+    assert isinstance(dicionario, ast.Dict)
+    return {k.value: v for k, v in zip(dicionario.keys, dicionario.values) if isinstance(k, ast.Constant)}
+
+
+def test_semente_e_somente_extracao_sao_parametros_com_padrao_e_tipo(arvore):
+    parametros = _parametros(arvore)
+    assert set(parametros) == {"data", "semente", "somente_extracao"}
+    semente, somente = parametros["semente"], parametros["somente_extracao"]
+    assert ast.literal_eval(semente.args[0]) == 7
+    assert {k.arg: ast.literal_eval(k.value) for k in semente.keywords}["type"] == "integer"
+    assert ast.literal_eval(somente.args[0]) is False
+    assert {k.arg: ast.literal_eval(k.value) for k in somente.keywords}["type"] == "boolean"
+
+
+def test_a_extracao_recebe_a_semente_do_parametro(arvore):
+    extracao = next(
+        n
+        for n in ast.walk(arvore)
+        if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "_tarefa" and n.args[0].value == "extrair"
+    )
+    assert ast.literal_eval(extracao.args[2]) == ["--data", "{{ params.data }}", "--semente", "{{ params.semente }}"]
+
+
+def test_o_porteiro_vem_do_provedor_standard_e_pula_o_resto_pelo_padrao(arvore):
+    importacoes = [n for n in ast.walk(arvore) if isinstance(n, ast.ImportFrom)]
+    assert any(
+        n.module == "airflow.providers.standard.operators.python"
+        and [a.name for a in n.names] == ["ShortCircuitOperator"]
+        for n in importacoes
+    )
+    # O padrão do Airflow pula todas as tarefas abaixo, sem olhar a regra de disparo.
+    assert "ignore_downstream_trigger_rules" not in {k.arg for k in _chamada(arvore, "ShortCircuitOperator").keywords}
+
+
+def test_o_porteiro_decide_pelo_parametro_somente_extracao():
+    texto = CAMINHO.read_text(encoding="utf-8")
+    assert 'return not params["somente_extracao"]' in texto
