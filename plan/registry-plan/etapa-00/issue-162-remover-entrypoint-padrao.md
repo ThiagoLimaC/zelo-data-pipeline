@@ -12,6 +12,8 @@ Etapa: 00. Tarefa: sem tarefa `T#` (refactor, resíduo da T9). Data de abertura:
 - 2026-12-07: a issue mandava extrair as duas funções para um módulo comum em `tasks/`; o comentário do desenvolvedor na issue trocou isso por uma cópia em cada task. Motivo: decisão do desenvolvedor, que vence o escopo escrito. Substitui: o primeiro item do escopo da issue.
 - 2026-12-07: o mock `aws_ecs_task_definition` dos dois `airflow.tftest.hcl` saiu, porque só alimentava o `arn_without_revision` da T9. Os asserts de `tarefa_teste_*` saíram junto; o isolamento da homologação segue coberto pelos asserts do `fluxo`. Motivo: sem a task definition da T9 nada os alimenta. Substitui: nenhuma tarefa.
 
+- 2026-12-07: a pedido do desenvolvedor, `ops/gerar-tag.sh` aceita o hash completo do commit e usa os 12 primeiros. Motivo: pedido fora do plano aceito; o `shellcheck` passa, e a revisão por subagente não viu essa mudança. Substitui: nenhuma tarefa.
+
 ## Evidência da revisão
 Revisão por subagente (contexto novo, obrigatória: toca teste, gate e infraestrutura): sem achado alto. Pedido atendido nos cinco critérios, sem referência órfã à tarefa de teste e com a policy do IAM do Airflow ainda cobrindo as tarefas do fluxo. Tratados: dois comentários falsos do `pyproject.toml` (`cryptography` e conector do Snowflake ainda diziam "tarefa de teste") e linhas em branco duplas nos dois `airflow.tftest.hcl`. Checklist dos testes: sem "não" que reprove; o literal do `entryPoint` da extração vem da especificação, e o `length == 4` do fluxo obriga a atualizar o teste quando entrar tarefa nova. O isolamento do Snowflake por ambiente, que saía do output removido, segue nos asserts do `fluxo` em `envs/*/tests/airflow.tftest.hcl`.
 
