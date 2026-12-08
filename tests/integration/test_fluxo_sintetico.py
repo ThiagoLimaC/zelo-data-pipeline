@@ -54,11 +54,13 @@ def executar_fluxo(odcs, lote, tabela="contratos", modo=qualidade.Modo.INCREMENT
 class FluxoSinteticoTest:
     def test_defeitos_de_qualidade_plantados_vao_para_a_quarentena_e_o_lote_segue(self, odcs):
         gerador = gerador_sintetico.GeradorSintetico(semente=7)
-        contratos = executar_fluxo(odcs, gerador.ler("contratos", DATA))
+        lido = gerador.ler("contratos", DATA)
+        contratos = executar_fluxo(odcs, lido)
         parcelas = executar_fluxo(odcs, gerador.ler("parcelas", DATA), "parcelas")
         assert contratos.quarentena["regra"].to_list() == ["cpf_formato_valido"]
         assert contratos.duplicatas_exatas == 1
-        assert contratos.bons.height == 19
+        # O gerador planta um CPF malformado (quarentena) e uma duplicata exata: o lote lido perde dois registros.
+        assert contratos.bons.height == lido.height - 2
         assert parcelas.quarentena["regra"].to_list() == ["valor_devido_nao_negativo"]
 
     def test_reexecutar_com_a_mesma_semente_e_data_da_o_mesmo_resultado(self, odcs):
