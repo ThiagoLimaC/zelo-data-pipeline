@@ -181,14 +181,15 @@ def metadados(
     publicado_em: datetime,
     ate: datetime,
     dias_cobertos: int,
-    somas_de_hash: dict[str, str] | None = None,
+    somas_de_hash: dict[str, str],
 ) -> dict[str, object]:
     """Monta o `metadados.json` da versão. Só tem contagens e identificadores, nunca dado pessoal.
 
     Chamar só depois de conferir a retenção de todos os objetos: o campo `retencao_conferida`
     afirma isso. `dias_cobertos` diz quantos dias do mês têm partição, para um mês incompleto ficar
     visível no registro imutável. `somas_de_hash` é a soma por nível que a reexecução reproduziu, em texto decimal
-    (`soma_em_texto`), para um leitor que usa double não perder precisão; sem ela o campo não entra.
+    (`soma_em_texto`), para um leitor que usa double não perder precisão. É obrigatória: um registro imutável
+    sem a soma não permite conferir a reprodução anos depois.
     """
     dados: dict[str, object] = {
         "mes_de_referencia": periodo.mes,
@@ -197,12 +198,11 @@ def metadados(
         "commit": commit,
         "imagem": imagem,
         "linhas_por_nivel": linhas_por_nivel,
+        "somas_de_hash": somas_de_hash,
         "dias_cobertos": dias_cobertos,
         "dias_do_mes": dias_do_mes(periodo),
         "publicado_em": publicado_em.isoformat(),
         "retencao_ate": ate.isoformat(),
         "retencao_conferida": True,
     }
-    if somas_de_hash is not None:
-        dados["somas_de_hash"] = somas_de_hash
     return dados

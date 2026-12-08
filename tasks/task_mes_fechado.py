@@ -208,12 +208,29 @@ def copiar(
 
 
 def _medir_de_novo(periodo: Periodo, antes: dict[str, mes_fechado.Assinatura], origem: OrigemDoMesFechado) -> None:
-    """Mede cada nível depois da reexecução e confere com a cópia."""
+    """Mede cada nível depois da reexecução e confere com a cópia; ao divergir, loga as duas assinaturas e aborta.
+
+    Para no primeiro nível que diverge: os seguintes não são medidos.
+    """
     if set(antes) != set(origem.niveis()):
         raise ValueError("os níveis da cópia não são os da origem")
     for nivel, assinatura in antes.items():
         depois = mes_fechado.Assinatura(origem.contar(nivel, periodo), origem.soma_de_hash(nivel, periodo))
-        mes_fechado.conferir_reproducao(nivel, assinatura, depois)
+        try:
+            mes_fechado.conferir_reproducao(nivel, assinatura, depois)
+        except mes_fechado.ReproducaoDivergente:
+            # A viva já tem o resultado novo e a cópia é apagada: sem este registro, as duas assinaturas se perdem.
+            log.warning(
+                "reproducao divergente mes=%s nivel=%s copia_linhas=%d copia_soma=%d "
+                "reexecucao_linhas=%d reexecucao_soma=%d",
+                periodo.mes,
+                nivel,
+                assinatura.linhas,
+                assinatura.soma_de_hash,
+                depois.linhas,
+                depois.soma_de_hash,
+            )
+            raise
 
 
 def comparar(

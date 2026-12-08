@@ -149,6 +149,42 @@ def test_contagem_diferente_na_reexecucao_aborta_apaga_a_copia_e_nao_trava_nada(
     assert cofre.objetos == {} and cofre.metadados == {}
 
 
+def test_divergencia_loga_a_assinatura_das_duas_pontas_antes_de_abortar(caplog):
+    cofre = CofreFalso()
+    copia, depois = copiar_e_reexecutar(
+        cofre,
+        contagens_depois={"mart_n0_contratos": 7, "quarentena_contratos": 0},
+        somas_depois={"mart_n0_contratos": 222, "quarentena_contratos": 0},
+    )
+    with caplog.at_level(logging.WARNING), pytest.raises(mf.ReproducaoDivergente):
+        comparar(depois, cofre, copia)
+    avisos = [r for r in caplog.records if r.levelno == logging.WARNING]
+    assert [r.getMessage() for r in avisos] == [
+        "reproducao divergente mes=2026-01 nivel=mart_n0_contratos copia_linhas=6 copia_soma=111 "
+        "reexecucao_linhas=7 reexecucao_soma=222"
+    ]
+    assert verificar_registros(avisos) == []
+
+
+def test_reproducao_igual_nao_loga_divergencia(caplog):
+    cofre = CofreFalso()
+    copia, depois = copiar_e_reexecutar(cofre)
+    with caplog.at_level(logging.WARNING):
+        comparar(depois, cofre, copia)
+    assert [r for r in caplog.records if r.levelno >= logging.WARNING] == []
+
+
+def test_divergencia_so_no_segundo_nivel_loga_so_esse_nivel(caplog):
+    cofre = CofreFalso()
+    copia, depois = copiar_e_reexecutar(cofre, somas_depois={"mart_n0_contratos": 111, "quarentena_contratos": 5})
+    with caplog.at_level(logging.WARNING), pytest.raises(mf.ReproducaoDivergente):
+        comparar(depois, cofre, copia)
+    assert [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING] == [
+        "reproducao divergente mes=2026-01 nivel=quarentena_contratos copia_linhas=0 copia_soma=0 "
+        "reexecucao_linhas=0 reexecucao_soma=5"
+    ]
+
+
 def test_comparar_so_com_a_reexecucao_do_segundo_nivel_diferente_tambem_apaga_tudo():
     cofre = CofreFalso()
     copia, depois = copiar_e_reexecutar(cofre, somas_depois={"mart_n0_contratos": 111, "quarentena_contratos": 5})
