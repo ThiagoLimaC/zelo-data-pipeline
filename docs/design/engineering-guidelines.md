@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.15
-Atualizado em: 2026-12-07
+Versão: 1.16
+Atualizado em: 2026-12-08
 ---
 
 # Engineering guidelines
@@ -21,7 +21,7 @@ Este documento existe para que a IA trabalhe de forma previsível e verificável
 
 A IA lê o repositório, escreve arquivos na branch de trabalho, revisa diffs e roda o gate local (seção 5). Não faz commit, push, nem abre ou mergeia pull request (PR). O desenvolvedor cria a branch, commita, dá push, abre o PR e faz o merge. A IA também não age sobre dado real: não executa em source ou destino real e não apaga dado ou partição. 🧭
 
-Essa fronteira é revisável. Quando existir imposição por mecanismo determinístico ([seção 5.4](#imposicao-deterministica)), o desenvolvedor pode reavaliá-la.
+Essa fronteira é revisável. Quando existir imposição por mecanismo determinístico ([seção 5.4](#imposicao-deterministica)), o desenvolvedor pode reavaliá-la. A regra da pasta `deprecated/` está na [seção 1.5](#regra-pasta-deprecated).
 
 <a name="agnosticismo-de-ferramenta"></a>
 ### 1.3 Agnosticismo de ferramenta
@@ -41,6 +41,11 @@ O `CLAUDE.md` resume estas guidelines e copia de propósito dois fatos, porque a
 | --- | --- | --- |
 | Os casos em que a revisão por subagente é obrigatória | [seção 3.1](#revisao-tres-camadas) | `CLAUDE.md`, a skill `cod-implementation-workflow` e a [política de referências cruzadas](../referencias-cruzadas.md#5-revisão-por-subagente) |
 | O que a IA não faz (commit, push, PR, ação sobre dado real) | [seção 1.2](#limites-da-ia) | `CLAUDE.md` e a [seção 5.4](#imposicao-deterministica) |
+
+<a name="regra-pasta-deprecated"></a>
+### 1.5 Pasta deprecated
+
+A pasta `deprecated/` guarda o que saiu de uso. Nada nela é importado, carregado pelo Airflow nem executado pela CI. A IA só move para lá e nunca apaga: remover é decisão do desenvolvedor. 🧭
 
 ## 2. Coding standards
 
