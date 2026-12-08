@@ -3,7 +3,7 @@ name = "zelo-pipeline"
 version = "0.1.0"
 description = "Pipeline de dados do Zelo."
 requires-python = ">=3.13"
-# cryptography: a tarefa de teste (tasks/) lê a chave do dbt. Mesma versão do tasks/Dockerfile.
+# cryptography: as tarefas de qualidade, eliminação do HMAC e mês fechado decifram a chave do Snowflake (tasks/). Mesma versão do tasks/Dockerfile.
 dependencies = ["cryptography==50.0.2"]
 
 [build-system]
@@ -19,7 +19,7 @@ contrato = ["polars==2.1.0", "pandera[polars]==0.36.0", "pyyaml==6.0.4"]
 # do Polars para o dlt. O boto3 fica na versão que o aiobotocore (do s3fs, via dlt) aceita.
 extracao = ["dlt[filesystem]==1.32.0", "boto3==1.43.117", "pyarrow==26.0.1"]
 # qualidade: o Soda Core v4 mede a qualidade sobre a tabela externa (ADR 0012). O conector do
-# Snowflake é o mesmo que a tarefa de teste usa; versões lidas no PyPI em 2026-11-23.
+# Snowflake é o mesmo que as tarefas de qualidade, eliminação do HMAC e mês fechado usam; versões lidas no PyPI em 2026-11-23.
 qualidade = ["soda-core==4.31.0", "soda-snowflake==4.31.0", "snowflake-connector-python==5.2.0"]
 # transformacao: dbt Core 1.12 com o adaptador do Snowflake (ADR 0009); versões lidas no PyPI em 2026-11-23.
 transformacao = ["dbt-core==1.12.7", "dbt-snowflake==1.12.5"]
@@ -34,6 +34,7 @@ default-groups = ["dev", "contrato", "extracao", "qualidade", "transformacao"]
 addopts = "--import-mode=importlib"
 pythonpath = [".github/checks", ".github/checks/tools", "tasks", "tests"]
 python_classes = ["Test*", "*Test"]
+# deprecated/ guarda o que já saiu de uso e o desenvolvedor decide quando apagar: o pytest não o coleta.
 testpaths = ["tests"]
 # Os testes de tests/ambiente_real falam com o Snowflake e o S3 reais: o conftest deles os pula, a não ser com ZELO_AMBIENTE_REAL=1.
 markers = [
@@ -43,6 +44,8 @@ markers = [
 
 [tool.ruff]
 line-length = 120
+# Código em deprecated/ não é mais mantido, então o ruff não o confere.
+exclude = ["deprecated"]
 
 [tool.ruff.lint]
 # E: pycodestyle, F: pyflakes, I: ordem dos imports, D: docstring no estilo Google.
