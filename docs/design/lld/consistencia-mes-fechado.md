@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.7
-Atualizado em: 2026-12-06
+Versão: 1.8
+Atualizado em: 2026-12-09
 ---
 
 # Low-level design (LLD) de consistência e mês fechado
@@ -73,7 +73,7 @@ O mecanismo segue **provisório**, e o projeto fixa uma **ordem de tentativa** �
 Reexecutar um período, fazer backfill e fechar o mês usam **o mesmo caminho**. O período é parâmetro (`--vars` do dbt, [dbt, `var`](https://docs.getdbt.com/reference/dbt-jinja-functions/var)), e a execução sobrescreve por partição, como manda a [regra 1](../engineering-guidelines.md#regra-determinismo-idempotencia). Um só código, sem segundo caminho que possa divergir.
 
 - **Sobrescrita por partição.** O caminho é a estratégia incremental `delete+insert` por `unique_key`, que apaga as linhas do período e insere as novas ([dbt, estratégias incrementais](https://docs.getdbt.com/docs/build/incremental-strategy) e [dbt, configurações do Snowflake](https://docs.getdbt.com/reference/resource-configs/snowflake-configs)). A `unique_key` é obrigatória: sem ela a estratégia só insere e duplica as linhas na reexecução. Pelo código do dbt-adapters, o macro embrulha o DML em `BEGIN` e `COMMIT` quando o banco não é catalog-linked, e o projeto usa tabela nativa (o teste 8 da seção 8 conferiu no log do dbt que as instruções saem soltas). Ficam descartadas `merge` (não apaga a linha que sumiu e falha com chave não única), `insert_overwrite` (trunca a tabela inteira) e `microbatch` (não embrulha em transação, e o [dbt-adapters#1931](https://github.com/dbt-labs/dbt-adapters/pull/1931) segue aberto).
-- **Onde a reexecução grava.** Na tabela viva, pelo mesmo caminho do dia a dia (Soda e dbt por dia do período), e não numa cópia à parte. O resultado anterior da viva se perde, então reexecutar de novo depois de uma divergência copia o resultado já refeito e passa por construção. No sucesso, o descarte da cópia e a tarefa final do fechamento ficam em `skipped`, e o run termina em `success`.
+- **Onde a reexecução grava.** Na tabela viva, pelo mesmo caminho do dia a dia (Soda e dbt por dia do período), e não numa cópia à parte. O resultado anterior da viva se perde, então reexecutar de novo depois de uma divergência copia o resultado já refeito e passa por construção, e por isso o descarte não exige registro novo. Ao divergir, o `comparar` loga um aviso com mês, nível, contagem e soma de hash da cópia e da reexecução, no primeiro nível que diverge e sem dado pessoal. No sucesso, o descarte da cópia e a tarefa final do fechamento ficam em `skipped`, e o run termina em `success`.
 - **Partição que esvazia.** O `delete` da estratégia só alcança as chaves presentes no resultado novo. Reexecutar uma data cujo resultado vem vazio deixa as linhas antigas, e não as apaga.
 - **Contrato do mart.** O contrato do mart do fluxo sintético fica em ODCS próprio, fora do da borda, e o `contract: enforced` do dbt sai dele ([ADR 0009](../../decisions/0009-transformar-com-dbt-core.md)). Esse mart agrega por mês de origem e status e não é o N0 do [modelo dimensional](./modelo-dimensional/modelo-dimensional-marts.md#n0).
 - **Ordem na reexecução.** O Soda roda antes do dbt: o `int` tira o registro que a quarentena rejeitou por um anti-join sobre as visões de chave dela ([ADR 0009](../../decisions/0009-transformar-com-dbt-core.md)), e a carga incremental publica os bons ([guidelines, seção 2.3](../engineering-guidelines.md#limite-rejeitados-e-fechamento-mensal)). Sem a quarentena da data atualizada, o dbt publica o dado ruim sem erro, e reexecutar uma data refaz primeiro a quarentena dela.

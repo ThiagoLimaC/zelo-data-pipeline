@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 2.0
-Atualizado em: 2026-12-06
+Versão: 2.1
+Atualizado em: 2026-12-09
 ---
 
 # 0011. Congelar o mês fechado como cópia imutável e versionada
@@ -74,7 +74,8 @@ No v1 é menos de 0,01% do teto base (~R$ 301 mil) e cerca de 0,01% do conservad
 - Revisão de 2026-12-06 (versão 1.8): a ordem do fechamento passou a travar só depois da reexecução e da comparação, e a janela sem proteção cresceu com ela. A decisão sobre a cópia imutável não mudou.
 - Revisão de 2026-12-06 (versão 1.9): a aprovação da Controladoria e o sensor da marca saem do projeto, que é de portfólio e não tem a aprovação como etapa. A versão 1 passa a ser publicada pela comparação de diferença zero, e o limite de rejeitados passa a ser um passo do fechamento, antes da eliminação do HMAC. A decisão sobre a cópia imutável não mudou.
 - Revisão de 2026-12-06 (versão 2.0): os pontos `ti-33` e `ti-35` ganham o resultado da etapa 0, divididos entre o que foi verificado e o que segue em aberto. A decisão sobre a cópia imutável não mudou.
+- Revisão de 2026-12-09 (versão 2.1): o `ti-35` passa a decidido, e o descarte da cópia que divergiu não exige registro. A decisão sobre a cópia imutável não mudou.
 - Gatilho de revisão: a Controladoria ou Compliance exigirem imutabilidade de conformidade, ou o prazo contábil de guarda mudar o prazo da trava.
 - Pontos em aberto, a verificar na implementação:
-  - <a name="ti-35-reexecucao-apos-divergencia"></a>**Reexecução depois de divergência:** decidir se o descarte da cópia que divergiu exige registro, já que uma nova execução passa por construção ([LLD, seção 3](../design/lld/consistencia-mes-fechado.md#reexecucao-e-backfill)). Verificado em 2026-12-04: no caso de falha, a divergência parou o fechamento, o descarte da cópia rodou e nada foi travado. Segue em aberto, com gatilho na etapa 1, se o descarte exige registro.
+  - <a name="ti-35-reexecucao-apos-divergencia"></a>**Reexecução depois de divergência:** decidido: o descarte da cópia que divergiu não exige registro novo, porque uma nova execução passa por construção ([LLD, seção 3](../design/lld/consistencia-mes-fechado.md#reexecucao-e-backfill)) e o `comparar` loga a assinatura das duas pontas ao divergir. Verificado em 2026-12-04, na homologação: a cópia trouxe 242 linhas contra 257 da reexecução, a divergência parou o fechamento, o descarte da cópia rodou e nada foi travado.
   - <a name="ti-33-saida-do-mes-fechado"></a>**Saída do mês fechado:** testar no ambiente real (a) o `COPY INTO <location>` num bucket com Object Lock e versionamento; (b) a aplicação de `PutObjectRetention` por objeto depois da conferência; (c) se o Snowflake precisa mesmo de `s3:DeleteObject`, já que a documentação do unload o exige e a decisão de dar só `PutObject` foi descartada; (d) a limpeza de um unload falho com `DeleteObjectVersion`; (e) o unload dentro de um bloco de transação; (f) a contagem por arquivo de `DETAILED_OUTPUT`. Substitui o `ti-04` do [LLD de consistência e mês fechado](../design/lld/consistencia-mes-fechado.md#ti-04-unload-object-lock). Verificado em 2026-11-25: (a) o `COPY INTO <location>` grava em bucket com Object Lock e versionamento pelo stage com chave de acesso; (b) a retenção por objeto foi aplicada e conferida (os cinco objetos em governança até 2031-11-25, e o `metadados.json` gravado já travado); (f) a ordem das colunas do `DETAILED_OUTPUT` e a contagem por arquivo conferem com o que o adaptador lê. Parcial em 2026-12-04: (d) no caso de falha do fechamento, o descarte da cópia deixou o bucket sem objeto, mas a limpeza de um unload falho com `DeleteObjectVersion` não foi exercitada isoladamente. Em aberto, com gatilho na etapa 1: (c) se o Snowflake precisa mesmo de `s3:DeleteObject`, que foi dado e não retirado para testar; (e) o unload dentro de um bloco de transação.

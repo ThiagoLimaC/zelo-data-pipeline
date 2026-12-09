@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.9
-Atualizado em: 2026-11-06
+Versão: 1.10
+Atualizado em: 2026-12-09
 ---
 
 # Security design doc: pontos em aberto e sujeitos a revisão
@@ -33,7 +33,7 @@ Os pontos estão em duas tabelas: os decididos pelo projeto, alguns ainda a vali
 | 14 | Lista de campos necessários do bureau e contrato por coluna | decidido 🧭 ([contrato por source](../lld/sources/contrato-por-source.md#contrato-por-source-colunas)): cada source tem um contrato com as colunas que o pipeline exige, e o da source 4 é a lista fechada do que fica do bureau. As colunas de cada source estão no [dicionário](../lld/sources/dicionario-das-sources.md#forma-do-dicionario), e a da source 4 é a lista fechada do que fica do bureau ([dicionário de consultas](../lld/sources/dicionario-das-sources.md#dicionario-source-4-consultas)) |
 | 15 | Método do teste de reidentificação e limite de tamanho de grupo | decidido 🧭 ([seção 4.5](./classificacao-e-mascaramento.md#anonimizacao-como-resultado)): k-anonimato sobre os quase-identificadores, com um único k mínimo igual a 4, o valor do exemplo do NIST SP 800-188 [15]. O NIST usa o 4 só como exemplo, sem recomendar. Reabre quando a ANPD publicar o guia de anonimização (ponto 11) |
 | 16 | Definição de "término do relacionamento" com o cliente | decidido 🧭 ([seção 5.3](./retencao-e-exclusao.md#53-termo-inicial)): o relacionamento termina quando o cliente não tem mais contrato ativo nem pendência, o que decide quando o prazo do KYC começa. Reabre quando Compliance confirmar a definição |
-| 17 | Parâmetros de implementação | decididos 🧭: o backup da tabela de mapeamento expira em 30 dias ([seção 6.4](./retencao-e-exclusao.md#64-quarentena-e-backup)), dentro da faixa de retenção de 0 a 35 dias do RDS; a janela do acesso excepcional (N3) é de 4 horas ([seção 7.3](./acesso-segredos-e-logs.md#73-acesso-excepcional)); e o HMAC da quarentena tem teto de 60 dias ([seção 4.4](./classificacao-e-mascaramento.md#quarentena-registro-mascarado)). Reabrem quando a ferramenta de backup, o fluxo de aprovação com a Controladoria e o calendário do fechamento existirem e mostrarem outro valor |
+| 17 | Parâmetros de implementação | decididos 🧭: o backup da tabela de mapeamento expira em 30 dias ([seção 6.4](./retencao-e-exclusao.md#64-quarentena-e-backup)), dentro da faixa de retenção de 0 a 35 dias do RDS; a janela do acesso excepcional (N3) é de 4 horas ([seção 7.3](./acesso-segredos-e-logs.md#73-acesso-excepcional)); e o HMAC da quarentena tem teto de 60 dias ([seção 4.4](./classificacao-e-mascaramento.md#quarentena-registro-mascarado)), que só vale se o mês fecha no prazo, porque a eliminação do HMAC fica no fechamento. Reabrem quando a ferramenta de backup, o fluxo de aprovação com a Controladoria e o calendário do fechamento existirem e mostrarem outro valor |
 | 18 | Propagação da exclusão para os sistemas de origem | decidido 🧭 ([seção 6.2](./retencao-e-exclusao.md#62-fluxo), passo 3): o pipeline elimina só o que é dele, e cada sistema de origem (core, cobrança e contabilidade) elimina o seu. Reabre quando o core indicar quem elimina nos sistemas de origem (Operações e Tecnologia) |
 | 19 | Exclusão por titular sobre registro com campo omitido | decidido 🧭 ([seção 4.4](./classificacao-e-mascaramento.md#quarentena-registro-mascarado)): a exclusão não alcança o HMAC, que expira em 60 dias e não tem linha na tabela de mapeamento. Reabre quando chegar um pedido de exclusão sobre registro com campo omitido |
 | 20 | Uso analítico do dado pseudonimizado de titular com pedido parcialmente retido | decidido 🧭 ([seção 6.2](./retencao-e-exclusao.md#62-fluxo), passo 4): o substituto sai das análises novas e permanece só onde a obrigação exige. A validar com Compliance |
