@@ -9,9 +9,8 @@ Fluxo curto para manter a documentação em dia com o que a implementação mudo
 
 ## Limites que valem em toda etapa
 
-- Nunca faça commit nem push, nem abra ou mergeie PR. Sugira o texto e pare. O desenvolvedor executa.
-- Rode o `gh` fora do sandbox, pedindo a aprovação. Se falhar por falta de credencial, diga isso em vez de insistir.
-- Não aja sobre dado real, nuvem ou segredo. Nenhum segredo entra no repositório.
+- O limite do que você faz em cada ambiente, e o que é do git e do PR, está na [matriz de ação por ambiente](../../../docs/design/engineering-guidelines.md#limites-da-ia), a única dona.- Rode o `gh` fora do sandbox, pedindo a aprovação. Se falhar por falta de credencial, diga isso em vez de insistir.
+- Nenhum segredo entra no repositório.
 - Fato sem fonte que você não consegue justificar vira ponto em aberto no documento, nunca um fato.
 
 ## Etapa 0. Conferir o label
@@ -61,7 +60,7 @@ Espere a confirmação. Sem desenho ASCII, sem grilling e sem handoff. A confirm
 
 ## Etapa 5. Sugestão de commit e PR, e parada
 
-Pare antes do commit. A IA nunca executa commit, push nem a abertura do PR. Siga a regra de 1.8 da `docs-writing-workflow` (modelo de PR do repositório preenchido seção por seção, título e mensagem de squash no padrão, sem assinatura de ferramenta, sem citar arquivo não versionado), com estas diferenças:
+Pare antes do commit. A IA abre o PR só depois do push do desenvolvedor, nos termos da regra de 1.8 da `docs-writing-workflow`. Siga a regra de 1.8 da `docs-writing-workflow` (modelo de PR do repositório preenchido seção por seção, título e mensagem de squash no padrão, sem assinatura de ferramenta, sem citar arquivo não versionado), com estas diferenças:
 
 - **Branch:** `docs/<n>-<slug>`, criada da branch da issue mãe se ela ainda não foi mergeada (PR empilhado), senão de `main`.
 - **Commits:** um por arquivo, **cada commit num bloco de código `bash` próprio**, com `git add <caminho>` e `git commit -m "<mensagem>"`, para o desenvolvedor copiar um de cada vez. Só o título da mensagem, no padrão semântico (`docs: ...`).
