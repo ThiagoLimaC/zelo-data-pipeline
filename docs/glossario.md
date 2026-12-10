@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.21
-Atualizado em: 2026-12-06
+Versão: 1.22
+Atualizado em: 2026-12-09
 ---
 
 # Glossário do projeto
@@ -104,11 +104,12 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | ECS Exec | recurso do ECS que abre um shell ou roda um comando em contêiner Fargate; é como o engenheiro de dados roda o backfill sem expor a interface do Airflow ([documento de infraestrutura](./design/infrastructure-design/rede-e-chegada-dos-arquivos.md#acesso-grafana-airflow)) | acesso por SSH, shell remoto |
 | VPC | rede virtual privada da AWS; o v1 usa uma só, na conta única, com sub-redes por ambiente | rede privada, rede virtual |
 | Etapa | fatia vertical do plano de implementação, de uma source (ou da base ou da consolidação), que termina com algo consumível; cada etapa tem um plano de tópico e uma milestone | fase, camada, sprint |
-| Plano de tópico | plano de uma etapa: componentes, contratos e dados, pontos de medição, pronto, fora de escopo e a lista de tarefas; um arquivo por etapa, que nasce quando a etapa anterior fecha | plano da etapa |
-| Tarefa (de implementação) | item da lista do plano de tópico, que vira uma issue pequena de implementação, com pronto verificável e linha "Rastro:"; imutável depois de aprovada | ticket, story técnica |
+| Plano de tópico | também chamado ficha da etapa: plano de uma etapa, com objetivo, componentes, contratos e dados, pontos de medição, pronto da etapa, fora de escopo e tempo gasto, com a tabela resumida das tarefas; é uma seção por etapa, que nasce quando a etapa anterior fecha | plano da etapa |
+| Tarefa (épico no GitHub) | unidade de trabalho de uma etapa, chamada `T<n>` no plano, com escopo, pronto técnico verificável e linha "Rastro:"; no GitHub é um épico, que se divide em issues filhas pequenas de implementação. Editável, com cada mudança datada nos desvios do diário | ticket, story técnica |
+| Diário do épico | registro durável que a IA mantém por tarefa: o estado, os desvios datados e uma seção por issue filha; nunca é dono de decisão | diário da issue, log da tarefa |
 | Milestone | marco de entrega no GitHub, uma por etapa do plano de implementação, com prazo justificado e plano; o tempo real é medido para calibrar as seguintes | sprint, marco |
 | Esqueleto | a menor fatia vertical que percorre o pipeline de ponta a ponta na AWS e no Snowflake, com dado sintético, para provar a base antes das sources reais (etapa 0) | protótipo, prova de conceito |
-| Disjuntor | regra que para o trabalho de uma etapa e abre uma sessão curta de design quando há dois desvios, ou um desvio que muda o pronto da etapa | trava, pausa |
+| Disjuntor | regra que para o trabalho e abre uma sessão curta de design quando a mudança altera o pronto da tarefa ou o pronto da etapa; os demais desvios só se registram | trava, pausa |
 | Ponto de medição (`ti-`) | ponto de passagem que pede um teste ou uma medição antes de uma decisão; mora numa âncora com o prefixo `ti-` no documento dono e não é critério de pronto | ponto de teste, item de teste |
 
 ## Siglas de mercado e regulação

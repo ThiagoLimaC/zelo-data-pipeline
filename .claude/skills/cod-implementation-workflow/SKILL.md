@@ -156,7 +156,7 @@ Achado de política sai com severidade baixa e não bloqueia. Os dos blocos 1 e 
 
 ## Etapa 7. Registro
 
-**Exige:** atualize o diário da issue, se o projeto usar um: desvios, evidência dos gates e da revisão. A pasta do diário é a que o projeto definir; não presuma o nome. Se o repositório tem modelo de diário, use-o. Se o projeto não usa diário, registre no handoff. Marque a tarefa como concluída onde o projeto a acompanha.
+**Exige:** atualize o diário, se o projeto usar um: estado, desvios, evidência dos gates e da revisão. A pasta do diário é a que o projeto definir; não presuma o nome. Se o repositório tem modelo de diário, use-o. Se o projeto não usa diário, registre no handoff. Atualize o estado da tarefa onde o projeto o guarda.
 
 **Entrega:** diário ou handoff atualizado.
 
@@ -187,7 +187,7 @@ Achado de política sai com severidade baixa e não bloqueia. Os dos blocos 1 e 
 
 ## Tarefa errada e disjuntor
 
-A tarefa aprovada é imutável. Se ela está errada, pare, registre o desvio (o que mudou, por quê, data) no diário e proponha uma tarefa nova que a substitua. O disjuntor conta os desvios nos diários do conjunto de tarefas em curso: dois no mesmo conjunto, ou um que mude o critério de pronto, param o trabalho e pedem uma sessão curta de design. Decisão trocada vira registro de decisão ou correção do fato no lugar onde ele mora, e o diário só aponta para ela. Se esse lugar é a pasta `docs/`, vale a seção seguinte.
+Se a tarefa está errada, pare e registre o desvio (o que mudou, por quê, data) no diário. Só a mudança do critério de pronto da tarefa ou da etapa para o trabalho e pede uma sessão curta de design; o método do projeto, quando existir, é o dono da regra (no repositório com `plan/`, a metodologia). Decisão trocada vira registro de decisão ou correção do fato no lugar onde ele mora, e o diário só aponta para ela. Se esse lugar é a pasta `docs/`, vale a seção seguinte.
 
 ## Correção em `docs/` durante a implementação
 
