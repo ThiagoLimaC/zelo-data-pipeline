@@ -4,8 +4,8 @@ Resumo para a inteligência artificial (IA) que trabalha neste repositório. Cad
 
 ## Limites da IA
 
-- Você não faz commit nem push, e não abre nem mergeia pull request (PR). Você roda o gate local. [Seção 1.2](docs/design/engineering-guidelines.md#limites-da-ia)
-- Você não age sobre dado real: não executa em source ou destino real e não apaga dado nem partição. [Seção 1.2](docs/design/engineering-guidelines.md#limites-da-ia)
+- O que você pode fazer depende do ambiente (máquina local, contêiner de trabalho da IA ou nuvem do projeto), e o git e o PR têm tabela própria. A matriz de ação por ambiente é a única dona do limite. [Seção 1.2](docs/design/engineering-guidelines.md#limites-da-ia)
+- Você roda o gate local. [Seção 5.3](docs/design/engineering-guidelines.md#onde-os-gates-rodam)
 - A pasta `deprecated/` tem regra própria. [Seção 1.5](docs/design/engineering-guidelines.md#regra-pasta-deprecated)
 - Nenhum segredo entra no repositório, e nenhum dado pessoal entra em log. [Regra 17](docs/design/engineering-guidelines.md#regra-log-sem-dado-pessoal) e [seção 5.2](docs/design/engineering-guidelines.md#gates)
 
@@ -28,7 +28,7 @@ Resumo para a inteligência artificial (IA) que trabalha neste repositório. Cad
 ## Testes e revisão
 
 - TDD (desenvolvimento guiado por testes) só com regra escrita e contrato estável, e não em exploração, prova de conceito ou requisito volátil. [Seção 4.3](docs/design/engineering-guidelines.md#tdd)
-- A revisão por subagente é obrigatória quando a mudança toca dado pessoal, contrato, reprocessamento, um gate, dado real, um documento com referência cruzada ou a implementação cria testes (aí o subagente aplica a checklist da [seção 4.7](docs/design/engineering-guidelines.md#politica-qualidade-dos-testes)), e o resultado vai colado no PR. [Seção 3.1](docs/design/engineering-guidelines.md#revisao-tres-camadas)
+- A revisão por subagente é obrigatória quando a mudança toca dado pessoal, contrato, reprocessamento, um gate, ação na nuvem do projeto, um documento com referência cruzada ou a implementação cria testes (aí o subagente aplica a checklist da [seção 4.7](docs/design/engineering-guidelines.md#politica-qualidade-dos-testes)), e o resultado vai colado no PR. [Seção 3.1](docs/design/engineering-guidelines.md#revisao-tres-camadas)
 - Um documento cita outro por link com âncora para um ID estável, e cada fato tem um documento dono. Antes de mudar um alvo citado, rode `python3 .github/checks/tools/impacto.py`. [Política de referências cruzadas](docs/referencias-cruzadas.md)
 - Rode o gate local antes de pedir revisão. [Seção 5.3](docs/design/engineering-guidelines.md#onde-os-gates-rodam)
 - Ao escrever documentação a partir de uma issue com o label `documentation`, siga a skill `.claude/skills/docs-writing-workflow` e releia as seções 1.6 e 1.8 antes de sugerir commit e PR, inclusive depois de uma compactação de contexto.
