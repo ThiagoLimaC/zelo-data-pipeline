@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.7
+Versão: 1.8
 Atualizado em: 2026-12-10
 ---
 
@@ -91,7 +91,7 @@ Cada item adiado tem a pré-condição que o libera. As pré-condições são pr
 
 | Item | Pré-condição |
 | --- | --- |
-| Banca de revisão antes do PR (lentes distintas, somente leitura) e implementador por tarefa (sem commit, sem push, sem dado real) | a etapa 0 pronta e a definição de escopo, lentes, permissões e formato de relatório de cada um. Entram como experimento, com a justificativa escrita da [regra de entrada](./metodologia.md#multiagente) |
+| Banca de revisão antes do PR (lentes distintas, somente leitura) e implementador por tarefa (sem commit, sem push, dentro da [matriz de ação por ambiente](../docs/design/engineering-guidelines.md#limites-da-ia)) | a etapa 0 pronta e a definição de escopo, lentes, permissões e formato de relatório de cada um. Entram como experimento, com a justificativa escrita da [regra de entrada](./metodologia.md#multiagente) |
 | Paralelismo entre sources, com um implementador por source | a etapa 3 em andamento e uma source fechada; métrica de tempo ganho contra conflitos resolvidos |
 | `impacto.py` listar também os dependentes em `plan/`, só para listagem, sem mudar a lista do gate de citações | issue própria, com revisão por subagente porque altera um script que o gate reaproveita. Enquanto não existe, vale o `grep -rn <alvo> plan/` da [metodologia](./metodologia.md#citacao-e-rastro) |
 | Runbook | a etapa 1 fechada, quando houver uma operação real a registrar |
@@ -125,7 +125,7 @@ Esta seção vale só para a etapa 0. O projeto é de portfólio: a conta AWS n�
 - **Janela.** A execução cabe em uma janela de até 2 horas, premissa do desenvolvedor 🧮.
 - **Dado.** Só dado sintético de semente fixa, sem dado pessoal real ([contratos e dados](./topics.md#etapa-0-contratos-e-dados) da etapa 0).
 - **Trial.** O trial do Snowflake dura 30 dias, informado pelo desenvolvedor, a região foi medida (`AWS_SA_EAST_1`), e o crédito e a edição do trial não foram verificados 🧭 ([`ti-28`](../docs/decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md#ti-28-trial)). Ele abre na T9, e não antes, e as tarefas T5 a T7 ficam dentro dos 30 dias.
-- **Desligamento.** Ao fim da etapa, o desenvolvedor desliga o que ela abriu na AWS e no Snowflake 🧭. A IA não age sobre a conta ([limite de ação sobre destino real](../docs/design/engineering-guidelines.md#limites-da-ia)).
+- **Desligamento.** Ao fim da etapa, o desenvolvedor desliga o que ela abriu na AWS e no Snowflake 🧭. A IA não apaga nada na nuvem do projeto ([matriz de ação por ambiente](../docs/design/engineering-guidelines.md#limites-da-ia)).
 
 As etapas de 1 a 7 decidem a execução na ficha de cada uma 🧭, porque 30 dias de trial não cobrem a sequência inteira e este plano recusa palpite sem medição.
 
