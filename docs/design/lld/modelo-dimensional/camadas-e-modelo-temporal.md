@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.11
-Atualizado em: 2026-11-18
+Versão: 1.12
+Atualizado em: 2026-12-10
 ---
 
 # Low-level design (LLD) de dados do pipeline v1
@@ -131,7 +131,7 @@ join historico v
 
 **Objetivo.** Comparar o histórico derivado de 4.2 com o snapshot do dbt (`strategy: check`, `check_cols`) em tabela nativa do Snowflake. O resultado confirma a escolha de 4.2 ou fixa o plano de volta ao snapshot do dbt, que é a opção descartada na [ADR 0009](../../../decisions/0009-transformar-com-dbt-core.md).
 
-**Quem faz.** A IA escreve este roteiro e a fixture. O desenvolvedor roda o teste no ambiente real, e a IA nunca executa em source nem em destino real.
+**Quem faz.** A IA escreve este roteiro e a fixture. O desenvolvedor roda o teste no ambiente real, e a IA só executa na nuvem do projeto nos termos da [matriz de ação por ambiente](../../engineering-guidelines.md#limites-da-ia).
 
 **Dado.** Sintético, com semente fixa (fixture), nunca dado real. A fixture cobre, por contrato, N dias de snapshots com estes casos:
 
