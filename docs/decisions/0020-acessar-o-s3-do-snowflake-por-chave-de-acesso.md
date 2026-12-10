@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.0
-Atualizado em: 2026-11-27
+Versão: 1.1
+Atualizado em: 2026-12-10
 ---
 
 # 0020. Acessar o S3 a partir do Snowflake por chave de acesso de usuário IAM
@@ -59,5 +59,5 @@ Opção escolhida: "Opção 1", porque é a única das que funcionam hoje no amb
 
 ## Mais informações
 
-- Fontes: o desvio de 2026-11-25 do [registro do plano do fluxo sintético](../../plan/registry-plan/etapa-00/issue-101-fluxo-sintetico.md), que traz as quatro verificações e o resultado do teste real, e os módulos `infra/modules/leitura-snowflake` e `infra/modules/escrita-snowflake`. A forma usual do stage por integração de storage vem da documentação do Snowflake, que não foi relida ao escrever esta ADR 🧭.
+- Fontes: o desvio de 2026-11-25 do [registro do plano do fluxo sintético](../../plan/registry-plan/etapa-00/T5-fluxo-sintetico.md), que traz as quatro verificações e o resultado do teste real, e os módulos `infra/modules/leitura-snowflake` e `infra/modules/escrita-snowflake`. A forma usual do stage por integração de storage vem da documentação do Snowflake, que não foi relida ao escrever esta ADR 🧭.
 - Gatilhos de revisão: a causa do `AssumeRole` negado ser isolada e removida (por mudança do plano da AWS, por conta nova ou por correção do lado do Snowflake), caso em que a integração volta e uma ADR nova deprecia esta; a Controladoria ou Compliance exigirem credencial de vida curta; e o vazamento de uma das chaves, que obriga a trocá-la e reabre o escopo.

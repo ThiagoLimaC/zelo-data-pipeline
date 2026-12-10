@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.0
-Atualizado em: 2026-11-22
+Versão: 1.1
+Atualizado em: 2026-12-10
 ---
 
 # 0019. Organizar o código em domínio, portas e adaptadores
@@ -10,7 +10,7 @@ Atualizado em: 2026-11-22
 
 As [engineering guidelines](../design/engineering-guidelines.md#agnosticismo-de-ferramenta) põem a ferramenta atrás de porta e adaptador, e a [ADR 0006](./0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md) e a [ADR 0017](./0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md) aplicam isso à ingestão e ao warehouse. A [regra 2](../design/engineering-guidelines.md#regra-transformacao-separada-de-es) pede a regra de negócio como lógica pura, com leitura e escrita nas bordas. Falta uma decisão que diga como o código do projeto inteiro se organiza, na linha da arquitetura hexagonal [3], para cumprir as duas coisas, em especial o código das regras de contrato, qualidade e mascaramento. A pergunta é: como o código separa a regra de negócio da ferramenta, de modo que só o adaptador mude quando a ferramenta muda?
 
-A [ADR 0003](./0003-admitir-padrao-de-arquitetura-so-com-fato-do-contexto.md) exige um fato do contexto para admitir um padrão. O fato que o plano registra é que as regras de contrato e de qualidade precisam ser testadas sem AWS nem Snowflake: o critério de pronto da tarefa T5 da etapa 0 pede os testes de unidade dessas regras sobre fixtures, sem AWS ([tarefas da etapa 0](../../plan/topicos/etapa-00-base-e-esqueleto.md#tarefas)). A tese do projeto, "ferramenta descartável, domínio firme", dá a mesma razão em escala maior, e a [restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro) pede um código que um engenheiro de dados e o time atual consigam operar e trocar: a troca do Redshift pelo Snowflake na ADR 0017 só tem custo baixo se a regra de negócio não conhecer o motor.
+A [ADR 0003](./0003-admitir-padrao-de-arquitetura-so-com-fato-do-contexto.md) exige um fato do contexto para admitir um padrão. O fato que o plano registra é que as regras de contrato e de qualidade precisam ser testadas sem AWS nem Snowflake: o critério de pronto da tarefa T5 da etapa 0 pede os testes de unidade dessas regras sobre fixtures, sem AWS ([tarefas da etapa 0](../../plan/tarefas.md#etapa-0)). A tese do projeto, "ferramenta descartável, domínio firme", dá a mesma razão em escala maior, e a [restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro) pede um código que um engenheiro de dados e o time atual consigam operar e trocar: a troca do Redshift pelo Snowflake na ADR 0017 só tem custo baixo se a regra de negócio não conhecer o motor.
 
 ## Forças da decisão
 
