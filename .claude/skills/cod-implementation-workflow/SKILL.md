@@ -13,8 +13,7 @@ Aja como engenheiro de dados sênior, com domínio de arquitetura de software e 
 
 ## Limites que valem em toda etapa
 
-- Nunca faça commit nem push, nem abra ou mergeie PR. Sugira o texto e pare. O desenvolvedor executa.
-- Nunca aja sobre dado real, ambiente em nuvem ou segredo. Não leia o valor de um segredo, não execute contra origem ou destino real e não apague dado nem partição. Peça ao desenvolvedor que faça o passo.
+- O que você pode fazer em cada ambiente (máquina local, contêiner de trabalho da IA, nuvem do projeto), e o que é do git e do PR, está na [matriz de ação por ambiente](../../../docs/design/engineering-guidelines.md#limites-da-ia), a única dona do limite. Leia-a e não repita a regra aqui.
 - Nenhum segredo entra no repositório e nenhum dado pessoal entra em log.
 - Rode o `gh` fora do sandbox, pedindo a aprovação: ele depende da autenticação que o desenvolvedor faz no início do dia, e dentro do sandbox falha por falta de credencial. Se o `gh` falhar assim, diga isso em vez de insistir. Se `gh issue view` falhar por causa do Projects (classic), use `--json` com os campos necessários, por exemplo `gh issue view <N> --json title,body,labels,state`.
 - Instrução em texto é contexto, não imposição. Não contorne um teste, um erro de lint ou de tipos só para fazê-lo sumir.
@@ -134,7 +133,7 @@ Sem ambiguidade, diga isso e siga. Decisão que depende do comportamento de uma 
 5. formato dos commits e do título do PR (confira o texto que você vai sugerir);
 6. gates de documentação, como links e citações, se a mudança tocar documento.
 
-Gate que só avisa (estilo, dependências): rode e relate, sem bloquear. Gate que depende de dado real ou de infraestrutura: não rode, entregue ao desenvolvedor.
+Gate que só avisa (estilo, dependências): rode e relate, sem bloquear. Gate que age na nuvem do projeto: só rode com a aprovação por ação do desenvolvedor, nos termos da matriz; sem ela, entregue ao desenvolvedor.
 
 Em falha, isole a causa raiz com técnicas de depuração conhecidas, sem contornar o teste. Três falhas seguidas no mesmo gate: pare e entregue ao desenvolvedor, com o que tentou.
 
@@ -142,7 +141,7 @@ Em falha, isole a causa raiz com técnicas de depuração conhecidas, sem contor
 
 ## Etapa 6. Revisão por subagente
 
-**Exige:** obrigatória quando a mudança toca dado pessoal, contrato, reprocessamento, um gate, dado real, um documento com referência cruzada ou quando a implementação cria testes. Nos demais casos, é opcional. Rode a revisão num subagente de contexto novo, que não vê esta conversa nem esta skill: cole no prompt dele a issue, o diff, as regras do projeto tocadas, os documentos que o diff cita e o texto da política de código da etapa 4. Peça achados com severidade e evidência (trecho e regra), em três blocos, mais um quarto quando houver testes novos:
+**Exige:** obrigatória quando a mudança toca dado pessoal, contrato, reprocessamento, um gate, ação na nuvem do projeto, um documento com referência cruzada ou quando a implementação cria testes. Nos demais casos, é opcional. Rode a revisão num subagente de contexto novo, que não vê esta conversa nem esta skill: cole no prompt dele a issue, o diff, as regras do projeto tocadas, os documentos que o diff cita e o texto da política de código da etapa 4. Peça achados com severidade e evidência (trecho e regra), em três blocos, mais um quarto quando houver testes novos:
 
 1. **Pedido:** a implementação atende a issue e cada critério de aceitação? O diff faz algo além do escopo?
 2. **Código e documentação:** correção, regras do projeto tocadas (idempotência, contrato, log sem dado pessoal, teste com canário em função que recebe, devolve ou loga campo pessoal) e se os documentos e ADRs citados continuam verdadeiros depois da mudança. Analise com critério, sem se limitar ao que foi pedido.
@@ -162,7 +161,7 @@ Achado de política sai com severidade baixa e não bloqueia. Os dos blocos 1 e 
 
 ## Etapa 8. Sugestão de commit e PR, e parada
 
-**Exige:** pare antes do commit. A IA nunca executa o commit, o push nem a abertura do PR, em nenhum clone, local ou temporário: só sugere o texto, com base no diff. O desenvolvedor executa. A sugestão sai nesta ordem: nome da branch, commits, título e descrição do PR e, por último, a mensagem de squash.
+**Exige:** pare antes do commit e sugira o texto, com base no diff. Depois do push do desenvolvedor, a IA abre o PR com `gh pr create` (fora do sandbox da sessão), com o título e a descrição sugeridos, conforme a [tabela de git e PR](../../../docs/design/engineering-guidelines.md#tabela-de-git-e-pr). Enquanto a permissão de `gh pr create` não sair do `deny`, o desenvolvedor abre o PR. A sugestão sai nesta ordem: nome da branch, commits, título e descrição do PR e, por último, a mensagem de squash.
 
 - **Branch:** no padrão do projeto, sem acento nem caractere especial. Em PR empilhado, avise de qual branch ela nasce.
 - **Commits: um por arquivo, no máximo 10 por branch.** Cada arquivo alterado é um commit separado, **cada um num bloco de código `bash` próprio**, com `git add <caminho>` e `git commit -m "<mensagem>"` no padrão semântico, para o desenvolvedor copiar e rodar no terminal um de cada vez. Passou de 10 arquivos: a mudança está grande demais para um PR, então pare e proponha dividir a issue. Ordene de modo que cada commit só aponte para o que já existe.
@@ -205,6 +204,6 @@ Quando a necessidade surge no meio de uma sessão de implementação:
 
 - Sessão longa ou confusa: grave o estado e proponha uma sessão nova.
 - Três falhas seguidas no mesmo gate: pare e entregue.
-- Dado real, nuvem ou segredo no caminho: pare, não execute, não leia o valor e peça ao desenvolvedor que faça o passo.
-- Pedido de commit, push ou PR: responda com o texto sugerido, nunca com o comando executado.
+- Passo que a [matriz](../../../docs/design/engineering-guidelines.md#limites-da-ia) proíbe, ou que pede aprovação por ação (nuvem do projeto, segredo) sem a aprovação: pare, não execute, não leia o valor de segredo e peça o passo ao desenvolvedor.
+- Pedido de git ou de PR: siga a [tabela de git e PR](../../../docs/design/engineering-guidelines.md#tabela-de-git-e-pr).
 - Fim do conjunto de tarefas: pare e relate o que passou, o tempo gasto, os desvios e o que o desenvolvedor precisa executar. Não comece o próximo.
