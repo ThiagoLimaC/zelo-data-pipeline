@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.12
-Atualizado em: 2026-12-09
+Versão: 1.13
+Atualizado em: 2026-12-10
 ---
 
 # Security design doc: classificação de dados e mascaramento
@@ -58,7 +58,7 @@ No bureau, a Lei nº 12.414/2011 proíbe anotar informação excessiva e informa
 <a name="artefatos-do-ddf-e-dado-pessoal"></a>
 ### 3.4 Artefatos do ddf e dado pessoal
 
-Os artefatos do ddf são o conjunto de arquivos que o [ddf](https://github.com/ThiagoLimaC/ddf) gera ao ler um banco relacional (hoje, os dois PostgreSQL da source 1): a documentação em Markdown por tabela, o contexto em JSON e o projeto de testes do dbt. Esta seção fixa o critério para guardar esses artefatos no repositório. Ela trata do artefato, e não de quem o gera: o que a IA pode fazer durante o desenvolvimento está nos [limites da IA](../engineering-guidelines.md#limites-da-ia).
+Os artefatos do ddf são o conjunto de arquivos que o [ddf](https://github.com/ThiagoLimaC/ddf) gera ao ler um banco relacional (hoje, os dois PostgreSQL da source 1): a documentação em Markdown por tabela, o contexto em JSON e o projeto de testes do dbt. Esta seção fixa o critério para guardar esses artefatos no repositório. Ela trata do artefato, e não de quem o gera: o que a IA pode fazer durante o desenvolvimento está na [matriz de ação por ambiente](../engineering-guidelines.md#limites-da-ia).
 
 **Por que o critério existe.** O ddf mede, por coluna, o tipo, o percentual de nulo e de único, o mínimo, o máximo, o formato detectado e os valores frequentes, e grava o resultado literalmente nos artefatos. Um artefato gerado de uma base com dado pessoal real contém esse dado em claro (um CPF frequente, um intervalo de datas de nascimento), e o repositório não tem retenção, acesso por papel nem exclusão por titular ([seções 5 a 7](./retencao-e-exclusao.md#5-política-de-retenção)) 🧭.
 

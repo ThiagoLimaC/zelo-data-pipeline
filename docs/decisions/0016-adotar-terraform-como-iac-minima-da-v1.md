@@ -1,14 +1,14 @@
 ---
 Status: Em vigor
-Versão: 1.7
-Atualizado em: 2026-12-03
+Versão: 1.8
+Atualizado em: 2026-12-10
 ---
 
 # 0016. Adotar o Terraform como infraestrutura como código mínima da v1
 
 ## Contexto e problema
 
-O design trata a infraestrutura como código (IaC) como evolução da v2 ([pontos em aberto da infraestrutura](../design/infrastructure-design/pontos-em-aberto.md#pontos-em-aberto)). A etapa 0 do plano, porém, precisa de rede, buckets, Secrets Manager e CloudWatch reproduzíveis na AWS, e o desenvolvedor aplica o que a IA escreve ([limite de ação sobre destino real](../design/engineering-guidelines.md#limites-da-ia)). A pergunta é qual ferramenta registra essa infraestrutura da v1, em estrutura mínima, e como se prova que o código está certo sem criar nada na AWS.
+O design trata a infraestrutura como código (IaC) como evolução da v2 ([pontos em aberto da infraestrutura](../design/infrastructure-design/pontos-em-aberto.md#pontos-em-aberto)). A etapa 0 do plano, porém, precisa de rede, buckets, Secrets Manager e CloudWatch reproduzíveis na AWS, e o desenvolvedor aplica o que a IA escreve ([matriz de ação por ambiente](../design/engineering-guidelines.md#limites-da-ia)). A pergunta é qual ferramenta registra essa infraestrutura da v1, em estrutura mínima, e como se prova que o código está certo sem criar nada na AWS.
 
 O enquadramento é este: o código é o registro versionado do que a linha de comando da AWS (AWS CLI) faria à mão, e não uma plataforma de infraestrutura. O Snowflake também entra na IaC: é um fornecedor fora da AWS, com banco, warehouse, usuário e papéis próprios que o provedor AWS não cobre, e por isso tem provedor, raiz e estado próprios (ver "Snowflake" na decisão). Fica de fora o ambiente de homologação efêmero e o resto da IaC da v2, e qualquer recurso fora da lista das tarefas da etapa 0 que usam a IaC. O papel de acesso por OIDC da CI entra nesta decisão como raiz própria de IaC (ver "Papel da CI"), e a mecânica do deploy e da promoção é do [documento de ambientes](../design/infrastructure-design/ambientes-operacao-e-recuperacao.md#deploy-e-promocao). Fica de fora aplicar o Terraform pela CI.
 
@@ -18,7 +18,7 @@ O enquadramento é este: o código é o registro versionado do que a linha de co
 - Os dois ambientes, produção e homologação, vivem na mesma conta, separados por prefixo de nome (`prod-` e `homologacao-`) e por bucket próprio ([ambientes](../design/infrastructure-design/ambientes-operacao-e-recuperacao.md#ambientes)). A homologação já depende do NAT da produção.
 - A camada bruta e o mês fechado têm Object Lock em governança nos dois ambientes: 5 anos em produção e retenção curta em dias na homologação, para o teste real do fluxo não prender o bucket por 5 anos. Os dois ambientes têm versionamento e os mesmos buckets travados. O modo governança pode ser contornado por permissão específica ([proteção do que não se refaz](../design/infrastructure-design/ambientes-operacao-e-recuperacao.md#protecao-do-que-nao-se-refaz)).
 - Os gates de código rodam local, pela IA, e na CI, e o de testes de código bloqueia o merge ([gates](../design/engineering-guidelines.md#gates) e [onde os gates rodam](../design/engineering-guidelines.md#onde-os-gates-rodam)). As guidelines não citam ferramenta de IaC.
-- A IA não age sobre destino real: ela escreve o código e roda o que não precisa de credencial, e o desenvolvedor lê o `plan` e aplica ([limites da IA](../design/engineering-guidelines.md#limites-da-ia)).
+- Na nuvem do projeto a IA escreve o código e roda o que não precisa de credencial, e o `terraform apply` só roda com a aprovação do desenvolvedor, que lê o `plan` ([matriz de ação por ambiente](../design/engineering-guidelines.md#limites-da-ia)).
 - A reexecução do mesmo código dá o mesmo resultado ([determinismo e idempotência](../design/engineering-guidelines.md#regra-determinismo-idempotencia)).
 
 ## Opções consideradas
@@ -48,7 +48,7 @@ Opção escolhida: "Opção 1", porque é a que dá o `plan` legível antes de a
 ### Positivas
 
 - O estado desejado da infraestrutura da v1 fica versionado, e o `plan` mostra a diferença antes de qualquer aplicação.
-- O mesmo `terraform test` roda local e na CI sem credencial, e a IA o executa dentro do limite de ação sobre destino real.
+- O mesmo `terraform test` roda local e na CI sem credencial, e a IA o executa dentro da [matriz de ação por ambiente](../design/engineering-guidelines.md#limites-da-ia).
 - A separação em quatro estados com módulos comuns respeita um estado por raiz sem duplicar o código dos recursos, e o Snowflake muda sem tocar no estado da AWS.
 - A trava de destruição protege no código o que o Object Lock protege no S3.
 
