@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.1
+Versão: 1.2
 Atualizado em: 2026-12-10
 ---
 
@@ -62,7 +62,7 @@ Copie o bloco abaixo ao abrir a etapa. A seção "Pontos de medição" traz a me
 
 Montar a base que todas as etapas usam e provar, na AWS e no Snowflake, um fluxo sintético completo: a borda, a camada bruta, a tratada, um mart e o mês fechado, com reexecução que dá diferença zero. A fatia é vertical e usa dado sintético de semente fixa, sem source real. A etapa não atende user story: entrega a base e o esqueleto, e o que o negócio confere é o resultado do fluxo sintético.
 
-Por que o fluxo vai à AWS e ao Snowflake desde já: o design marca vários pontos como a confirmar em ambiente real, e só o esqueleto na AWS e no Snowflake os exercita cedo. A IA escreve o código e os testes, e o desenvolvedor aplica e executa, conforme o [limite de ação sobre destino real](../docs/design/engineering-guidelines.md#limites-da-ia).
+Por que o fluxo vai à AWS e ao Snowflake desde já: o design marca vários pontos como a confirmar em ambiente real, e só o esqueleto na AWS e no Snowflake os exercita cedo. A IA escreve o código e os testes, e age na nuvem do projeto só nos termos da [matriz de ação por ambiente](../docs/design/engineering-guidelines.md#limites-da-ia).
 
 A camada de prompt (o [`prompt.md`](./prompt.md), a linha do fluxo no `CLAUDE.md`, os hooks e as permissões) é preparada com o plano global. O desenvolvedor instala os hooks e o `settings.json` antes da primeira tarefa, e a camada não é tarefa desta etapa. Os dois subagentes ficam para depois de definidos ([itens adiados](./plano-global.md#itens-adiados)).
 
@@ -175,7 +175,7 @@ Todos os critérios se verificam por comando, teste ou gate. A etapa termina com
 <a name="etapa-0-tarefas"></a>
 ### Tarefas
 
-O detalhe de cada tarefa (escopo, pronto e rastro) está em [`tarefas.md`](./tarefas.md#etapa-0), e o diário de cada uma, em [`registry-plan/etapa-00/`](./registry-plan/TEMPLATE.md). A IA escreve código, testes e documentação, e o desenvolvedor aplica a infraestrutura e executa o que toca a AWS ([limite de ação sobre destino real](../docs/design/engineering-guidelines.md#limites-da-ia)).
+O detalhe de cada tarefa (escopo, pronto e rastro) está em [`tarefas.md`](./tarefas.md#etapa-0), e o diário de cada uma, em [`registry-plan/etapa-00/`](./registry-plan/TEMPLATE.md). A IA escreve código, testes e documentação, e age na nuvem do projeto só nos termos da [matriz de ação por ambiente](../docs/design/engineering-guidelines.md#limites-da-ia).
 
 | Tarefa | Título | Épico | Camada |
 | --- | --- | --- | --- |
