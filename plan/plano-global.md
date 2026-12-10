@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.6
-Atualizado em: 2026-12-09
+Versão: 1.7
+Atualizado em: 2026-12-10
 ---
 
 # Plano global de implementação do pipeline v1
@@ -55,7 +55,7 @@ A etapa 0 tem pronto próprio, no seu tópico, porque o fluxo dela é sintético
 <a name="etapas-em-topics"></a>
 ## 4. Etapas em `topics.md`
 
-A ficha de cada etapa e a tabela resumida das tarefas dela moram em [`topics.md`](./topics.md), uma seção por etapa, e o detalhe das tarefas mora em [`tarefas.md`](./tarefas.md). A seção de uma etapa nasce quando a etapa anterior fecha, do aprendizado dela, e por isso não é escrita antes. Os nomes das etapas 1 a 7 são provisórios e entram quando cada seção nasce. As etapas de source 1, 2 e 3 seguem o [molde de cinco épicos](./metodologia.md#molde-de-cinco-epicos). A etapa 0 tem plano de tópico próprio, de antes do formato atual, que fica como está até a migração dela.
+A ficha de cada etapa e a tabela resumida das tarefas dela moram em [`topics.md`](./topics.md), uma seção por etapa, e o detalhe das tarefas mora em [`tarefas.md`](./tarefas.md). A seção de uma etapa nasce quando a etapa anterior fecha, do aprendizado dela, e por isso não é escrita antes. Os nomes das etapas 1 a 7 são provisórios e entram quando cada seção nasce. As etapas de source 1, 2 e 3 seguem o [molde de cinco épicos](./metodologia.md#molde-de-cinco-epicos). A etapa 0, a primeira, já está nesse formato.
 
 <a name="milestones"></a>
 ## 5. Milestones
@@ -67,11 +67,11 @@ Cada etapa é uma milestone do GitHub (tópico, etapa e milestone, 1 para 1 para
 | Etapa 0, base e esqueleto | 0 | 2026-11-09 a 2026-11-20 (valor inicial, a revisar quando a T9 abrir) | ver abaixo |
 | Etapas 1 a 7 | 1 a 7 | definido ao abrir cada etapa | sem medição de tempo de implementação, qualquer prazo seria um palpite sem base |
 
-**Justificativa do prazo da etapa 0 🧭.** A etapa 0 tem nove tarefas (a lista está no plano de tópico dela), com a T9 no lugar da T3, e a folga é nula. O período inicial dava nove dias úteis, porque 2026-11-20 é feriado nacional (Consciência Negra), mas restam quatro (de 2026-11-16 a 2026-11-19) e nenhuma tarefa está marcada como feita, então o prazo de 2026-11-20 não se cumpre. O prazo fica a revisar quando a T9 abrir, sem data nova, porque este plano recusa prazo sem medição. A meta de trabalho é um PR por dia 🧭 (issues pequenas, [engineering guidelines](../docs/design/engineering-guidelines.md#62-issue-pequena)). O prazo é hipótese a medir: o tempo real de cada tarefa entra na ficha da etapa e calibra o prazo da etapa 1. O milestone no GitHub é ajuste do desenvolvedor.
+**Justificativa do prazo da etapa 0 🧭.** A etapa 0 tem oito tarefas (a lista está na [ficha dela](./topics.md#etapa-0-tarefas)), com a T9 no lugar da T3, e a folga é nula. O período inicial dava nove dias úteis, porque 2026-11-20 é feriado nacional (Consciência Negra), mas restam quatro (de 2026-11-16 a 2026-11-19) e nenhuma tarefa está marcada como feita, então o prazo de 2026-11-20 não se cumpre. O prazo fica a revisar quando a T9 abrir, sem data nova, porque este plano recusa prazo sem medição. A meta de trabalho é um PR por dia 🧭 (issues pequenas, [engineering guidelines](../docs/design/engineering-guidelines.md#62-issue-pequena)). O prazo é hipótese a medir: o tempo real de cada tarefa entra na ficha da etapa e calibra o prazo da etapa 1. O milestone no GitHub é ajuste do desenvolvedor.
 
-**Plano da etapa 0.** Primeiro a rodada de design da ferramenta de infraestrutura como código (IaC, em escopo mínimo), que a T1 resolveu com a [ADR 0016](../docs/decisions/0016-adotar-terraform-como-iac-minima-da-v1.md#decisão), depois a infraestrutura, a CI e os gates, o papel de acesso por OIDC e o deploy da CI (a T8, que executa depois da CI mas fica ao fim da lista), o fluxo sintético, a reexecução com diferença zero e a medição dos pontos `ti-`. O Snowflake e o Airflow (a T9, que tomou o lugar da T3) executam depois da infraestrutura e antes do fluxo sintético, e ficam ao fim da lista porque a T9 entrou depois da lista aprovada. A ordem exata está na lista de tarefas do plano de tópico da etapa 0.
+**Plano da etapa 0.** Primeiro a rodada de design da ferramenta de infraestrutura como código (IaC, em escopo mínimo), que a T1 resolveu com a [ADR 0016](../docs/decisions/0016-adotar-terraform-como-iac-minima-da-v1.md#decisão), depois a infraestrutura, a CI e os gates, o papel de acesso por OIDC e o deploy da CI (a T8, que executa depois da CI mas fica ao fim da lista), o fluxo sintético, a reexecução com diferença zero e a medição dos pontos `ti-`. O Snowflake e o Airflow (a T9, que tomou o lugar da T3) executam depois da infraestrutura e antes do fluxo sintético, e ficam ao fim da lista porque a T9 entrou depois da lista aprovada. A ordem exata está nas [tarefas da etapa 0](./tarefas.md#etapa-0).
 
-**Critério de saída da fase de planejamento.** O plano global está aprovado, o plano de tópico da etapa 0 está escrito e o `CLAUDE.md` aponta para o [`prompt.md`](./prompt.md), de modo que a primeira tarefa pode ser aberta sem decisão de planejamento pendente.
+**Critério de saída da fase de planejamento.** O plano global está aprovado, a ficha da etapa 0 está escrita e o `CLAUDE.md` aponta para o [`prompt.md`](./prompt.md), de modo que a primeira tarefa pode ser aberta sem decisão de planejamento pendente.
 
 <a name="pontos-ti"></a>
 ## 6. Pontos de medição por etapa
@@ -121,9 +121,9 @@ O projeto é a adaptação de um cenário real para um portfólio. O design nasc
 
 Esta seção vale só para a etapa 0. O projeto é de portfólio: a conta AWS não tem o warehouse anterior, e o pipeline roda uma vez, não em carga contínua. O custo da empresa, que segue dimensionado em 60 horas de uso por mês, é outro assunto e está na [linha do uso do Snowflake](../docs/design/infrastructure-design/componentes-e-custo.md#premissa-uso-snowflake).
 
-- **Região.** A conta de portfólio só acessa us-east-2 (Ohio), e São Paulo exige um upgrade que não foi ativado (conta AWS e custo da janela, no plano de tópico da etapa 0). A etapa 0 fixa us-east-2 como adaptação, no código da infraestrutura e nos recursos que ela abre, pela [ADR 0018](../docs/decisions/0018-fixar-us-east-2-como-regiao-da-etapa-0-no-portfolio.md#decisão). Isso desvia da [ADR 0004](../docs/decisions/0004-manter-dado-e-processamento-no-brasil-por-padrao.md#decisão) (dado e processamento em `sa-east-1`) só enquanto o projeto for de portfólio, com dado sintético e sem dado pessoal real. O design de produção segue em São Paulo, e voltar a ele é trocar a região no código 🧭.
+- **Região.** A conta de portfólio só acessa us-east-2 (Ohio), e São Paulo exige um upgrade que não foi ativado ([conta AWS e custo da janela](./topics.md#etapa-0-conta-aws)). A etapa 0 fixa us-east-2 como adaptação, no código da infraestrutura e nos recursos que ela abre, pela [ADR 0018](../docs/decisions/0018-fixar-us-east-2-como-regiao-da-etapa-0-no-portfolio.md#decisão). Isso desvia da [ADR 0004](../docs/decisions/0004-manter-dado-e-processamento-no-brasil-por-padrao.md#decisão) (dado e processamento em `sa-east-1`) só enquanto o projeto for de portfólio, com dado sintético e sem dado pessoal real. O design de produção segue em São Paulo, e voltar a ele é trocar a região no código 🧭.
 - **Janela.** A execução cabe em uma janela de até 2 horas, premissa do desenvolvedor 🧮.
-- **Dado.** Só dado sintético de semente fixa, sem dado pessoal real (contratos e dados, no plano de tópico da etapa 0).
+- **Dado.** Só dado sintético de semente fixa, sem dado pessoal real ([contratos e dados](./topics.md#etapa-0-contratos-e-dados) da etapa 0).
 - **Trial.** O trial do Snowflake dura 30 dias, informado pelo desenvolvedor, a região foi medida (`AWS_SA_EAST_1`), e o crédito e a edição do trial não foram verificados 🧭 ([`ti-28`](../docs/decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md#ti-28-trial)). Ele abre na T9, e não antes, e as tarefas T5 a T7 ficam dentro dos 30 dias.
 - **Desligamento.** Ao fim da etapa, o desenvolvedor desliga o que ela abriu na AWS e no Snowflake 🧭. A IA não age sobre a conta ([limite de ação sobre destino real](../docs/design/engineering-guidelines.md#limites-da-ia)).
 
