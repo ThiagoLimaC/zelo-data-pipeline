@@ -1,14 +1,14 @@
 ---
 Status: Em vigor
-Versão: 1.0
-Atualizado em: 2026-11-16
+Versão: 1.1
+Atualizado em: 2026-12-10
 ---
 
 # 0018. Fixar us-east-2 como região da etapa 0 no portfólio
 
 ## Contexto e problema
 
-A [ADR 0004](./0004-manter-dado-e-processamento-no-brasil-por-padrao.md#decisão) manda dado e processamento para São Paulo (`sa-east-1`) e só abre exceção por ADR própria, com as classes de dado, a justificativa e a trilha regulatória. O projeto é a adaptação de um cenário real para um portfólio, e a conta AWS do portfólio tem acesso só a us-east-2 (Ohio): São Paulo exige recursos avançados, um upgrade que não foi ativado ([conta AWS e custo da janela](../../plan/topicos/etapa-00-base-e-esqueleto.md#conta-aws)). O código da infraestrutura da etapa 0 ([ADR 0016](./0016-adotar-terraform-como-iac-minima-da-v1.md#decisão)) precisa de uma região. A pergunta é: em que região a etapa 0 cria os recursos, e como isso convive com a ADR 0004?
+A [ADR 0004](./0004-manter-dado-e-processamento-no-brasil-por-padrao.md#decisão) manda dado e processamento para São Paulo (`sa-east-1`) e só abre exceção por ADR própria, com as classes de dado, a justificativa e a trilha regulatória. O projeto é a adaptação de um cenário real para um portfólio, e a conta AWS do portfólio tem acesso só a us-east-2 (Ohio): São Paulo exige recursos avançados, um upgrade que não foi ativado ([conta AWS e custo da janela](../../plan/topics.md#etapa-0-conta-aws)). O código da infraestrutura da etapa 0 ([ADR 0016](./0016-adotar-terraform-como-iac-minima-da-v1.md#decisão)) precisa de uma região. A pergunta é: em que região a etapa 0 cria os recursos, e como isso convive com a ADR 0004?
 
 ## Forças da decisão
 
