@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.16
-Atualizado em: 2026-12-08
+Versão: 1.17
+Atualizado em: 2026-12-10
 ---
 
 # Engineering guidelines
@@ -19,9 +19,39 @@ Este documento existe para que a IA trabalhe de forma previsível e verificável
 <a name="limites-da-ia"></a>
 ### 1.2 O que a IA faz e o que exige o desenvolvedor
 
-A IA lê o repositório, escreve arquivos na branch de trabalho, revisa diffs e roda o gate local (seção 5). Não faz commit, push, nem abre ou mergeia pull request (PR). O desenvolvedor cria a branch, commita, dá push, abre o PR e faz o merge. A IA também não age sobre dado real: não executa em source ou destino real e não apaga dado ou partição. 🧭
+A IA lê o repositório, escreve arquivos na branch de trabalho, revisa diffs e roda o gate local (seção 5). O que mais ela pode fazer depende de onde age, e esta seção é a única dona do limite: os outros documentos e as skills apontam para ela e não repetem a regra. 🧭
 
-Essa fronteira é revisável. Quando existir imposição por mecanismo determinístico ([seção 5.4](#imposicao-deterministica)), o desenvolvedor pode reavaliá-la. A regra da pasta `deprecated/` está na [seção 1.5](#regra-pasta-deprecated).
+**Os três ambientes.** A *máquina local* é a do desenvolvedor, com o repositório e o diretório temporário da sessão. O *contêiner de trabalho da IA* é um contêiner Docker isolado e descartável, com dado sintético, onde a IA cria e testa sem risco para a homologação e a produção. A *nuvem do projeto* é a AWS e o Snowflake de homologação e de produção. As definições estão no [glossário](../glossario.md). O sandbox da sessão é o isolamento que o Claude Code aplica aos comandos, e não o contêiner de trabalho.
+
+<a name="matriz-de-acao-por-ambiente"></a>
+**Matriz de ação por ambiente.** Cada célula traz o valor (livre, aprovação por ação, proibido ou não se aplica) e o mecanismo que o impõe. Uma célula que não se aplica não tem mecanismo.
+
+| Ação | Máquina local | Contêiner de trabalho da IA | Nuvem do projeto |
+| --- | --- | --- | --- |
+| Ler | **livre** no repositório e no diretório temporário da sessão, e **proibido** fora deles. Mecanismo: sandbox da sessão e permissão `deny` | **livre**. Mecanismo: o isolamento do contêiner | **livre**. Mecanismo: papel só de leitura no servidor |
+| Escrever ou executar com efeito reversível, para teste | **livre** no repositório e no diretório temporário. Mecanismo: sandbox da sessão, que limita a escrita a esses dois lugares | **livre**. Mecanismo: o isolamento do contêiner e o dado sintético e descartável | não se aplica |
+| Escrever ou executar na nuvem do projeto | não se aplica | não se aplica | **aprovação por ação**, em homologação e em produção, `terraform apply` incluído. Mecanismo: permissão `ask`, e o desenvolvedor aprova cada ação |
+| Apagar dado ou partição | **proibido**. Mecanismo: permissão `deny` | **livre**. Mecanismo: o isolamento do contêiner, porque o dado é sintético e descartável | **proibido**, `terraform destroy` incluído. Mecanismo: permissão `deny` |
+| Tocar segredo | **proibido**. Mecanismo: sandbox da sessão e permissão `deny` | **proibido**. Mecanismo: o contêiner não recebe segredo | **proibido**. Mecanismo: permissão `deny` |
+
+Como ler a matriz:
+
+- **Dado** é conjunto de dados (tabela, partição, objeto no S3), e não arquivo do repositório. Apagar arquivo do repositório é edição de código e segue a [seção 1.5](#regra-pasta-deprecated) quando toca `deprecated/`.
+- **Máquina local.** Fora do repositório e do diretório temporário (por exemplo `~/.aws`, `~/.ssh` e outros projetos), a ação é proibida, e não pede aprovação por ação. A liberdade fora do repositório é o papel do contêiner de trabalho da IA.
+- **Onde cada comando cai.** O `gh` age sobre a rede e o GitHub e está na tabela de git abaixo. O `aws` e o `terraform` agem na nuvem do projeto e seguem a coluna dela. O `.env` é segredo.
+- **Mecanismo ainda não instalado.** A matriz diz o alvo. Onde o mecanismo de uma célula ainda não está instalado, vale a revisão do desenvolvedor, que lê o diff inteiro antes do merge ([seção 3.1](#revisao-tres-camadas)). Os mecanismos pendentes estão nos [pontos em aberto](#ponto-aberto-imposicao-deterministica) da seção 7.
+- **Aprovação por ação** vale por ação: a aprovação de uma não vale para a seguinte.
+
+<a name="tabela-de-git-e-pr"></a>
+**Git e PR.** O git age sobre o repositório e o GitHub, e as colunas da matriz repetiriam o mesmo valor, então a tabela é à parte e não tem coluna de ambiente.
+
+| Operação | Quem faz | Mecanismo |
+| --- | --- | --- |
+| Criar a branch, commitar, dar push e fazer o merge | desenvolvedor | permissão `deny` para a IA; proteção de `main` no merge (seção 6.4) |
+| Abrir o PR (`gh pr create`) | IA, depois de o desenvolvedor dar o push da branch | o push do desenvolvedor é o ponto de revisão; a permissão de `gh pr create` ainda é `deny` e sai dele na configuração, e até lá o desenvolvedor abre o PR com o texto que a IA sugeriu |
+| Mergear ou aprovar o PR (`gh pr merge` e `gh pr review`) | desenvolvedor | permissão `deny` para a IA |
+
+Essa fronteira é revisável. Quando existir imposição por mecanismo determinístico ([seção 5.4](#imposicao-deterministica)), o desenvolvedor pode reavaliá-la. A regra da pasta `deprecated/` está na [seção 1.5](#regra-pasta-deprecated) e não entra na matriz.
 
 <a name="agnosticismo-de-ferramenta"></a>
 ### 1.3 Agnosticismo de ferramenta
@@ -35,12 +65,12 @@ Nenhuma seção exige uma ferramenta de dados. Onde é preciso dizer o que uma e
 <a name="donos-dos-fatos-copiados"></a>
 ### 1.4 Donos dos fatos copiados
 
-O `CLAUDE.md` resume estas guidelines e copia de propósito dois fatos, porque a IA o lê primeiro. A tabela lista as cópias permitidas, no formato da [política de referências cruzadas](../referencias-cruzadas.md#4-dono-do-fato). Mudar o fato é mudar o dono, e as cópias mudam no mesmo PR.
+O `CLAUDE.md` resume estas guidelines e copia de propósito um fato, porque a IA o lê primeiro, e aponta para o outro sem copiá-lo. A tabela lista as cópias permitidas, no formato da [política de referências cruzadas](../referencias-cruzadas.md#4-dono-do-fato). Mudar o fato é mudar o dono, e as cópias mudam no mesmo PR.
 
 | Fato | Dono | Cópias permitidas |
 | --- | --- | --- |
-| Os casos em que a revisão por subagente é obrigatória | [seção 3.1](#revisao-tres-camadas) | `CLAUDE.md`, a skill `cod-implementation-workflow` e a [política de referências cruzadas](../referencias-cruzadas.md#5-revisão-por-subagente) |
-| O que a IA não faz (commit, push, PR, ação sobre dado real) | [seção 1.2](#limites-da-ia) | `CLAUDE.md` e a [seção 5.4](#imposicao-deterministica) |
+| Os casos em que a revisão por subagente é obrigatória | [seção 3.1](#revisao-tres-camadas) | `CLAUDE.md`, `plan/prompt.md`, a skill `cod-implementation-workflow` e a [política de referências cruzadas](../referencias-cruzadas.md#5-revisão-por-subagente) |
+| O que a IA pode fazer em cada ambiente (a matriz de ação por ambiente e a tabela de git e PR) | [seção 1.2](#limites-da-ia) | nenhuma: `CLAUDE.md`, `plan/prompt.md`, `plan/metodologia.md`, as skills de workflow e a [seção 5.4](#imposicao-deterministica) apontam para a seção 1.2 e não repetem o limite |
 
 <a name="regra-pasta-deprecated"></a>
 ### 1.5 Pasta deprecated
@@ -94,7 +124,7 @@ Esta seção fixa a forma da decisão sobre quanto de rejeição o pipeline tole
 ### 3.1 As três camadas
 
 1. **Autorrevisão pelo desenvolvedor, antes do PR.** O checklist: a mudança tem uma issue só; testes vão junto do código; sem segredo no diff; sem dado pessoal em log; commits e título do PR em padrão semântico; documentos dependentes atualizados no mesmo PR.
-2. **Revisão por subagente em contexto novo**, que não viu a escrita. É obrigatória quando a mudança toca dado pessoal ou mascaramento, muda um contrato de dados, muda reprocessamento ou idempotência, muda um gate, envolve ação sobre dado real, muda um documento com referência cruzada ([política de referências cruzadas](../referencias-cruzadas.md#5-revisão-por-subagente)) ou a implementação cria testes (a checklist da [seção 4.7](#politica-qualidade-dos-testes)). Nesses casos o resultado da revisão (ou "sem achados") vai colado no PR. Nas demais é opcional. O pedido ao subagente se limita a achados que afetam requisito, contrato ou restrição declarada, sem preferência de estilo, porque um revisor mandado procurar lacunas quase sempre encontra alguma, mesmo com o trabalho correto [12]. O subagente confere também que toda função que recebe, devolve ou loga campo pessoal tem teste com canário ([seção 4.6](#politica-cobertura-canario)). O subagente reporta e não edita nem aprova.
+2. **Revisão por subagente em contexto novo**, que não viu a escrita. É obrigatória quando a mudança toca dado pessoal ou mascaramento, muda um contrato de dados, muda reprocessamento ou idempotência, muda um gate, envolve ação na nuvem do projeto, muda um documento com referência cruzada ([política de referências cruzadas](../referencias-cruzadas.md#5-revisão-por-subagente)) ou a implementação cria testes (a checklist da [seção 4.7](#politica-qualidade-dos-testes)). Nesses casos o resultado da revisão (ou "sem achados") vai colado no PR. Nas demais é opcional. O pedido ao subagente se limita a achados que afetam requisito, contrato ou restrição declarada, sem preferência de estilo, porque um revisor mandado procurar lacunas quase sempre encontra alguma, mesmo com o trabalho correto [12]. O subagente confere também que toda função que recebe, devolve ou loga campo pessoal tem teste com canário ([seção 4.6](#politica-cobertura-canario)). O subagente reporta e não edita nem aprova.
 3. **Leitura do diff inteiro pelo desenvolvedor antes do merge.** O merge é sempre uma decisão humana.
 
 ### 3.2 Padrão de aprovação
@@ -254,16 +284,12 @@ Os gates de dados que rodam na execução (contrato na entrada, qualidade e fech
 <a name="onde-os-gates-rodam"></a>
 ### 5.3 Onde os gates rodam
 
-Os gates de código e as fixtures dos gates de dados rodam em dois lugares: local, pela IA, antes de o desenvolvedor abrir o PR, e na CI, no PR. O da CI é o que bloqueia o merge. Os gates de dados sobre dado real rodam só na execução, nunca pela IA ([seção 1.2](#limites-da-ia)).
+Os gates de código e as fixtures dos gates de dados rodam em dois lugares: local, pela IA, antes de o desenvolvedor abrir o PR, e na CI, no PR. O da CI é o que bloqueia o merge. Os gates de dados rodam só na execução, sobre o dado real da carga, e a execução acontece na nuvem do projeto: a IA só age lá nos termos da [seção 1.2](#limites-da-ia).
 
 <a name="imposicao-deterministica"></a>
 ### 5.4 Imposição determinística
 
-Instrução em texto é contexto, não imposição [12]. As regras a seguir devem virar imposição por um mecanismo determinístico:
-
-- a IA não faz commit, push nem abre PR;
-- a IA não age sobre dado real;
-- nenhum segredo entra no repositório.
+Instrução em texto é contexto, não imposição [12]. Toda regra que limita a IA deve virar imposição por um mecanismo determinístico: permissão, hook, isolamento da sessão ou papel só de leitura no servidor. O que a IA pode fazer em cada ambiente, e o mecanismo de cada célula, está na [matriz de ação por ambiente da seção 1.2](#matriz-de-acao-por-ambiente), que é a dona do limite. Fora dela, uma regra também deve virar imposição: nenhum segredo entra no repositório (varredura de segredo da [seção 5.2](#gates)).
 
 A implementação é objeto da segunda milestone. A proteção de `main` (seção 6.4) já é configuração do GitHub e não depende disso.
 
@@ -303,7 +329,7 @@ A issue pequena é pré-condição do modelo: sem ela, o commit único por issue
 <a name="pr-empilhado"></a>
 ### 6.5 PR empilhado
 
-Uma issue B bloqueada por uma issue A ainda não mergeada gera um PR empilhado. A branch de B nasce da branch de A, e não de `main` ([seção 6.1](#modelo-trunk-based)). Enquanto a base do PR de B for a branch de A, o `Closes #N` de B não fecha a issue, porque o alvo não é a branch padrão. Por isso a descrição do PR de B abre com `Refs #N`, e o desenvolvedor a troca por `Closes #N` no passo 4, ao mudar a base. Depois do squash de A, o PR de B mostra também os commits de A, porque o squash cria em `main` um commit sem parentesco com eles [4]. O desenvolvedor corrige isso com `git rebase --onto` [13]. Exemplo com as issues #1 (`docs/1-a`) e #2 (`docs/2-b`), executado pelo desenvolvedor:
+Uma issue B bloqueada por uma issue A ainda não mergeada gera um PR empilhado. A branch de B nasce da branch de A, e não de `main` ([seção 6.1](#modelo-trunk-based)). Enquanto a base do PR de B for a branch de A, o `Closes #N` de B não fecha a issue, porque o alvo não é a branch padrão. Por isso a descrição do PR de B abre com `Refs #N`, e o desenvolvedor a troca por `Closes #N` no passo 4, ao mudar a base. Depois do squash de A, o PR de B mostra também os commits de A, porque o squash cria em `main` um commit sem parentesco com eles [4]. O desenvolvedor corrige isso com `git rebase --onto` [13]. Exemplo com as issues #1 (`docs/1-a`) e #2 (`docs/2-b`), executado pelo desenvolvedor (a abertura do PR pode ser da IA, depois do push, como na [seção 1.2](#limites-da-ia)):
 
 1. Cria `docs/1-a` a partir de `main`, commita, dá push e abre o PR de A contra `main`.
 2. Cria `docs/2-b` a partir de `docs/1-a` (`git switch -c docs/2-b docs/1-a`), commita, dá push e abre o PR de B com base em `docs/1-a`. O PR mostra só os commits de B.
@@ -321,7 +347,9 @@ O rebase com `--onto` foi conferido em um repositório local descartável: a bra
 
 | Ponto | Dono | Gatilho |
 | --- | --- | --- |
-| **Imposição determinística** das regras da [seção 5.4](#imposicao-deterministica): fica para a segunda milestone. | desenvolvedor | começar a segunda milestone |
+| <a name="ponto-aberto-imposicao-deterministica"></a>**Imposição determinística** dos limites da [seção 5.4](#imposicao-deterministica): permissões e hook que impõem a matriz da [seção 1.2](#limites-da-ia), o papel só de leitura no servidor e a saída de `gh pr create` do `deny`. Até lá, vale a revisão do desenvolvedor nas células sem mecanismo. | desenvolvedor | começar a segunda milestone |
+| <a name="ponto-aberto-isolamento-da-sessao"></a>**Isolamento da sessão como fronteira:** o sandbox da sessão (bubblewrap) falhou em sessões deste repositório com o erro `apply-seccomp: nested userns is capability-restricted`, e comandos comuns rodaram com ele desligado, com aprovação. Enquanto isso não for corrigido, ele não conta como mecanismo de nenhuma célula da matriz, e vale a revisão do desenvolvedor. | desenvolvedor | corrigir o isolamento ou ter o contêiner de trabalho da IA |
+| <a name="ponto-aberto-conteiner-de-trabalho"></a>**Contêiner de trabalho da IA:** a [matriz da seção 1.2](#limites-da-ia) o descreve como alvo, e ele ainda não existe. A coluna dele só vale quando ele existir. | desenvolvedor | decidir o trabalho que cria o contêiner |
 | <a name="ti-21-retarget-pr-empilhado"></a>**Gatilho do retarget automático do PR empilhado:** na primeira pilha real, a base do PR dependente mudou sozinha para `main`, e a CI e a proteção de `main` rodaram sobre ele. O gatilho exato não foi isolado: o changelog do GitHub fala em apagar a branch da base, e a documentação de exclusão de branch diz que não se apaga uma branch com PR aberto apontando para ela. Por isso o passo 4 do exemplo da seção 6.5 continua explícito, e o teste do gatilho fica para uma pilha em que ele possa ser isolado. | desenvolvedor | uma pilha real em que o gatilho possa ser isolado |
 | <a name="ti-22-botao-revert"></a>**Botão Revert do GitHub:** o nome da branch e o título do PR que ele gera não foram testados, nem o nome da branch de um revert aberto antes da issue, quando ainda não há número. O título `Revert "..."` é reescrito para `revert: <título original>` ([seção 6.3](#nome-de-branch-e-commits)). | desenvolvedor | o primeiro revert real |
 | <a name="ti-23-gh-stack"></a>**`gh stack`** (PRs empilhados nativos do GitHub, em preview público desde 30/07/2026): não adotado, com comportamento sob squash não documentado; validar antes de considerar. | desenvolvedor | o GitHub documentar o comportamento sob squash |
