@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 2.0
-Atualizado em: 2026-12-09
+Versão: 2.1
+Atualizado em: 2026-12-10
 ---
 
 # Metodologia de planejamento da implementação
@@ -32,7 +32,7 @@ Os cinco níveis ficam em duas tabelas, porque três são planos do trabalho e d
 | Prompt | desenvolvedor | o fluxo de implementação da IA (dono: [`prompt.md`](./prompt.md)), o `CLAUDE.md` como índice curto com uma linha que aponta para ele, e `.claude/` com permissões (`settings.json`) e hooks para as proibições. Dois subagentes (revisor e implementador, em contexto limpo) ficam para depois | [`prompt.md`](./prompt.md), [`CLAUDE.md`](../CLAUDE.md) e a pasta `.claude/` | o prompt, o `CLAUDE.md` e os arquivos de `.claude/` são preparados com o plano global, e o desenvolvedor instala os de `.claude/` antes da primeira tarefa da etapa 0. Os subagentes nascem quando forem definidos (ver os [itens adiados](./plano-global.md#itens-adiados)) |
 | Plano nativo da IA e diário (`registry-plan/`) | a IA | o acompanhamento interno de uma sessão, que não é versionado, e o registro durável dele por épico: o estado, os desvios do épico com data e motivo e, por issue filha, o plano aprovado na rodada de design, a evidência da revisão e as decisões que viraram ADR ou correção. O diário nunca é dono de decisão | o plano nativo não é versionado; o diário vive em [`registry-plan/`](./registry-plan/TEMPLATE.md), uma pasta por etapa e um arquivo por épico | o plano nativo a cada sessão, e o diário quando o épico abre, com uma seção nova a cada issue filha, na rodada curta de design. Não substitui nenhum dos quatro níveis acima |
 
-O nível de prompt segue a fronteira entre o que é contexto e o que é imposição. Instrução em texto é contexto, e proibição rígida vai em hook ou em permissão, conforme as [engineering guidelines](../docs/design/engineering-guidelines.md#imposicao-deterministica). Por isso as proibições do `CLAUDE.md` ([limites da IA](../CLAUDE.md)) têm hook ou permissão, instalados antes da primeira tarefa da etapa 0, na primeira milestone de implementação, como as guidelines preveem. As permissões (`permissions.deny` e `permissions.ask`) são a camada principal, e um hook mínimo cobre só os contornos que o prefixo da permissão não pega. Um hook é uma barreira e não um isolamento: ele não substitui a proteção de `main` nem o desenvolvedor.
+O nível de prompt segue a fronteira entre o que é contexto e o que é imposição. Instrução em texto é contexto, e proibição rígida vai em hook ou em permissão, conforme as [engineering guidelines](../docs/design/engineering-guidelines.md#imposicao-deterministica). Por isso os limites da [matriz de ação por ambiente](../docs/design/engineering-guidelines.md#limites-da-ia), que o `CLAUDE.md` aponta, têm hook ou permissão, instalados antes da primeira tarefa da etapa 0, na primeira milestone de implementação, como as guidelines preveem. As permissões (`permissions.deny` e `permissions.ask`) são a camada principal, e um hook mínimo cobre só os contornos que o prefixo da permissão não pega. Um hook é uma barreira e não um isolamento: ele não substitui a proteção de `main` nem o desenvolvedor.
 
 <a name="como-uma-etapa-vive"></a>
 ## 2. Como uma etapa nasce, roda e fecha
@@ -62,7 +62,7 @@ As etapas de source 1, 2 e 3 do [plano global](./plano-global.md#etapas) são as
 
 - **Autônoma dentro da etapa, para ao fim dela.** Dentro de uma etapa do plano a IA executa as tarefas aprovadas sem pedir confirmação a cada parte, e ao fim da etapa para e espera o desenvolvedor. Pergunta quando a tarefa não cobre o caso, e a pergunta cita a decisão que falta.
 - **Rodada curta de design por issue.** Toda issue de implementação começa com uma rodada curta de design, na própria sessão da issue: a IA traz só o que ficou ambíguo, uma pergunta por vez, antes de escrever código. O plano aprovado nessa rodada é registrado na seção da issue, no diário do épico. Não há nova fase longa de design global.
-- **Limites que não mudam.** Valem os [limites da IA](../docs/design/engineering-guidelines.md#limites-da-ia). Na infraestrutura, a IA escreve e o desenvolvedor aplica e executa.
+- **Limites que não mudam.** Vale a [matriz de ação por ambiente](../docs/design/engineering-guidelines.md#limites-da-ia), dona do limite, inclusive na infraestrutura.
 - **Tarefa editável, com registro.** A tarefa aprovada pode mudar, e cada mudança fica datada em "Desvios". Se o "Pronto" muda, vale o disjuntor da [tarefa errada](#tarefa-errada).
 
 <a name="pronto"></a>
