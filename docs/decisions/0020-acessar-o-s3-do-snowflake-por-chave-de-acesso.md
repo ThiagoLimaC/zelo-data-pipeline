@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.1
+Versão: 1.2
 Atualizado em: 2026-12-10
 ---
 
@@ -25,7 +25,7 @@ A mensagem de erro não cita SCP nem RCP (é uma negação implícita), e a cont
 - Uma pessoa opera o pipeline ([restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro)), então a decisão não pode depender de um diagnóstico de política da organização que a conta de membro não enxerga.
 - As credenciais têm acesso mínimo e, quando possível, vida curta ([segurança, seção 8.1](../design/security-design/acesso-segredos-e-logs.md#81-segredos-e-credenciais)). A chave de acesso fere o "vida curta", então o escopo precisa ser o menor possível.
 - O mês fechado é imutável por Object Lock, e a credencial de escrita do Snowflake não pode contornar nem estender essa trava ([ADR 0011](./0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)).
-- A IA não age sobre destino real ([limites da IA](../design/engineering-guidelines.md#limites-da-ia)): o desenvolvedor aplica a infraestrutura e lê o `plan`.
+- Na nuvem do projeto a IA age só com a aprovação do desenvolvedor por ação ([matriz de ação por ambiente](../design/engineering-guidelines.md#limites-da-ia)): ele lê o `plan` e aprova a aplicação da infraestrutura.
 
 ## Opções consideradas
 
