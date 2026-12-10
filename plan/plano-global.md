@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.5
-Atualizado em: 2026-12-06
+Versão: 1.6
+Atualizado em: 2026-12-09
 ---
 
 # Plano global de implementação do pipeline v1
@@ -52,42 +52,31 @@ Uma etapa de source só fecha quando a fatia atende as quatro condições, todas
 
 A etapa 0 tem pronto próprio, no seu tópico, porque o fluxo dela é sintético.
 
-<a name="topicos-a-criar"></a>
-## 4. Planos de tópico a criar
+<a name="etapas-em-topics"></a>
+## 4. Etapas em `topics.md`
 
-| Etapa | Arquivo | Estado |
-| --- | --- | --- |
-| 0 | [`topicos/etapa-00-base-e-esqueleto.md`](./topicos/etapa-00-base-e-esqueleto.md) | escrito com este plano |
-| 1 | `topicos/etapa-01-core-emprestimos.md` | nasce quando a etapa 0 fecha |
-| 2 | `topicos/etapa-02-financeiro-contabil.md` | nasce quando a etapa 1 fecha |
-| 3 | `topicos/etapa-03-parceiros-originacao.md` | nasce quando a etapa 2 fecha |
-| 4 | `topicos/etapa-04-cobranca.md` | nasce quando a etapa 3 fecha |
-| 5 | `topicos/etapa-05-funding-cessao.md` | nasce quando a etapa 4 fecha |
-| 6 | `topicos/etapa-06-bureaus.md` | nasce quando a etapa 5 fecha |
-| 7 | `topicos/etapa-07-consolidacao.md` | nasce quando a etapa 6 fecha |
-
-Os nomes das etapas 1 a 7 são provisórios e entram quando cada tópico nasce. Cada tópico nasce do aprendizado da etapa anterior, e por isso não é escrito antes.
+A ficha de cada etapa e a tabela resumida das tarefas dela moram em [`topics.md`](./topics.md), uma seção por etapa, e o detalhe das tarefas mora em [`tarefas.md`](./tarefas.md). A seção de uma etapa nasce quando a etapa anterior fecha, do aprendizado dela, e por isso não é escrita antes. Os nomes das etapas 1 a 7 são provisórios e entram quando cada seção nasce. As etapas de source 1, 2 e 3 seguem o [molde de cinco épicos](./metodologia.md#molde-de-cinco-epicos). A etapa 0 tem plano de tópico próprio, de antes do formato atual, que fica como está até a migração dela.
 
 <a name="milestones"></a>
 ## 5. Milestones
 
-Cada etapa é uma milestone do GitHub (tópico, etapa e milestone, 1 para 1 para 1), e o prazo acompanha a etapa, conforme a [metodologia](./metodologia.md#ritmo). Só a primeira tem prazo completo.
+Cada etapa é uma milestone do GitHub (tópico, etapa e milestone, 1 para 1 para 1), e a milestone dá a visão do andamento da etapa, e o prazo acompanha a etapa, conforme a [metodologia](./metodologia.md#ritmo). Só a primeira tem prazo completo.
 
 | Milestone | Etapa | Período | Prazo e justificativa |
 | --- | --- | --- | --- |
 | Etapa 0, base e esqueleto | 0 | 2026-11-09 a 2026-11-20 (valor inicial, a revisar quando a T9 abrir) | ver abaixo |
 | Etapas 1 a 7 | 1 a 7 | definido ao abrir cada etapa | sem medição de tempo de implementação, qualquer prazo seria um palpite sem base |
 
-**Justificativa do prazo da etapa 0 🧭.** A etapa 0 tem nove tarefas ([lista no tópico](./topicos/etapa-00-base-e-esqueleto.md#tarefas)), com a T3 substituída pela T9, e a folga é nula. O período inicial dava nove dias úteis, porque 2026-11-20 é feriado nacional (Consciência Negra), mas restam quatro (de 2026-11-16 a 2026-11-19) e nenhuma tarefa está marcada como feita, então o prazo de 2026-11-20 não se cumpre. O prazo fica a revisar quando a T9 abrir, sem data nova, porque este plano recusa prazo sem medição. A meta de trabalho é um PR por dia 🧭 (issues pequenas, [engineering guidelines](../docs/design/engineering-guidelines.md#62-issue-pequena)). O prazo é hipótese a medir: o tempo real de cada tarefa entra no tópico e calibra o prazo da etapa 1. O milestone no GitHub é ajuste do desenvolvedor.
+**Justificativa do prazo da etapa 0 🧭.** A etapa 0 tem nove tarefas (a lista está no plano de tópico dela), com a T9 no lugar da T3, e a folga é nula. O período inicial dava nove dias úteis, porque 2026-11-20 é feriado nacional (Consciência Negra), mas restam quatro (de 2026-11-16 a 2026-11-19) e nenhuma tarefa está marcada como feita, então o prazo de 2026-11-20 não se cumpre. O prazo fica a revisar quando a T9 abrir, sem data nova, porque este plano recusa prazo sem medição. A meta de trabalho é um PR por dia 🧭 (issues pequenas, [engineering guidelines](../docs/design/engineering-guidelines.md#62-issue-pequena)). O prazo é hipótese a medir: o tempo real de cada tarefa entra na ficha da etapa e calibra o prazo da etapa 1. O milestone no GitHub é ajuste do desenvolvedor.
 
-**Plano da etapa 0.** Primeiro a rodada de design da ferramenta de infraestrutura como código (IaC, em escopo mínimo), depois a infraestrutura, a CI e os gates, o papel de acesso por OIDC e o deploy da CI (a T8, que executa depois da CI mas fica ao fim da lista), o fluxo sintético, a reexecução com diferença zero e a medição dos pontos `ti-`. O Snowflake e o Airflow (a T9, no lugar da T3) executam depois da infraestrutura e antes do fluxo sintético, e ficam ao fim da lista porque a lista é imutável. A ordem exata está na [lista de tarefas do tópico](./topicos/etapa-00-base-e-esqueleto.md#tarefas).
+**Plano da etapa 0.** Primeiro a rodada de design da ferramenta de infraestrutura como código (IaC, em escopo mínimo), que a T1 resolveu com a [ADR 0016](../docs/decisions/0016-adotar-terraform-como-iac-minima-da-v1.md#decisão), depois a infraestrutura, a CI e os gates, o papel de acesso por OIDC e o deploy da CI (a T8, que executa depois da CI mas fica ao fim da lista), o fluxo sintético, a reexecução com diferença zero e a medição dos pontos `ti-`. O Snowflake e o Airflow (a T9, que tomou o lugar da T3) executam depois da infraestrutura e antes do fluxo sintético, e ficam ao fim da lista porque a T9 entrou depois da lista aprovada. A ordem exata está na lista de tarefas do plano de tópico da etapa 0.
 
-**Critério de saída da fase de planejamento.** O plano global está aprovado, o tópico da etapa 0 está escrito e o `CLAUDE.md` aponta para o [`prompt.md`](./prompt.md), de modo que a primeira tarefa pode ser aberta sem decisão de planejamento pendente.
+**Critério de saída da fase de planejamento.** O plano global está aprovado, o plano de tópico da etapa 0 está escrito e o `CLAUDE.md` aponta para o [`prompt.md`](./prompt.md), de modo que a primeira tarefa pode ser aberta sem decisão de planejamento pendente.
 
 <a name="pontos-ti"></a>
 ## 6. Pontos de medição por etapa
 
-Os 38 pontos `ti-` não geram issue. Cada um mora na âncora do documento dono, e o tópico da etapa o lista em "Pontos de medição". A tabela mostra em que etapa cada ponto é exercitado 🧭, e a rodada curta de design da etapa pode mudar a atribuição. Os pontos `ti-01`, `ti-02`, `ti-03`, `ti-04`, `ti-05`, `ti-06`, `ti-14` e `ti-19` foram substituídos pelos pontos novos na troca do warehouse, e a tabela lista só os vigentes (a [ADR 0017](../docs/decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md) tem o histórico). Os pontos de `ti-25` em diante são dos documentos donos, e a atribuição deles à etapa 0 ou à 1 é proposta do plano 🧭.
+Os 38 pontos `ti-` não geram issue. Cada um mora na âncora do documento dono. Esta seção atribui cada ponto a uma etapa, e a ficha da etapa em `topics.md` traz a medida e o roteiro dos pontos que lhe cabem, em "Pontos de medição". A tabela mostra em que etapa cada ponto é exercitado 🧭, e a rodada curta de design da etapa pode mudar a atribuição. Os pontos `ti-01`, `ti-02`, `ti-03`, `ti-04`, `ti-05`, `ti-06`, `ti-14` e `ti-19` foram substituídos pelos pontos novos na troca do warehouse, e a tabela lista só os vigentes (a [ADR 0017](../docs/decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md) tem o histórico). Os pontos de `ti-25` em diante são dos documentos donos, e a atribuição deles à etapa 0 ou à 1 é proposta do plano 🧭.
 
 | Etapa | Pontos |
 | --- | --- |
@@ -117,14 +106,13 @@ Cada item adiado tem a pré-condição que o libera. As pré-condições são pr
 <a name="pontos-em-aberto"></a>
 ## 8. Pontos em aberto
 
-- **IaC na v1.** O design tratava a infraestrutura como código como evolução da v2, e a etapa 0 precisa de infraestrutura reproduzível na AWS. A T1 da etapa 0 resolveu: a [ADR 0016](../docs/decisions/0016-adotar-terraform-como-iac-minima-da-v1.md#decisão) decide a IaC mínima e os trechos do design foram corrigidos. O [tópico da etapa 0](./topicos/etapa-00-base-e-esqueleto.md#componentes) tem o detalhe.
 - **Hooks adicionais.** Além do hook mínimo que guarda os limites, outros hooks podem entrar depois, conforme o uso mostrar a necessidade.
-- **Testes de formato.** Os critérios de avaliação dos três testes de formato estão na [metodologia](./metodologia.md#testes-de-formato) e se aplicam ao fechar a etapa 0.
+- **Testes de formato.** Os critérios de avaliação dos três testes de formato estão na [metodologia](./metodologia.md#testes-de-formato) e se aplicam ao fechar a etapa 1.
 
 <a name="hipotese-e-tempo"></a>
 ## 9. Hipótese e tempo real
 
-A hipótese de que um design longo acelera a implementação é provada pelo tempo real de cada etapa, registrado no tópico. A etapa 0 é a primeira medida, e o registro começa nela.
+A hipótese de que um design longo acelera a implementação é provada pelo tempo real de cada etapa, registrado na ficha da etapa. A etapa 0 é a primeira medida, e o registro começa nela.
 
 <a name="execucao-do-portfolio"></a>
 ## 10. Execução do portfólio
@@ -133,11 +121,11 @@ O projeto é a adaptação de um cenário real para um portfólio. O design nasc
 
 Esta seção vale só para a etapa 0. O projeto é de portfólio: a conta AWS não tem o warehouse anterior, e o pipeline roda uma vez, não em carga contínua. O custo da empresa, que segue dimensionado em 60 horas de uso por mês, é outro assunto e está na [linha do uso do Snowflake](../docs/design/infrastructure-design/componentes-e-custo.md#premissa-uso-snowflake).
 
-- **Região.** A conta de portfólio só acessa us-east-2 (Ohio), e São Paulo exige um upgrade que não foi ativado ([conta AWS e custo da janela](./topicos/etapa-00-base-e-esqueleto.md#conta-aws)). A etapa 0 fixa us-east-2 como adaptação, no código da infraestrutura e nos recursos que ela abre, pela [ADR 0018](../docs/decisions/0018-fixar-us-east-2-como-regiao-da-etapa-0-no-portfolio.md#decisão). Isso desvia da [ADR 0004](../docs/decisions/0004-manter-dado-e-processamento-no-brasil-por-padrao.md#decisão) (dado e processamento em `sa-east-1`) só enquanto o projeto for de portfólio, com dado sintético e sem dado pessoal real. O design de produção segue em São Paulo, e voltar a ele é trocar a região no código 🧭.
+- **Região.** A conta de portfólio só acessa us-east-2 (Ohio), e São Paulo exige um upgrade que não foi ativado (conta AWS e custo da janela, no plano de tópico da etapa 0). A etapa 0 fixa us-east-2 como adaptação, no código da infraestrutura e nos recursos que ela abre, pela [ADR 0018](../docs/decisions/0018-fixar-us-east-2-como-regiao-da-etapa-0-no-portfolio.md#decisão). Isso desvia da [ADR 0004](../docs/decisions/0004-manter-dado-e-processamento-no-brasil-por-padrao.md#decisão) (dado e processamento em `sa-east-1`) só enquanto o projeto for de portfólio, com dado sintético e sem dado pessoal real. O design de produção segue em São Paulo, e voltar a ele é trocar a região no código 🧭.
 - **Janela.** A execução cabe em uma janela de até 2 horas, premissa do desenvolvedor 🧮.
-- **Dado.** Só dado sintético de semente fixa, sem dado pessoal real ([contratos e dados da etapa 0](./topicos/etapa-00-base-e-esqueleto.md#contratos-e-dados)).
+- **Dado.** Só dado sintético de semente fixa, sem dado pessoal real (contratos e dados, no plano de tópico da etapa 0).
 - **Trial.** O trial do Snowflake dura 30 dias, informado pelo desenvolvedor, a região foi medida (`AWS_SA_EAST_1`), e o crédito e a edição do trial não foram verificados 🧭 ([`ti-28`](../docs/decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md#ti-28-trial)). Ele abre na T9, e não antes, e as tarefas T5 a T7 ficam dentro dos 30 dias.
 - **Desligamento.** Ao fim da etapa, o desenvolvedor desliga o que ela abriu na AWS e no Snowflake 🧭. A IA não age sobre a conta ([limite de ação sobre destino real](../docs/design/engineering-guidelines.md#limites-da-ia)).
 
-As etapas de 1 a 7 decidem a execução no tópico de cada uma 🧭, porque 30 dias de trial não cobrem a sequência inteira e este plano recusa palpite sem medição.
+As etapas de 1 a 7 decidem a execução na ficha de cada uma 🧭, porque 30 dias de trial não cobrem a sequência inteira e este plano recusa palpite sem medição.
 
