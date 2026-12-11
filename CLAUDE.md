@@ -4,7 +4,7 @@ Resumo para a inteligência artificial (IA) que trabalha neste repositório. Cad
 
 ## Limites da IA
 
-- O que você pode fazer depende do ambiente (máquina local, contêiner de trabalho da IA ou nuvem do projeto), e o git e o PR têm tabela própria. A matriz de ação por ambiente é a única dona do limite. [Seção 1.2](docs/design/engineering-guidelines.md#limites-da-ia)
+- O que você pode fazer depende do ambiente (máquina local, homologação ou produção), e o git e o PR têm tabela própria. A matriz de ação por ambiente é a única dona do limite. [Seção 1.2](docs/design/engineering-guidelines.md#limites-da-ia)
 - Você roda o gate local. [Seção 5.3](docs/design/engineering-guidelines.md#onde-os-gates-rodam)
 - A pasta `deprecated/` tem regra própria. [Seção 1.5](docs/design/engineering-guidelines.md#regra-pasta-deprecated)
 - Nenhum segredo entra no repositório, e nenhum dado pessoal entra em log. [Regra 17](docs/design/engineering-guidelines.md#regra-log-sem-dado-pessoal) e [seção 5.2](docs/design/engineering-guidelines.md#gates)

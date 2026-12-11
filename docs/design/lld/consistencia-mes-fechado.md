@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.8
-Atualizado em: 2026-12-09
+Versão: 1.9
+Atualizado em: 2026-12-10
 ---
 
 # Low-level design (LLD) de consistência e mês fechado
@@ -169,7 +169,7 @@ A [US7](../../intention/user-stories.md) pede saber quando um fechamento está i
 <a name="roteiro-ambiente-real"></a>
 ## 8. Roteiro dos testes em ambiente real
 
-A IA escreve os testes, e o desenvolvedor os roda no ambiente real, com dado sintético de semente fixa ([guidelines, seção 4.5](../engineering-guidelines.md#reprodutibilidade-mes-fechado)). A IA não executa em ambiente real. A coluna "Resultado" traz a resposta dos testes 1 a 4 e 6 a 9, rodados na homologação.
+A IA escreve os testes, e o desenvolvedor os roda no ambiente real, com dado sintético de semente fixa ([guidelines, seção 4.5](../engineering-guidelines.md#reprodutibilidade-mes-fechado)). A IA também pode rodá-los na homologação, nos termos da [matriz de ação por ambiente](../engineering-guidelines.md#limites-da-ia), e não os roda na produção. A coluna "Resultado" traz a resposta dos testes 1 a 4 e 6 a 9, rodados na homologação.
 
 | # | Teste | Resultado esperado | Decide | Resultado |
 | --- | --- | --- | --- | --- |

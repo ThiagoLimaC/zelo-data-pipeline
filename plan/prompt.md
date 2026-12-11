@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.8
+Versão: 1.9
 Atualizado em: 2026-12-10
 ---
 
@@ -60,5 +60,5 @@ Se a tarefa está errada, pare e siga a [metodologia](./metodologia.md#tarefa-er
 
 - **Sessão longa ou confusa:** grave o estado no diário do épico e proponha uma sessão nova.
 - **Três falhas seguidas no mesmo gate:** pare e entregue ao desenvolvedor, com o que tentou.
-- **Passo que a [matriz](../docs/design/engineering-guidelines.md#limites-da-ia) proíbe ou que pede aprovação por ação (nuvem do projeto, segredo):** pare. Não execute sem a aprovação do desenvolvedor, não leia o valor de segredo e peça o passo a ele.
+- **Passo que a [matriz](../docs/design/engineering-guidelines.md#limites-da-ia) proíbe ou que pede aprovação por ação sem a aprovação:** pare. Não execute sem a aprovação do desenvolvedor, não leia o valor de segredo e peça o passo a ele.
 - **Pedido de git ou de PR:** siga a [tabela de git e PR](../docs/design/engineering-guidelines.md#tabela-de-git-e-pr).
