@@ -4,6 +4,13 @@
 # Fonte: https://developer.hashicorp.com/terraform/language/tests/mocking
 
 mock_provider "aws" {
+  # O provedor falso gera um ARN inválido, e o anexo da política do agente de IA o valida.
+  mock_resource "aws_iam_policy" {
+    defaults = {
+      arn = "arn:aws:iam::123456789012:policy/mock"
+    }
+  }
+
   mock_data "aws_caller_identity" {
     defaults = {
       account_id = "123456789012"

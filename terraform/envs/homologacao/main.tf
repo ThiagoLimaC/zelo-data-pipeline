@@ -37,6 +37,8 @@ provider "aws" {
 
 data "aws_caller_identity" "atual" {}
 
+data "aws_region" "atual" {}
+
 # O NAT da produção cobra por hora e fica desligado por padrão. Com nat_ligado,
 # a homologação acha o NAT da produção e roteia a saída das sub-redes privadas por ele
 # (a produção precisa estar com nat_ligado = true).
@@ -275,6 +277,26 @@ module "fluxo" {
   snowflake_warehouse = "ZELO_HOMOLOGACAO_XS"
   bucket_mes_fechado  = { bucket = module.bucket_mes_fechado.bucket, arn = module.bucket_mes_fechado.arn }
   retencao_dias       = local.retencao_dias
+}
+
+# Usuário IAM só de leitura do agente de IA, para os MCPs (security design, seção 8.1). A chave vai ao estado
+# deste Terraform, e o desenvolvedor a lê pelo output sensível `chave_ia`, fora da sessão da IA. A entrada, o
+# mapa e o mês fechado são lidos por inteiro porque o dado é sintético: com dado real, esvazie
+# `buckets_inteiros_arn` e reaplique.
+module "leitura_ia" {
+  source = "../../modules/leitura-ia-aws"
+
+  nome                 = local.nome
+  buckets_dlt_arn      = [module.bucket_bruta.arn, module.bucket_rejeitados.arn]
+  buckets_inteiros_arn = [module.bucket_mes_fechado.arn, module.bucket_entrada.arn, module.bucket_mapa.arn]
+  buckets_negados_arn  = ["arn:aws:s3:::zelo-tfstate-${local.sufixo}"]
+  grupos_de_log_arn    = [for g in module.observabilidade.grupos_de_log : "arn:aws:logs:${data.aws_region.atual.region}:${data.aws_caller_identity.atual.account_id}:log-group:${g}"]
+}
+
+output "chave_ia" {
+  description = "Chave de acesso (id e segredo) do usuário só de leitura do agente de IA. Leia com terraform output fora da sessão da IA e exporte só ao processo do MCP."
+  value       = module.leitura_ia.chave
+  sensitive   = true
 }
 
 output "chaves_snowflake" {

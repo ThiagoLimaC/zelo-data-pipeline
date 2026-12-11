@@ -3,6 +3,13 @@
 # Fonte: https://developer.hashicorp.com/terraform/language/tests/mocking
 
 mock_provider "aws" {
+  # O provedor falso gera um ARN inválido, e o anexo da política do agente de IA o valida.
+  mock_resource "aws_iam_policy" {
+    defaults = {
+      arn = "arn:aws:iam::123456789012:policy/mock"
+    }
+  }
+
   mock_data "aws_caller_identity" {
     defaults = {
       account_id = "123456789012"
@@ -121,5 +128,58 @@ run "chaves_do_snowflake_saem_do_estado" {
   assert {
     condition     = nonsensitive(toset(keys(output.chaves_snowflake))) == toset(["escrita", "leitura"])
     error_message = "A raiz do Snowflake precisa das chaves de leitura e de escrita."
+  }
+}
+
+# O agente de IA só lê: o conjunto de ações é o fechado do módulo, e a chave sai sensível pelo output.
+run "agente_de_ia_so_le_e_a_chave_sai_do_estado" {
+  command = apply
+
+  assert {
+    condition     = alltrue([for a in module.leitura_ia.acoes_permitidas : can(regex("^[a-z0-9]+:(Describe|List|Get|Filter)", a))])
+    error_message = "O agente de IA recebe só ação de leitura."
+  }
+
+  assert {
+    condition = [for s in jsondecode(module.leitura_ia.politica).Statement : s if s.Sid == "LeituraDeObjetosDlt"][0].Resource == [
+      "${module.bucket_bruta.arn}/dlt/*",
+      "${module.bucket_rejeitados.arn}/dlt/*",
+    ]
+    error_message = "O agente lê só a pasta dlt/ da bruta e dos rejeitados."
+  }
+
+  assert {
+    condition = [for s in jsondecode(module.leitura_ia.politica).Statement : s if s.Sid == "LeituraDeObjetosInteiros"][0].Resource == [
+      "${module.bucket_mes_fechado.arn}/*",
+      "${module.bucket_entrada.arn}/*",
+      "${module.bucket_mapa.arn}/*",
+    ]
+    error_message = "O agente lê por inteiro o mês fechado, a entrada e o mapa, e mais nenhum bucket."
+  }
+
+  assert {
+    condition = [for s in jsondecode(module.leitura_ia.politica).Statement : s if s.Sid == "NegaTudoNosBucketsNegados"][0].Resource == [
+      "arn:aws:s3:::zelo-tfstate-123456789012",
+      "arn:aws:s3:::zelo-tfstate-123456789012/*",
+    ]
+    error_message = "O Deny s3:* vale no bucket do estado da conta, e nos objetos dele."
+  }
+
+  assert {
+    condition = [for s in jsondecode(module.leitura_ia.politica).Statement : s if s.Sid == "LeituraDeLogs"][0].Resource == [
+      "arn:aws:logs:us-east-2:123456789012:log-group:prod-airflow:*",
+      "arn:aws:logs:us-east-2:123456789012:log-group:prod-tarefas:*",
+    ]
+    error_message = "O agente lê eventos só dos grupos de log de prod."
+  }
+
+  assert {
+    condition     = contains(module.leitura_ia.acoes_negadas, "secretsmanager:GetSecretValue") && contains(module.leitura_ia.acoes_negadas, "ecs:ExecuteCommand")
+    error_message = "O agente de IA tem Deny em GetSecretValue e em ecs:ExecuteCommand."
+  }
+
+  assert {
+    condition     = nonsensitive(toset(keys(output.chave_ia))) == toset(["id", "segredo"])
+    error_message = "O output chave_ia traz o id e o segredo da chave do agente."
   }
 }
