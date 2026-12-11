@@ -299,6 +299,34 @@ output "chave_ia" {
   sensitive   = true
 }
 
+# Usuário IAM de escrita do agente de IA, só na homologação (matriz de ação por ambiente das guidelines). Escreve
+# e apaga na entrada, na bruta e nos rejeitados. O mapa, o mês fechado e o estado do Terraform ficam negados, e a
+# produção também, pelo prefixo fixo do módulo. É outro usuário que o de leitura, porque o Deny de escrita da
+# política de leitura venceria qualquer Allow. A chave sai pelo output sensível `chave_ia_escrita`.
+# Os ARNs saem do nome do bucket, que o plano já conhece, e não do atributo `arn`, que só existe depois do
+# apply: assim a validação do módulo (prefixo zelo-homologacao-) roda no plan que o desenvolvedor lê.
+module "escrita_ia" {
+  source = "../../modules/escrita-ia-aws"
+
+  nome = local.nome
+  buckets_escrita_arn = [
+    "arn:aws:s3:::${module.bucket_entrada.bucket}",
+    "arn:aws:s3:::${module.bucket_bruta.bucket}",
+    "arn:aws:s3:::${module.bucket_rejeitados.bucket}",
+  ]
+  buckets_negados_arn = [
+    "arn:aws:s3:::${module.bucket_mapa.bucket}",
+    "arn:aws:s3:::${module.bucket_mes_fechado.bucket}",
+    "arn:aws:s3:::zelo-tfstate-${local.sufixo}",
+  ]
+}
+
+output "chave_ia_escrita" {
+  description = "Chave de acesso (id e segredo) do usuário de escrita do agente de IA na homologação. Leia com terraform output fora da sessão da IA e exporte só ao processo dos roteiros de ops/."
+  value       = module.escrita_ia.chave
+  sensitive   = true
+}
+
 output "chaves_snowflake" {
   description = "Chaves de acesso dos usuários que o Snowflake usa nos stages, por função (leitura e escrita), cada uma com id e segredo. A raiz do Snowflake as lê deste estado."
   value = {

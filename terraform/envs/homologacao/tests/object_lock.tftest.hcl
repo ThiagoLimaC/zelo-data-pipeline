@@ -202,3 +202,77 @@ run "agente_de_ia_so_le_e_a_chave_sai_do_estado" {
     error_message = "O output chave_ia traz o id e o segredo da chave do agente."
   }
 }
+
+# O agente de IA escreve só na entrada, na bruta e nos rejeitados da homologação. O mapa, o mês fechado e o
+# estado ficam negados, a produção também, e a chave sai sensível pelo output.
+run "escrita_da_ia_so_nos_tres_buckets_da_homologacao" {
+  command = apply
+
+  assert {
+    condition = [for s in jsondecode(module.escrita_ia.politica).Statement : s if s.Sid == "EscritaEmObjetos"][0].Resource == [
+      "arn:aws:s3:::${module.bucket_entrada.bucket}/*",
+      "arn:aws:s3:::${module.bucket_bruta.bucket}/*",
+      "arn:aws:s3:::${module.bucket_rejeitados.bucket}/*",
+    ]
+    error_message = "A IA escreve e apaga só na entrada, na bruta e nos rejeitados."
+  }
+
+  assert {
+    condition = [for s in jsondecode(module.escrita_ia.politica).Statement : s if s.Sid == "ListaDosBucketsDeEscrita"][0].Resource == [
+      "arn:aws:s3:::${module.bucket_entrada.bucket}",
+      "arn:aws:s3:::${module.bucket_bruta.bucket}",
+      "arn:aws:s3:::${module.bucket_rejeitados.bucket}",
+    ]
+    error_message = "A IA lista só a entrada, a bruta e os rejeitados."
+  }
+
+  assert {
+    condition = [for s in jsondecode(module.escrita_ia.politica).Statement : s if s.Sid == "NegaTudoNosBucketsNegados"][0].Resource == [
+      "arn:aws:s3:::${module.bucket_mapa.bucket}",
+      "arn:aws:s3:::${module.bucket_mapa.bucket}/*",
+      "arn:aws:s3:::${module.bucket_mes_fechado.bucket}",
+      "arn:aws:s3:::${module.bucket_mes_fechado.bucket}/*",
+      "arn:aws:s3:::zelo-tfstate-123456789012",
+      "arn:aws:s3:::zelo-tfstate-123456789012/*",
+      "arn:aws:s3:::zelo-prod-*",
+      "arn:aws:s3:::zelo-prod-*/*",
+    ]
+    error_message = "O Deny s3:* vale no mapa, no mês fechado, no estado da conta e em tudo o que começa por zelo-prod-."
+  }
+
+  assert {
+    condition     = length([for s in jsondecode(module.escrita_ia.politica).Statement : s if s.Effect == "Allow" && anytrue([for r in flatten([s.Resource]) : can(regex("mapa|mes-fechado|tfstate|zelo-prod", r))])]) == 0
+    error_message = "Nenhum Allow da escrita alcança mapa, mês fechado, estado nem produção."
+  }
+}
+
+run "escrita_da_ia_nega_versao_retencao_segredo_iam_ecs_e_rds" {
+  command = apply
+
+  assert {
+    condition = length(setsubtract(
+      toset(["s3:DeleteObjectVersion", "s3:BypassGovernanceRetention", "s3:PutObjectRetention", "s3:PutObjectLegalHold", "s3:PutBucket*", "s3:DeleteBucket*", "secretsmanager:*", "iam:*", "ecs:*", "rds:*"]),
+      toset(module.escrita_ia.acoes_negadas),
+    )) == 0
+    error_message = "A escrita da IA nega apagar versão, contornar a retenção, mexer em bucket, segredos, IAM, ECS e RDS."
+  }
+
+  assert {
+    condition     = alltrue([for a in module.escrita_ia.acoes_permitidas : startswith(a, "s3:") && !can(regex("[*?]", a))])
+    error_message = "A escrita da IA permite só ações S3 explícitas."
+  }
+}
+
+run "chave_da_escrita_da_ia_sai_do_estado" {
+  command = apply
+
+  assert {
+    condition     = issensitive(output.chave_ia_escrita)
+    error_message = "O output chave_ia_escrita é sensível."
+  }
+
+  assert {
+    condition     = nonsensitive(toset(keys(output.chave_ia_escrita))) == toset(["id", "segredo"])
+    error_message = "O output chave_ia_escrita traz o id e o segredo da chave de escrita."
+  }
+}
