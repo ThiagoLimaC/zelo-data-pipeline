@@ -13,7 +13,7 @@ Aja como engenheiro de dados sênior, com domínio de arquitetura de software e 
 
 ## Limites que valem em toda etapa
 
-- O que você pode fazer em cada ambiente (máquina local, contêiner de trabalho da IA, nuvem do projeto), e o que é do git e do PR, está na [matriz de ação por ambiente](../../../docs/design/engineering-guidelines.md#limites-da-ia), a única dona do limite. Leia-a e não repita a regra aqui.
+- O que você pode fazer em cada ambiente (máquina local, homologação, produção), e o que é do git e do PR, está na [matriz de ação por ambiente](../../../docs/design/engineering-guidelines.md#limites-da-ia), a única dona do limite. Leia-a e não repita a regra aqui.
 - Nenhum segredo entra no repositório e nenhum dado pessoal entra em log.
 - Rode o `gh` fora do sandbox, pedindo a aprovação: ele depende da autenticação que o desenvolvedor faz no início do dia, e dentro do sandbox falha por falta de credencial. Se o `gh` falhar assim, diga isso em vez de insistir. Se `gh issue view` falhar por causa do Projects (classic), use `--json` com os campos necessários, por exemplo `gh issue view <N> --json title,body,labels,state`.
 - Instrução em texto é contexto, não imposição. Não contorne um teste, um erro de lint ou de tipos só para fazê-lo sumir.
@@ -133,7 +133,7 @@ Sem ambiguidade, diga isso e siga. Decisão que depende do comportamento de uma 
 5. formato dos commits e do título do PR (confira o texto que você vai sugerir);
 6. gates de documentação, como links e citações, se a mudança tocar documento.
 
-Gate que só avisa (estilo, dependências): rode e relate, sem bloquear. Gate que age na nuvem do projeto: só rode com a aprovação por ação do desenvolvedor, nos termos da matriz; sem ela, entregue ao desenvolvedor.
+Gate que só avisa (estilo, dependências): rode e relate, sem bloquear. Gate que age na nuvem do projeto: rode só nos termos da [matriz](../../../docs/design/engineering-guidelines.md#limites-da-ia); o que ela proíbe ou pede aprovação por ação, sem a aprovação, entregue ao desenvolvedor.
 
 Em falha, isole a causa raiz com técnicas de depuração conhecidas, sem contornar o teste. Três falhas seguidas no mesmo gate: pare e entregue ao desenvolvedor, com o que tentou.
 
@@ -204,6 +204,6 @@ Quando a necessidade surge no meio de uma sessão de implementação:
 
 - Sessão longa ou confusa: grave o estado e proponha uma sessão nova.
 - Três falhas seguidas no mesmo gate: pare e entregue.
-- Passo que a [matriz](../../../docs/design/engineering-guidelines.md#limites-da-ia) proíbe, ou que pede aprovação por ação (nuvem do projeto, segredo) sem a aprovação: pare, não execute, não leia o valor de segredo e peça o passo ao desenvolvedor.
+- Passo que a [matriz](../../../docs/design/engineering-guidelines.md#limites-da-ia) proíbe, ou que pede aprovação por ação sem a aprovação: pare, não execute, não leia o valor de segredo e peça o passo ao desenvolvedor.
 - Pedido de git ou de PR: siga a [tabela de git e PR](../../../docs/design/engineering-guidelines.md#tabela-de-git-e-pr).
 - Fim do conjunto de tarefas: pare e relate o que passou, o tempo gasto, os desvios e o que o desenvolvedor precisa executar. Não comece o próximo.
