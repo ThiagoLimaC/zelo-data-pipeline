@@ -306,3 +306,55 @@ run "stage_do_mes_fechado_com_a_conta" {
     error_message = "Com a conta, o stage externo do bucket do mês fechado existe nos dois ambientes."
   }
 }
+
+# Agente de IA: um conjunto por ambiente, com a cota de cada um. O papel, o usuário, o warehouse e o
+# monitor seguem ZELO_<ambiente>_IA_* e não dividem nome entre os ambientes.
+run "agente_de_ia_tem_um_conjunto_por_ambiente" {
+  command = plan
+
+  assert {
+    condition     = module.leitura_ia_prod.papel == "ZELO_PROD_IA_LEITURA" && module.leitura_ia_homologacao.papel == "ZELO_HOMOLOGACAO_IA_LEITURA"
+    error_message = "Cada ambiente tem o próprio papel de leitura do agente."
+  }
+
+  assert {
+    condition     = module.leitura_ia_prod.usuario == "ZELO_PROD_IA" && module.leitura_ia_homologacao.usuario == "ZELO_HOMOLOGACAO_IA"
+    error_message = "Cada ambiente tem o próprio usuário do agente."
+  }
+
+  assert {
+    condition     = module.leitura_ia_prod.warehouse == "ZELO_PROD_IA_XS" && module.leitura_ia_homologacao.warehouse == "ZELO_HOMOLOGACAO_IA_XS" && module.leitura_ia_prod.monitor != module.leitura_ia_homologacao.monitor
+    error_message = "Cada ambiente tem o próprio warehouse e o próprio monitor do agente, que não dividem a cota."
+  }
+}
+
+run "agente_de_ia_cota_padrao_de_cada_ambiente" {
+  command = plan
+
+  assert {
+    condition     = module.leitura_ia_prod.credito_cota == 20 && module.leitura_ia_homologacao.credito_cota == 10
+    error_message = "A cota do agente é de 20 créditos por mês em produção e de 10 na homologação."
+  }
+}
+
+run "agente_de_ia_cota_vem_da_variavel" {
+  command = plan
+
+  variables {
+    credito_cota_ia_homologacao = 1
+  }
+
+  assert {
+    condition     = module.leitura_ia_homologacao.credito_cota == 1 && module.leitura_ia_prod.credito_cota == 20
+    error_message = "A cota da homologação muda sozinha, para o teste do monitor com cota baixa."
+  }
+}
+
+run "agente_de_ia_le_os_quatro_esquemas" {
+  command = plan
+
+  assert {
+    condition     = join(",", module.leitura_ia_prod.esquemas_lidos) == "INT,MART_N0,QUARENTENA,TRATADA"
+    error_message = "O agente lê a TRATADA, o INT, o MART_N0 e a QUARENTENA, e não o MART_N1."
+  }
+}
