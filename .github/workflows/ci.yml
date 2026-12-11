@@ -54,6 +54,7 @@ jobs:
           - modules/bucket-travado
           - modules/fluxo
           - modules/leitura-ia-aws
+          - modules/leitura-ia-snowflake
           - envs/prod
           - envs/homologacao
           - envs/snowflake

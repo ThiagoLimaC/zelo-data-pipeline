@@ -48,6 +48,30 @@ variable "chave_publica_dbt_homologacao" {
   default     = null
 }
 
+variable "chave_publica_ia_prod" {
+  description = "Chave pública RSA do agente de IA em produção, em uma linha, sem cabeçalho. Nula deixa o usuário sem chave."
+  type        = string
+  default     = null
+}
+
+variable "chave_publica_ia_homologacao" {
+  description = "Chave pública RSA do agente de IA na homologação, em uma linha, sem cabeçalho. Nula deixa o usuário sem chave."
+  type        = string
+  default     = null
+}
+
+variable "credito_cota_ia_prod" {
+  description = "Créditos por mês do resource monitor do agente de IA em produção."
+  type        = number
+  default     = 20
+}
+
+variable "credito_cota_ia_homologacao" {
+  description = "Créditos por mês do resource monitor do agente de IA na homologação."
+  type        = number
+  default     = 10
+}
+
 # Nulo deixa a leitura do S3 desligada. Com a conta, os nomes dos buckets saem da convenção das
 # raízes da AWS (zelo-<ambiente>-bruta-<conta>), e as chaves dos stages vêm do estado delas.
 variable "conta_aws" {
@@ -123,6 +147,33 @@ module "homologacao" {
   chaves_publicas    = var.chaves_publicas_homologacao
 }
 
+# O agente de IA só lê. `depends_on` põe as concessões depois das tabelas externas e da troca de dono delas
+# para a qualidade, que revoga as concessões feitas antes (como no SELECT do dbt). Uma tabela externa
+# recriada num `apply` em que este módulo não muda perde o SELECT, e o plano seguinte mostra a diferença.
+module "leitura_ia_prod" {
+  source = "../../modules/leitura-ia-snowflake"
+
+  ambiente      = "PROD"
+  banco         = module.prod.banco
+  esquemas      = ["TRATADA", "INT", "MART_N0", "QUARENTENA"]
+  chave_publica = var.chave_publica_ia_prod
+  credito_cota  = var.credito_cota_ia_prod
+
+  depends_on = [module.prod]
+}
+
+module "leitura_ia_homologacao" {
+  source = "../../modules/leitura-ia-snowflake"
+
+  ambiente      = "HOMOLOGACAO"
+  banco         = module.homologacao.banco
+  esquemas      = ["TRATADA", "INT", "MART_N0", "QUARENTENA"]
+  chave_publica = var.chave_publica_ia_homologacao
+  credito_cota  = var.credito_cota_ia_homologacao
+
+  depends_on = [module.homologacao]
+}
+
 output "bancos" {
   description = "Nome do banco do Snowflake, por ambiente."
   value = {
@@ -152,5 +203,25 @@ output "usuarios_de_servico" {
   value = {
     prod        = module.prod.usuarios_de_servico
     homologacao = module.homologacao.usuarios_de_servico
+  }
+}
+
+output "leitura_ia" {
+  description = "Papel, usuário, warehouse, resource monitor e cota mensal do agente de IA, por ambiente."
+  value = {
+    prod = {
+      papel        = module.leitura_ia_prod.papel
+      usuario      = module.leitura_ia_prod.usuario
+      warehouse    = module.leitura_ia_prod.warehouse
+      monitor      = module.leitura_ia_prod.monitor
+      credito_cota = module.leitura_ia_prod.credito_cota
+    }
+    homologacao = {
+      papel        = module.leitura_ia_homologacao.papel
+      usuario      = module.leitura_ia_homologacao.usuario
+      warehouse    = module.leitura_ia_homologacao.warehouse
+      monitor      = module.leitura_ia_homologacao.monitor
+      credito_cota = module.leitura_ia_homologacao.credito_cota
+    }
   }
 }
