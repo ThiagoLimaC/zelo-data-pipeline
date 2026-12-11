@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.8
+Versão: 1.9
 Atualizado em: 2026-12-10
 ---
 
@@ -18,7 +18,7 @@ O enquadramento é este: o código é o registro versionado do que a linha de co
 - Os dois ambientes, produção e homologação, vivem na mesma conta, separados por prefixo de nome (`prod-` e `homologacao-`) e por bucket próprio ([ambientes](../design/infrastructure-design/ambientes-operacao-e-recuperacao.md#ambientes)). A homologação já depende do NAT da produção.
 - A camada bruta e o mês fechado têm Object Lock em governança nos dois ambientes: 5 anos em produção e retenção curta em dias na homologação, para o teste real do fluxo não prender o bucket por 5 anos. Os dois ambientes têm versionamento e os mesmos buckets travados. O modo governança pode ser contornado por permissão específica ([proteção do que não se refaz](../design/infrastructure-design/ambientes-operacao-e-recuperacao.md#protecao-do-que-nao-se-refaz)).
 - Os gates de código rodam local, pela IA, e na CI, e o de testes de código bloqueia o merge ([gates](../design/engineering-guidelines.md#gates) e [onde os gates rodam](../design/engineering-guidelines.md#onde-os-gates-rodam)). As guidelines não citam ferramenta de IaC.
-- Na nuvem do projeto a IA escreve o código e roda o que não precisa de credencial, e o `terraform apply` só roda com a aprovação do desenvolvedor, que lê o `plan` ([matriz de ação por ambiente](../design/engineering-guidelines.md#limites-da-ia)).
+- Na nuvem do projeto a IA age nos termos da [matriz de ação por ambiente](../design/engineering-guidelines.md#limites-da-ia): escreve o código, roda o que não precisa de credencial e, na homologação, roda o que precisa com a credencial de escrita só dela. O `terraform apply` segue do desenvolvedor, que lê o `plan` e aprova cada ação.
 - A reexecução do mesmo código dá o mesmo resultado ([determinismo e idempotência](../design/engineering-guidelines.md#regra-determinismo-idempotencia)).
 
 ## Opções consideradas
