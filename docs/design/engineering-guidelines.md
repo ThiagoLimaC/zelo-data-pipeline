@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.17
+Versão: 1.18
 Atualizado em: 2026-12-10
 ---
 
@@ -21,24 +21,24 @@ Este documento existe para que a IA trabalhe de forma previsível e verificável
 
 A IA lê o repositório, escreve arquivos na branch de trabalho, revisa diffs e roda o gate local (seção 5). O que mais ela pode fazer depende de onde age, e esta seção é a única dona do limite: os outros documentos e as skills apontam para ela e não repetem a regra. 🧭
 
-**Os três ambientes.** A *máquina local* é a do desenvolvedor, com o repositório e o diretório temporário da sessão. O *contêiner de trabalho da IA* é um contêiner Docker isolado e descartável, com dado sintético, onde a IA cria e testa sem risco para a homologação e a produção. A *nuvem do projeto* é a AWS e o Snowflake de homologação e de produção. As definições estão no [glossário](../glossario.md). O sandbox da sessão é o isolamento que o Claude Code aplica aos comandos, e não o contêiner de trabalho.
+**Os três ambientes.** A *máquina local* é a do desenvolvedor, com o repositório e o diretório temporário da sessão. A *homologação* é a AWS e o Snowflake de homologação, onde a IA testa e pode sujar, com credencial de escrita só dela e cota de consumo. A *produção* é a AWS e o Snowflake de produção, onde a IA só lê. Homologação e produção formam a *nuvem do projeto*. As definições estão no [glossário](../glossario.md). O sandbox da sessão é o isolamento que o Claude Code aplica aos comandos da máquina local.
 
 <a name="matriz-de-acao-por-ambiente"></a>
 **Matriz de ação por ambiente.** Cada célula traz o valor (livre, aprovação por ação, proibido ou não se aplica) e o mecanismo que o impõe. Uma célula que não se aplica não tem mecanismo.
 
-| Ação | Máquina local | Contêiner de trabalho da IA | Nuvem do projeto |
+| Ação | Máquina local | Homologação | Produção |
 | --- | --- | --- | --- |
-| Ler | **livre** no repositório e no diretório temporário da sessão, e **proibido** fora deles. Mecanismo: sandbox da sessão e permissão `deny` | **livre**. Mecanismo: o isolamento do contêiner | **livre**. Mecanismo: papel só de leitura no servidor |
-| Escrever ou executar com efeito reversível, para teste | **livre** no repositório e no diretório temporário. Mecanismo: sandbox da sessão, que limita a escrita a esses dois lugares | **livre**. Mecanismo: o isolamento do contêiner e o dado sintético e descartável | não se aplica |
-| Escrever ou executar na nuvem do projeto | não se aplica | não se aplica | **aprovação por ação**, em homologação e em produção, `terraform apply` incluído. Mecanismo: permissão `ask`, e o desenvolvedor aprova cada ação |
-| Apagar dado ou partição | **proibido**. Mecanismo: permissão `deny` | **livre**. Mecanismo: o isolamento do contêiner, porque o dado é sintético e descartável | **proibido**, `terraform destroy` incluído. Mecanismo: permissão `deny` |
-| Tocar segredo | **proibido**. Mecanismo: sandbox da sessão e permissão `deny` | **proibido**. Mecanismo: o contêiner não recebe segredo | **proibido**. Mecanismo: permissão `deny` |
+| Ler | **livre** no repositório e no diretório temporário da sessão, e **proibido** fora deles. Mecanismo: sandbox da sessão e permissão `deny` | **livre**. Mecanismo: credencial da IA com permissão de leitura | **livre**. Mecanismo: papel só de leitura no servidor |
+| Escrever ou executar com efeito reversível, para teste | **livre** no repositório e no diretório temporário. Mecanismo: sandbox da sessão, que limita a escrita a esses dois lugares | **livre**. Mecanismo: credencial de escrita só da IA e resource monitor com cota | não se aplica |
+| Escrever ou executar na nuvem do projeto | não se aplica | **livre**, exceto o `terraform apply`, que é do desenvolvedor e pede **aprovação por ação**. Mecanismo: credencial de escrita só da IA e resource monitor com cota; para o `terraform apply`, permissão `ask`, e o desenvolvedor aprova cada ação | **proibido**, e o `terraform apply` segue do desenvolvedor com **aprovação por ação**. Mecanismo: credencial da IA só de leitura; para o `terraform apply`, permissão `ask` |
+| Apagar dado ou partição | **proibido**. Mecanismo: permissão `deny` | **livre**, e o `terraform destroy` é **proibido**. Mecanismo: credencial de escrita só da IA e resource monitor com cota; para o `terraform destroy`, permissão `deny` | **proibido**, `terraform destroy` incluído. Mecanismo: credencial da IA só de leitura e permissão `deny` |
+| Tocar segredo | **proibido**. Mecanismo: sandbox da sessão e permissão `deny` | **proibido**. Mecanismo: permissão `deny` | **proibido**. Mecanismo: permissão `deny` |
 
 Como ler a matriz:
 
 - **Dado** é conjunto de dados (tabela, partição, objeto no S3), e não arquivo do repositório. Apagar arquivo do repositório é edição de código e segue a [seção 1.5](#regra-pasta-deprecated) quando toca `deprecated/`.
-- **Máquina local.** Fora do repositório e do diretório temporário (por exemplo `~/.aws`, `~/.ssh` e outros projetos), a ação é proibida, e não pede aprovação por ação. A liberdade fora do repositório é o papel do contêiner de trabalho da IA.
-- **Onde cada comando cai.** O `gh` age sobre a rede e o GitHub e está na tabela de git abaixo. O `aws` e o `terraform` agem na nuvem do projeto e seguem a coluna dela. O `.env` é segredo.
+- **Máquina local.** Fora do repositório e do diretório temporário (por exemplo `~/.aws`, `~/.ssh` e outros projetos), a ação é proibida, e não pede aprovação por ação. O que a IA precisa testar fora do repositório ela testa na homologação.
+- **Onde cada comando cai.** O `gh` age sobre a rede e o GitHub e está na tabela de git abaixo. O `aws` e o `terraform` agem na nuvem do projeto e seguem as colunas de homologação e de produção. O `.env` é segredo.
 - **Mecanismo ainda não instalado.** A matriz diz o alvo. Onde o mecanismo de uma célula ainda não está instalado, vale a revisão do desenvolvedor, que lê o diff inteiro antes do merge ([seção 3.1](#revisao-tres-camadas)). Os mecanismos pendentes estão nos [pontos em aberto](#ponto-aberto-imposicao-deterministica) da seção 7.
 - **Aprovação por ação** vale por ação: a aprovação de uma não vale para a seguinte.
 
@@ -347,9 +347,8 @@ O rebase com `--onto` foi conferido em um repositório local descartável: a bra
 
 | Ponto | Dono | Gatilho |
 | --- | --- | --- |
-| <a name="ponto-aberto-imposicao-deterministica"></a>**Imposição determinística** dos limites da [seção 5.4](#imposicao-deterministica): permissões e hook que impõem a matriz da [seção 1.2](#limites-da-ia), o papel só de leitura no servidor e a saída de `gh pr create` do `deny`. Até lá, vale a revisão do desenvolvedor nas células sem mecanismo. | desenvolvedor | começar a segunda milestone |
-| <a name="ponto-aberto-isolamento-da-sessao"></a>**Isolamento da sessão como fronteira:** o sandbox da sessão (bubblewrap) falhou em sessões deste repositório com o erro `apply-seccomp: nested userns is capability-restricted`, e comandos comuns rodaram com ele desligado, com aprovação. Enquanto isso não for corrigido, ele não conta como mecanismo de nenhuma célula da matriz, e vale a revisão do desenvolvedor. | desenvolvedor | corrigir o isolamento ou ter o contêiner de trabalho da IA |
-| <a name="ponto-aberto-conteiner-de-trabalho"></a>**Contêiner de trabalho da IA:** a [matriz da seção 1.2](#limites-da-ia) o descreve como alvo, e ele ainda não existe. A coluna dele só vale quando ele existir. | desenvolvedor | decidir o trabalho que cria o contêiner |
+| <a name="ponto-aberto-imposicao-deterministica"></a>**Imposição determinística** dos limites da [seção 5.4](#imposicao-deterministica): permissões e hook que impõem a matriz da [seção 1.2](#limites-da-ia), o papel só de leitura no servidor de produção, a credencial de escrita só da IA com o resource monitor na homologação e a saída de `gh pr create` do `deny`. Até lá, vale a revisão do desenvolvedor nas células sem mecanismo. | desenvolvedor | começar a segunda milestone |
+| <a name="ponto-aberto-isolamento-da-sessao"></a>**Isolamento da sessão como fronteira:** o sandbox da sessão (bubblewrap) falhou em sessões deste repositório com o erro `apply-seccomp: nested userns is capability-restricted`, e comandos comuns rodaram com ele desligado, com aprovação. Enquanto isso não for corrigido, ele não conta como mecanismo de nenhuma célula da matriz, e vale a revisão do desenvolvedor. | desenvolvedor | corrigir o isolamento |
 | <a name="ti-21-retarget-pr-empilhado"></a>**Gatilho do retarget automático do PR empilhado:** na primeira pilha real, a base do PR dependente mudou sozinha para `main`, e a CI e a proteção de `main` rodaram sobre ele. O gatilho exato não foi isolado: o changelog do GitHub fala em apagar a branch da base, e a documentação de exclusão de branch diz que não se apaga uma branch com PR aberto apontando para ela. Por isso o passo 4 do exemplo da seção 6.5 continua explícito, e o teste do gatilho fica para uma pilha em que ele possa ser isolado. | desenvolvedor | uma pilha real em que o gatilho possa ser isolado |
 | <a name="ti-22-botao-revert"></a>**Botão Revert do GitHub:** o nome da branch e o título do PR que ele gera não foram testados, nem o nome da branch de um revert aberto antes da issue, quando ainda não há número. O título `Revert "..."` é reescrito para `revert: <título original>` ([seção 6.3](#nome-de-branch-e-commits)). | desenvolvedor | o primeiro revert real |
 | <a name="ti-23-gh-stack"></a>**`gh stack`** (PRs empilhados nativos do GitHub, em preview público desde 30/07/2026): não adotado, com comportamento sob squash não documentado; validar antes de considerar. | desenvolvedor | o GitHub documentar o comportamento sob squash |
