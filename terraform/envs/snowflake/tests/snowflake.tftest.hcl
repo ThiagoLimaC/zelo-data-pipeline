@@ -332,8 +332,8 @@ run "agente_de_ia_cota_padrao_de_cada_ambiente" {
   command = plan
 
   assert {
-    condition     = module.leitura_ia_prod.credito_cota == 20 && module.leitura_ia_homologacao.credito_cota == 10
-    error_message = "A cota do agente é de 20 créditos por mês em produção e de 10 na homologação."
+    condition     = module.leitura_ia_prod.credito_cota == 20 && module.leitura_ia_homologacao.credito_cota == 20
+    error_message = "A cota do agente é de 20 créditos por mês em produção e na homologação, esta cobrindo leitura e escrita."
   }
 }
 
@@ -356,5 +356,51 @@ run "agente_de_ia_le_os_quatro_esquemas" {
   assert {
     condition     = join(",", module.leitura_ia_prod.esquemas_lidos) == "INT,MART_N0,QUARENTENA,TRATADA"
     error_message = "O agente lê a TRATADA, o INT, o MART_N0 e a QUARENTENA, e não o MART_N1."
+  }
+}
+
+# Escrita do agente: só na homologação, com usuário próprio (e não o da leitura) e o warehouse da leitura, que tem o
+# monitor. Produção não tem módulo de escrita, e o output só traz a homologação.
+run "escrita_do_agente_so_na_homologacao_com_usuario_proprio" {
+  command = plan
+
+  assert {
+    condition     = module.escrita_ia_homologacao.papel == "ZELO_HOMOLOGACAO_IA_ESCRITA" && module.escrita_ia_homologacao.usuario == "ZELO_HOMOLOGACAO_IA_ESCRITA" && module.escrita_ia_homologacao.usuario != module.leitura_ia_homologacao.usuario
+    error_message = "O papel de escrita da homologação é concedido a um usuário próprio, e não ao usuário da leitura."
+  }
+
+  assert {
+    condition     = join(",", module.escrita_ia_homologacao.esquemas_escritos) == "INT,MART_N0,QUARENTENA,TRATADA"
+    error_message = "O agente escreve na TRATADA, no INT, no MART_N0 e na QUARENTENA, e não no MART_N1."
+  }
+}
+
+run "output_escrita_ia_so_traz_a_homologacao" {
+  command = plan
+
+  assert {
+    condition     = keys(output.escrita_ia) == ["homologacao"]
+    error_message = "O output da escrita traz só a homologação: produção não tem escrita."
+  }
+
+  assert {
+    condition     = output.escrita_ia.homologacao.papel == "ZELO_HOMOLOGACAO_IA_ESCRITA" && output.escrita_ia.homologacao.usuario == "ZELO_HOMOLOGACAO_IA_ESCRITA"
+    error_message = "O output da escrita traz o papel e o usuário de escrita da homologação."
+  }
+}
+
+# A chave pública do usuário de escrita vem da variável dela, e não da do usuário de leitura: trocar uma pela
+# outra daria a escrita a quem tem a chave de leitura.
+run "chave_da_escrita_vem_da_variavel_da_escrita" {
+  command = plan
+
+  variables {
+    chave_publica_ia_homologacao         = "chave-da-leitura"
+    chave_publica_ia_escrita_homologacao = "chave-da-escrita"
+  }
+
+  assert {
+    condition     = module.escrita_ia_homologacao.chave_publica == "chave-da-escrita"
+    error_message = "O usuário de escrita usa a chave da variável de escrita, e nunca a da leitura."
   }
 }
