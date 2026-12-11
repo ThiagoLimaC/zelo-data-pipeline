@@ -53,6 +53,7 @@ jobs:
         diretorio:
           - modules/bucket-travado
           - modules/fluxo
+          - modules/escrita-ia-aws
           - modules/leitura-ia-aws
           - modules/leitura-ia-snowflake
           - envs/prod
