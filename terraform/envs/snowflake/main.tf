@@ -60,6 +60,12 @@ variable "chave_publica_ia_homologacao" {
   default     = null
 }
 
+variable "chave_publica_ia_escrita_homologacao" {
+  description = "Chave pública RSA do usuário de escrita do agente de IA na homologação, em uma linha, sem cabeçalho. Nula deixa o usuário sem chave."
+  type        = string
+  default     = null
+}
+
 variable "credito_cota_ia_prod" {
   description = "Créditos por mês do resource monitor do agente de IA em produção."
   type        = number
@@ -67,9 +73,9 @@ variable "credito_cota_ia_prod" {
 }
 
 variable "credito_cota_ia_homologacao" {
-  description = "Créditos por mês do resource monitor do agente de IA na homologação."
+  description = "Créditos por mês do resource monitor do agente de IA na homologação, que cobre a leitura e a escrita."
   type        = number
-  default     = 10
+  default     = 20
 }
 
 # Nulo deixa a leitura do S3 desligada. Com a conta, os nomes dos buckets saem da convenção das
@@ -174,6 +180,23 @@ module "leitura_ia_homologacao" {
   depends_on = [module.homologacao]
 }
 
+# A escrita do agente existe só na homologação, com usuário próprio e o mesmo warehouse (com o monitor) da
+# leitura: não há módulo de escrita para a produção. O `depends_on` em `module.leitura_ia_homologacao`
+# garante o warehouse antes da concessão, e o de `module.homologacao` mantém a regra da leitura:
+# a troca de dono das tabelas externas revoga as concessões feitas antes dela.
+module "escrita_ia_homologacao" {
+  source = "../../modules/escrita-ia-snowflake"
+
+  ambiente  = "HOMOLOGACAO"
+  banco     = module.homologacao.banco
+  esquemas  = ["TRATADA", "INT", "MART_N0", "QUARENTENA"]
+  warehouse = module.leitura_ia_homologacao.warehouse
+
+  chave_publica = var.chave_publica_ia_escrita_homologacao
+
+  depends_on = [module.homologacao, module.leitura_ia_homologacao]
+}
+
 output "bancos" {
   description = "Nome do banco do Snowflake, por ambiente."
   value = {
@@ -222,6 +245,17 @@ output "leitura_ia" {
       warehouse    = module.leitura_ia_homologacao.warehouse
       monitor      = module.leitura_ia_homologacao.monitor
       credito_cota = module.leitura_ia_homologacao.credito_cota
+    }
+  }
+}
+
+output "escrita_ia" {
+  description = "Papel, usuário de serviço e esquemas de escrita do agente de IA, só na homologação. A produção não tem escrita."
+  value = {
+    homologacao = {
+      papel    = module.escrita_ia_homologacao.papel
+      usuario  = module.escrita_ia_homologacao.usuario
+      esquemas = module.escrita_ia_homologacao.esquemas_escritos
     }
   }
 }

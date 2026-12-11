@@ -55,6 +55,7 @@ jobs:
           - modules/fluxo
           - modules/escrita-ia-aws
           - modules/leitura-ia-aws
+          - modules/escrita-ia-snowflake
           - modules/leitura-ia-snowflake
           - envs/prod
           - envs/homologacao
