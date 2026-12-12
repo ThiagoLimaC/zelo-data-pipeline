@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.18
-Atualizado em: 2026-12-10
+Versão: 1.19
+Atualizado em: 2026-12-12
 ---
 
 # Engineering guidelines
@@ -291,7 +291,7 @@ Os gates de código e as fixtures dos gates de dados rodam em dois lugares: loca
 
 Instrução em texto é contexto, não imposição [12]. Toda regra que limita a IA deve virar imposição por um mecanismo determinístico: permissão, hook, isolamento da sessão ou papel só de leitura no servidor. O que a IA pode fazer em cada ambiente, e o mecanismo de cada célula, está na [matriz de ação por ambiente da seção 1.2](#matriz-de-acao-por-ambiente), que é a dona do limite. Fora dela, uma regra também deve virar imposição: nenhum segredo entra no repositório (varredura de segredo da [seção 5.2](#gates)).
 
-A implementação é objeto da segunda milestone. A proteção de `main` (seção 6.4) já é configuração do GitHub e não depende disso.
+A implementação é objeto da segunda milestone: a parte do servidor já existe, e o que falta está nos [pontos em aberto](#ponto-aberto-imposicao-deterministica) da seção 7. A proteção de `main` (seção 6.4) já é configuração do GitHub e não depende disso.
 
 ## 6. Gitflow
 
@@ -347,7 +347,7 @@ O rebase com `--onto` foi conferido em um repositório local descartável: a bra
 
 | Ponto | Dono | Gatilho |
 | --- | --- | --- |
-| <a name="ponto-aberto-imposicao-deterministica"></a>**Imposição determinística** dos limites da [seção 5.4](#imposicao-deterministica): permissões e hook que impõem a matriz da [seção 1.2](#limites-da-ia), o papel só de leitura no servidor de produção, a credencial de escrita só da IA com o resource monitor na homologação e a saída de `gh pr create` do `deny`. Até lá, vale a revisão do desenvolvedor nas células sem mecanismo. | desenvolvedor | começar a segunda milestone |
+| <a name="ponto-aberto-imposicao-deterministica"></a>**Imposição determinística** dos limites da [seção 5.4](#imposicao-deterministica). O servidor já impõe a parte dele: o papel e o usuário só de leitura, a credencial de escrita que existe só na homologação e o resource monitor com cota, todos criados pela IaC e descritos no [security design](./security-design/acesso-segredos-e-logs.md#credenciais-da-ia). Seguem pendentes os mecanismos do cliente: as permissões e o hook que impõem a matriz da [seção 1.2](#limites-da-ia), a saída de `gh pr create` do `deny` e os MCPs. Até lá, vale a revisão do desenvolvedor nas células sem mecanismo. | desenvolvedor | começar a segunda milestone |
 | <a name="ponto-aberto-isolamento-da-sessao"></a>**Isolamento da sessão como fronteira:** o sandbox da sessão (bubblewrap) falhou em sessões deste repositório com o erro `apply-seccomp: nested userns is capability-restricted`, e comandos comuns rodaram com ele desligado, com aprovação. Enquanto isso não for corrigido, ele não conta como mecanismo de nenhuma célula da matriz, e vale a revisão do desenvolvedor. | desenvolvedor | corrigir o isolamento |
 | <a name="ti-21-retarget-pr-empilhado"></a>**Gatilho do retarget automático do PR empilhado:** na primeira pilha real, a base do PR dependente mudou sozinha para `main`, e a CI e a proteção de `main` rodaram sobre ele. O gatilho exato não foi isolado: o changelog do GitHub fala em apagar a branch da base, e a documentação de exclusão de branch diz que não se apaga uma branch com PR aberto apontando para ela. Por isso o passo 4 do exemplo da seção 6.5 continua explícito, e o teste do gatilho fica para uma pilha em que ele possa ser isolado. | desenvolvedor | uma pilha real em que o gatilho possa ser isolado |
 | <a name="ti-22-botao-revert"></a>**Botão Revert do GitHub:** o nome da branch e o título do PR que ele gera não foram testados, nem o nome da branch de um revert aberto antes da issue, quando ainda não há número. O título `Revert "..."` é reescrito para `revert: <título original>` ([seção 6.3](#nome-de-branch-e-commits)). | desenvolvedor | o primeiro revert real |
