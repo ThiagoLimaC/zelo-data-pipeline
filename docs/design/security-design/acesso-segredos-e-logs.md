@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.14
-Atualizado em: 2026-12-03
+Versão: 1.15
+Atualizado em: 2026-12-12
 ---
 
 # Security design doc: acesso por papel, segredos e logs
@@ -52,6 +52,17 @@ O N2 é o N3 com finalidade fixa, a exclusão. O engenheiro de dados o executa, 
 
 O usuário de serviço do dbt tem o mesmo nome do papel dele, `ZELO_<ambiente>_DBT`, e autentica só por par de chaves (item 9 da [seção 8.1](#81-segredos-e-credenciais)). Os nomes dos esquemas estão nos [nomes dos esquemas](../lld/modelo-dimensional/camadas-e-modelo-temporal.md#nomes-dos-esquemas), e os do banco e do warehouse, nos [nomes do banco e do warehouse](../infrastructure-design/ambientes-operacao-e-recuperacao.md#nomes-do-banco-e-do-warehouse).
 
+<a name="credenciais-da-ia"></a>
+**Credenciais do agente de IA.** O agente de IA não é papel humano nem identidade da ingestão: tem credencial própria em cada sistema, e o Terraform a cria ([ADR 0016](../../decisions/0016-adotar-terraform-como-iac-minima-da-v1.md)). `<ambiente>` é `PROD` ou `HOMOLOGACAO` no Snowflake e `prod` ou `homologacao` na AWS. O limite do que a IA faz em cada ambiente é o da [matriz de ação por ambiente](../engineering-guidelines.md#matriz-de-acao-por-ambiente), e a tabela só diz qual credencial a sustenta.
+
+| Sistema | Leitura (produção e homologação) | Escrita (só homologação) |
+| --- | --- | --- |
+| Snowflake | papel `ZELO_<ambiente>_IA_LEITURA`, no usuário de serviço `ZELO_<ambiente>_IA`, só de `SELECT` e sem `ALTER` no warehouse | papel e usuário de serviço `ZELO_HOMOLOGACAO_IA_ESCRITA`, com `default_secondary_roles_option = "NONE"` e par de chaves próprio |
+| AWS | usuário IAM `zelo-<ambiente>-ia-leitura`, com política de leitura e `Deny` de `GetSecretValue` | usuário IAM `zelo-homologacao-ia-escrita`, com lista fechada de ações nos buckets de entrada, bruta e rejeitados |
+| Postgres das réplicas | roteiro SQL de leitura, ainda não aplicado, porque as réplicas não existem 🧭 | roteiro SQL de escrita, ainda não aplicado 🧭 |
+
+A escrita da IA não existe em produção: o módulo da AWS recusa por `validation` qualquer ambiente que não seja a homologação, e a raiz do Snowflake só instancia o papel de escrita na homologação. O usuário de escrita do Snowflake é próprio porque, com papéis secundários ligados, o papel de escrita dado ao usuário de leitura deixava a sessão de leitura executar `INSERT`. Por isso a escrita tem usuário e chave separados e `NONE` nos papéis secundários, e a chave só de leitura não escreve. Os segredos, o mapa e o mês fechado seguem fora do alcance da escrita.
+
 ### 7.3 Acesso excepcional
 
 O N3 exige:
@@ -97,6 +108,7 @@ A LGPD exige medidas de segurança aptas a proteger de acesso não autorizado (a
 
     A homologação tem os mesmos segredos da produção, com o prefixo `homologacao-`. O Terraform cria o nome do segredo, e o valor é gravado pelo desenvolvedor fora do código, sem passar pelo estado do Terraform. A senha do banco do Airflow tem só letras e números, com 16 caracteres ou mais: ela entra na URL de conexão sem codificação, e o RDS recusa alguns símbolos. A infraestrutura confere a regra antes de criar o banco. O `airflow-jwt` soma 1 segredo à [tabela de custo](../infrastructure-design/componentes-e-custo.md#custo-mensal), na premissa de que ele não está entre os 10 anteriores 🧮.
 11. <a name="chave-de-acesso-snowflake-s3"></a>O Snowflake acessa o S3 por stage externo, com a chave de acesso de um usuário IAM de leitura e a de um de escrita, e não por integração de storage. É exceção aos itens 2 e 3: a chave tem vida longa e fica no estado do Terraform e no stage do Snowflake, fora do Secrets Manager. O motivo, o escopo de cada usuário e a condição para voltar à integração estão na [ADR 0020](../../decisions/0020-acessar-o-s3-do-snowflake-por-chave-de-acesso.md), que é a dona do fato.
+12. <a name="credencial-da-ia-segredos"></a>As credenciais do agente de IA (a [tabela da seção 7.2](#credenciais-da-ia)) são de longa duração e ficam fora do Secrets Manager: a chave de acesso do usuário IAM vive no estado do Terraform, que o desenvolvedor lê por output sensível e exporta só ao processo dos roteiros de `ops/`, e a chave privada do Snowflake fica com o desenvolvedor, que entrega só a pública ao Terraform. É exceção aos itens 2 e 3, e a rotação é do desenvolvedor, a pedido. Cada ambiente do Snowflake tem um resource monitor próprio do agente, mensal, com cota padrão de 20 créditos, aviso a 75%, suspensão a 90% (depois das consultas em curso) e suspensão imediata a 100%, e a cota cobre a leitura e a escrita da homologação. O aviso não tem destinatário nomeado 🧭. Na AWS, a escrita apaga na camada bruta só com marca de exclusão, porque a política nega apagar versão e contornar o Object Lock em governança: as versões ficam pelo prazo de retenção, e esse é o limite conhecido da escrita ali.
 
 ### 8.2 Logs
 
