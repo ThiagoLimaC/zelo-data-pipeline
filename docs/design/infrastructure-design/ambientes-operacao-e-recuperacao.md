@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.13
-Atualizado em: 2026-12-07
+Versão: 1.14
+Atualizado em: 2026-12-12
 ---
 
 # Infrastructure design doc do pipeline v1: ambientes, operação e recuperação
@@ -19,7 +19,7 @@ O v1 tem dois ambientes, produção e homologação, na mesma conta AWS e na reg
 | --- | --- | --- | --- |
 | Camada bruta e mês fechado (S3) | buckets de produção, com Object Lock | buckets de homologação, com Object Lock em governança e versionamento, e retenção curta em dias (7 dias na bruta, e o mês fechado travado por objeto na mesma retenção 🧭) | bucket próprio: a retenção padrão do Object Lock vale para o bucket inteiro, e a homologação não pode herdar os 5 anos, então usa dias ([seção 6.2](#protecao-do-que-nao-se-refaz)) |
 | Arquivos de entrada (S3) | bucket de entrada de produção, sem Object Lock | bucket de entrada de homologação, sem Object Lock | bucket próprio por ambiente, com a mesma política por prefixo de source e a mesma expiração ([seção 8.1](./rede-e-chegada-dos-arquivos.md#bucket-de-entrada)) |
-| Camada tratada e marts (Snowflake) | database, warehouse XS e papéis de produção, com network policy para o Power BI e o dbt ([seção 7.5](./rede-e-chegada-dos-arquivos.md#power-bi-workgroup-publico)) | database, warehouse e papel de homologação próprios, na mesma conta Snowflake, com resource monitor como teto de créditos | objetos e papéis distintos na mesma conta; conta separada fica descartada, por custo de operação e por duplicar a configuração de rede e de segurança |
+| Camada tratada e marts (Snowflake) | database, warehouse XS e papéis de produção, com network policy para o Power BI e o dbt ([seção 7.5](./rede-e-chegada-dos-arquivos.md#power-bi-workgroup-publico)) | database, warehouse e papel de homologação próprios, na mesma conta Snowflake, com resource monitor só no warehouse do agente de IA como teto de créditos | objetos e papéis distintos na mesma conta; conta separada fica descartada, por custo de operação e por duplicar a configuração de rede e de segurança |
 | Rede | sub-redes de produção, o NAT e o balanceador do Grafana | sub-redes de homologação, que usam o NAT da produção | uma VPC compartilhada, com sub-redes e security groups por ambiente ([seção 7.3](./rede-e-chegada-dos-arquivos.md#saida-de-rede)) |
 | Computação | Airflow, tarefas em contêiner e Grafana | Airflow e tarefas em contêiner (as tarefas reduzidas), mais o gerador-de-dados; sem Grafana. O Airflow, o ECR e as task definitions ficam atrás de interruptores no Terraform, como em produção | recursos nomeados com prefixo de ambiente (`prod-` e `homologacao-`) |
 | Banco de metadados do Airflow | RDS | RDS micro | instâncias distintas |
@@ -31,7 +31,7 @@ O v1 tem dois ambientes, produção e homologação, na mesma conta AWS e na reg
 A mitigação do isolamento fraco tem três partes, e a implementação as confere:
 
 - **Política de IAM por prefixo de nome e por recurso.** O papel de execução de homologação só alcança o bucket de homologação, o database e o warehouse de homologação do Snowflake e os recursos `homologacao-`. O de produção só alcança os de produção. Os segredos seguem a mesma divisão, e a regra de segredos e credenciais está no [security design](../security-design/acesso-segredos-e-logs.md#81-segredos-e-credenciais), sem repetir valor aqui.
-- **Resource monitor no warehouse de homologação.** É o teto de créditos da homologação: um uso que fuja do controle não consome o orçamento de produção. Que o monitor suspenda o warehouse ao atingir o teto não foi confirmado em página lida 🧭 ([`ti-38`](./pontos-em-aberto.md#ti-38-resource-monitor-homologacao)).
+- **Resource monitor do agente de IA.** É o teto de créditos do warehouse do agente, `ZELO_<ambiente>_IA_XS`, e o do da homologação cobre a leitura e a escrita: um uso do agente que fuja do controle não consome o orçamento de produção. O warehouse do dbt da homologação não tem monitor no código, então o teto vale só para o agente. O monitor `ZELO_<ambiente>_IA_MONITOR` é mensal, com gatilhos de 75%, 90% e 100%, e a cota padrão é de 20 créditos. A suspensão foi medida com a cota em 1 crédito: depois de nove consultas, a décima falhou com "cannot be resumed because resource monitor has exceeded its quota", com 0,98 de 1,00 usado, porque o corte vem um pouco depois da cota. Uma consulta que não usa warehouse, como `SELECT 1`, continua funcionando. Os valores de cota e de gatilho são os do módulo, e o dono da regra de acesso é o [security design](../security-design/acesso-segredos-e-logs.md#credenciais-da-ia).
 - **Papel da CI restrito por recurso e por prefixo.** O papel de homologação não alcança produção, e o de produção só é assumido por tag `producao-*` ([seção 5.2](#deploy-e-promocao)).
 
 Duas alternativas ficam fora: uma conta por ambiente, que a AWS recomenda e que custa mais operação, e a homologação efêmera sob demanda, que exige um procedimento repetível de criação e remoção. A infraestrutura como código mínima da v1 está na [ADR 0016](../../decisions/0016-adotar-terraform-como-iac-minima-da-v1.md), e a homologação efêmera fica com o resto da IaC da v2.
