@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.8
-Atualizado em: 2026-12-07
+Versão: 1.9
+Atualizado em: 2026-12-12
 ---
 
 # Infrastructure design doc do pipeline v1: pontos em aberto
@@ -32,7 +32,6 @@ Atualizado em: 2026-12-07
 | --- | --- | --- |
 | <a name="ti-05-power-bi-refresh-gateway"></a>**Teste do refresh agendado do Power BI:** substituído pelo [`ti-37`](#ti-37-power-bi-refresh-snowflake). | desenvolvedor | ver [`ti-37`](#ti-37-power-bi-refresh-snowflake) |
 | <a name="ti-37-power-bi-refresh-snowflake"></a>**Refresh do Power BI no Snowflake:** só o teste real diz (1) se a tag regional `PowerBI.BrazilSouth` cobre a origem do refresh do conector do Snowflake, (2) se o par de chaves do usuário `SERVICE` vale no refresh agendado do Power BI Service, com o PAT como plano B, (3) se a network policy com a tag e o IP do NAT cabe no limite de entradas e (4) se o gateway é exigido. Se a conectividade privada virar exigência, o PrivateLink pede a edição Business Critical, e o [`ti-30` da ADR 0017](../../decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md#ti-30-gateway-do-power-bi) aponta o gateway. Resolve na implementação ([seção 7.5](./rede-e-chegada-dos-arquivos.md#power-bi-workgroup-publico)). | desenvolvedor | a implementação executar o teste ou a medição |
-| <a name="ti-38-resource-monitor-homologacao"></a>**Resource monitor da homologação:** que o monitor suspenda o warehouse de homologação ao atingir o teto de créditos não foi confirmado em página lida 🧭 ([seção 4.1](./ambientes-operacao-e-recuperacao.md#ambientes)). Sem a suspensão, o teto vira só alerta, e o teste exige conferência manual. | desenvolvedor | a implementação executar o teste ou a medição |
 | **Login do Grafana:** do security design ([ponto 26](../security-design/pontos-em-aberto.md#pontos-em-aberto)). | desenvolvedor | ver o [ponto 26 do security design](../security-design/pontos-em-aberto.md#pontos-em-aberto) |
 | **Autenticação dos remetentes:** do security design ([ponto 27](../security-design/pontos-em-aberto.md#pontos-em-aberto)). Os remetentes estão na [seção 8.1](./rede-e-chegada-dos-arquivos.md#bucket-de-entrada). | desenvolvedor | ver o [ponto 27 do security design](../security-design/pontos-em-aberto.md#pontos-em-aberto) |
 | <a name="ti-07-papeis-replica"></a>**Propagação de papéis do primário para a réplica:** apoiada na documentação do PostgreSQL, sem confirmação na do RDS 🧭 ([seção 7.2](./rede-e-chegada-dos-arquivos.md#credencial-da-extracao)). | desenvolvedor | a implementação executar o teste ou a medição |
