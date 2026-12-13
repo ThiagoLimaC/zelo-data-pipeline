@@ -222,7 +222,41 @@ AWS_VARIAVEL_EMBUTIDA = re.compile(r"\bAWS_[A-Z0-9_]+=")
 # MCP: ambiente pelo nome do servidor
 # O hook não enxerga o `env` do servidor, então o ambiente é o nome dele, fixo aqui. Servidor
 # que não está nesta tabela nem em SERVIDORES_LIVRES bloqueia.
-SERVIDORES_LIVRES = frozenset({"context7", "aws-docs", "terraform"})
+SERVIDORES_LIVRES = frozenset(
+    {
+        # Documentação e infraestrutura (só consulta)
+        "context7",
+        "aws-docs",
+        "terraform",
+        # Conectores do app e das sessões (interface, sessões e configuração do app)
+        "ccd_session",
+        "ccd_session_mgmt",
+        "ccd_turn",
+        "ccd_pr",
+        "ccd_view",
+        "ccd_window",
+        "ccd_sidebar",
+        "ccd_directory",
+        "ccd_host",
+        "ccd_connectors",
+        "ccd_settings",
+        "mcp-registry",
+        # Renderização e documentos
+        "visualize",
+        "easel",
+        "1a59c906-04da-521d-bda7-7f71b9f9e01c",
+        "3d5e3fc0-4727-4825-8dcd-889006a4c651",
+        "5a65892d-e81f-41e8-a4e6-bd1ed23942fd",
+        # Navegadores
+        "Claude_Browser",
+        "claude-in-chrome",
+    }
+)
+# Servidores de que só algumas ferramentas passam. O `terminal` executa comando fora do hook de
+# Bash, então só a leitura é livre e `run_in_terminal` segue bloqueado.
+FERRAMENTAS_LIVRES: dict[str, frozenset[str]] = {
+    "terminal": frozenset({"read_terminal", "list_terminal_tabs"}),
+}
 SERVIDORES: dict[str, tuple[str, str]] = {
     "snowflake-prod": ("snowflake", "prod"),
     "snowflake-homologacao": ("snowflake", "homologacao"),
@@ -711,6 +745,10 @@ def conferir_mcp(ferramenta: str, entrada: dict[str, Any]) -> None:
         bloquear("nome de ferramenta MCP fora do formato `mcp__<servidor>__<ferramenta>`")
     _, servidor, nome = partes
     if servidor in SERVIDORES_LIVRES:
+        return
+    if servidor in FERRAMENTAS_LIVRES:
+        if nome not in FERRAMENTAS_LIVRES[servidor]:
+            bloquear(f"ferramenta `{nome}` do servidor `{servidor}` executa fora do hook")
         return
     if servidor not in SERVIDORES:
         bloquear(f"servidor MCP `{servidor}` fora da tabela de ambientes do hook")
