@@ -116,6 +116,19 @@ PROIBIDOS: list[tuple[str, str]] = [
         "`GH_REPO` redireciona o `gh` para outro repositório",
     ),
     (
+        _APOS_SEPARADOR + r"(?:\S*/)?(?:env(?:\s+-\S+)*|set|export(?:\s+-p)?|(?:declare|typeset)\s+-\w*[xp]\w*)"
+        r"\s*(?:[;&|)>\n\"']|$)",
+        "listar o ambiente do shell expõe as variáveis de segredo (`env`, `set`, `export -p`, `declare -x`)",
+    ),
+    (
+        INICIO + r"printenv\b",
+        "`printenv` expõe as variáveis de segredo",
+    ),
+    (
+        r"\$\{?ZELO_|/proc/\S*environ",
+        "ler variável `ZELO_*` ou `/proc/*/environ` expõe segredo: as variáveis são do servidor MCP, não da IA",
+    ),
+    (
         r"\bTF_CLI_ARGS\w*=",
         "`TF_CLI_ARGS` injeta opções no Terraform e escapa da conferência do `apply`",
     ),
@@ -675,7 +688,7 @@ def _conferir_sql(sql: str, ambiente: str, somente_leitura: bool) -> None:
     if any(padrao.search(limpo) for padrao in _SQL_SEGREDO_DA_CONTA):
         bloquear("segredo e integração da conta não são lidos pela IA")
     if ambiente == "homologacao":
-        if re.search(r"ZELO_PROD_", sql, re.IGNORECASE):
+        if re.search(r"\bZELO_PROD\b|ZELO_PROD_", sql, re.IGNORECASE):
             bloquear("a homologação não cita objeto de produção (`ZELO_PROD_`): a conta do Snowflake é a mesma")
         if any(padrao.search(limpo) for padrao in _SQL_DE_CONTA):
             bloquear("papel, usuário, permissão, warehouse e conta não são alterados pela IA")
