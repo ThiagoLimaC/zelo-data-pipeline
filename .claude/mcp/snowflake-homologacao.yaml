@@ -1,0 +1,37 @@
+# Configuração do servidor `snowflake-homologacao` (snowflake-labs-mcp): escrita na homologação.
+# Sem segredo: conta, usuário, papel e chave vêm do `env` do .mcp.json.
+# Só a ferramenta `run_snowflake_query` fica ligada; objetos, Cortex e semântica ficam desligados.
+agent_services: []
+search_services: []
+analyst_services: []
+other_services:
+  object_manager: False
+  query_manager: True
+  semantic_manager: False
+# DDL e DML passam (o papel de escrita e o hook são as fronteiras). As chaves são os tipos de
+# instrução do sqlglot. `Use` fica fechado para a sessão não trocar de papel nem de banco, e
+# `Unknown` só pega o que o analisador não consegue ler (o `Command` abaixo é o que ele não entende).
+sql_statement_permissions:
+  - Select: True
+  - Describe: True
+  - Show: True
+  - Union: True
+  - Subquery: True
+  - Intersect: True
+  - Except: True
+  - Copy: True
+  - Alter: True
+  - Command: True
+  - Comment: True
+  - Commit: True
+  - Create: True
+  - Delete: True
+  - Drop: True
+  - Insert: True
+  - Merge: True
+  - Rollback: True
+  - Transaction: True
+  - TruncateTable: True
+  - Update: True
+  - Use: False
+  - Unknown: False
