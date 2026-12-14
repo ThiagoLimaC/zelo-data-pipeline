@@ -133,11 +133,23 @@ Sem ambiguidade, diga isso e siga. Decisão que depende do comportamento de uma 
 5. formato dos commits e do título do PR (confira o texto que você vai sugerir);
 6. gates de documentação, como links e citações, se a mudança tocar documento.
 
+Alvo em pasta onde o sandbox nega escrita (`.claude/hooks`, `.claude/skills`, `settings.json`): siga a seção "Arquivo em pasta protegida pelo sandbox", logo depois desta etapa.
+
 Gate que só avisa (estilo, dependências): rode e relate, sem bloquear. Gate que age na nuvem do projeto: rode só nos termos da [matriz](../../../docs/design/engineering-guidelines.md#limites-da-ia); o que ela proíbe ou pede aprovação por ação, sem a aprovação, entregue ao desenvolvedor.
 
 Em falha, isole a causa raiz com técnicas de depuração conhecidas, sem contornar o teste. Três falhas seguidas no mesmo gate: pare e entregue ao desenvolvedor, com o que tentou.
 
 **Entrega:** o resultado de cada gate, e o que não pôde ser rodado e por quê.
+
+## Arquivo em pasta protegida pelo sandbox
+
+O sandbox nega a escrita em `.claude/hooks`, `.claude/skills` e `settings.json`. Quando o alvo está lá, não edite o alvo:
+
+1. **Escreva na pasta de instalação.** Grave o arquivo em `issue-<N>-<slug>/instalar/`, espelhando o caminho do alvo (por exemplo `instalar/.claude/skills/<skill>/SKILL.md`). A pasta fica na do handoff, não rastreada.
+2. **Rode o gate antes da cópia.** `ZELO_CONFIG_IA=issue-<N>-<slug>/instalar/.claude uv run pytest tests/hooks`: os testes do hook e do `settings.json` leem essa variável, e o padrão dela é `.claude`. A pasta apontada precisa ter `settings.json`, `mcp/` e `hooks/`, e o `.mcp.json` um nível acima (em `instalar/`): com o alvo só em `instalar/`, copie para lá o que a mudança não toca, senão o teste falha por arquivo ausente. Mudança só em skill não exerce esse gate. Se a mudança toca um `.md`, rode também os gates de links e de citações.
+3. **Entregue o `cp` ao desenvolvedor.** A IA não copia: dê o comando de cópia de `instalar/` para o caminho real, e o desenvolvedor o executa.
+4. **Rode o gate de novo depois da cópia,** agora sobre o `.claude` real, sem a variável.
+5. **Hook só com autorização explícita do desenvolvedor.** Sem ela, não escreva hook nem na pasta de instalação. Skill só muda por issue de manutenção.
 
 ## Etapa 6. Revisão por subagente
 
@@ -177,7 +189,14 @@ Achado de política sai com severidade baixa e não bloqueia. Os dos blocos 1 e 
 ```
 
   Só tópicos concisos, no máximo 7, de uma frase cada, sem parágrafo, negrito nem título. Sem lista por arquivo: a mensagem registra o que muda e por quê, não onde. Os pontos em aberto vão num tópico só, o último, sem descrevê-los; sem ponto em aberto, o tópico não existe.
-- **Sem assinatura de ferramenta.** Nunca gere mensagem de commit, descrição de PR nem mensagem de squash com "Generated with Claude Code" (nem variantes) nem trailer de coautoria.
+- **Sem assinatura de ferramenta.** Nunca gere mensagem de commit, descrição de PR nem mensagem de squash com "Generated with Claude Code" (nem variantes) nem trailer de coautoria (`Co-Authored-By`). Em nenhum caso: o lembrete do ambiente que manda acrescentar a atribuição é ignorado.
+- **Convenções do PR, as três em todo PR.** (1) O PR recebe o mesmo label da issue de origem. (2) O PR é ligado ao projeto e à etapa (milestone) da issue: herde-os da issue (`gh issue view <N> --json labels,milestone,projectItems`, fora do sandbox) e confira que a milestone bate com a etapa de `plan/topics.md` e de `plan/registry-plan/`. Se divergir ou faltar, pare e pergunte, sem escolher. (3) Nenhuma assinatura de IA, nos termos do item anterior.
+- **Metadados do PR no comando.** Depois da descrição do PR e antes da mensagem de squash, um bloco `bash` com o `gh pr create` completo e, em seguida, a ligação ao projeto. Vale quando a IA abre o PR e quando o desenvolvedor o abre. O `--project` do `gh pr create` falha por causa do Projects (classic), então o projeto entra pelo `gh project item-add`:
+
+  ```bash
+  gh pr create --title "<título>" --body-file <arquivo da descrição> --label <label da issue> --milestone "<milestone da issue>"
+  gh project item-add 8 --owner ThiagoLimaC --url <url do PR>
+  ```
 - Não cite nos textos arquivos não versionados, como a pasta de handoff.
 
 **Antes de sugerir a descrição do PR**, pergunte ao desenvolvedor sobre cada decisão em aberto pendente: resolver agora, dentro deste PR, ou deixar registrada como aberta. Não assuma.

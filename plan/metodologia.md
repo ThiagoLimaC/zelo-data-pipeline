@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 2.1
-Atualizado em: 2026-12-10
+Versão: 2.2
+Atualizado em: 2026-12-14
 ---
 
 # Metodologia de planejamento da implementação
@@ -145,6 +145,7 @@ Durante a implementação surgem defeitos em skills, correções em hooks e padr
 - **Quando reúne.** No fim da última implementação da issue. Agrupa os achados do mesmo assunto, descarta a duplicata e mostra a lista ao desenvolvedor, que aceita, ajusta ou descarta cada item.
 - **Como cria a issue.** Para cada item aceito, rascunha e cria a issue pela skill `github-issue`, com Type, Effort, Priority e label, e a liga como sub-issue de manutenção, filha da issue que originou o design. Ela é feita numa sessão própria, pelo fluxo do label dela.
 - **Quando fecha.** Quando as sub-issues de manutenção existem, ou quando o desenvolvedor descarta a lista.
+- <a name="quem-altera-skill-e-hook"></a>**Quem altera skill e hook.** Skill só muda por issue com o label `maintenance`. Hook só muda com a autorização do desenvolvedor. Defeito de skill ou de hook achado fora de uma issue de `maintenance` vai por mensagem à sessão de Manutenção, e não se corrige na hora.
 
 <a name="peso-do-effort"></a>
 ### 10.3 O peso do Effort no design
