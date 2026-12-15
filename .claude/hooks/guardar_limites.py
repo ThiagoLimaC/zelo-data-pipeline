@@ -8,10 +8,43 @@ absoluto, `git -C`, `GIT_DIR`, alias de git, escrita na API do GitHub, segredo e
 Também devolve a decisão `ask` para o `terraform apply` e o `tofu apply`, porque uma regra
 `ask` do settings não vence um bloqueio do hook.
 
+O comando de shell é conferido de duas formas. O texto cru (sem o corpo dos heredocs) passa
+pelas regras de regex, e o comando tokenizado com `shlex` passa pelas mesmas regras de nome
+de comando, comando simples por comando simples, depois de tirar aspas e barra invertida de
+cada palavra (`"terraform" apply` e `aws` com barra na frente valem o mesmo que sem elas). Arquivo de segredo
+só barra como argumento de um comando que não esteja na lista dos que não leem conteúdo, e o
+padrão de `grep` não conta como alvo. O corpo de um heredoc com delimitador entre aspas é
+dado, exceto quando o consome um shell ou um interpretador; sem aspas, o shell o expande, e
+`$(...)`, crase e `$ZELO_*` no corpo são conferidos. O `<<` só é heredoc fora de aspas, de
+comentário, de crase, de aritmética e de `${...}`; na dúvida o corpo fica no texto e é
+conferido como comando.
+
 Falha fechado: qualquer erro do script termina com código 2 (e o settings.json registra o
 hook com `onFailure: block`). É uma barreira, não um isolamento: uma chamada por script
 (python, boto3) não passa por aqui, e o papel no servidor é a fronteira real do SQL. A
 proteção de `main` e o desenvolvedor são a última camada.
+
+Resíduos aceitos, porque o hook é por texto:
+- Script lido de arquivo (`python x.py`, `bash x.sh`) e código montado em tempo de execução
+  não são conferidos. O interpretador com `-c` ou `-e` que cita o ambiente é barrado.
+- Nome de comando que vem de variável (`$x iam list-users`) não é resolvido.
+- O sufixo do bucket de escrita (`zelo-homologacao-<tipo>-<sufixo>`) não é conferido: o
+  papel de escrita no servidor limita os buckets reais.
+- As listas de função com efeito e de DDL de conta valem pelo critério descrito junto delas;
+  o que sobrar é limitado pelo papel no servidor.
+- Heredoc gravado em arquivo e executado depois (`cat <<EOF > x.sh`, depois `bash x.sh`).
+- Nome de arquivo montado por substituição de comando (`cat $(echo .env)`) ou por glob.
+- Leitor ou lançador fora das listas (`ssh host cmd`, `fish -c`, `su -c`, `psql` com comando de shell) e
+  texto entregue a um shell por pipe, here-string ou substituição de processo
+  (`echo cmd | sh`, `bash <<< cmd`, `source <(echo cmd)`).
+- Expansão de chaves (`{git,commit}`) e opção global do `gh` antes do subcomando `api`.
+- Código de interpretador montado em tempo de execução ou que chama `os.system('env')`, e
+  outros leitores do ambiente fora da lista (`jq -n env`, `awk` com `ENVIRON`, `lua`, `Rscript`).
+- `$(cat <<'EOF' ... EOF)` em posição de comando ou de `eval` (o resultado vira comando) e
+  filtro de caminho do git que cita o nome do arquivo (`git log -- '*.tfvars'`, `-S.env`),
+  que é barrado por falso positivo.
+- Palavra com dezenas de milhares de caracteres: o regex cru é quadrático e pode estourar o
+  tempo do hook.
 
 Entrada:
     JSON do Claude Code no stdin, com `tool_name` e `tool_input`.
@@ -26,7 +59,7 @@ import os
 import re
 import shlex
 import sys
-from typing import Any
+from typing import Any, NoReturn
 
 EXIT_PASSA = 0
 EXIT_BLOQUEIA = 2
@@ -44,7 +77,8 @@ _APOS_SHELL_C = r"(?:\b(?:bash|sh|zsh|dash)\s+(?:-{1,2}\w+\s+)*-\w*c\s+[\"']|\be
 _ATRIBUICOES_E_CAMINHO = r"(?:\w+=\S*\s+)*(?:\S*/)?"
 
 INICIO = f"(?:{_APOS_SEPARADOR}|{_APOS_PALAVRA}|{_APOS_SHELL_C}){_ATRIBUICOES_E_CAMINHO}"
-GIT = INICIO + r"git\s+(?:(?:-[cC]\s+\S+|--\S+|-\S+)\s+)*"
+_OPCAO_GIT_COM_VALOR = r"--(?:git-dir|work-tree|namespace|exec-path|super-prefix|config-env)\s+\S+"
+GIT = INICIO + rf"git\s+(?:(?:-[cC]\s+\S+|{_OPCAO_GIT_COM_VALOR}|--\S+|-\S+)\s+)*"
 
 # Comandos proibidos
 _SUBCOMANDOS_GIT = (
@@ -71,9 +105,8 @@ _TERRAFORM = INICIO + r"(?:terraform|tofu)\s+(?:-\S+\s+)*"
 APPLY = _TERRAFORM + r"apply\b"
 APPLY_DESTROY = _TERRAFORM + r"apply\b[^;&|\n]*\s[\"']?--?destroy\b"
 
-# Arquivo protegido seguido, em qualquer posição do mesmo comando simples, de um leitor.
+# Arquivo protegido como argumento de qualquer comando que não esteja em NAO_LEITORES.
 # Modelos como `.env.example` e `prod.tfvars.example` são permitidos.
-_LEITORES = r"(?:cat|less|more|head|tail|grep|sed|awk|source|cp|mv|jq|base64|xxd|od|strings|tac|nl)"
 _MODELO = r"(?!\.(?:example|sample|template))"
 # Depois do nome pode vir espaço, aspa, `;`, `&`, `|`, `)`, `<` ou `>`.
 _FIM_DO_NOME = r"(?=[\s\"';&|)<>]|$)"
@@ -83,8 +116,12 @@ _ARQUIVO_SEGREDO = (
     rf"|secrets\.toml|\.aws/credentials|\.ssh/id_\w+|\.pem|\.p8){_FIM_DO_NOME}"
 )
 _ARQUIVO_PROTEGIDO = rf"(?:{_ARQUIVO_ENV}|{_ARQUIVO_SEGREDO})"
-LER_PROTEGIDO = rf"\b{_LEITORES}\b[^;&|\n]*?\s{_ARQUIVO_PROTEGIDO}"
-SOURCE_PONTO_ENV = rf"(?:^|[;&|]\s*)\.\s+{_ARQUIVO_PROTEGIDO}"
+MENSAGEM_LER_PROTEGIDO = (
+    "ler ou copiar `.env`, estado do Terraform, `.tfvars`, `secrets.toml`, credencial da AWS ou chave privada "
+    "não é permitido: segredo não entra na sessão"
+)
+
+MENSAGEM_ZELO = "ler variável `ZELO_*` ou `/proc/*/environ` expõe segredo: as variáveis são do servidor MCP, não da IA"
 
 PROIBIDOS: list[tuple[str, str]] = [
     (
@@ -126,7 +163,7 @@ PROIBIDOS: list[tuple[str, str]] = [
     ),
     (
         r"\$\{?ZELO_|/proc/\S*environ",
-        "ler variável `ZELO_*` ou `/proc/*/environ` expõe segredo: as variáveis são do servidor MCP, não da IA",
+        MENSAGEM_ZELO,
     ),
     (
         r"\bTF_CLI_ARGS\w*=",
@@ -140,12 +177,58 @@ PROIBIDOS: list[tuple[str, str]] = [
         APPLY_DESTROY,
         "`apply -destroy` é um `destroy`: a IA não destrói infraestrutura",
     ),
-    (
-        f"(?:{LER_PROTEGIDO}|{SOURCE_PONTO_ENV})",
-        "ler ou copiar `.env`, estado do Terraform, `.tfvars`, `secrets.toml`, credencial da AWS ou chave privada "
-        "não é permitido: segredo não entra na sessão",
-    ),
 ]
+
+# Comandos que não leem o conteúdo de um arquivo citado como argumento: listam, testam, imprimem
+# o próprio argumento ou só o consomem sem exibi-lo (`terraform` lê `.tfvars`; o estado e a
+# saída dele já são barrados em PROIBIDOS).
+NAO_LEITORES = frozenset({"ls", "test", "[", "[[", "stat", "echo", "printf", "terraform", "tofu"})
+# Subcomandos do git que só citam o caminho, sem exibir o conteúdo.
+GIT_NAO_LEITOR = frozenset({"add", "check-ignore", "ls-files", "status", "rm"})
+# Comandos que buscam um padrão: o primeiro argumento (ou o de `-e`) é o padrão, e não o alvo.
+BUSCADORES = frozenset({"grep", "egrep", "fgrep", "zgrep", "rg", "ag", "ack"})
+# `gh` só lê arquivo pelas opções abaixo ou por `@arquivo`; texto de título e corpo é dado.
+GH_OPCOES_DE_ARQUIVO = frozenset({"--input", "--body-file", "-F", "--field", "--notes-file"})
+FIND_EXECUTA = frozenset({"-exec", "-execdir", "-ok", "-okdir"})
+
+# Palavras depois das quais vem outro comando. O que vem a seguir é conferido como comando.
+EMBRULHOS = frozenset(
+    {
+        "sudo", "doas", "nohup", "time", "nice", "ionice", "command", "exec", "env", "xargs", "timeout",
+        "stdbuf", "setsid", "builtin", "watch", "uv", "uvx", "poetry", "pipx", "npx", "bunx",
+        "if", "then", "do", "else", "elif", "while", "until", "!", "{",
+    }
+)  # fmt: skip
+# Lançadores cujo primeiro argumento posicional não é o comando (`flock arquivo cmd`,
+# `taskset máscara cmd`, `chroot pasta cmd`): todo sufixo é um candidato.
+EMBRULHOS_COM_ARGUMENTO = frozenset(
+    {"flock", "taskset", "chroot", "unshare", "strace", "ltrace", "busybox", "parallel", "tmux", "script"}
+)
+_DURACAO = re.compile(r"\d+(?:\.\d+)?[smhd]?")
+# Subcomando de um lançador (`uv run`, `pipx run`, `npx`...) que executa o comando seguinte.
+SUBCOMANDOS_DE_EXECUCAO = frozenset({"run", "exec", "x", "tool"})
+SHELLS = frozenset({"bash", "sh", "zsh", "dash", "ksh"})
+_INTERPRETADORES = r"python[\d.]*|node(?:js)?|perl|ruby|php|deno|bun"
+INTERPRETADORES = re.compile(_INTERPRETADORES)
+# Opção que passa o código na linha de comando, sozinha ou agrupada (`-c`, `-e`, `-le`, `-r`,
+# `--eval`, `--print`) ou com o código colado (`-cimport`). Só vale junto de INTERPRETADOR_LE_AMBIENTE.
+OPCAO_DE_CODIGO = re.compile(r"-[A-Za-z]*[ceEpr]|--(?:eval|print)")
+# Interpretador com código na linha de comando que lê o ambiente (`os.environ`, `getenv`,
+# `process.env`, `$ENV{}`, `%ENV`, `ENV[]`, `$_ENV`, `$_SERVER`).
+INTERPRETADOR_LE_AMBIENTE = re.compile(
+    r"\benvironb?\b|\bgetenvb?\b|\bprocess\.env\b|\bprocess\[|\bDeno\.env\b|[$%]_?ENV\b|\$_SERVER\b|\bENV[\[{.]"
+)
+# Opção de interpretador que recebe um valor separado e que vem antes do script ou do código.
+OPCAO_COM_VALOR_DE_INTERPRETADOR = frozenset({"-W", "-X", "--require", "--import", "--loader"})
+_ANTES_DO_NOME = r"(?<![\w.-])(?:[\w./-]*/)?"
+_NOME_DE_SHELL = re.compile(_ANTES_DO_NOME + r"(?:bash|sh|zsh|dash|ksh|eval|source)(?![\w-])|/dev/stdin")
+_NOME_DE_SHELL_OU_INTERPRETADOR = re.compile(_ANTES_DO_NOME + rf"(?:{_INTERPRETADORES})(?![\w-])")
+_HEREDOC = re.compile(r"(?<!<)<<(?!<)(-?)[ \t]*(?:'([^'\n]+)'|\"([^\"\n]+)\"|\\?([A-Za-z_]\w*))")
+_CRASE = re.compile(r"(?<!\\)`([^`]*)`")
+SUBSTITUICAO = "__subst__"
+_ATRIBUICAO = re.compile(r"[A-Za-z_]\w*=")
+_PONTUACAO = frozenset("();&|<>")
+PROFUNDIDADE_MAXIMA = 6
 
 # Escrita na API do GitHub
 ESCRITA_GH_API = re.compile(
@@ -323,12 +406,25 @@ _SQL_EXPLAIN_DE_SELECT = re.compile(
     r"\s*EXPLAIN\s*(?:\([^)]*\)|\b(?:ANALY[SZ]E|VERBOSE|USING\s+\w+)\b|\s)*SELECT\b",
     re.IGNORECASE,
 )
+# Critério da lista de funções com efeito: entra a função que a documentação oficial descreve
+# como de sinal, de controle ou de administração (muda o estado do servidor, da sessão ou de
+# arquivos, ou lê arquivo do servidor), e não só consulta o catálogo. Fontes: PostgreSQL,
+# "System Administration Functions" (funções de sinal, de cópia de segurança, de recuperação, de
+# replicação, de arquivo e de trava consultiva) e "Sequence Manipulation Functions"; Snowflake,
+# funções de controle do sistema (`SYSTEM$`), como `SYSTEM$ABORT_SESSION`,
+# `SYSTEM$CANCEL_QUERY` e `SYSTEM$PIPE_FORCE_RESUME`. O que a lista deixar passar é limitado
+# pelo papel no servidor.
 _SQL_FUNCAO_COM_EFEITO = re.compile(
-    r"\b(?:pg_terminate_backend|pg_cancel_backend|set_config|nextval|setval|lo_\w+"
-    r"|pg_read_file|pg_read_binary_file|pg_file_write|pg_sleep\w*|pg_reload_conf|pg_rotate_logfile"
-    r"|pg_switch_wal|pg_advisory_\w+|pg_stat_reset\w*|pg_ls_\w+|pg_stat_file|pg_\w*replication_slot"
-    r"|pg_logical_emit_message|dblink\w*)\b"
-    r"|\bSYSTEM\$(?:ABORT|CANCEL|PIPE_FORCE_RESUME|SET_\w+)\w*|\bFOR\s+(?:UPDATE|SHARE)\b",
+    r"\b(?:pg_terminate_backend|pg_cancel_backend|pg_log_backend_memory_contexts|set_config|nextval|setval|lo_\w+"
+    r"|pg_read_file|pg_read_binary_file|pg_file_\w+|pg_logdir_ls|pg_sleep\w*|pg_reload_conf|pg_rotate_logfile"
+    r"|pg_switch_wal|pg_(?:try_)?advisory_\w+|pg_stat_reset\w*|pg_stat_statements_reset|pg_ls_\w+|pg_stat_file"
+    r"|pg_\w*replication_slot\w*|pg_logical_slot_\w+|pg_replication_origin_\w+|pg_logical_emit_message"
+    r"|pg_(?:backup_start|backup_stop|start_backup|stop_backup|create_restore_point|promote|export_snapshot)"
+    r"|pg_wal_replay_(?:pause|resume)|pg_notify|dblink\w*)\b"
+    r"|\bSYSTEM\$(?:[A-Z_]*_)?(?:ABORT|CANCEL|WAIT|SET|UNSET|ENABLE|DISABLE|REGISTER|AUTHORIZE|REVOKE|RESTORE"
+    r"|START|STOP|RESUME|SUSPEND|CLEANUP|UNBLOCK|SEND|LOG|FORCE|GENERATE|MIGRATE|ADD|LINK|CREATE|DELETE|PURGE)(?:_\w*)?\b"
+    r"|\bSYSTEM\$\w*(?:SECRET|TOKEN|CREDENTIAL)\w*"
+    r"|\bFOR\s+(?:NO\s+KEY\s+UPDATE|KEY\s+SHARE|UPDATE|SHARE)\b",
     re.IGNORECASE,
 )
 # SQL que roda texto montado em tempo de execução escapa das regras de conta
@@ -338,9 +434,23 @@ _SQL_SEGREDO_DA_CONTA: list[re.Pattern[str]] = [
     re.compile(r"\b(?:SHOW|DESC|DESCRIBE)\s+(?:\w+\s+)?(?:SECRET|INTEGRATION)S?\b", re.IGNORECASE),
     re.compile(r"\bACCOUNT_USAGE\s*\.\s*SECRETS?\b", re.IGNORECASE),
 ]
+# Critério da lista de DDL de conta: entra o comando que cria, altera ou apaga objeto que a
+# documentação oficial coloca no nível da conta (Snowflake) ou do cluster (PostgreSQL), fora de
+# um banco ou schema: papel, usuário, permissão, warehouse, monitor de recurso, políticas de
+# rede, senha, sessão e autenticação, integração, segredo, grupo de replicação e de failover,
+# conexão, compartilhamento, conta e, no PostgreSQL, tablespace, publicação, assinatura,
+# servidor externo e gatilho de evento. O que sobrar é limitado pelo papel no servidor.
 _SQL_DE_CONTA: list[re.Pattern[str]] = [
     re.compile(p, re.IGNORECASE)
     for p in (
+        r"\b(?:CREATE|ALTER|DROP)\s+(?:OR\s+REPLACE\s+)?(?:PASSWORD|SESSION|AUTHENTICATION|PACKAGES)\s+POLICY\b",
+        r"\b(?:CREATE|ALTER|DROP)\s+(?:OR\s+REPLACE\s+)?(?:REPLICATION|FAILOVER)\s+GROUP\b",
+        r"\b(?:CREATE|ALTER|DROP)\s+(?:OR\s+REPLACE\s+)?(?:CONNECTION|MANAGED\s+ACCOUNT|ACCOUNT|SHARE|ORGANIZATION)\b",
+        r"\b(?:CREATE|ALTER|DROP)\s+(?:OR\s+REPLACE\s+)?(?:TABLESPACE|PUBLICATION|SUBSCRIPTION|SERVER"
+        r"|FOREIGN\s+DATA\s+WRAPPER|USER\s+MAPPING|EVENT\s+TRIGGER|GROUP)\b",
+        r"\bREASSIGN\s+OWNED\b|\bLOAD\s+''",
+        r"\b(?:CREATE|ALTER|DROP)\s+(?:OR\s+REPLACE\s+)?(?:EXTERNAL\s+VOLUME|COMPUTE\s+POOL)\b",
+        r"\bSET\s+(?:SESSION|LOCAL)\s+AUTHORIZATION\b|\b(?:SET\s+LOCAL|RESET)\s+ROLE\b",
         r"\bDROP\s+(?:DATABASE|WAREHOUSE|ROLE|USER)\b",
         r"\bUSE\s+(?:SECONDARY\s+)?ROLES?\b",
         r"\b(?:GRANT|REVOKE)\b",
@@ -348,14 +458,14 @@ _SQL_DE_CONTA: list[re.Pattern[str]] = [
         r"\bALTER\s+(?:WAREHOUSE|RESOURCE\s+MONITOR|ACCOUNT)\b",
         r"\bCOPY\b[^;]*\bPROGRAM\b",
         r"\b(?:CREATE|ALTER|DROP)\s+(?:OR\s+REPLACE\s+)?(?:WAREHOUSE|RESOURCE\s+MONITOR|NETWORK\s+POLICY|SECRET)\b",
-        r"\b(?:CREATE|ALTER|DROP)\s+(?:OR\s+REPLACE\s+)?(?:\w+\s+)?INTEGRATION\b",
+        r"\b(?:CREATE|ALTER|DROP)\s+(?:OR\s+REPLACE\s+)?(?:\w+\s+){0,2}INTEGRATION\b",
         r"\bSET\s+ROLE\b|\bALTER\s+SYSTEM\b|\bCREATE\s+EXTENSION\b|\bDROP\s+OWNED\b",
         r"\bCOPY\s+INTO\s+''|\bCOPY\b[^;]*\bTO\s+''|\bURL\s*=",
     )
 ]
 
 
-def bloquear(motivo: str) -> None:
+def bloquear(motivo: str) -> NoReturn:
     """Avisa o motivo no stderr e termina com o código de bloqueio.
 
     Args:
@@ -424,6 +534,7 @@ def _invocacoes_gh(comando: str) -> list[list[str]]:
     """
     leitor = shlex.shlex(comando, posix=True, punctuation_chars=True)
     leitor.whitespace_split = True
+    leitor.commenters = ""
     invocacoes: list[list[str]] = []
     atual: list[str] | None = None
     for token in leitor:
@@ -619,6 +730,625 @@ def conferir_aws(comando: str) -> None:
         _conferir_aws(_trecho_do_comando(comando[achado.end() :], embrulho.group(1) if embrulho else ""))
 
 
+MENSAGEM_GH_API = (
+    "escrever na API do GitHub é do desenvolvedor (só milestone, issue e sub-issue, em `ask`, são liberadas)"
+)
+MENSAGEM_APPLY = "o `apply` de infraestrutura é do desenvolvedor: aprove ou negue esta ação"
+MENSAGEM_ASPAS = "o comando tem aspas que não fecham e não pôde ser conferido"
+
+
+def _eh_protegido(palavra: str) -> bool:
+    """Diz se a palavra cita um arquivo de segredo (`.env`, estado do Terraform, chave, etc.)."""
+    return re.search(_ARQUIVO_PROTEGIDO, palavra) is not None
+
+
+def _le_arquivo_protegido(codigo: str) -> bool:
+    """Diz se alguma linha do código abre, lê ou carrega um arquivo de segredo.
+
+    Só citar o nome (num texto, por exemplo) não conta: a linha precisa ter uma chamada de leitura.
+    """
+    return any(
+        _eh_protegido(linha) and re.search(r"open|read|load|dotenv|file|cat\b", linha, re.IGNORECASE)
+        for linha in codigo.splitlines()
+    )
+
+
+def _nome_do_comando(palavra: str) -> str:
+    """Devolve o nome do comando sem o caminho (`/usr/bin/git` vira `git`)."""
+    return os.path.basename(palavra)
+
+
+class _Aspas:
+    """Acompanha aspas, `$(...)`, `$((...))` e comentário enquanto se percorre um texto de shell.
+
+    Serve para achar o `<<` de heredoc só onde o shell o leria: fora de aspas, de comentário e
+    de aritmética, mas dentro de `$(...)` mesmo que ele esteja entre aspas duplas.
+    """
+
+    def __init__(self) -> None:
+        self.aspa = ""
+        self.pilha: list[list[Any]] = []
+        self.contexto = 0
+        self.crase = False
+
+    @property
+    def livre(self) -> bool:
+        """Diz se o próximo caractere está onde o shell leria um `<<` como heredoc.
+
+        Não está: dentro de aspas, de crase, de aritmética (`$((`, `((`, `$[`) e de `${...}`. Na
+        dúvida o `<<` não é heredoc, e o corpo que sobra no texto é conferido como comando.
+        """
+        return self.aspa == "" and not self.contexto and not self.crase
+
+    def consumir(self, texto: str, i: int) -> int:
+        """Atualiza o estado com o caractere em `i` e devolve quantos caracteres consumiu."""
+        letra = texto[i]
+        if self.aspa == "'":
+            self.aspa = "" if letra == "'" else self.aspa
+            return 1
+        if self.aspa == "$'":
+            self.aspa = "" if letra == "'" else self.aspa
+            return 2 if letra == "\\" else 1
+        if letra == "\\":
+            return 2
+        if letra == "`":
+            self.crase = not self.crase
+            return 1
+        if self.aspa == '"':
+            return self._em_aspas_duplas(texto, i)
+        return self._fora_de_aspas(texto, i)
+
+    def _em_aspas_duplas(self, texto: str, i: int) -> int:
+        """Consome um caractere entre aspas duplas; `$(...)` abre um contexto de comando."""
+        if texto.startswith("$(", i) and not texto.startswith("$((", i):
+            self.pilha.append([self.aspa, 1])
+            self.aspa = ""
+            return 2
+        self.aspa = "" if texto[i] == '"' else self.aspa
+        return 1
+
+    def _fora_de_aspas(self, texto: str, i: int) -> int:
+        """Consome um caractere fora de aspas: abre aspas, aritmética, `${...}`, `$(...)` ou comentário."""
+        letra = texto[i]
+        if texto.startswith("$'", i):
+            self.aspa = "$'"
+            return 2
+        if letra in "'\"":
+            self.aspa = letra
+            return 1
+        for abertura, abertos in (("$((", 2), ("((", 2), ("$[", 1), ("${", 1)):
+            if texto.startswith(abertura, i):
+                self.contexto += abertos
+                return len(abertura)
+        if texto.startswith("$(", i):
+            self.pilha.append([self.aspa, 1])
+            return 2
+        if letra in "([{":
+            self._contar(1, letra)
+        elif letra in ")]}":
+            self._contar(-1, letra)
+        elif letra == "#" and (i == 0 or texto[i - 1] in " \t\n;&|()"):
+            fim = texto.find("\n", i)
+            return (len(texto) if fim == -1 else fim) - i
+        return 1
+
+    def _contar(self, delta: int, letra: str) -> None:
+        """Conta os delimitadores de um contexto sem heredoc ou os parênteses de um `$(...)` aberto."""
+        if self.contexto:
+            self.contexto += delta
+        elif self.pilha and letra in "()":
+            self.pilha[-1][1] += delta
+            if self.pilha[-1][1] == 0:
+                self.aspa = self.pilha.pop()[0]
+
+
+def _fim_do_heredoc(texto: str, inicio: int, etiqueta: str, tabulado: bool) -> tuple[int, int] | None:
+    """Acha a linha que fecha o heredoc.
+
+    Returns:
+        O início e o fim da linha de fechamento, ou `None` se ela não existe.
+    """
+    cursor = inicio
+    while cursor <= len(texto):
+        proxima = texto.find("\n", cursor)
+        fim = len(texto) if proxima == -1 else proxima
+        linha = texto[cursor:fim]
+        if (linha.lstrip("\t") if tabulado else linha) == etiqueta:
+            return cursor, fim
+        if proxima == -1:
+            return None
+        cursor = proxima + 1
+    return None
+
+
+def _abrir_heredoc(texto: str, i: int) -> tuple[int, int, str, str, bool] | None:
+    """Lê o heredoc que começa no `<<` em `i`, se ele tem linha de fechamento.
+
+    Returns:
+        O fim da linha do operador, o fim do fechamento, a linha do operador, o corpo e se o
+        shell expande o corpo (delimitador sem aspas nem barra), ou `None`.
+    """
+    achado = _HEREDOC.match(texto, i)
+    if achado is None or texto.startswith("<<<", i) or (i > 0 and texto[i - 1] == "<"):
+        return None
+    etiqueta = achado.group(2) or achado.group(3) or achado.group(4)
+    fim_da_linha = texto.find("\n", achado.end())
+    while fim_da_linha > 0 and texto[fim_da_linha - 1] == "\\":
+        fim_da_linha = texto.find("\n", fim_da_linha + 1)
+    if fim_da_linha == -1:
+        return None
+    fechamento = _fim_do_heredoc(texto, fim_da_linha + 1, etiqueta, bool(achado.group(1)))
+    if fechamento is None:
+        return None
+    inicio_da_linha = texto.rfind("\n", 0, i) + 1
+    while inicio_da_linha > 1 and texto[inicio_da_linha - 2] == "\\":
+        inicio_da_linha = texto.rfind("\n", 0, inicio_da_linha - 1) + 1
+    expande = not (achado.group(2) or achado.group(3) or "\\" in achado.group(0))
+    corpo = texto[fim_da_linha + 1 : fechamento[0]]
+    return fim_da_linha, fechamento[1], texto[inicio_da_linha:fim_da_linha], corpo, expande
+
+
+def _separar_heredocs(texto: str) -> tuple[str, list[tuple[str, str, bool]]]:
+    """Tira o corpo dos heredocs do texto e devolve o texto restante e os corpos.
+
+    O corpo de um heredoc com delimitador entre aspas é dado (o texto de um PR, por exemplo), e
+    não é conferido como comando. Cada corpo vem com a linha do operador `<<`, para quem o
+    consome ser conferido depois, e com a marca de que o shell o expande. Um `<<` entre aspas,
+    em comentário ou em aritmética, ou sem linha de fechamento, não é heredoc e fica no texto.
+
+    Args:
+        texto: Linha de comando completa.
+
+    Returns:
+        O texto sem os corpos e uma lista de trios (linha do operador, corpo, expandido).
+    """
+    saida: list[str] = []
+    corpos: list[tuple[str, str, bool]] = []
+    estado = _Aspas()
+    pular: tuple[int, int] | None = None
+    i = 0
+    while i < len(texto):
+        if pular is not None and i >= pular[0]:
+            i, pular = pular[1], None
+            continue
+        aberto = _abrir_heredoc(texto, i) if texto[i] == "<" and estado.livre and pular is None else None
+        if aberto is not None:
+            corpos.append((aberto[2], aberto[3], aberto[4]))
+            pular = (aberto[0], aberto[1])
+        passo = estado.consumir(texto, i)
+        saida.append(texto[i : i + passo])
+        i += passo
+    return "".join(saida), corpos
+
+
+def _fim_da_substituicao(texto: str, inicio: int) -> tuple[int, bool]:
+    """Acha o `)` que fecha o `$(` aberto em `inicio`, contando parênteses fora de aspas.
+
+    Returns:
+        A posição depois do `)` e se ele existe (sem ele, o `$(` vai até o fim do texto).
+    """
+    profundidade = 1
+    aspa = ""
+    i = inicio + 2
+    while i < len(texto):
+        letra = texto[i]
+        if aspa:
+            aspa = "" if letra == aspa else aspa
+            i += 1 if not (letra == "\\" and aspa == '"') else 2
+            continue
+        if letra == "\\":
+            i += 2
+            continue
+        if letra in "'\"":
+            aspa = letra
+        elif letra == "(":
+            profundidade += 1
+        elif letra == ")":
+            profundidade -= 1
+            if profundidade == 0:
+                return i + 1, True
+        i += 1
+    return len(texto), False
+
+
+def _extrair_substituicoes(texto: str) -> tuple[str, list[str]]:
+    """Troca cada `$(...)` e cada crase por `__subst__` e devolve o texto e os comandos de dentro.
+
+    O comando de dentro é conferido à parte, e o de fora fica inteiro (um `$(...)` antes de
+    `--profile` não parte o `aws` em dois comandos). `$((...))` é aritmética e fica.
+    """
+    saida: list[str] = []
+    internos: list[str] = []
+    aspa = ""
+    i = 0
+    while i < len(texto):
+        letra = texto[i]
+        if aspa == "'":
+            aspa = "" if letra == "'" else aspa
+        elif letra == "\\":
+            saida.append(texto[i : i + 2])
+            i += 2
+            continue
+        elif letra == '"':
+            aspa = "" if aspa == '"' else '"'
+        elif letra == "'" and aspa == "":
+            aspa = "'"
+        elif texto.startswith("$(", i) and not texto.startswith("$((", i):
+            fim, fechou = _fim_da_substituicao(texto, i)
+            internos.append(texto[i + 2 : fim - 1 if fechou else fim])
+            saida.append(SUBSTITUICAO)
+            i = fim
+            continue
+        saida.append(letra)
+        i += 1
+
+    def trocar(achado: re.Match[str]) -> str:
+        internos.append(achado.group(1))
+        return SUBSTITUICAO
+
+    return _CRASE.sub(trocar, "".join(saida)), internos
+
+
+def _decodificar_ansi_c(texto: str, i: int) -> tuple[str, int] | None:
+    """Decodifica `$'...'` (escapes hexadecimal, octal e `n`) para uma palavra entre aspas simples.
+
+    Returns:
+        A palavra entre aspas simples e a posição depois do fechamento, ou `None` se a aspa não
+        fecha (o `shlex` acusa depois).
+    """
+    j = i + 2
+    while j < len(texto) and texto[j] != "'":
+        j += 2 if texto[j] == "\\" else 1
+    if j >= len(texto):
+        return None
+    corpo = texto[i + 2 : j]
+    try:
+        corpo = corpo.encode("latin-1", "backslashreplace").decode("unicode_escape")
+    except UnicodeError:
+        pass
+    return "'" + corpo.replace("'", "'\"'\"'") + "'", j + 1
+
+
+def _preparar(texto: str) -> str:
+    """Troca a quebra de linha fora de aspas por `;` e tira o comentário, respeitando as aspas."""
+    saida: list[str] = []
+    aspa = ""
+    i = 0
+    while i < len(texto):
+        letra = texto[i]
+        if aspa == "'":
+            saida.append(letra)
+            aspa = "" if letra == "'" else aspa
+        elif aspa == '"':
+            saida.append(letra)
+            if letra == "\\" and i + 1 < len(texto):
+                i += 1
+                saida.append(texto[i])
+            elif letra == '"':
+                aspa = ""
+        elif letra == "\\" and i + 1 < len(texto):
+            if texto[i + 1] != "\n":
+                saida.append(letra + texto[i + 1])
+            i += 1
+        elif texto.startswith("$'", i) and (ansi := _decodificar_ansi_c(texto, i)) is not None:
+            saida.append(ansi[0])
+            i = ansi[1]
+            continue
+        elif texto.startswith('$"', i):
+            pass
+        elif letra in "'\"":
+            aspa = letra
+            saida.append(letra)
+        elif letra == "\n":
+            saida.append(" ; ")
+        elif letra == "#" and (i == 0 or texto[i - 1] in " \t\n;&|("):
+            while i < len(texto) and texto[i] != "\n":
+                i += 1
+            continue
+        else:
+            saida.append(letra)
+        i += 1
+    return "".join(saida)
+
+
+def _comandos_simples(texto: str) -> tuple[list[list[str]], list[str]]:
+    """Separa o texto em comandos simples, com as palavras sem aspas nem barra invertida.
+
+    Args:
+        texto: Linha de comando já sem heredoc.
+
+    Returns:
+        Os comandos simples (listas de palavras) e os alvos de redirecionamento (`< arq`, `> arq`).
+
+    Raises:
+        ValueError: Se as aspas não fecham.
+    """
+    leitor = shlex.shlex(_preparar(texto), posix=True, punctuation_chars=True)
+    leitor.whitespace_split = True
+    leitor.commenters = ""  # `#` no meio de palavra (`$#`, `a#b`) não é comentário; `_preparar` já tirou os de verdade
+    comandos: list[list[str]] = [[]]
+    alvos: list[str] = []
+    pendente = ""
+    for palavra in leitor:
+        if palavra and set(palavra) <= _PONTUACAO:
+            if set(palavra) & set(";|()") or palavra in ("&", "&&"):
+                comandos.append([])
+                pendente = ""
+            else:
+                pendente = "ignorar" if palavra.startswith("<<") else "alvo"
+        elif pendente:
+            if pendente == "alvo":
+                alvos.append(palavra)
+            pendente = ""
+        else:
+            comandos[-1].append(palavra)
+    return [c for c in comandos if c], alvos
+
+
+def _sem_atribuicoes(palavras: list[str]) -> list[str]:
+    """Tira as atribuições `VAR=valor` do começo do comando."""
+    i = 0
+    while i < len(palavras) and _ATRIBUICAO.match(palavras[i]):
+        i += 1
+    return palavras[i:]
+
+
+def _candidatos(palavras: list[str]) -> list[list[str]]:
+    """Lista os comandos que o comando simples pode executar.
+
+    Depois de um embrulho (`sudo`, `env`, `xargs`, `timeout`, `uv`...) vêm opções, o valor de
+    uma opção, atribuições, números, outros embrulhos e, por fim, o comando de verdade. Cada
+    sufixo até esse comando é um candidato, e o que vem depois dele são só argumentos, que não
+    são conferidos como comando (`uv run pytest -k env` não executa `env`).
+    """
+    palavras = _sem_atribuicoes(palavras)
+    if not palavras:
+        return []
+    candidatos = [palavras]
+    nome = _nome_do_comando(palavras[0])
+    if nome == "find":
+        candidatos.extend(palavras[i + 1 :] for i, p in enumerate(palavras) if p in FIND_EXECUTA and palavras[i + 1 :])
+        return candidatos
+    com_argumento = nome in EMBRULHOS_COM_ARGUMENTO
+    if nome not in EMBRULHOS and not com_argumento:
+        return candidatos
+    valor_de_opcao = False
+    for i in range(1, len(palavras)):
+        sufixo = _sem_atribuicoes(palavras[i:])
+        if sufixo:
+            candidatos.append(sufixo)
+        palavra = palavras[i]
+        if palavra.startswith("-"):
+            valor_de_opcao = "=" not in palavra
+        elif valor_de_opcao:
+            valor_de_opcao = False
+        elif not (
+            com_argumento
+            or _ATRIBUICAO.match(palavra)
+            or _DURACAO.fullmatch(palavra)
+            or _nome_do_comando(palavra) in EMBRULHOS
+            or palavra in SUBCOMANDOS_DE_EXECUCAO
+        ):
+            break
+    return candidatos
+
+
+def _resolvido(palavras: list[str]) -> list[str]:
+    """Tira os embrulhos e as opções do começo e devolve o comando que de fato roda."""
+    palavras = _sem_atribuicoes(palavras)
+    while palavras and _nome_do_comando(palavras[0]) in EMBRULHOS:
+        palavras = _sem_atribuicoes(palavras[1:])
+        while palavras and palavras[0].startswith("-"):
+            palavras = _sem_atribuicoes(palavras[1:])
+    return palavras
+
+
+def _subcomando_git(argumentos: list[str]) -> str:
+    """Devolve o subcomando do git, pulando as opções (`-c x`, `-C dir`, `--flag`)."""
+    i = 0
+    while i < len(argumentos):
+        if argumentos[i] in ("-c", "-C"):
+            i += 2
+        elif argumentos[i].startswith("-"):
+            i += 1
+        else:
+            return argumentos[i]
+    return ""
+
+
+def _argumentos_de_arquivo_do_gh(argumentos: list[str]) -> list[str]:
+    """Devolve só o que o `gh` lê como arquivo: valor de `--body-file`, `-F`, `--input`, e `@arquivo`."""
+    alvos: list[str] = []
+    for i, argumento in enumerate(argumentos):
+        nome, igual, valor = argumento.partition("=")
+        if igual and nome in GH_OPCOES_DE_ARQUIVO:
+            alvos.append(valor)
+        elif i > 0 and argumentos[i - 1] in GH_OPCOES_DE_ARQUIVO:
+            alvos.append(argumento)
+        elif "@" in argumento:
+            alvos.append(argumento)
+    return alvos
+
+
+def _argumentos_sem_padrao(argumentos: list[str]) -> list[str]:
+    """Tira de um `grep` o padrão de busca, que não é alvo: o de `-e` ou o primeiro argumento."""
+    explicito = any(a in ("-e", "--regexp") or a.startswith("--regexp=") for a in argumentos)
+    de_arquivo = any(a in ("-f", "--file") or a.startswith("--file=") for a in argumentos)
+    alvos: list[str] = []
+    pular_proximo = False
+    padrao_pulado = explicito or de_arquivo
+    for argumento in argumentos:
+        if pular_proximo:
+            pular_proximo = False
+        elif argumento in ("-e", "--regexp"):
+            pular_proximo = True
+        elif argumento.startswith("--regexp="):
+            continue
+        elif not argumento.startswith("-") and not padrao_pulado:
+            padrao_pulado = True
+        else:
+            alvos.append(argumento)
+    return alvos
+
+
+def _conferir_leitura(palavras: list[str]) -> None:
+    """Bloqueia o comando que tem arquivo de segredo como argumento, salvo os que não leem conteúdo."""
+    comando = _resolvido(palavras)
+    if not comando:
+        return
+    nome = _nome_do_comando(comando[0])
+    argumentos = comando[1:]
+    if nome in NAO_LEITORES:
+        return
+    if nome == "git" and _subcomando_git(argumentos) in GIT_NAO_LEITOR:
+        return
+    if nome == "find" and not FIND_EXECUTA & set(argumentos):
+        return
+    if nome == "gh":
+        argumentos = _argumentos_de_arquivo_do_gh(argumentos)
+    elif nome in BUSCADORES:
+        argumentos = _argumentos_sem_padrao(argumentos)
+    if any(_eh_protegido(a) for a in argumentos) or (nome not in BUSCADORES and _eh_protegido(comando[0])):
+        bloquear(MENSAGEM_LER_PROTEGIDO)
+
+
+def _conferir_interpretador(palavras: list[str]) -> None:
+    """Bloqueia interpretador com código na linha de comando que lê o ambiente.
+
+    Script lido de arquivo não é conferido (resíduo aceito, ver o docstring do módulo).
+    """
+    if not INTERPRETADORES.fullmatch(_nome_do_comando(palavras[0])):
+        return
+    if INTERPRETADOR_LE_AMBIENTE.search(_codigo_inline(palavras[1:])):
+        bloquear("interpretador que lê o ambiente expõe as variáveis de segredo: as variáveis são do servidor MCP")
+
+
+def _codigo_inline(argumentos: list[str]) -> str:
+    """Devolve o código passado na linha de comando do interpretador (`-c`, `-e`...), ou vazio.
+
+    Só as opções antes do script ou de `-m` contam: o que vem depois é argumento do script.
+    """
+    pular = False
+    for i, argumento in enumerate(argumentos):
+        if pular:
+            pular = False
+        elif not argumento.startswith("-") or argumento.startswith("-m"):
+            return ""
+        elif OPCAO_DE_CODIGO.match(argumento):
+            return " ".join(argumentos[i:])
+        else:
+            pular = argumento in OPCAO_COM_VALOR_DE_INTERPRETADOR
+    return ""
+
+
+def _script_embutido(palavras: list[str]) -> str | None:
+    """Devolve o texto que um shell (`bash -c`) ou o `eval` vai executar, ou `None`."""
+    nome = _nome_do_comando(palavras[0])
+    if nome == "eval":
+        return " ".join(palavras[1:])
+    if nome in SHELLS:
+        for i, palavra in enumerate(palavras[1:], 1):
+            if re.fullmatch(r"-[A-Za-z]*c[A-Za-z]*", palavra) and i + 1 < len(palavras):
+                return palavras[i + 1]
+    return None
+
+
+def _conferir_gh_api(texto: str, comandos: list[list[str]]) -> None:
+    """Confere a escrita na API do GitHub por comando simples, e não pela linha inteira.
+
+    Com substituição de comando (`$(...)` ou crase) o texto inteiro é conferido, como antes.
+    """
+    if "$(" in texto or "`" in texto:
+        if ESCRITA_GH_API.search(texto) and not endpoint_liberado(texto):
+            bloquear(MENSAGEM_GH_API)
+        return
+    for comando in comandos:
+        for candidato in _candidatos(comando):
+            linha = shlex.join(candidato)
+            if ESCRITA_GH_API.search(linha) and not endpoint_liberado(linha):
+                bloquear(MENSAGEM_GH_API)
+
+
+def _conferir_candidato(candidato: list[str], texto: str, profundidade: int) -> str | None:
+    """Confere um comando que pode ser executado pelas regras de nome de comando.
+
+    Returns:
+        O motivo para pedir aprovação, ou `None`.
+    """
+    linha = " ".join(candidato)
+    for padrao, motivo in PROIBIDOS:
+        if re.search(padrao, linha):
+            bloquear(motivo)
+    _conferir_interpretador(candidato)
+    pedido = MENSAGEM_APPLY if re.search(APPLY, linha) else None
+    nome = _nome_do_comando(candidato[0])
+    if nome == "aws":
+        if AWS_VARIAVEL_EMBUTIDA.search(texto):
+            bloquear("variável `AWS_*` embutida no comando troca a credencial do perfil")
+        _conferir_aws(shlex.join(candidato[1:]))
+    elif nome == "gh":
+        conferir_gh_pr_create(shlex.join(candidato))
+    script = _script_embutido(candidato)
+    if script is not None:
+        pedido = _conferir_comando(script, profundidade + 1) or pedido
+    return pedido
+
+
+def _conferir_heredocs(corpos: list[tuple[str, str, bool]], profundidade: int) -> str | None:
+    """Confere o corpo do heredoc que o shell expande ou que um shell ou interpretador consome.
+
+    O corpo com delimitador entre aspas, que ninguém consome, é dado e não é conferido.
+    """
+    pedido = None
+    for linha, corpo, expande in corpos:
+        if expande:
+            if re.search(r"\$\{?ZELO_", corpo):
+                bloquear(MENSAGEM_ZELO)
+            for interno in _extrair_substituicoes(corpo)[1]:
+                pedido = _conferir_comando(interno, profundidade + 1) or pedido
+        if _NOME_DE_SHELL.search(linha):
+            pedido = _conferir_comando(corpo, profundidade + 1) or pedido
+        elif _NOME_DE_SHELL_OU_INTERPRETADOR.search(linha):
+            if INTERPRETADOR_LE_AMBIENTE.search(corpo) or _le_arquivo_protegido(corpo):
+                bloquear("interpretador que lê o ambiente ou arquivo de segredo expõe as variáveis de segredo")
+    return pedido
+
+
+def _conferir_comando(comando: str, profundidade: int) -> str | None:
+    """Confere um texto de shell: regras por regex no texto e regras por comando simples.
+
+    Returns:
+        O motivo para pedir aprovação do desenvolvedor, ou `None`.
+    """
+    if profundidade > PROFUNDIDADE_MAXIMA:
+        bloquear("comando aninhado demais para ser conferido")
+    texto, corpos = _separar_heredocs(comando)
+    for padrao, motivo in PROIBIDOS:
+        if re.search(padrao, texto):
+            bloquear(motivo)
+    sem_substituicoes, internos = _extrair_substituicoes(texto)
+    conferir_gh_pr_create(texto)
+    conferir_aws(sem_substituicoes)
+    pedido = MENSAGEM_APPLY if re.search(APPLY, texto) else None
+    try:
+        comandos, alvos = _comandos_simples(sem_substituicoes)
+    except ValueError:
+        bloquear(MENSAGEM_ASPAS)
+    if any(_eh_protegido(alvo) for alvo in alvos):
+        bloquear(MENSAGEM_LER_PROTEGIDO)
+    _conferir_gh_api(texto, comandos)
+    for palavras in comandos:
+        candidatos = _candidatos(palavras)
+        for candidato in candidatos:
+            pedido = _conferir_candidato(candidato, texto, profundidade) or pedido
+        if candidatos:
+            embrulhado = _nome_do_comando(candidatos[0][0]) in EMBRULHOS | EMBRULHOS_COM_ARGUMENTO
+            _conferir_leitura(candidatos[-1] if embrulhado else candidatos[0])
+    for interno in internos:
+        pedido = _conferir_comando(interno, profundidade + 1) or pedido
+    return _conferir_heredocs(corpos, profundidade) or pedido
+
+
 def conferir_shell(comando: str) -> str | None:
     """Bloqueia o comando de shell que viole um limite da IA.
 
@@ -629,18 +1359,7 @@ def conferir_shell(comando: str) -> str | None:
         O motivo para pedir aprovação do desenvolvedor (`apply` de infraestrutura), ou
         `None` quando o comando só passa.
     """
-    for padrao, motivo in PROIBIDOS:
-        if re.search(padrao, comando):
-            bloquear(motivo)
-    if ESCRITA_GH_API.search(comando) and not endpoint_liberado(comando):
-        bloquear(
-            "escrever na API do GitHub é do desenvolvedor (só milestone, issue e sub-issue, em `ask`, são liberadas)"
-        )
-    conferir_gh_pr_create(comando)
-    conferir_aws(comando)
-    if re.search(APPLY, comando):
-        return "o `apply` de infraestrutura é do desenvolvedor: aprove ou negue esta ação"
-    return None
+    return _conferir_comando(comando, 0)
 
 
 def conferir_segredo(texto: str) -> None:
@@ -658,6 +1377,28 @@ def conferir_segredo(texto: str) -> None:
         tem_digito = re.search(r"\d", valor)
         if tem_letra and tem_digito and not VALOR_NAO_LITERAL.match(valor):
             bloquear("o conteúdo parece conter uma credencial em texto. Nenhum segredo entra no repositório")
+
+
+def conferir_arquivo(ferramenta: str, entrada: dict[str, Any]) -> None:
+    """Confere a gravação de arquivo: caminho de segredo e segredo literal no conteúdo.
+
+    Args:
+        ferramenta: `Write`, `Edit` ou `MultiEdit`.
+        entrada: `tool_input` da chamada. O `MultiEdit` traz uma lista `edits`, e todos os
+            textos novos são conferidos.
+    """
+    caminho = entrada.get("file_path")
+    if isinstance(caminho, str) and _eh_protegido(caminho):
+        bloquear("gravar `.env`, estado do Terraform, `.tfvars`, `secrets.toml` ou chave privada não é permitido")
+    textos = [entrada.get("content"), entrada.get("new_string")]
+    if ferramenta == "MultiEdit":
+        edicoes = entrada.get("edits")
+        if not isinstance(edicoes, list):
+            bloquear("o `MultiEdit` sem a lista `edits` não pôde ser conferido")
+        textos.extend(e.get("new_string") if isinstance(e, dict) else None for e in edicoes)
+    for texto in textos:
+        if isinstance(texto, str):
+            conferir_segredo(texto)
 
 
 def _limpar_sql(sql: str) -> str:
@@ -723,7 +1464,10 @@ def _conferir_sql(sql: str, ambiente: str, somente_leitura: bool) -> None:
         bloquear("segredo e integração da conta não são lidos pela IA")
     if ambiente == "homologacao":
         if re.search(r"\bZELO_PROD\b|ZELO_PROD_", sql, re.IGNORECASE):
-            bloquear("a homologação não cita objeto de produção (`ZELO_PROD_`): a conta do Snowflake é a mesma")
+            bloquear(
+                "a homologação não cita objeto de produção (`ZELO_PROD`, com ou sem sufixo como `ZELO_PROD_BRUTA`): "
+                "a conta do Snowflake é a mesma"
+            )
         if any(padrao.search(limpo) for padrao in _SQL_DE_CONTA):
             bloquear("papel, usuário, permissão, warehouse e conta não são alterados pela IA")
         if _SQL_DINAMICO.search(limpo):
@@ -783,8 +1527,8 @@ def tratar(evento: dict[str, Any]) -> str | None:
         pedido = conferir_shell(comando)
         conferir_segredo(comando)
         return pedido
-    if ferramenta in ("Write", "Edit"):
-        conferir_segredo(entrada.get("content") or entrada.get("new_string") or "")
+    if ferramenta in ("Write", "Edit", "MultiEdit"):
+        conferir_arquivo(ferramenta, entrada)
     elif ferramenta.startswith("mcp__"):
         conferir_mcp(ferramenta, entrada)
     return None
