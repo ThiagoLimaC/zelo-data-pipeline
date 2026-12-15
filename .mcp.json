@@ -2,11 +2,11 @@
   "mcpServers": {
     "context7": {
       "command": "npx",
-      "args": ["-y", "@upstash/context7-mcp"]
+      "args": ["-y", "@upstash/context7-mcp@4.9.9"]
     },
     "aws-docs": {
       "command": "uvx",
-      "args": ["awslabs.aws-documentation-mcp-server@latest"],
+      "args": ["awslabs.aws-documentation-mcp-server@1.2.8"],
       "env": {
         "FASTMCP_LOG_LEVEL": "ERROR",
         "AWS_DOCUMENTATION_PARTITION": "aws"
@@ -14,11 +14,11 @@
     },
     "terraform": {
       "command": "docker",
-      "args": ["run", "-i", "--rm", "hashicorp/terraform-mcp-server"]
+      "args": ["run", "-i", "--rm", "hashicorp/terraform-mcp-server:1.4.1"]
     },
     "snowflake-prod": {
       "command": "uvx",
-      "args": ["snowflake-labs-mcp@1.4.2", "--service-config-file", ".claude/mcp/snowflake-prod.yaml"],
+      "args": ["--with", "sqlglot==29.0.1", "snowflake-labs-mcp@1.4.2", "--service-config-file", ".claude/mcp/snowflake-prod.yaml"],
       "env": {
         "SNOWFLAKE_ACCOUNT": "${ZELO_SF_CONTA}",
         "SNOWFLAKE_USER": "ZELO_PROD_IA",
@@ -29,7 +29,7 @@
     },
     "snowflake-homologacao": {
       "command": "uvx",
-      "args": ["snowflake-labs-mcp@1.4.2", "--service-config-file", ".claude/mcp/snowflake-homologacao.yaml"],
+      "args": ["--with", "sqlglot==29.0.1", "snowflake-labs-mcp@1.4.2", "--service-config-file", ".claude/mcp/snowflake-homologacao.yaml"],
       "env": {
         "SNOWFLAKE_ACCOUNT": "${ZELO_SF_CONTA}",
         "SNOWFLAKE_USER": "ZELO_HOMOLOGACAO_IA_ESCRITA",
@@ -41,7 +41,7 @@
     },
     "dlt": {
       "command": "uv",
-      "args": ["run", "--no-project", "--with", "dlt-mcp==0.3.0", "--with", "dlt[filesystem]", "python", "-m", "dlt_mcp"],
+      "args": ["run", "--no-project", "--with", "dlt-mcp==0.3.0", "--with", "dlt[filesystem]==1.32.0", "python", "-m", "dlt_mcp"],
       "env": {
         "DESTINATION__FILESYSTEM__CREDENTIALS__AWS_ACCESS_KEY_ID": "${ZELO_DLT_AWS_CHAVE_ID}",
         "DESTINATION__FILESYSTEM__CREDENTIALS__AWS_SECRET_ACCESS_KEY": "${ZELO_DLT_AWS_CHAVE_SECRETA}"
