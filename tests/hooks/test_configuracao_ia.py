@@ -11,6 +11,7 @@ import importlib.util
 import json
 import os
 import re
+import tomllib
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -23,7 +24,9 @@ PREFIXO_MCP = re.compile(r"mcp__([^_]+(?:-[^_]+)*)__(.+)")
 VARIAVEL = re.compile(r"\$\{([A-Z0-9_]+)(?::-[^}]*)?\}")
 VALOR_SO_VARIAVEL = re.compile(r"\$\{[A-Z0-9_]+(?::-[^}]*)?\}")
 NOME_DE_SEGREDO = re.compile(r"(?i)KEY|PWD|PASSWORD|PASSPHRASE|PEM|SECRET|TOKEN|URI|URL")
-SERVIDOR_FIXADO = re.compile(r".+(?:@|==)\d+\.\d+\.\d+")
+# Versão exata, e só ela (sem `rc`, `latest` nem faixa), para o servidor subir igual a cada vez.
+# Formas: `pacote@x.y.z` (npx e uvx), `pacote==x.y.z` (`--with`) e `imagem:x.y.z` (docker).
+REQUISITO_FIXADO = re.compile(r"@?[^\s=@:]+(?:\[[\w,]+\])?(?:@\d+\.\d+\.\d+|==\d+\.\d+\.\d+)|[\w./-]+:\d+\.\d+\.\d+")
 CREDENCIAL_NA_URL = re.compile(r"://[^/\s:@]+:[^/\s@]+@")
 # Tipos de instrução do sqlglot que o yaml libera. A lista é exata: tipo novo não entra sem decisão.
 SERVIDORES_LIVRES_DO_PROJETO = frozenset({"context7", "aws-docs", "terraform"})
@@ -163,6 +166,30 @@ def _textos_do_servidor(servidor: dict[str, Any]) -> list[str]:
     return [*servidor.get("args", []), *servidor.get("env", {}).values()]
 
 
+def _requisitos_do_servidor(servidor: dict[str, Any]) -> list[str]:
+    """Pacotes e imagem que o servidor baixa ao subir: o que muda sem mudar o `.mcp.json`.
+
+    Só entende as formas que o projeto usa. Opção que traz pacote por outro caminho
+    (`--with=x`, `--with-requirements`, `--from`) falha em vez de passar sem ser conferida.
+    """
+    comando, args = servidor["command"], servidor["args"]
+    desconhecidas = [a for a in args if re.match(r"--(?:with=|with-|from)", a) or a in ("--from", "--with-editable")]
+    assert not desconhecidas, f"opção de pacote que o teste não confere: {desconhecidas}"
+    com = [args[i + 1] for i, arg in enumerate(args) if arg == "--with"]
+    if comando == "npx":
+        requisitos = [arg for arg in args if not arg.startswith("-")]
+    elif comando == "uvx":
+        requisitos = [next(arg for arg in args if not arg.startswith("-") and arg not in com), *com]
+    elif comando == "uv":
+        requisitos = com
+    elif comando == "docker":
+        requisitos = [next(arg for arg in args[args.index("run") + 1 :] if not arg.startswith("-"))]
+    else:
+        raise AssertionError(f"comando sem regra de versão: {comando}")
+    assert requisitos, f"servidor sem nenhum requisito conferido: {comando} {args}"
+    return requisitos
+
+
 def _variaveis_do_servidor(servidor: dict[str, Any]) -> set[str]:
     return {nome for texto in _textos_do_servidor(servidor) for nome in VARIAVEL.findall(texto)}
 
@@ -207,15 +234,93 @@ class ServidoresTest:
         desconhecidos = {servidor for _, servidor, _ in _regras_mcp(settings)} - conhecidos
         assert not desconhecidos
 
-    def test_servidor_da_tabela_roda_com_versao_fixada(
-        self, servidores_mcp: dict[str, dict[str, Any]], hook: ModuleType
+    def test_nenhuma_dependencia_do_mcp_json_fica_sem_versao_fixada(
+        self, servidores_mcp: dict[str, dict[str, Any]]
     ) -> None:
-        sem_versao = [
-            nome
-            for nome in hook.SERVIDORES
-            if not any(SERVIDOR_FIXADO.fullmatch(arg) for arg in servidores_mcp[nome]["args"])
+        soltas = [
+            f"{nome}: {requisito}"
+            for nome, definicao in servidores_mcp.items()
+            for requisito in _requisitos_do_servidor(definicao)
+            if not REQUISITO_FIXADO.fullmatch(requisito)
         ]
-        assert not sem_versao, f"servidor sem versão fixada: {sem_versao}"
+        assert not soltas, f"dependência sem versão fixada: {soltas}"
+
+    @pytest.mark.parametrize("nome", ["snowflake-prod", "snowflake-homologacao"])
+    def test_sqlglot_do_snowflake_fica_fixado_porque_tipa_o_sql_do_yaml(
+        self, nome: str, servidores_mcp: dict[str, dict[str, Any]]
+    ) -> None:
+        requisitos = _requisitos_do_servidor(servidores_mcp[nome])
+        assert any(re.fullmatch(r"sqlglot==\d+\.\d+\.\d+", r) for r in requisitos), f"sqlglot solto em {requisitos}"
+
+    def test_servidor_mcp_sobe_so_com_o_ambiente_base_e_o_env_dele(self, settings: dict[str, Any]) -> None:
+        valor = settings.get("env", {}).get("CLAUDE_CODE_MCP_ALLOWLIST_ENV")
+        assert valor == "1", "sem a flag no settings.json o servidor MCP herda o ambiente inteiro da sessão"
+
+    def test_dlt_usa_a_mesma_versao_do_pyproject(self, servidores_mcp: dict[str, dict[str, Any]]) -> None:
+        extracao = tomllib.loads((RAIZ / "pyproject.toml").read_text(encoding="utf-8"))["dependency-groups"]["extracao"]
+        versao = next(r.split("==")[1] for r in extracao if r.startswith("dlt[filesystem]=="))
+        requisitos = _requisitos_do_servidor(servidores_mcp["dlt"])
+        assert f"dlt[filesystem]=={versao}" in requisitos, f"esperado dlt[filesystem]=={versao}, obtido {requisitos}"
+
+
+class RequisitosDoServidorTest:
+    """O extrator e o regex de versão, com entradas fixas, para o `.mcp.json` real não depender deles às cegas."""
+
+    @pytest.mark.parametrize(
+        ("comando", "args", "esperado"),
+        [
+            ("npx", ["-y", "@escopo/pacote@1.2.3"], ["@escopo/pacote@1.2.3"]),
+            (
+                "uvx",
+                ["--with", "sqlglot==29.0.1", "servidor@1.4.2", "--service-config-file", "a.yaml"],
+                ["servidor@1.4.2", "sqlglot==29.0.1"],
+            ),
+            ("uv", ["run", "--with", "a==1.0.0", "--with", "b[x]==2.0.0", "python"], ["a==1.0.0", "b[x]==2.0.0"]),
+            ("docker", ["run", "-i", "--rm", "imagem:1.4.1", "--flag"], ["imagem:1.4.1"]),
+        ],
+    )
+    def test_extrai_o_que_o_servidor_baixa(self, comando: str, args: list[str], esperado: list[str]) -> None:
+        assert _requisitos_do_servidor({"command": comando, "args": args}) == esperado
+
+    @pytest.mark.parametrize(
+        "servidor",
+        [
+            {"command": "uvx", "args": ["--with=sqlglot", "servidor@1.2.3"]},
+            {"command": "uv", "args": ["run", "--with-requirements", "r.txt", "python"]},
+            {"command": "uvx", "args": ["--from", "servidor", "comando"]},
+            {"command": "uv", "args": ["run", "python"]},
+            {"command": "pipx", "args": ["run", "servidor"]},
+        ],
+    )
+    def test_forma_que_nao_confere_falha_em_vez_de_passar(self, servidor: dict[str, Any]) -> None:
+        with pytest.raises(AssertionError):
+            _requisitos_do_servidor(servidor)
+
+    @pytest.mark.parametrize(
+        "requisito",
+        ["pacote@1.2.3", "@escopo/pacote@4.9.9", "pacote==1.2.3", "pacote[extra]==1.2.3", "hashicorp/imagem:1.4.1"],
+    )
+    def test_versao_exata_passa(self, requisito: str) -> None:
+        assert REQUISITO_FIXADO.fullmatch(requisito)
+
+    @pytest.mark.parametrize(
+        "requisito",
+        [
+            "pacote",
+            "pacote@latest",
+            "pacote@1.2",
+            "pacote@1.2.3rc1",
+            "pacote>=1.0.0",
+            "pacote==1.*",
+            "pacote[extra]",
+            "@escopo/pacote",
+            "imagem",
+            "imagem:latest",
+            "imagem:1.4",
+        ],
+    )
+    def test_versao_solta_nao_passa(self, requisito: str) -> None:
+        assert not REQUISITO_FIXADO.fullmatch(requisito)
 
 
 class FerramentasTest:
