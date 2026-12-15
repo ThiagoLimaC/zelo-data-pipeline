@@ -1,7 +1,7 @@
 # Épico do pré-voo: manutenção do hook, das skills e dos MCPs depois da issue 232
 
 Etapa: pré-voo (milestone sem tópico). Tarefa: nenhuma. Issue-mãe: a própria issue 280, filha da 232. Data de abertura: 2026-12-14.
-Estado: em andamento. A 282 (skills) está mergeada. A 281 (hook) está implementada, com três rodadas de revisão tratadas e o gate local verde; o PR está para abrir. A 283 (MCPs) está implementada, revisada e com o gate local verde, e as provas reais seguem pendentes do roteiro; o PR está para abrir; a 284 (documentos do hook) ainda não abriu.
+Estado: em andamento. A 282 (skills, PR 285), a 281 (hook, PR 286) e a 283 (MCPs, PR 287) estão mergeadas, e as provas reais da 283 foram feitas (ver a tabela). A 284 (documentos de design) está implementada, com a revisão por subagente e o gate local feitos, e o PR está para abrir.
 
 ## Desvios
 - 2026-12-14: o diário da 280 só foi aberto na 281, porque a 282 não deixou registro. As informações da 282 abaixo vêm do handoff da sessão de design, do corpo do PR e do relatório da implementação. Motivo: a 282 fechou antes de existir um diário para a mãe.

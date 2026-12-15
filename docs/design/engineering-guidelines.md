@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.19
-Atualizado em: 2026-12-12
+Versão: 1.20
+Atualizado em: 2026-12-15
 ---
 
 # Engineering guidelines
@@ -28,18 +28,19 @@ A IA lê o repositório, escreve arquivos na branch de trabalho, revisa diffs e 
 
 | Ação | Máquina local | Homologação | Produção |
 | --- | --- | --- | --- |
-| Ler | **livre** no repositório e no diretório temporário da sessão, e **proibido** fora deles. Mecanismo: sandbox da sessão e permissão `deny` | **livre**. Mecanismo: credencial da IA com permissão de leitura | **livre**. Mecanismo: papel só de leitura no servidor |
+| Ler | **livre** no repositório e no diretório temporário da sessão, e **proibido** fora deles. Mecanismo: sandbox da sessão e permissão `deny` | **livre**. Mecanismo: credencial da IA com permissão de leitura | **livre**. Mecanismo: papel só de leitura no servidor e hook de limites, que na produção só deixa passar leitura ([seção 5.4](#imposicao-deterministica)) |
 | Escrever ou executar com efeito reversível, para teste | **livre** no repositório e no diretório temporário. Mecanismo: sandbox da sessão, que limita a escrita a esses dois lugares | **livre**. Mecanismo: credencial de escrita só da IA e resource monitor com cota | não se aplica |
-| Escrever ou executar na nuvem do projeto | não se aplica | **livre**, exceto o `terraform apply`, que é do desenvolvedor e pede **aprovação por ação**. Mecanismo: credencial de escrita só da IA e resource monitor com cota; para o `terraform apply`, permissão `ask`, e o desenvolvedor aprova cada ação | **proibido**, e o `terraform apply` segue do desenvolvedor com **aprovação por ação**. Mecanismo: credencial da IA só de leitura; para o `terraform apply`, permissão `ask` |
-| Apagar dado ou partição | **proibido**. Mecanismo: permissão `deny` | **livre**, e o `terraform destroy` é **proibido**. Mecanismo: credencial de escrita só da IA e resource monitor com cota; para o `terraform destroy`, permissão `deny` | **proibido**, `terraform destroy` incluído. Mecanismo: credencial da IA só de leitura e permissão `deny` |
-| Tocar segredo | **proibido**. Mecanismo: sandbox da sessão e permissão `deny` | **proibido**. Mecanismo: permissão `deny` | **proibido**. Mecanismo: permissão `deny` |
+| Escrever ou executar na nuvem do projeto | não se aplica | **livre**, exceto o `terraform apply`, que é do desenvolvedor, e o `terraform plan` e o `terraform test`, todos com **aprovação por ação**. Mecanismo: credencial de escrita só da IA e resource monitor com cota, e o hook de limites, que confere o SQL, o `aws` e o MCP ([seção 5.4](#imposicao-deterministica)); para o Terraform, permissão `ask`, e o desenvolvedor aprova cada ação | **proibido**, e o `terraform apply` segue do desenvolvedor com **aprovação por ação**. Mecanismo: credencial da IA só de leitura e hook de limites; para o Terraform, permissão `ask` |
+| Apagar dado ou partição | **proibido**. Mecanismo: permissão `deny` | **livre**, e o `terraform destroy` é **proibido**. Mecanismo: credencial de escrita só da IA e resource monitor com cota; para o `terraform destroy`, permissão `deny` e hook | **proibido**, `terraform destroy` incluído. Mecanismo: credencial da IA só de leitura, permissão `deny` e hook |
+| Tocar segredo | **proibido**. Mecanismo: sandbox da sessão, permissão `deny` e hook | **proibido**. Mecanismo: permissão `deny` e hook | **proibido**. Mecanismo: permissão `deny` e hook |
 
 Como ler a matriz:
 
 - **Dado** é conjunto de dados (tabela, partição, objeto no S3), e não arquivo do repositório. Apagar arquivo do repositório é edição de código e segue a [seção 1.5](#regra-pasta-deprecated) quando toca `deprecated/`.
 - **Máquina local.** Fora do repositório e do diretório temporário (por exemplo `~/.aws`, `~/.ssh` e outros projetos), a ação é proibida, e não pede aprovação por ação. O que a IA precisa testar fora do repositório ela testa na homologação.
-- **Onde cada comando cai.** O `gh` age sobre a rede e o GitHub e está na tabela de git abaixo. O `aws` e o `terraform` agem na nuvem do projeto e seguem as colunas de homologação e de produção. O `.env` é segredo.
-- **Mecanismo ainda não instalado.** A matriz diz o alvo. Onde o mecanismo de uma célula ainda não está instalado, vale a revisão do desenvolvedor, que lê o diff inteiro antes do merge ([seção 3.1](#revisao-tres-camadas)). Os mecanismos pendentes estão nos [pontos em aberto](#ponto-aberto-imposicao-deterministica) da seção 7.
+- **Onde cada comando cai.** O `gh` age sobre a rede e o GitHub e está na tabela de git abaixo. O `aws` e o `terraform` agem na nuvem do projeto e seguem as colunas de homologação e de produção. O `.env` é segredo. Um servidor MCP segue a coluna do ambiente dele: `snowflake-prod` é produção, e `snowflake-homologacao`, `dlt` e `dbt` são homologação ([conferência de MCP](#conferencia-de-mcp)).
+- **Segredo.** O que conta como segredo e como o hook o barra está no [security design](./security-design/acesso-segredos-e-logs.md#credencial-da-ia-segredos), o dono desse fato.
+- **Mecanismo que não cobre tudo.** A matriz diz o alvo. Onde o mecanismo de uma célula não cobre tudo, vale a revisão do desenvolvedor, que lê o diff inteiro antes do merge ([seção 3.1](#revisao-tres-camadas)). Os resíduos estão nos [pontos em aberto](#ponto-aberto-imposicao-deterministica) da seção 7.
 - **Aprovação por ação** vale por ação: a aprovação de uma não vale para a seguinte.
 
 <a name="tabela-de-git-e-pr"></a>
@@ -47,11 +48,14 @@ Como ler a matriz:
 
 | Operação | Quem faz | Mecanismo |
 | --- | --- | --- |
-| Criar a branch, commitar, dar push e fazer o merge | desenvolvedor | permissão `deny` para a IA; proteção de `main` no merge (seção 6.4) |
-| Abrir o PR (`gh pr create`) | IA, depois de o desenvolvedor dar o push da branch | o push do desenvolvedor é o ponto de revisão; a permissão de `gh pr create` ainda é `deny` e sai dele na configuração, e até lá o desenvolvedor abre o PR com o texto que a IA sugeriu |
-| Mergear ou aprovar o PR (`gh pr merge` e `gh pr review`) | desenvolvedor | permissão `deny` para a IA |
+| Criar a branch de trabalho | IA, com a autorização do desenvolvedor | nenhum bloqueio: criar branch não está em `deny` nem no hook |
+| Apagar branch local | IA, menos `main`, `master` e `HEAD` | permissão `allow` para `git branch -d` e `-D`; o hook barra a branch principal |
+| Commitar, dar push, fazer o merge e alterar o histórico (`merge`, `rebase`, `pull`, `cherry-pick`, `reset --hard`, `stash` que grava, `tag`) | desenvolvedor | permissão `deny` para `git commit` e `git push`; o hook barra todas as operações da lista, inclusive por contorno (`git -C`, `GIT_DIR`, alias, `bash -c`); proteção de `main` no merge (seção 6.4) |
+| Abrir o PR (`gh pr create`) | IA, depois de o desenvolvedor dar o push da branch | o push do desenvolvedor é o ponto de revisão; permissão `allow`, e `deny` para `--repo` e `-R`, porque o PR é só deste repositório; o hook barra também `--body-file` e `-F` que apontem arquivo de segredo e `GH_REPO=` |
+| Mergear, aprovar, fechar, reabrir, editar ou marcar como pronto o PR (`gh pr merge`, `review`, `close`, `reopen`, `edit` e `ready`) | desenvolvedor | permissão `deny` para a IA e hook |
+| Escrever na API do GitHub (`gh api`) | IA, só em milestone, issue e sub-issue e na exclusão de branch remota que não seja `main`, com **aprovação por ação** | permissão `ask`; o hook barra qualquer outra escrita |
 
-Essa fronteira é revisável. Quando existir imposição por mecanismo determinístico ([seção 5.4](#imposicao-deterministica)), o desenvolvedor pode reavaliá-la. A regra da pasta `deprecated/` está na [seção 1.5](#regra-pasta-deprecated) e não entra na matriz.
+Essa fronteira é revisável. Com a imposição por mecanismo determinístico instalada ([seção 5.4](#imposicao-deterministica)), o desenvolvedor pode reavaliá-la. A regra da pasta `deprecated/` está na [seção 1.5](#regra-pasta-deprecated) e não entra na matriz.
 
 <a name="agnosticismo-de-ferramenta"></a>
 ### 1.3 Agnosticismo de ferramenta
@@ -291,7 +295,9 @@ Os gates de código e as fixtures dos gates de dados rodam em dois lugares: loca
 
 Instrução em texto é contexto, não imposição [12]. Toda regra que limita a IA deve virar imposição por um mecanismo determinístico: permissão, hook, isolamento da sessão ou papel só de leitura no servidor. O que a IA pode fazer em cada ambiente, e o mecanismo de cada célula, está na [matriz de ação por ambiente da seção 1.2](#matriz-de-acao-por-ambiente), que é a dona do limite. Fora dela, uma regra também deve virar imposição: nenhum segredo entra no repositório (varredura de segredo da [seção 5.2](#gates)).
 
-A implementação é objeto da segunda milestone: a parte do servidor já existe, e o que falta está nos [pontos em aberto](#ponto-aberto-imposicao-deterministica) da seção 7. A proteção de `main` (seção 6.4) já é configuração do GitHub e não depende disso.
+A imposição do cliente tem três peças versionadas no repositório: as permissões `allow`, `ask` e `deny` do `settings.json`, o hook `PreToolUse` `guardar_limites.py`, e o `.mcp.json` com os arquivos `.claude/mcp/snowflake-*.yaml`. O hook confere `Bash`, `Write`, `Edit` e as ferramentas de MCP (`matcher` `Bash|Write|Edit|mcp__.*`) e falha fechado: erro do script bloqueia. Uma regra `ask` do `settings.json` não vence um bloqueio do hook, então o hook devolve ele mesmo a decisão `ask` para o `terraform apply`. O hook trabalha sobre o texto do comando: uma chamada por script (python, boto3) não passa por ele, e o papel no servidor é a fronteira real.
+
+<a name="conferencia-de-mcp"></a>**Conferência de MCP.** O hook não enxerga o `env` do servidor, então o ambiente de uma chamada vem do nome do servidor (`mcp__<servidor>__<ferramenta>`), numa tabela fixa no próprio hook: `snowflake-prod` e `postgres-prod` são produção, e `snowflake-homologacao`, `postgres-homologacao`, `dlt` e `dbt` são homologação. Servidor fora dessa tabela bloqueia, salvo os que só consultam documentação ou servem à interface (`context7`, `aws-docs`, `terraform`, os conectores do app e os navegadores). Ferramenta fora da lista conhecida do servidor também bloqueia. Na produção, e no `execute_sql_query` do `dlt` e no `show` do `dbt` em qualquer ambiente, só passa uma instrução SQL de leitura. Na homologação o Snowflake aceita DDL e DML, menos papel, usuário, permissão, warehouse, conta, objeto `ZELO_PROD` e SQL montado em tempo de execução. O `.mcp.json` fixa a versão exata de cada dependência, e cada servidor Snowflake traz um yaml com os tipos de SQL liberados. A flag `CLAUDE_CODE_MCP_ALLOWLIST_ENV=1`, no `settings.json`, faz o servidor subir só com o ambiente-base seguro e o `env` do próprio `.mcp.json` ([variáveis dos MCPs](./security-design/acesso-segredos-e-logs.md#variaveis-zelo-dos-mcps)). O que a imposição não cobre está nos [pontos em aberto](#ponto-aberto-imposicao-deterministica) da seção 7. A proteção de `main` (seção 6.4) já é configuração do GitHub e não depende disso.
 
 ## 6. Gitflow
 
@@ -347,7 +353,7 @@ O rebase com `--onto` foi conferido em um repositório local descartável: a bra
 
 | Ponto | Dono | Gatilho |
 | --- | --- | --- |
-| <a name="ponto-aberto-imposicao-deterministica"></a>**Imposição determinística** dos limites da [seção 5.4](#imposicao-deterministica). O servidor já impõe a parte dele: o papel e o usuário só de leitura, a credencial de escrita que existe só na homologação e o resource monitor com cota, todos criados pela IaC e descritos no [security design](./security-design/acesso-segredos-e-logs.md#credenciais-da-ia). Seguem pendentes os mecanismos do cliente: as permissões e o hook que impõem a matriz da [seção 1.2](#limites-da-ia), a saída de `gh pr create` do `deny` e os MCPs. Até lá, vale a revisão do desenvolvedor nas células sem mecanismo. | desenvolvedor | começar a segunda milestone |
+| <a name="ponto-aberto-imposicao-deterministica"></a>**Imposição determinística** dos limites da [seção 5.4](#imposicao-deterministica). O servidor impõe a parte dele (o papel e o usuário só de leitura, a credencial de escrita só na homologação e o resource monitor com cota, descritos no [security design](./security-design/acesso-segredos-e-logs.md#credenciais-da-ia)), e o cliente impõe a matriz da [seção 1.2](#limites-da-ia) pelas permissões, pelo hook e pela configuração dos MCPs. Seguem como resíduos, cobertos pela revisão do desenvolvedor: (a) o `matcher` do `settings.json` não inclui `MultiEdit`, que o hook sabe conferir; (b) o hook confere texto e não pega script lido de arquivo, código de interpretador montado em tempo de execução, leitor fora das listas (`ssh host cmd`, `jq -n env`), nome de comando vindo de variável nem o sufixo do bucket de escrita, que só o papel IAM limita (a lista completa está no docstring do hook); (c) as regras com `*` do `settings.json` casam mais do que a lista fechada do `aws` e do `terraform`, e quem restringe de fato é o hook; (d) os `postgres-*` não sobem, porque o `postgres-mcp` 0.3.0 exige `pglast==7.2.0`, que não existe, e as réplicas ainda não existem, então seguem desligados; (e) o `snowflake-labs-mcp`, arquivado desde 2026-11-17, fica fixado em 1.4.2; (f) o `SHOW TABLES` solto na produção estoura o limite do MCP e pede escopo, `list` e `parse` do `dbt` não recebem `data_processamento`, e a prova de que `dbt run` falha sem `OWNERSHIP` cobriu só o `full-refresh` de modelo `incremental`. | desenvolvedor | sem gatilho, revisar se aparecer caso real |
 | <a name="ponto-aberto-isolamento-da-sessao"></a>**Isolamento da sessão como fronteira:** o sandbox da sessão (bubblewrap) falhou em sessões deste repositório com o erro `apply-seccomp: nested userns is capability-restricted`, e comandos comuns rodaram com ele desligado, com aprovação. Enquanto isso não for corrigido, ele não conta como mecanismo de nenhuma célula da matriz, e vale a revisão do desenvolvedor. | desenvolvedor | corrigir o isolamento |
 | <a name="ti-21-retarget-pr-empilhado"></a>**Gatilho do retarget automático do PR empilhado:** na primeira pilha real, a base do PR dependente mudou sozinha para `main`, e a CI e a proteção de `main` rodaram sobre ele. O gatilho exato não foi isolado: o changelog do GitHub fala em apagar a branch da base, e a documentação de exclusão de branch diz que não se apaga uma branch com PR aberto apontando para ela. Por isso o passo 4 do exemplo da seção 6.5 continua explícito, e o teste do gatilho fica para uma pilha em que ele possa ser isolado. | desenvolvedor | uma pilha real em que o gatilho possa ser isolado |
 | <a name="ti-22-botao-revert"></a>**Botão Revert do GitHub:** o nome da branch e o título do PR que ele gera não foram testados, nem o nome da branch de um revert aberto antes da issue, quando ainda não há número. O título `Revert "..."` é reescrito para `revert: <título original>` ([seção 6.3](#nome-de-branch-e-commits)). | desenvolvedor | o primeiro revert real |
