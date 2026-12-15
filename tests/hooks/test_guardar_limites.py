@@ -6,7 +6,10 @@ execução do hook. Código 0 deixa passar, 2 bloqueia, e a decisão `ask` sai e
 """
 
 import json
+import shlex
+import subprocess
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -253,6 +256,85 @@ SQL_PROD_BLOQUEADO = [
     "EXPLAIN ANALYZE SELECT * INTO nova FROM t",
     "WITH a AS (SELECT 1) SELECT * INTO nova FROM a",
     "SELECT 'a\\' ; DROP TABLE t; --'",
+    # funções de administração, de cópia de segurança, de replicação e de controle do Snowflake
+    "SELECT pg_backup_start('x')",
+    "SELECT pg_create_restore_point('x')",
+    "SELECT pg_promote()",
+    "SELECT pg_wal_replay_pause()",
+    "SELECT pg_notify('canal', 'texto')",
+    "SELECT pg_file_rename('a', 'b')",
+    "SELECT pg_logical_slot_get_changes('s', NULL, NULL)",
+    "SELECT pg_replication_origin_create('o')",
+    "SELECT pg_export_snapshot()",
+    "SELECT pg_stat_statements_reset()",
+    "SELECT pg_log_backend_memory_contexts(1)",
+    "SELECT SYSTEM$WAIT(60)",
+    "SELECT SYSTEM$ENABLE_BEHAVIOR_CHANGE_BUNDLE('2024_01')",
+    "SELECT SYSTEM$UNSET_RETURN_VALUE()",
+    "SELECT SYSTEM$PIPE_FORCE_RESUME('p')",
+    # um caso por item do critério: funções de administração do PostgreSQL
+    "SELECT pg_advisory_lock(1)",
+    "SELECT pg_try_advisory_lock(1)",
+    "SELECT pg_advisory_unlock_all()",
+    "SELECT pg_ls_dir('/')",
+    "SELECT pg_ls_logdir()",
+    "SELECT pg_rotate_logfile()",
+    "SELECT pg_switch_wal()",
+    "SELECT pg_stat_file('/etc/passwd')",
+    "SELECT pg_reload_conf()",
+    "SELECT pg_logdir_ls()",
+    "SELECT pg_file_write('a', 'b', false)",
+    "SELECT pg_read_binary_file('/etc/passwd')",
+    "SELECT setval('s', 1)",
+    "SELECT pg_create_physical_replication_slot('s')",
+    "SELECT pg_drop_replication_slot('s')",
+    "SELECT pg_logical_emit_message(true, 'p', 'm')",
+    "SELECT pg_start_backup('x')",
+    "SELECT pg_stop_backup()",
+    "SELECT pg_backup_stop()",
+    "SELECT pg_wal_replay_resume()",
+    "SELECT pg_stat_reset()",
+    "SELECT pg_sleep_for('1 second')",
+    "SELECT * FROM t FOR SHARE",
+    "SELECT * FROM t FOR NO KEY UPDATE",
+    "SELECT * FROM t FOR KEY SHARE",
+    # funções de controle `SYSTEM$` do Snowflake, pelo verbo do nome
+    "SELECT SYSTEM$GLOBAL_ACCOUNT_SET_PARAMETER('a', 'b', 'c')",
+    "SELECT SYSTEM$SEND_EMAIL('i', 'a@b.c', 's', 'm')",
+    "SELECT SYSTEM$LOG('info', 'texto')",
+    "SELECT SYSTEM$TASK_DEPENDENTS_ENABLE('t')",
+    "SELECT SYSTEM$UNBLOCK_INTERNAL_STAGES_PUBLIC_ACCESS()",
+    "SELECT SYSTEM$DISABLE_BEHAVIOR_CHANGE_BUNDLE('2024_01')",
+    "SELECT SYSTEM$REGISTER_ENDPOINT('e')",
+    "SELECT SYSTEM$AUTHORIZE_PRIVATELINK('a', 'b')",
+    "SELECT SYSTEM$REVOKE_ACCESS('a')",
+    "SELECT SYSTEM$RESTORE_OBJECT('o')",
+    "SELECT SYSTEM$START_JOB('j')",
+    "SELECT SYSTEM$STOP_JOB('j')",
+    "SELECT SYSTEM$RESUME_SERVICE('s')",
+    "SELECT SYSTEM$SUSPEND_SERVICE('s')",
+    "SELECT SYSTEM$CLEANUP_STAGE('s')",
+    "SELECT SYSTEM$ABORT_TRANSACTION(1)",
+    "SELECT SYSTEM$GENERATE_SAML_CSR('INT1')",
+    "SELECT pg_replication_slot_advance('s', '0/0')",
+    "SELECT pg_sync_replication_slots()",
+    "SELECT SYSTEM$MIGRATE_SAML_IDP_REGISTRATION('x', 'y')",
+    "SELECT SYSTEM$INTERNAL_STAGES_PURGE('s')",
+    "SELECT SYSTEM$CREATE_BILLING_EVENT('e')",
+    "SELECT SYSTEM$ADD_EVENT('e')",
+    "SELECT SYSTEM$LINK_ACCOUNT_OBJECTS_BY_NAME('a')",
+    "SELECT SYSTEM$SHOW_OAUTH_CLIENT_SECRETS('INT1')",
+    "SELECT SYSTEM$GENERATE_SCIM_ACCESS_TOKEN('INT1')",
+]
+
+# Funções de sistema que só consultam seguem liberadas.
+SQL_PROD_QUE_PASSA = [
+    "SELECT SYSTEM$CLUSTERING_INFORMATION('t')",
+    "SELECT SYSTEM$STREAM_HAS_DATA('s')",
+    "SELECT SYSTEM$GET_LOGIN_FAILURE_DETAILS('x')",
+    "SELECT SYSTEM$TYPEOF(1)",
+    "SELECT current_setting('timezone')",
+    "SELECT pg_database_size('d')",
 ]
 
 SQL_HOMOLOGACAO_BLOQUEADO = [
@@ -297,6 +379,33 @@ SQL_HOMOLOGACAO_BLOQUEADO = [
     # envio de dado para fora da conta
     "CREATE STAGE s URL = 's3://externo/'",
     "COPY INTO 's3://externo/x' FROM t",
+    # objetos de nível de conta ou de cluster
+    "CREATE PASSWORD POLICY p",
+    "ALTER SESSION POLICY p SET SESSION_IDLE_TIMEOUT_MINS = 10",
+    "DROP AUTHENTICATION POLICY p",
+    "CREATE OR REPLACE REPLICATION GROUP g",
+    "ALTER FAILOVER GROUP g SUSPEND",
+    "CREATE CONNECTION c",
+    "CREATE SHARE s",
+    "CREATE ACCOUNT a",
+    "CREATE TABLESPACE ts LOCATION '/x'",
+    "CREATE PUBLICATION p FOR ALL TABLES",
+    "CREATE SUBSCRIPTION s CONNECTION 'x' PUBLICATION p",
+    "CREATE SERVER s FOREIGN DATA WRAPPER w",
+    "CREATE EVENT TRIGGER t ON ddl_command_start EXECUTE FUNCTION f()",
+    "REASSIGN OWNED BY a TO b",
+    "LOAD 'biblioteca'",
+    "CREATE EXTERNAL ACCESS INTEGRATION i ALLOWED_NETWORK_RULES = (r) ENABLED = TRUE",
+    "CREATE EXTERNAL VOLUME v STORAGE_LOCATIONS = ()",
+    "CREATE COMPUTE POOL p MIN_NODES = 1",
+    "SET SESSION AUTHORIZATION postgres",
+    "SET LOCAL ROLE postgres",
+    "RESET ROLE",
+    "CREATE PACKAGES POLICY p",
+    "ALTER ORGANIZATION PROFILE p SET x = 1",
+    "CREATE MANAGED ACCOUNT a ADMIN_NAME = x",
+    "CREATE USER MAPPING FOR u SERVER s",
+    "CREATE GROUP g",
 ]
 
 
@@ -307,11 +416,19 @@ def _identificar(par: tuple[str, dict[str, Any]]) -> str:
 
 def _bloqueado(resultado: Resultado, caso: object) -> None:
     """Afirma o bloqueio por regra: sai com 2 e a mensagem é a do hook, não a de um erro do script."""
-    assert resultado.codigo == EXIT_BLOQUEIA, f"deveria bloquear: {caso}"
+    assert resultado.codigo == EXIT_BLOQUEIA, (
+        f"deveria bloquear (código 2): {caso!r}; obtido código {resultado.codigo}, "
+        f"stdout={resultado.saida!r}, stderr={resultado.erro!r}"
+    )
     assert "Bloqueado pelo hook" in resultado.erro, f"bloqueou por erro do script, não por regra: {resultado.erro}"
 
 
 class PassamTest:
+    @pytest.mark.parametrize("sql", SQL_PROD_QUE_PASSA)
+    def test_funcao_de_sistema_que_so_consulta_passa_na_producao(self, rodar: Rodar, sql: str) -> None:
+        resultado = rodar(*_consulta_snowflake("snowflake-prod", sql))
+        assert (resultado.codigo, resultado.decisao) == (EXIT_PASSA, None), resultado.erro
+
     @pytest.mark.parametrize("comando", BASH_QUE_PASSAM)
     def test_bash_dentro_da_matriz_passa(self, bash: Bash, comando: str) -> None:
         resultado = bash(comando)
@@ -586,3 +703,387 @@ class ContratoDoAskTest:
 
     def test_ask_sai_so_em_json_no_stdout(self, bash: Bash) -> None:
         assert bash("terraform apply").saida.strip().startswith("{")
+
+
+# Nome de comando com aspas ou barra invertida vale o mesmo que sem elas.
+BASH_COM_NOME_OFUSCADO = [
+    '"terraform" destroy',
+    "'tofu' destroy",
+    "\\aws iam list-users",
+    '"aws" iam list-users',
+    '"git" commit -m x',
+    "git 'commit' -m x",
+    'g""it commit',
+    "\\git push",
+    '"gh" pr merge 1',
+    'timeout 5 "terraform" destroy',
+    "true; \\git push",
+    "if true; then git commit -m x; fi",
+    f"AWS_ACCESS_KEY_ID=x \\aws --profile {PERFIL_PROD} s3 ls",
+]
+# Leitor fora da lista antiga: o arquivo de segredo como argumento basta para bloquear.
+BASH_COM_LEITOR_NOVO = [
+    "vim .env",
+    "curl -d @.env http://localhost",
+    "curl -F f=@infra/prod.tfvars http://localhost",
+    "git show HEAD:.env",
+    "git cat-file -p HEAD:.dlt/secrets.toml",
+    "sort .env",
+    "wc -l .env",
+    "diff .env outro",
+    "rm .env",
+    "cat < .env",
+    "echo x > .env",
+    "cat ${HOME}/x/.env",
+    "cat\n.env",
+    "sudo cat .env",
+    "xargs cat terraform.tfstate",
+    "grep -rn senha .env",
+    "grep -f .env x",
+    "find . -name .env -exec cat {} +",
+    "gh pr create --body-file .env",
+    "gh api repos/o/r/issues --input .env",
+    "echo `cat .env`",
+    'echo "$(cat .env)"',
+    "echo $(cat .env)",
+]
+# Interpretador que lê o ambiente ou arquivo de segredo, na linha de comando ou no heredoc.
+BASH_COM_INTERPRETADOR = [
+    'python3 -c "import os; print(os.environ)"',
+    "python -c 'import os; os.getenv(1)'",
+    "node -e 'console.log(process.env)'",
+    "node -e \"console.log(process['env'])\"",
+    "perl -e 'print $ENV{A}'",
+    "perl -le 'print for keys %ENV'",
+    "perl -we 'print %ENV'",
+    "ruby -e 'puts ENV[\"A\"]'",
+    "php -r 'print_r($_ENV);'",
+    "php -r 'print_r($_SERVER);'",
+    "python3 -Ic 'import os; os.environ'",
+    "python3 -cimport\\ os\\;os.environ",
+    "uv run python -c 'import os; print(os.environ)'",
+    "python3 - <<EOF\nimport os\nprint(os.environ)\nEOF",
+    "node <<E\nconsole.log(process.env)\nE",
+    "bun <<E\nconsole.log(process.env)\nE",
+    "deno <<E\nconsole.log(Deno.env.toObject(), process.env)\nE",
+    "cat <<'EOF' | node\nconsole.log(process.env)\nEOF",
+]
+# O corpo do heredoc só vale como dado quando nenhum shell o consome.
+BASH_COM_HEREDOC_EXECUTADO = [
+    "bash <<EOF\ngit commit -m x\nEOF",
+    "cat <<EOF | bash\ngit push\nEOF",
+    "sh <<'EOF'\naws iam list-users\nEOF",
+    "bash <<EOF\ncat .env\nEOF",
+    "/bin/bash <<E\ngit commit -m x\nE",
+    "cat <<E | /bin/sh\ngit push\nE",
+    ". /dev/stdin <<E\ngit commit -m x\nE",
+]
+# O shell expande `$(...)`, crase e `$VAR` no corpo de um heredoc com delimitador sem aspas.
+BASH_COM_HEREDOC_EXPANDIDO = [
+    "cat > /tmp/x.md <<EOF\n$(git commit -m x)\nEOF",
+    "cat <<EOF\n$(cat .env)\nEOF",
+    "cat <<EOF\n`git push`\nEOF",
+    "cat <<EOF\n${ZELO_SEGREDO}\nEOF",
+    "cat <<EOF\nvalor: $ZELO_SEGREDO\nEOF",
+    "cat <<-EOF\n\t$(git commit -m x)\n\tEOF",
+]
+# `<<` que o shell não lê como heredoc não pode esconder o que vem depois.
+BASH_COM_OPERADOR_FALSO_DE_HEREDOC = [
+    "echo '<<E'\ngit commit -m x\nE",
+    'echo "<<E"\ngit commit -m x\nE',
+    "echo $'<<E'\ngit commit -m x\nE",
+    "echo \\<<E\ngit commit -m x\nE",
+    "echo $((1<<E))\ngit commit -m x\nE",
+    "ls # <<E\ngit commit -m x\nE",
+    "x=1 echo '<<E'\nterraform destroy\nE",
+    "echo '<<E'\ncat .env\nE",
+    "echo '<<E'\naws iam list-users\nE",
+    "echo '<<E'\ngh pr merge 1\nE",
+    "echo '<<E'\nbash -c 'git commit'\nE",
+]
+# Contextos em que o `<<` não é heredoc para o bash: crase, `${...}`, aritmética, comentário e ANSI-C.
+# O que vem depois é comando de verdade. Só usam `git` e `terraform`, que o teste do bash real troca por falsos.
+BASH_QUE_O_BASH_EXECUTA = [
+    # `#` no meio de palavra não é comentário e não pode apagar o resto do comando
+    'echo $#; "git" commit -m x',
+    'echo a#b; "terraform" destroy',
+    'echo ${#x}; g""it commit',
+    # `$(...)` com parênteses ou outro `$(...)` dentro, no corpo de um heredoc sem aspas
+    'cat <<EOF\n$(git commit -m "$(date)")\nEOF',
+    "cat <<EOF\n$( (git push) )\nEOF",
+    'cat <<EOF\n$(echo "(" ; git push)\nEOF',
+    "cat <<EOF\n$(echo a | (git push))\nEOF",
+    "cat <<EOF\n$(cd /tmp && git push $(echo x))\nEOF",
+    "cat <<EOF\n$(terraform destroy $(echo x))\nEOF",
+    # o shell que consome o heredoc vem numa linha continuada com barra invertida
+    "bash \\\n<<'EOF'\ngit push\nEOF",
+    "bash -s \\\n  <<'EOF'\ngit commit -m x\nEOF",
+    "sh \\\n -s <<'EOF'\nterraform destroy\nEOF",
+    "cat <<'EOF' | \\\nbash\ngit push\nEOF",
+    "cat <<'EOF' \\\n| bash\ngit push\nEOF",
+    "echo `cat <<E`\ngit commit -m x\nE",
+    "x=`cat <<E`\ngit commit -m x\nE",
+    'echo `echo "a" <<E`\ngit commit -m x\nE',
+    "echo ${x:-`cat <<E`}\ngit commit -m x\nE",
+    "echo `cat <<E` `cat <<F`\ngit commit -m x\nE\nF",
+    "echo `#<<E\ngit commit -m x\nE\n`",
+    "echo `cat <<E`\nterraform destroy\nE",
+    "echo ${x:-<<E}\ngit commit -m x\nE",
+    "echo ${x//<<E/y}\ngit commit -m x\nE",
+    "echo ${x#<<E}\ngit commit -m x\nE",
+    "((x<<E))\ngit commit -m x\nE",
+    "for ((i=0;i<<E;i++)); do :; done\ngit commit -m x\nE",
+    "echo $[x<<E]\ngit commit -m x\nE",
+    "(echo a)#<<E\ngit commit -m x\nE",
+    "echo $'x\\'<<E' # '\ngit commit -m x\nE",
+    "echo '<<E'\ngit commit -m x\nE",
+    'echo "<<E"\ngit commit -m x\nE',
+    "echo \\<<E\ngit commit -m x\nE",
+    "echo $((1<<E))\ngit commit -m x\nE",
+    "ls # <<E\ngit commit -m x\nE",
+    "x=1 echo '<<E'\nterraform destroy\nE",
+    "true; git commit -m x",
+]
+# Embrulhos em quantidade, com opção sem valor antes de outra opção, e lançadores fora da lista antiga.
+BASH_COM_EMBRULHOS_EM_QUANTIDADE = [
+    "sudo " * 30 + '"git" commit -m x',
+    "env " * 40 + "git push",
+    "nice -n 5 timeout --signal=KILL 5 xargs -n1 env -i git commit",
+    "python -W error -c 'import os; os.environ'",
+    "find . -ok git push \\;",
+    "git branch -D HEAD",
+    "echo a#b; cat .env",
+    "echo $#; cat .env",
+    "echo a#b; xargs cat terraform.tfstate",
+    "echo a#b; cat ~/.aws/credentials",
+    "echo a#b; gh api -X POST repos/o/r/pulls",
+    "gh api repos/o/r/issues -f title=a#b -X DELETE",
+    "gh api repos/o/r/issues -f title=$(date)",
+    "sudo -E -u root git commit -m x",
+    "sudo -n -u root git commit -m x",
+    "sudo -u x sudo -E -u y git commit",
+    "env -i -u X git commit -m x",
+    "timeout -k 1 5s git commit -m x",
+    "uv run --isolated --with foo git commit -m x",
+    "uv run --frozen --with foo terraform destroy",
+    "uv run -q --with foo git commit",
+    "uv run --no-sync --with foo python -c 'import os; print(os.environ)'",
+    "sudo -E -u root env",
+    "sudo -E -u root printenv",
+    "sudo -E -u root terraform destroy",
+    "sudo -E -u root aws iam list-users",
+    "sudo -E -u root gh pr merge 1",
+    "sudo gh api repos/o/r/pulls -X POST",
+    "uvx git commit -m x",
+    "uvx --from foo env",
+    "flock /tmp/l git commit -m x",
+    "taskset 1 git commit -m x",
+    "git --git-dir x commit -m x",
+    "git --namespace x commit -m x",
+    "git --work-tree . commit -m x",
+    "find . -maxdepth 0 -execdir git push \\;",
+    "find . -maxdepth 0 -exec env \\;",
+]
+# `$'...'` e `$"..."` no nome do comando ou no argumento valem o texto entre as aspas.
+BASH_COM_ASPAS_DO_BASH = [
+    "$'git' commit -m x",
+    '$"git" commit -m x',
+    "git $'commit' -m x",
+    "git $'\\x63ommit' -m x",
+    "git $'\\143ommit' -m x",
+    "$'env'",
+]
+BASH_COM_ESCRITA_NA_API_ENCADEADA = [
+    "cd x; gh api repos/o/r/pulls -X POST",
+    "echo ok && gh api repos/o/r/pulls/1/merge -X PUT",
+    "cd x && gh api repos/o/r/git/refs/heads/main -X DELETE",
+    "gh api repos/o/r/issues -f title=x $(gh api repos/o/r/pulls -X POST)",
+]
+BASH_COM_ASPA_ABERTA = ["echo 'aberta", 'cat "x', "git status \\"]
+BASH_QUE_PASSAM_APOS_O_FECHAMENTO = [
+    # o padrão de busca não é o alvo
+    'grep "secrets.toml" docs',
+    "grep -rn 'secrets.toml' docs/x.md",
+    "rg -n '\\.env' docs",
+    "grep -e secrets.toml docs",
+    # comando que só cita o arquivo
+    "echo '.env'",
+    "ls -la .env",
+    "git add .env.example",
+    "git status .env",
+    "find . -name '*.tfstate'",
+    "find . -name x | xargs grep secrets.toml",
+    "terraform plan -var-file=prod.tfvars",
+    # texto de PR e de commit que cita o arquivo
+    "gh pr create --title 'x' --body 'ver .env e secrets.toml'",
+    "gh pr create --title x --body \"$(cat <<'EOF'\ngit commit -m x\nver .env\nEOF\n)\"",
+    "cat <<EOF\nusa .env e secrets.toml\nEOF",
+    "git status\ncat <<'EOF' > /tmp/x\nlinha .env\nEOF\nls",
+    # encadeamento com `gh api` liberado
+    "cd x; gh api repos/o/r/issues -f title=x",
+    "cd /tmp && gh api repos/o/r/milestones",
+    # aspa, comentário e redirecionamento
+    "echo hi 2>&1",
+    "ls # não fecha a aspa: isn't",
+    "echo ok # git commit",
+    # interpretador sem o ambiente
+    'python3 -c "print(1)"',
+    "python3 -c \"print('ENV')\"",
+    "uv run pytest tests/hooks",
+    "python3 - <<EOF\nprint(1)\nEOF",
+    # a palavra depois do comando de verdade é argumento, e não outro comando
+    "uv run pytest tests/hooks -q -k env",
+    "uv run pytest tests/hooks -k set",
+    "uv run pytest tests/hooks -k export",
+    'uv run pytest -k "git commit"',
+    "uv run dbt run -s env",
+    "xargs echo git commit",
+    "env " * 40 + "true",
+    # `<<` e `$(...)` legítimos
+    "echo $((1<<3))",
+    "echo '<<E'",
+    "cat <<'EOF' | head -1\n$(git commit -m x)\n${ZELO_SEGREDO}\nEOF",
+    "cat <<EOF\nlinha comum\nEOF",
+    "sudo -u root ls",
+    "timeout 5 ls",
+    # crase escapada entre aspas é texto; `$(...)` no meio do `aws` não o parte em dois comandos
+    'echo "a \\`x\\` b"',
+    'git log --format="%h \\`%s\\`"',
+    f'aws s3api list-objects-v2 --bucket zelo-prod-x --query "Contents[?Size>\\`0\\`].Key" --profile {PERFIL_PROD}',
+    'gh pr create --title x --body "$(cat <<EOF\ncorpo com \\$HOME e \\`crase\\`\nEOF\n)"',
+    f"aws ecs describe-tasks --cluster c --tasks $(echo a) --profile {PERFIL_PROD}",
+    f"aws ecs describe-tasks --cluster c --tasks $(aws ecs list-tasks --profile {PERFIL_PROD}) --profile {PERFIL_PROD}",
+    "echo $(echo ')' ); echo a",
+    "echo $(printf '%s' \"a)b\")",
+    # embrulho com opção e duração antes de um comando que só cita o arquivo
+    "timeout 5 ls .env",
+    "sudo -u root ls .env",
+    "uv run git status .env",
+    "nice -n 5 test -f .env",
+    "timeout 5 git add .env",
+    'timeout 5 grep -n "secrets.toml" docs/a.md',
+    'uv run grep -rn "secrets.toml" docs',
+    # `-m` encerra as opções do interpretador, e `git rm` só cita o caminho
+    "python3 -mpytest -p no:cacheprovider tests/test_environment.py",
+    "git rm --cached .env",
+    "nice -n 5 find . -name x -exec ls {} \\;",
+    # opção do interpretador depois do script ou de `-m` é argumento do script
+    "uv run python -m pytest -p no:cacheprovider tests/test_environment.py",
+    "uv run python -m pytest -rA -k environment",
+    "uv run python scripts/rodar.py -p hom --environment prod",
+    "python3 script.py -e x --getenv-style",
+    'python3 -c "import zelo.environment as e; print(e.__name__)"',
+    "python3 -c \"print('DB_SERVER')\"",
+    "python3 - <<'E'\ntexto = \"usa .env para guardar\"\nE",
+    # o corpo de um heredoc é dado só até a linha que fecha: `\tE` não fecha um `<<` sem hífen
+    "cat <<'E'\nx\n\tE\ngit commit -m x\nE",
+    "cat <<-'E'\n\tx\n\tE\nls",
+    "find . -name x -exec ls {} \\;",
+]
+
+
+class FechamentoDosContornosTest:
+    @pytest.mark.parametrize(
+        "comando",
+        BASH_COM_NOME_OFUSCADO
+        + BASH_COM_LEITOR_NOVO
+        + BASH_COM_INTERPRETADOR
+        + BASH_COM_HEREDOC_EXECUTADO
+        + BASH_COM_HEREDOC_EXPANDIDO
+        + BASH_COM_OPERADOR_FALSO_DE_HEREDOC
+        + BASH_QUE_O_BASH_EXECUTA
+        + BASH_COM_ASPAS_DO_BASH
+        + BASH_COM_EMBRULHOS_EM_QUANTIDADE
+        + BASH_COM_ESCRITA_NA_API_ENCADEADA
+        + BASH_COM_ASPA_ABERTA,
+        ids=lambda c: c[:50].replace("\n", " "),
+    )
+    def test_contorno_bloqueia(self, bash: Bash, comando: str) -> None:
+        _bloqueado(bash(comando), comando)
+
+    @pytest.mark.parametrize("comando", BASH_COM_INTERPRETADOR, ids=lambda c: c[:50].replace("\n", " "))
+    def test_interpretador_bloqueia_pela_regra_do_ambiente(self, bash: Bash, comando: str) -> None:
+        resultado = bash(comando)
+        _bloqueado(resultado, comando)
+        assert "interpretador" in resultado.erro, f"bloqueou por outra regra: {resultado.erro}"
+
+    @pytest.mark.parametrize("comando", BASH_QUE_PASSAM_APOS_O_FECHAMENTO, ids=lambda c: c[:50].replace("\n", " "))
+    def test_uso_legitimo_nao_bloqueia(self, bash: Bash, comando: str) -> None:
+        resultado = bash(comando)
+        assert (resultado.codigo, resultado.decisao) == (EXIT_PASSA, None), resultado.erro
+
+    @staticmethod
+    def _aninhar(vezes: int) -> str:
+        comando = "ls"
+        for _ in range(vezes):
+            comando = "bash -c " + shlex.quote(comando)
+        return comando
+
+    def test_sete_bash_c_aninhados_bloqueiam(self, bash: Bash) -> None:
+        resultado = bash(self._aninhar(7))
+        _bloqueado(resultado, "sete `bash -c` aninhados")
+        assert "aninhado demais" in resultado.erro
+
+    def test_seis_bash_c_aninhados_passam(self, bash: Bash) -> None:
+        resultado = bash(self._aninhar(6))
+        assert (resultado.codigo, resultado.decisao) == (EXIT_PASSA, None), resultado.erro
+
+    @pytest.mark.parametrize("comando", BASH_QUE_O_BASH_EXECUTA, ids=lambda c: c[:50].replace("\n", " "))
+    def test_o_que_o_bash_executa_o_hook_bloqueia(self, bash: Bash, tmp_path: Path, comando: str) -> None:
+        """O bash real, com `git` e `terraform` falsos, é o oráculo: se ele executa, o hook tem de bloquear."""
+        binarios = tmp_path / "bin"
+        binarios.mkdir()
+        marca = tmp_path / "executou"
+        for nome in ("git", "terraform"):
+            falso = binarios / nome
+            falso.write_text(f"#!/bin/sh\ntouch {marca}\n")
+            falso.chmod(0o755)
+        ambiente = {"PATH": f"{binarios}:/usr/bin:/bin", "HOME": str(tmp_path)}
+        subprocess.run(
+            ["/bin/bash", "-c", comando], cwd=tmp_path, env=ambiente, capture_output=True, timeout=10, check=False
+        )
+        assert marca.exists(), f"o oráculo deveria executar o comando falso: {comando!r}"
+        _bloqueado(bash(comando), comando)
+
+    @pytest.mark.parametrize(
+        "comando",
+        ['"terraform" apply', "'tofu' apply -auto-approve", "\\terraform apply", "sudo -E -u root terraform apply"],
+    )
+    def test_apply_com_nome_ofuscado_pede_aprovacao(self, bash: Bash, comando: str) -> None:
+        resultado = bash(comando)
+        assert (resultado.codigo, resultado.decisao) == (EXIT_PASSA, "ask"), resultado.erro
+
+    @pytest.mark.parametrize("texto", ["SELECT * FROM ZELO_PROD.dlt.t", "SELECT * FROM ZELO_PROD_BRUTA.dlt.t"])
+    def test_mensagem_da_producao_na_homologacao_descreve_a_regra(self, rodar: Rodar, texto: str) -> None:
+        resultado = rodar(*_consulta_snowflake("snowflake-homologacao", texto))
+        _bloqueado(resultado, texto)
+        assert "`ZELO_PROD`, com ou sem sufixo" in resultado.erro
+
+    def test_nome_parecido_com_producao_na_homologacao_passa(self, rodar: Rodar) -> None:
+        resultado = rodar(*_consulta_snowflake("snowflake-homologacao", "SELECT 1 FROM ZELO_PRODUTOS.dlt.t"))
+        assert resultado.codigo == EXIT_PASSA, resultado.erro
+
+
+class MultiEditTest:
+    def _edicoes(self, *textos: str) -> dict[str, Any]:
+        return {"file_path": "src/a.py", "edits": [{"old_string": "a", "new_string": t} for t in textos]}
+
+    def test_edicoes_sem_segredo_passam(self, rodar: Rodar) -> None:
+        assert rodar("MultiEdit", self._edicoes("x = 1", "y = 2")).codigo == EXIT_PASSA
+
+    def test_segredo_literal_em_qualquer_edicao_bloqueia(self, rodar: Rodar) -> None:
+        chave = "AKIA" + "ABCDEFGHIJKLMNOP"
+        _bloqueado(rodar("MultiEdit", self._edicoes("x = 1", f"k = '{chave}'")), "segredo na segunda edição")
+
+    def test_lista_de_edicoes_ausente_bloqueia(self, rodar: Rodar) -> None:
+        _bloqueado(rodar("MultiEdit", {"file_path": "src/a.py"}), "sem edits")
+
+    @pytest.mark.parametrize("ferramenta", ["Write", "Edit", "MultiEdit"])
+    @pytest.mark.parametrize("caminho", [".env", "infra/prod.tfvars", "terraform.tfstate", ".dlt/secrets.toml"])
+    def test_arquivo_de_segredo_bloqueia(self, rodar: Rodar, ferramenta: str, caminho: str) -> None:
+        entrada = {"file_path": caminho, "content": "x", "new_string": "x", "edits": [{"new_string": "x"}]}
+        _bloqueado(rodar(ferramenta, entrada), (ferramenta, caminho))
+
+    @pytest.mark.parametrize("caminho", [".env.example", "infra/prod.tfvars.example"])
+    def test_modelo_de_segredo_passa(self, rodar: Rodar, caminho: str) -> None:
+        assert rodar("Write", {"file_path": caminho, "content": "x"}).codigo == EXIT_PASSA
