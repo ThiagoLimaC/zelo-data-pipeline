@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 2.2
-Atualizado em: 2026-12-14
+Versão: 2.3
+Atualizado em: 2026-12-16
 ---
 
 # Metodologia de planejamento da implementação
@@ -127,7 +127,7 @@ Cada issue roda em sessões curtas, uma dentro da outra. O aninhamento mostra de
 
 | Nível | Aninhada a | Título de exemplo | Quando existe |
 | --- | --- | --- | --- |
-| Issue, com a intenção | nenhuma (raiz) | `issue #185 [documentation] - intenção` | issue vaga ou com decisão de negócio por fechar. O label entre colchetes é o da issue |
+| Issue, com a intenção | nenhuma (raiz) | `issue #185 [documentation] - intenção` | issue vaga ou com decisão de negócio por fechar. O label entre colchetes é o da issue. Com a issue ainda inexistente, a skill `intention-workflow` conduz a coleta e a entrega à `github-issue`, e o título é provisório (`intenção - <tema>`) até a issue sair, quando vira o do exemplo |
 | Design | a da issue (ou raiz, sem intenção) | `issue #185 - design` | sempre; termina no plan mode |
 | Implementação | ao design | `issue #185 - implementação PR A` | uma por PR, com as letras na ordem da pilha (A, B, C), só se a issue for empilhada |
 | Manutenção | ao design | `issue #185 - manutenção` | toda issue com sessão de design ([10.2](#sessao-de-manutencao)) |
