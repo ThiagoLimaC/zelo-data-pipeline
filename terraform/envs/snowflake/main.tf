@@ -6,7 +6,8 @@
 #   SNOWFLAKE_AUTHENTICATOR=SNOWFLAKE_JWT, SNOWFLAKE_PRIVATE_KEY,
 #   SNOWFLAKE_PRIVATE_KEY_PASSPHRASE e SNOWFLAKE_ROLE.
 # O papel de bootstrap precisa criar banco, warehouse, usuário e papéis, e fazer
-# as concessões (na conta de trial, ACCOUNTADMIN).
+# as concessões (na conta de trial, ACCOUNTADMIN). Ele também precisa de DEFAULT_WAREHOUSE:
+# o provedor consulta as referências de política depois de criar uma view e falha sem warehouse ativo.
 # Fonte: página de configuração do provedor snowflakedb/snowflake 2.23.0.
 
 terraform {
@@ -20,7 +21,8 @@ terraform {
   }
 
   backend "s3" {
-    key          = "snowflake/terraform.tfstate"
+    # Um estado por conta trial: o estado da conta anterior fica guardado no bucket.
+    key          = "snowflake/trial-2/terraform.tfstate"
     region       = "us-east-2"
     encrypt      = true
     use_lockfile = true
