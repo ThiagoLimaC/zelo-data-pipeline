@@ -1,0 +1,21 @@
+# Épico da troca da conta trial do Snowflake
+
+Etapa: entre o pré-voo e a etapa 1 (sem milestone e sem tópico). Tarefa: nenhuma. Issue-mãe: [issue 291](https://github.com/ThiagoLimaC/zelo-data-pipeline/issues/291), com a filha `update_docs` [issue 292](https://github.com/ThiagoLimaC/zelo-data-pipeline/issues/292). Data de abertura: 2026-12-15.
+Estado: a abrir.
+
+Decisões da sessão de discussão (2026-12-15), que a issue 291 já traz no Contexto: mesma região (`AWS_SA_EAST_1`) e mesma edição; chave nova do estado no código, com rótulo neutro (`snowflake/trial-2/terraform.tfstate`); pares RSA reaproveitados; chave de acesso dos stages mantida (ADR 0020); só a estrutura é recriada, e a etapa 1 popula os dados; o `ti-28` fecha como não necessário; a conta velha é desligada pelo desenvolvedor.
+
+## Desvios
+- nenhum.
+
+## Issue 291: migrar o Terraform do Snowflake para a nova conta trial
+- **Plano aprovado:** em 2026-12-15, num PR. (1) A `key` do backend passa a `snowflake/trial-2/terraform.tfstate`. (2) O gate local roda. (3) O desenvolvedor cria a conta e o usuário de bootstrap, que reaproveita o par RSA de bootstrap atual. (4) O desenvolvedor roda `init -reconfigure`, `plan` e `apply`. (5) O desenvolvedor atualiza as variáveis e reinicia a sessão. (6) Provas: testes reais, tabelas externas, roteiros da IA e MCPs. (7) Revisão por subagente. (8) Registro. (9) Sugestão de commit e PR.
+- **O que fez:** trocou a `key` do backend para `snowflake/trial-2/terraform.tfstate` (o estado velho ficou no bucket) e passou o gate local. O desenvolvedor criou a conta e o usuário de bootstrap com o par RSA reaproveitado, e aplicou a estrutura (119 recursos); o `plan` seguinte saiu vazio. Atualizou `TF_VAR_snowflake_conta` e `ZELO_SF_CONTA` e reiniciou a sessão; o MCP de homologação respondeu com a conta nova e `AWS_SA_EAST_1`. As tabelas externas `BRUTA_*` e `REJEITADOS_*` moram no esquema `TRATADA` e, depois do `REFRESH` manual, devolveram 718, 2160 e 26 linhas. `tests/ambiente_real` na homologação: 23 passaram, 1 foi pulado e 2 falharam por falta de dado (ver desvios).
+- **O que mudou no plano:**
+  - O usuário de bootstrap precisou de `DEFAULT_WAREHOUSE` (`ALTER USER ... SET DEFAULT_WAREHOUSE = COMPUTE_WH`): o provedor consulta as referências de política depois de criar uma view e falhou com `No active warehouse selected`. No primeiro `apply`, 8 views falharam e ficaram marcadas como `tainted`; o segundo `apply` recriou (119 a adicionar, 8 a destruir). O pré-requisito entrou no cabeçalho do `main.tf`.
+  - As tabelas externas não se atualizam sozinhas (`notification_channel` nulo): o `REFRESH` é manual e vem depois de o stage ter a chave de acesso funcionando.
+  - O `escrita.tftest.hcl` do módulo de escrita da IA já estava sem formatação antes desta mudança e não foi alterado.
+  - Não rodaram, por decisão do desenvolvedor: o fluxo sintético que popula a conta nova, `ops/testar-leitura-ia.sh`, `ops/testar-escrita-ia.sh` e as provas em produção (MCP `snowflake-prod`, `SELECT` nas externas). Ficam para a etapa 1.
+- **Desvios:** o critério "`tests/ambiente_real` verde" não foi atingido. Dois testes falham porque a conta nova não tem dado: `test_8_o_sql_do_dbt_embrulha_o_delete_e_o_insert_em_begin_e_commit` (o `dbt run` não acha `TRATADA.STG_CONTRATOS`) e `test_a_viva_de_agora_reproduz_a_contagem_e_a_soma_gravadas_no_fechamento` (não acha `MART_N0.MART_N0_CONTRATOS`). O segundo também depende do `metadados.json` do mês fechado, gravado com a quarentena e o mart da conta velha: só fica verde se o mês for reprocessado por inteiro, ou se o teste apontar para um mês novo. Decidir isso na etapa 1.
+- **Evidência da revisão:** subagente em contexto novo, sem achados bloqueantes. Ressalvas: conferir as variáveis `SNOWFLAKE_*` novas antes do `plan` (um `apply` com as variáveis da conta velha criaria tudo lá); nada que use `ZELO_SF_CONTA` roda entre a criação da conta e a atualização dela; o `DEFAULT_WAREHOUSE` entra no roteiro (feito); rebaixar ou desativar o usuário de bootstrap com `ACCOUNTADMIN` se não for mais usado; conferir que nenhum MCP, DAG ou `.env` aponta para a conta velha antes de ela vencer.
+- **Decisões que viraram ADR ou correção:** nenhuma ADR. O `ti-28` vai pela issue 292, junto com o pré-requisito `DEFAULT_WAREHOUSE` do bootstrap.
