@@ -1,7 +1,7 @@
 # Épico da troca da conta trial do Snowflake
 
 Etapa: entre o pré-voo e a etapa 1 (sem milestone e sem tópico). Tarefa: nenhuma. Issue-mãe: [issue 291](https://github.com/ThiagoLimaC/zelo-data-pipeline/issues/291), com a filha `update_docs` [issue 292](https://github.com/ThiagoLimaC/zelo-data-pipeline/issues/292). Data de abertura: 2026-12-15.
-Estado: a abrir.
+Estado: concluído. A issue 291 está mergeada (PR 293, 2026-12-16); a 292 registra o resultado na documentação.
 
 Decisões da sessão de discussão (2026-12-15), que a issue 291 já traz no Contexto: mesma região (`AWS_SA_EAST_1`) e mesma edição; chave nova do estado no código, com rótulo neutro (`snowflake/trial-2/terraform.tfstate`); pares RSA reaproveitados; chave de acesso dos stages mantida (ADR 0020); só a estrutura é recriada, e a etapa 1 popula os dados; o `ti-28` fecha como não necessário; a conta velha é desligada pelo desenvolvedor.
 

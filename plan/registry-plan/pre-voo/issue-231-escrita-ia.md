@@ -1,7 +1,7 @@
 # Épico do pré-voo: credencial de escrita da IA só na homologação
 
 Etapa: pré-voo (milestone sem tópico). Tarefa: nenhuma. Issue-mãe: a própria issue 231. Data de abertura: 2026-12-11.
-Estado: design fechado em 2026-12-11, plano aceito; PR A (AWS) implementado e revisado em 2026-12-11, teste real com as credenciais da IA passou (31 verificações), aguardando commit e PR do desenvolvedor; PR B (Snowflake e Postgres) implementado e revisado em 2026-12-11, teste real com as credenciais da IA passou no Snowflake (Postgres e monitor não rodados), aguardando commit e PR do desenvolvedor.
+Estado: concluído. O PR A (AWS, PR 272) e o PR B (Snowflake e Postgres, PR 273) estão mergeados, e os testes reais com as credenciais da IA passaram em 2026-12-11 (o Postgres e o monitor não rodaram no PR B).
 
 ## Desvios
 - 2026-12-11: a decisão 4 mudou no Snowflake. O papel de escrita ia ao usuário de leitura existente, e o teste real do PR B mostrou que os papéis secundários davam o DML à sessão de leitura (`INSERT` com o papel de leitura funcionou). O desenvolvedor escolheu um usuário de serviço próprio para a escrita, com par de chaves próprio e `default_secondary_roles_option = "NONE"`, em vez de mexer no módulo de leitura. Motivo: a chave só de leitura não pode escrever. O módulo `escrita-ia-snowflake` deixa de receber o usuário e passa a criá-lo, e o grant ao usuário de leitura sai.

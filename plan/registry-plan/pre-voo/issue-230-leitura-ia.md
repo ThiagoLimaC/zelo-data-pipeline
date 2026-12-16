@@ -1,7 +1,7 @@
 # Épico do pré-voo: credenciais só de leitura para a IA
 
 Etapa: pré-voo (milestone sem tópico). Tarefa: nenhuma. Issue-mãe: a própria issue 230. Data de abertura: 2026-12-10.
-Estado: design fechado em 2026-12-10; PR A (AWS) aplicado e aberto; PR B (Snowflake e Postgres) implementado e parado antes do commit (2026-12-10).
+Estado: concluído. O PR A (AWS, PR 267) e o PR B (Snowflake e Postgres, PR 268) estão mergeados.
 
 ## Desvios
 - 2026-12-10: o desenvolvedor liberou a leitura dos buckets de entrada, mapa e mês fechado, que a issue pedia para negar (mapa) ou não listava. Motivo: o dado é sintético e a decisão é dele. Falta a issue `update_docs` que alinha o security design.
