@@ -1,12 +1,12 @@
 ---
 Status: Em vigor
-Versão: 1.8
-Atualizado em: 2026-12-07
+Versão: 1.9
+Atualizado em: 2026-12-16
 ---
 
 # Infrastructure design doc do pipeline v1
 
-> **Escopo:** detalha a infraestrutura do v1 abaixo da visão geral da [implantação no HLD](../system-design-hld.md#4-implantação): quais componentes existem e por quê, quanto custam por mês contra os dois tetos do [orçamento](../../intention/business-context.md#orcamento-teto-plataforma), até onde a infraestrutura cresce e como o custo é acompanhado. Descreve também os ambientes e o que roda em cada um, a operação (papéis, deploy, rollback e backfill), a falha e recuperação, com a matriz de falhas, as metas de RPO e RTO e as [camadas de retry na escrita no S3](./ambientes-operacao-e-recuperacao.md#retry-escrita-s3), a rede e o acesso (ligação com o core, saída de rede, Grafana, Airflow e Power BI) e a chegada dos arquivos das sources 5, 7 e 8. Absorve o custo que antes morava no documento de matriz de custo, que deixa de existir. Não decide nenhuma escolha de ferramenta: cada uma está na ADR citada, e este documento reúne a evidência. A terminologia segue o [glossário](../../glossario.md).
+> **Escopo:** detalha a infraestrutura do v1 abaixo da visão geral da [implantação no HLD](../system-design-hld.md#4-implantação): quais componentes existem e por quê, quanto custam por mês contra os dois tetos do [orçamento](../../intention/business-context.md#orcamento-teto-plataforma), até onde a infraestrutura cresce e como o custo é acompanhado. Descreve também os ambientes e o que roda em cada um, a operação (papéis, deploy, rollback e backfill), a falha e recuperação, com a matriz de falhas, as metas de RPO e RTO e as [camadas de retry na escrita no S3](./ambientes-operacao-e-recuperacao.md#retry-escrita-s3), a rede e o acesso (ligação com o core, saída de rede, Grafana, Airflow e o endpoint público do Snowflake) e a chegada dos arquivos das sources 5, 7 e 8. Absorve o custo que antes morava no documento de matriz de custo, que deixa de existir. Não decide nenhuma escolha de ferramenta: cada uma está na ADR citada, e este documento reúne a evidência. A terminologia segue o [glossário](../../glossario.md).
 
 ## Índice dos arquivos
 
@@ -43,6 +43,6 @@ Os fatos abaixo aparecem em outros documentos. O dono de cada um é a linha indi
 | Periodicidade de revisão do custo | [regra de revisão](./componentes-e-custo.md#revisao-do-custo) | nenhuma; o [mapa de restrições do HLD](../system-design-hld.md#6-como-o-design-atende-as-cinco-restrições) aponta sem repetir |
 | Horas de homologação por mês (N) e dimensionamento da homologação reduzida | [conta do custo da homologação](./ambientes-operacao-e-recuperacao.md#custo-nao-producao) | nenhuma; as tabelas de [3.2](./componentes-e-custo.md#custo-mensal) e [3.3](./componentes-e-custo.md#custo-pessimista) só somam o resultado |
 | Metas de RPO e RTO por camada | [tabela de metas](./ambientes-operacao-e-recuperacao.md#metas-rpo-rto) | nenhuma; o [HLD](../system-design-hld.md#54-falha-e-recuperação) aponta sem repetir os valores |
-| Network policy do Power BI (service tag regional mais o IP do NAT) e a rotina semanal que a atualiza | [Power BI e endpoint público do Snowflake](./rede-e-chegada-dos-arquivos.md#power-bi-workgroup-publico) | o rótulo da tag nas Figuras 1 e 4 e no [glossário](../../glossario.md); o [HLD](../system-design-hld.md#4-implantação) e o [security design](../security-design/acesso-segredos-e-logs.md#81-segredos-e-credenciais) apontam sem repetir |
+| Network policy do Snowflake (só o IP do NAT) | [endpoint público do Snowflake](./rede-e-chegada-dos-arquivos.md#endpoint-publico-do-snowflake) | o rótulo da policy nas Figuras 1 e 4 e no [glossário](../../glossario.md); o [HLD](../system-design-hld.md#4-implantação) e o [security design](../security-design/acesso-segredos-e-logs.md#81-segredos-e-credenciais) apontam sem repetir |
 | Bucket de entrada e papel de escrita por prefixo de source | [onde caem e quem os grava](./rede-e-chegada-dos-arquivos.md#bucket-de-entrada) | nenhuma; o [HLD](../system-design-hld.md#21-limites-do-v1) e o [security design](../security-design/acesso-segredos-e-logs.md#81-segredos-e-credenciais) apontam sem repetir |
 | Data de chegada do arquivo das sources 5, 7 e 8 | [detecção da chegada](./rede-e-chegada-dos-arquivos.md#deteccao-da-chegada) | nenhuma; o [LLD de cargas](../lld/sources/cargas.md) aponta sem repetir |
