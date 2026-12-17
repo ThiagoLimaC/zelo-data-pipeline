@@ -63,6 +63,8 @@ O usuário de serviço do dbt tem o mesmo nome do papel dele, `ZELO_<ambiente>_D
 
 A escrita da IA não existe em produção: o módulo da AWS recusa por `validation` qualquer ambiente que não seja a homologação, e a raiz do Snowflake só instancia o papel de escrita na homologação. O usuário de escrita do Snowflake é próprio porque, com papéis secundários ligados, o papel de escrita dado ao usuário de leitura deixava a sessão de leitura executar `INSERT`. Por isso a escrita tem usuário e chave separados e `NONE` nos papéis secundários, e a chave só de leitura não escreve. Os segredos, o mapa e o mês fechado seguem fora do alcance da escrita.
 
+A leitura da IA na AWS vai além do que a política de leitura previa: em 2026-12-10 o desenvolvedor liberou a leitura, por inteiro, dos buckets de entrada, do mapa e do mês fechado. O motivo é que o dado do fluxo é sintético, e a decisão é dele. Com dado real, esvazia-se `buckets_inteiros_arn` no módulo de leitura da IA e reaplica-se. A lista é uma só, então a entrada, o mapa e o mês fechado saem juntos do alcance da IA.
+
 ### 7.3 Acesso excepcional
 
 O N3 exige:
