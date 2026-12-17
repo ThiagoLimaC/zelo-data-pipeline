@@ -29,7 +29,7 @@ CANARIO_NOME, CANARIO_DOCUMENTO = CANARIOS
 
 @pytest.fixture(scope="session")
 def servidor():
-    """Sobe um Postgres e cria os dois bancos; pula sem Docker, e reprova se CI=true."""
+    """Sobe um Postgres só com o banco `postgres`, como o RDS recém-criado; pula sem Docker, e reprova se CI=true."""
     try:
         import docker
         from testcontainers.community.postgres import PostgresContainer
@@ -39,21 +39,30 @@ def servidor():
         if os.environ.get("CI") == "true":
             pytest.fail(f"CI=true exige Docker para o teste postgres_real: {type(erro).__name__}")
         pytest.skip("Docker inacessível")
-    with PostgresContainer(IMAGEM, dbname="credito", driver=None) as container:
+    with PostgresContainer(IMAGEM, dbname="postgres", driver=None) as container:
         dados = {
             "host": container.get_container_host_ip(),
             "port": int(container.get_exposed_port(5432)),
             "user": container.username,
             "password": container.password,
         }
-        with psycopg.connect(dbname="credito", autocommit=True, **dados) as conexao:
-            conexao.execute("CREATE DATABASE pagamentos")
         yield dados
 
 
 @pytest.fixture
+def administrativa(servidor):
+    """Conexão ao `postgres` com os dois bancos da source 1 apagados, como num RDS recém-criado."""
+    with psycopg.connect(dbname="postgres", autocommit=True, **servidor) as conexao:
+        for banco in BANCOS:
+            conexao.execute(f"DROP DATABASE IF EXISTS {banco} WITH (FORCE)")
+        yield conexao
+
+
+@pytest.fixture
 def conexoes(servidor):
-    """Conexões do mestre aos dois bancos, com as tabelas apagadas para cada teste partir do zero."""
+    """Conexões do mestre aos dois bancos (criados se faltarem), com as tabelas apagadas a cada teste."""
+    with psycopg.connect(dbname="postgres", autocommit=True, **servidor) as administrativa:
+        semeador_postgres.garantir_bancos(administrativa, BANCOS)
     abertas = {banco: psycopg.connect(dbname=banco, **servidor) for banco in BANCOS}
     for conexao in abertas.values():
         conexao.execute("DROP TABLE IF EXISTS contratos, parcelas, pagamentos")
@@ -61,6 +70,38 @@ def conexoes(servidor):
     yield abertas
     for conexao in abertas.values():
         conexao.close()
+
+
+def _bancos_do_servidor(conexao):
+    return {linha[0] for linha in conexao.execute("SELECT datname FROM pg_database").fetchall()}
+
+
+def test_garantir_bancos_cria_os_que_faltam(administrativa):
+    assert not set(BANCOS) & _bancos_do_servidor(administrativa)
+    assert semeador_postgres.garantir_bancos(administrativa, BANCOS) == list(BANCOS)
+    assert set(BANCOS) <= _bancos_do_servidor(administrativa)
+
+
+def test_garantir_bancos_reexecutado_nao_cria_nem_altera_nada(administrativa, servidor):
+    semeador_postgres.garantir_bancos(administrativa, BANCOS)
+    with psycopg.connect(dbname="credito", autocommit=True, **servidor) as banco:
+        banco.execute("CREATE TABLE marca (id integer)")
+    assert semeador_postgres.garantir_bancos(administrativa, BANCOS) == []
+    with psycopg.connect(dbname="credito", **servidor) as banco:
+        assert banco.execute("SELECT to_regclass('marca')").fetchone()[0] == "marca"
+
+
+def test_garantir_bancos_cria_so_o_que_falta(administrativa):
+    administrativa.execute("CREATE DATABASE credito")
+    assert semeador_postgres.garantir_bancos(administrativa, BANCOS) == ["pagamentos"]
+
+
+def test_garantir_bancos_recusa_transacao_aberta(administrativa):
+    administrativa.autocommit = False
+    administrativa.execute("SELECT 1")
+    with pytest.raises(semeador_postgres.ErroDeSemeio):
+        semeador_postgres.garantir_bancos(administrativa, BANCOS)
+    administrativa.rollback()
 
 
 @pytest.fixture(scope="module")
