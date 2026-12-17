@@ -32,6 +32,7 @@ VARIAVEIS = (
     "SOURCE1_LEITOR_HOMOLOGACAO_SENHA",
 )
 SEMENTE_PADRAO = 42
+BANCO_ADMINISTRATIVO = "postgres"
 
 
 def ler_data(texto: str) -> date:
@@ -69,6 +70,15 @@ def conectar(ambiente: Mapping[str, str], banco: str) -> Connection:
     )
 
 
+def criar_bancos(ambiente: Mapping[str, str]) -> None:
+    """Cria os bancos da source 1 que faltam, conectando no `postgres`, o único banco de um RDS recém-criado."""
+    conexao = conectar(ambiente, BANCO_ADMINISTRATIVO)
+    try:
+        semeador_postgres.garantir_bancos(conexao, tuple(semeador_postgres.TABELAS_DO_BANCO))
+    finally:
+        conexao.close()
+
+
 def executar(
     data: date, semente: int, conexoes: Mapping[str, Connection], leitores: Mapping[str, str]
 ) -> dict[str, dict[str, int]]:
@@ -89,6 +99,7 @@ def main(argv: list[str] | None = None, ambiente: Mapping[str, str] | None = Non
     conexoes: dict[str, Connection] = {}
     try:
         leitores = ler_leitores(ambiente)
+        criar_bancos(ambiente)
         for banco in semeador_postgres.TABELAS_DO_BANCO:
             conexoes[banco] = conectar(ambiente, banco)
         executar(args.data, args.semente, conexoes, leitores)
