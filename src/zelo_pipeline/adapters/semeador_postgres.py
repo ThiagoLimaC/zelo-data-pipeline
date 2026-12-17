@@ -128,6 +128,27 @@ def _liberar_leitura(conexao: Connection, tabelas: tuple[str, ...], leitores: Ma
             conexao.execute(sql.SQL("GRANT SELECT ON {} TO {}").format(sql.Identifier(tabela), sql.Identifier(leitor)))
 
 
+def garantir_bancos(conexao: Connection, bancos: tuple[str, ...]) -> list[str]:
+    """Cria os bancos que faltam no servidor e devolve os criados; reexecutar não cria de novo.
+
+    O RDS da réplica nasce só com o banco `postgres`, e `CREATE DATABASE` não roda em transação.
+
+    Args:
+        conexao: conexão do usuário mestre ao banco `postgres`, sem transação aberta.
+        bancos: nomes fixos do código, nunca entrada de usuário.
+    """
+    if conexao.info.transaction_status != TransactionStatus.IDLE:
+        raise ErroDeSemeio("a conexão do semeio precisa estar sem transação aberta")
+    conexao.autocommit = True
+    criados = []
+    for banco in bancos:
+        if conexao.execute("SELECT 1 FROM pg_database WHERE datname = %s", (banco,)).fetchone() is None:
+            conexao.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(banco)))
+            criados.append(banco)
+    log.info("bancos criados: %s", criados)
+    return criados
+
+
 def semear_banco(
     conexao: Connection, banco: str, estado: Mapping[tuple[str, str], pl.DataFrame], leitores: Mapping[str, str]
 ) -> dict[str, int]:
