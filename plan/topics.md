@@ -1,12 +1,12 @@
 ---
 Status: Em vigor
-Versão: 1.2
-Atualizado em: 2026-12-10
+Versão: 1.3
+Atualizado em: 2026-12-16
 ---
 
 # Tópicos: ficha de cada etapa
 
-> **Escopo:** guarda a ficha de cada etapa do [plano global](./plano-global.md), uma seção por etapa, e a tabela resumida das tarefas dela. O detalhe de cada tarefa (escopo, pronto e rastro) está em [`tarefas.md`](./tarefas.md). O método (níveis, pronto, tarefa errada) está na [metodologia](./metodologia.md), e os termos seguem o [glossário](../docs/glossario.md). Este arquivo não decide design: cada seção aponta para o dono. Tem só a seção da etapa 0: a da etapa 1 nasce quando a etapa 0 fecha.
+> **Escopo:** guarda a ficha de cada etapa do [plano global](./plano-global.md), uma seção por etapa, e a tabela resumida das tarefas dela. O detalhe de cada tarefa (escopo, pronto e rastro) está em [`tarefas.md`](./tarefas.md). O método (níveis, pronto, tarefa errada) está na [metodologia](./metodologia.md), e os termos seguem o [glossário](../docs/glossario.md). Este arquivo não decide design: cada seção aponta para o dono. Tem as seções das etapas 0 e 1: a de cada etapa seguinte nasce quando a anterior fecha.
 
 ## Regras do arquivo
 
@@ -187,3 +187,92 @@ O detalhe de cada tarefa (escopo, pronto e rastro) está em [`tarefas.md`](./tar
 | T7 | Registrar o resultado dos pontos `ti-` e o tempo da etapa | nenhum, etapa fechada antes do formato novo | documentação |
 | T8 | Papel OIDC e workflow de deploy da CI | nenhum, etapa fechada antes do formato novo | CI e acesso à AWS |
 | T9 | Snowflake e orquestração | nenhum, etapa fechada antes do formato novo | warehouse e orquestração |
+
+<a name="etapa-1"></a>
+## Etapa 1: core de empréstimos
+
+**Milestone:** "Etapa 1: core de empréstimos" (tópico, etapa e milestone são 1 para 1 para 1), com prazo em 2026-12-20, 4 dias decididos pelo desenvolvedor, sem medição que os justifique ([prazo](./plano-global.md#milestones)).
+**Tempo gasto:** a registrar quando a etapa fechar.
+
+<a name="etapa-1-objetivo-e-fatia"></a>
+### Objetivo e fatia
+
+Construir a primeira fatia real: a carteira da source 1, o core de empréstimos, da fonte à página consumível, com mês fechado reproduzível. A etapa atende a US3, a US8, a US10 e a base da US4, a carteira por safra e produto ([user stories](../docs/intention/user-stories.md#2-user-stories-v1)).
+
+Não há core real no portfólio, então a fonte é simulada e faz o papel da réplica de leitura: um RDS Postgres de fonte com os dois bancos da source 1, crédito e pagamentos, compartilhado pela homologação e pela produção. Ele fica numa pilha própria de fonte, criada e destruída pelo `ops/ambiente.sh`, e o gerador de semente fixa o semeia ao ligar. O consumível é a página HTML estática do N0, gerada por uma tarefa do DAG ([ADR 0021](../docs/decisions/0021-consumir-a-carteira-em-pagina-html-estatica.md#decisão)). Ela é o último passo da T5, com o design feito no Claude Design, em seções independentes que as etapas seguintes ampliam. A etapa abre o [molde de cinco épicos](./metodologia.md#molde-de-cinco-epicos), mas não é modelo para outra source: a source 1 é a única réplica, e o que vale para todos os tipos já sai dos cinco épicos.
+
+<a name="etapa-1-componentes"></a>
+### Componentes
+
+O dono do desenho é o [HLD](../docs/design/system-design-hld.md#3-contêineres) e o [documento de infraestrutura](../docs/design/infrastructure-design/componentes-e-custo.md#componentes).
+
+| Componente | O que a etapa constrói |
+| --- | --- |
+| Fonte simulada | o RDS Postgres de fonte com os dois bancos e o gerador de semente fixa, na pilha própria de fonte; faz o papel da réplica de leitura ([ADR 0006](../docs/decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md#decisão), [credencial da extração](../docs/design/infrastructure-design/rede-e-chegada-dos-arquivos.md#credencial-da-extracao)) |
+| Extração e camada bruta | adaptador da réplica Postgres atrás da porta de leitura, em Polars, com snapshot completo de cada banco, e a partição em Parquet já mascarada ([ADR 0006](../docs/decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md#decisão), [ADR 0013](../docs/decisions/0013-manipular-o-lote-da-extracao-em-polars.md#decisão), [ADR 0005](../docs/decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md#decisão)) |
+| Mapa de identificadores | a correspondência entre o CPF e o identificador substituto, com acesso restrito, no bucket `mapa` ([HLD](../docs/design/system-design-hld.md#3-contêineres)) |
+| Qualidade | verificação de qualidade, quarentena e limite de rejeitados ([ADR 0012](../docs/decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md#decisão), [limite de rejeitados](../docs/design/engineering-guidelines.md#limite-rejeitados-e-fechamento-mensal)) |
+| Transformação | dbt Core com `stg`, `int` e `mart`, histórico SCD Type 2 derivado da bruta, testes unitários e contrato dbt ([ADR 0009](../docs/decisions/0009-transformar-com-dbt-core.md#decisão), [SCD2 derivado](../docs/design/lld/modelo-dimensional/camadas-e-modelo-temporal.md#scd2-derivado)) |
+| Snowflake | os marts N0 e N1, com o mart da carteira por safra e produto no N0 ([ADR 0017](../docs/decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md#decisão), [N0](../docs/design/lld/modelo-dimensional/modelo-dimensional-marts.md#n0)) |
+| Mês fechado | cópia em Parquet por mês e versão, reexecutada com diferença zero ([ADR 0011](../docs/decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md#decisão)) |
+| Orquestração | a DAG da source 1 no Airflow, com a data de processamento como parâmetro ([ADR 0007](../docs/decisions/0007-processar-em-batch-diario-com-sql-serverless.md#decisão), [ADR 0008](../docs/decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md#decisão)) |
+| Página da carteira | a tarefa que lê o N0 e grava a página HTML estática no S3 ([ADR 0021](../docs/decisions/0021-consumir-a-carteira-em-pagina-html-estatica.md#decisão), [endpoint público do Snowflake](../docs/design/infrastructure-design/rede-e-chegada-dos-arquivos.md#endpoint-publico-do-snowflake)) |
+
+<a name="etapa-1-contratos-e-dados"></a>
+### Contratos e dados
+
+- **Source 1:** o [contrato](../docs/design/lld/sources/contrato-por-source.md#contrato-source-1), a [ficha de carga](../docs/design/lld/sources/cargas.md#ficha-source-1) e o [dicionário de dados](../docs/design/lld/sources/dicionario-das-sources.md#forma-do-dicionario) são os do design. O contrato ODCS da source 1 mora em `contracts/`, com a chave `(banco, ID)`.
+- **Dado sintético de semente fixa**, gerado na forma do dicionário da source 1, sem dado pessoal real. O gerador dá a mesma saída para a mesma semente.
+- **Mascaramento na borda:** o CPF vira o identificador substituto, o estado é derivado do CEP e o contato é descartado ([regra do dado pessoal](../docs/design/engineering-guidelines.md#regra-dado-pessoal-mascarado-na-borda)).
+- **Mês fechado** de um período sintético, comparado com a reexecução ([reprodutibilidade de mês fechado](../docs/design/engineering-guidelines.md#reprodutibilidade-mes-fechado)).
+
+<a name="etapa-1-pontos-de-medicao"></a>
+### Pontos de medição
+
+Pontos `ti-` que a fatia exercita 🧭. O resultado de cada um entra no diário do épico e no documento dono pelo fluxo normal de documentação, e nenhum é critério de pronto ([metodologia](./metodologia.md#pronto)).
+
+| Ponto | O que mede | Onde o roteiro está |
+| --- | --- | --- |
+| [`ti-15`](../docs/decisions/0013-manipular-o-lote-da-extracao-em-polars.md#ti-15-polars-coluna-nula) e [`ti-16`](../docs/decisions/0013-manipular-o-lote-da-extracao-em-polars.md#ti-16-tamanho-tarefa-extracao) | o lote com coluna 100% nula e o tamanho da tarefa de extração pela largura real das colunas | o adaptador da réplica, no T2 |
+| [`ti-24`](../docs/design/lld/modelo-dimensional/camadas-e-modelo-temporal.md#ti-24-check-cols-corte-anterior) | a mudança retroativa e o corte anterior do histórico | o [roteiro do `check_cols`](../docs/design/lld/modelo-dimensional/camadas-e-modelo-temporal.md#roteiro-check-cols), no T4 |
+| [`ti-18`](../docs/design/infrastructure-design/pontos-em-aberto.md#ti-18-medicao-rpo-rto-n) | RPO, RTO, o valor de N e a homologação reduzida | a execução da fatia, no T5 |
+
+Os pontos `ti-30` e `ti-37` fecharam como não necessários, com a troca do Power BI pela página HTML, e o `ti-07`, porque a fonte simulada não tem primário e réplica. Nenhum dos três entra.
+
+<a name="etapa-1-pronto-da-etapa"></a>
+### Pronto da etapa
+
+Todos os critérios se verificam por comando, teste ou gate. A etapa termina com algo consumível: a página HTML da carteira por safra e produto, que o negócio confere sem ler código.
+
+- O gerador de semente fixa dá a mesma saída para a mesma semente, e o `terraform plan` da pilha de fonte roda sem erro.
+- O contrato da source 1 valida, e o lote que o viola aborta e lista todas as violações.
+- Nenhum CPF nem contato sai da borda, e nenhum log contém o valor de um campo pessoal ([regra do log sem dado pessoal](../docs/design/engineering-guidelines.md#regra-log-sem-dado-pessoal)).
+- A extração grava na homologação a partição dos dois bancos, e reexecutar a mesma data de processamento grava a mesma partição.
+- O registro que viola a qualidade vai para a quarentena e o lote segue; a carga incremental publica os registros bons, e o fechamento aborta acima do limite.
+- O `dbt build` passa na homologação, e o mart da carteira por safra e produto existe com o contrato dbt imposto.
+- A DAG roda a fatia de ponta a ponta na homologação.
+- Reexecutar o mês dá diferença zero contra o mês fechado.
+- O [pronto de uma fatia](./plano-global.md#pronto-de-uma-fatia) vale por inteiro: uma source faltante marca a prévia, e uma falha gera alerta.
+- Um comando gera a página HTML, e ela mostra a carteira por safra e produto, a data de processamento e o estado do mês.
+
+<a name="etapa-1-fora-de-escopo"></a>
+### Fora de escopo
+
+- A [revisão de mês fechado com versão e motivo](https://github.com/ThiagoLimaC/zelo-data-pipeline/issues/259) e a [aprovação de produção por environment](https://github.com/ThiagoLimaC/zelo-data-pipeline/issues/216), que seguem em issues próprias.
+- A US4 completa: só a base por safra e produto entra, e o restante da rentabilidade por safra e produto fica para as etapas seguintes.
+- O Grafana e o paralelismo entre sources ([itens adiados](./plano-global.md#itens-adiados)).
+- O consumo do N1, a planilha e qualquer página além do N0 ([ADR 0021](../docs/decisions/0021-consumir-a-carteira-em-pagina-html-estatica.md#decisão)).
+- As pendências herdadas da etapa 0, que ficam fechadas, sem issue: os testes de `tests/ambiente_real` sem dado, os roteiros da IA e as checagens de produção.
+
+<a name="etapa-1-tarefas"></a>
+### Tarefas
+
+O detalhe de cada tarefa (escopo, pronto e rastro) está em [`tarefas.md`](./tarefas.md#etapa-1), e o diário de cada uma, em `registry-plan/etapa-01/`, que nasce quando o épico abre. A IA escreve código, testes e documentação, e age na nuvem do projeto só nos termos da [matriz de ação por ambiente](../docs/design/engineering-guidelines.md#limites-da-ia).
+
+| Tarefa | Título | Épico | Camada |
+| --- | --- | --- | --- |
+| T1 | Fonte simulada e contrato da source 1 | [#297](https://github.com/ThiagoLimaC/zelo-data-pipeline/issues/297) | fonte e contrato |
+| T2 | Extração da source 1 para a camada bruta | [#298](https://github.com/ThiagoLimaC/zelo-data-pipeline/issues/298) | extração |
+| T3 | Qualidade e quarentena da source 1 | [#299](https://github.com/ThiagoLimaC/zelo-data-pipeline/issues/299) | qualidade |
+| T4 | Modelos dbt da carteira do core | [#300](https://github.com/ThiagoLimaC/zelo-data-pipeline/issues/300) | dbt |
+| T5 | DAG, prova da fatia e página HTML da carteira | [#301](https://github.com/ThiagoLimaC/zelo-data-pipeline/issues/301) | DAG e prova da fatia |

@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.8
-Atualizado em: 2026-12-10
+Versão: 1.9
+Atualizado em: 2026-12-16
 ---
 
 # Plano global de implementação do pipeline v1
@@ -26,13 +26,13 @@ O fundamento é a prática de fatiamento vertical, de processo de negócio como 
 | Etapa | Escopo | User stories 🧭 | Componentes do HLD | Depende de | Termina com |
 | --- | --- | --- | --- | --- | --- |
 | 0 | Base compartilhada e esqueleto: infraestrutura mínima, integração contínua (CI), gates e fluxo sintético | nenhuma | [contêineres da base, em versão mínima, sem Grafana, Power BI e Excel](../docs/design/system-design-hld.md#3-contêineres) | nenhuma | fluxo sintético na AWS e no Snowflake, da borda ao mês fechado, com reexecução de diferença zero |
-| 1 | Source 1, core de empréstimos | US3, US8, US10 e a base da US4 (carteira por safra e produto) | função de extração, camada bruta, mapa de identificadores, transformação, Snowflake, quarentena, mês fechado e Power BI | 0 | a carteira do core consumível no Power BI, com mês fechado reproduzível |
+| 1 | Source 1, core de empréstimos | US3, US8, US10 e a base da US4 (carteira por safra e produto) | função de extração, camada bruta, mapa de identificadores, transformação, Snowflake, quarentena, mês fechado e a [página da carteira](../docs/decisions/0021-consumir-a-carteira-em-pagina-html-estatica.md#decisão) | 0 | a carteira do core consumível em página HTML, só o N0, com mês fechado reproduzível |
 | 2 | Source 8, financeiro e contábil | US7 e alimenta a US2 (core contra o contábil) | bucket de entrada, camada bruta, transformação e mês fechado | 1 | a conciliação do core com o contábil conferível pela Controladoria |
 | 3 | Source 3, parceiros de originação | US5 | função de extração (API), NAT, camada bruta e transformação | 1 | a rentabilidade-base por parceiro, conferível por Parcerias |
 | 4 | Source 5, cobrança | US9 | bucket de entrada, camada bruta e transformação | 1 | o custo de cobrança por real recuperado, conferível por Cobrança |
 | 5 | Source 7, funding e cessão | alimenta a US1 | bucket de entrada, camada bruta e transformação | 1 | a visão de funding e cessão conferível pela Tesouraria |
 | 6 | Source 4, bureaus | US6 | função de extração (API), NAT, camada bruta e transformação | 1 | o custo de bureau por contrato aprovado, conferível por Risco |
-| 7 | Consolidação | US1, US2 (completa) e US11 | transformação, Snowflake, mês fechado e Power BI | 2, 3, 4, 5 e 6 | a rentabilidade líquida do mês e o resumo em texto das causas da variação |
+| 7 | Consolidação | US1, US2 (completa) e US11 | transformação, Snowflake, mês fechado e a página da carteira | 2, 3, 4, 5 e 6 | a rentabilidade líquida do mês e o resumo em texto das causas da variação |
 
 As user stories estão na [tabela do produto](../docs/intention/user-stories.md#2-user-stories-v1), e os contêineres estão no [HLD](../docs/design/system-design-hld.md#3-contêineres). A etapa 0 não tem user story: ela entrega a base que todas as outras usam.
 
@@ -55,17 +55,18 @@ A etapa 0 tem pronto próprio, no seu tópico, porque o fluxo dela é sintético
 <a name="etapas-em-topics"></a>
 ## 4. Etapas em `topics.md`
 
-A ficha de cada etapa e a tabela resumida das tarefas dela moram em [`topics.md`](./topics.md), uma seção por etapa, e o detalhe das tarefas mora em [`tarefas.md`](./tarefas.md). A seção de uma etapa nasce quando a etapa anterior fecha, do aprendizado dela, e por isso não é escrita antes. Os nomes das etapas 1 a 7 são provisórios e entram quando cada seção nasce. As etapas de source 1, 2 e 3 seguem o [molde de cinco épicos](./metodologia.md#molde-de-cinco-epicos). A etapa 0, a primeira, já está nesse formato.
+A ficha de cada etapa e a tabela resumida das tarefas dela moram em [`topics.md`](./topics.md), uma seção por etapa, e o detalhe das tarefas mora em [`tarefas.md`](./tarefas.md). A seção de uma etapa nasce quando a etapa anterior fecha, do aprendizado dela, e por isso não é escrita antes. A etapa 1 já tem a seção, e os nomes das etapas 2 a 7 são provisórios e entram quando cada seção nasce. A etapa de source 1 abre o [molde de cinco épicos](./metodologia.md#molde-de-cinco-epicos), e as etapas 2 e 3 o seguem como os modelos de arquivo e de API. A etapa 0, a primeira, já está nesse formato.
 
 <a name="milestones"></a>
 ## 5. Milestones
 
-Cada etapa é uma milestone do GitHub (tópico, etapa e milestone, 1 para 1 para 1), e a milestone dá a visão do andamento da etapa, e o prazo acompanha a etapa, conforme a [metodologia](./metodologia.md#ritmo). Só a primeira tem prazo completo.
+Cada etapa é uma milestone do GitHub (tópico, etapa e milestone, 1 para 1 para 1), e a milestone dá a visão do andamento da etapa, e o prazo acompanha a etapa, conforme a [metodologia](./metodologia.md#ritmo). Só a primeira tem prazo justificado.
 
 | Milestone | Etapa | Período | Prazo e justificativa |
 | --- | --- | --- | --- |
 | Etapa 0, base e esqueleto | 0 | 2026-11-09 a 2026-11-20 (valor inicial, a revisar quando a T9 abrir) | ver abaixo |
-| Etapas 1 a 7 | 1 a 7 | definido ao abrir cada etapa | sem medição de tempo de implementação, qualquer prazo seria um palpite sem base |
+| Etapa 1, core de empréstimos | 1 | prazo 2026-12-20 | prazo de 4 dias decidido pelo desenvolvedor, sem medição que o justifique 🧭 |
+| Etapas 2 a 7 | 2 a 7 | definido ao abrir cada etapa | sem medição de tempo de implementação, qualquer prazo seria um palpite sem base |
 
 **Justificativa do prazo da etapa 0 🧭.** A etapa 0 tem oito tarefas (a lista está na [ficha dela](./topics.md#etapa-0-tarefas)), com a T9 no lugar da T3, e a folga é nula. O período inicial dava nove dias úteis, porque 2026-11-20 é feriado nacional (Consciência Negra), mas restam quatro (de 2026-11-16 a 2026-11-19) e nenhuma tarefa está marcada como feita, então o prazo de 2026-11-20 não se cumpre. O prazo fica a revisar quando a T9 abrir, sem data nova, porque este plano recusa prazo sem medição. A meta de trabalho é um PR por dia 🧭 (issues pequenas, [engineering guidelines](../docs/design/engineering-guidelines.md#62-issue-pequena)). O prazo é hipótese a medir: o tempo real de cada tarefa entra na ficha da etapa e calibra o prazo da etapa 1. O milestone no GitHub é ajuste do desenvolvedor.
 
@@ -76,12 +77,12 @@ Cada etapa é uma milestone do GitHub (tópico, etapa e milestone, 1 para 1 para
 <a name="pontos-ti"></a>
 ## 6. Pontos de medição por etapa
 
-Os 38 pontos `ti-` não geram issue. Cada um mora na âncora do documento dono. Esta seção atribui cada ponto a uma etapa, e a ficha da etapa em `topics.md` traz a medida e o roteiro dos pontos que lhe cabem, em "Pontos de medição". A tabela mostra em que etapa cada ponto é exercitado 🧭, e a rodada curta de design da etapa pode mudar a atribuição. Os pontos `ti-01`, `ti-02`, `ti-03`, `ti-04`, `ti-05`, `ti-06`, `ti-14` e `ti-19` foram substituídos pelos pontos novos na troca do warehouse, e a tabela lista só os vigentes (a [ADR 0017](../docs/decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md) tem o histórico). Os pontos de `ti-25` em diante são dos documentos donos, e a atribuição deles à etapa 0 ou à 1 é proposta do plano 🧭.
+Os 38 pontos `ti-` não geram issue. Cada um mora na âncora do documento dono. Esta seção atribui cada ponto a uma etapa, e a ficha da etapa em `topics.md` traz a medida e o roteiro dos pontos que lhe cabem, em "Pontos de medição". A tabela mostra em que etapa cada ponto é exercitado 🧭, e a rodada curta de design da etapa pode mudar a atribuição. Os pontos `ti-01`, `ti-02`, `ti-03`, `ti-04`, `ti-05`, `ti-06`, `ti-14` e `ti-19` foram substituídos pelos pontos novos na troca do warehouse, e a tabela lista só os vigentes (a [ADR 0017](../docs/decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md) tem o histórico). O ponto [`ti-07`](../docs/design/infrastructure-design/pontos-em-aberto.md#ti-07-papeis-replica) fechou como não necessário em 2026-12-16, porque a fonte simulada da etapa 1 não tem primário e réplica, e sai da lista da etapa 1. Os pontos [`ti-30`](../docs/decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md#ti-30-gateway-do-power-bi) e [`ti-37`](../docs/design/infrastructure-design/pontos-em-aberto.md#ti-37-power-bi-refresh-snowflake) fecharam como não necessários em 2026-12-16, com a troca do Power BI pela página HTML, e saem da lista da etapa 1. Os pontos de `ti-25` em diante são dos documentos donos, e a atribuição deles à etapa 0 ou à 1 é proposta do plano 🧭.
 
 | Etapa | Pontos |
 | --- | --- |
 | 0 | [`ti-25`](../docs/decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md#ti-25-isolamento-e-transacao), [`ti-26`](../docs/decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md#ti-26-xs-e-esquema), [`ti-27`](../docs/decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md#ti-27-edicoes-em-sao-paulo), [`ti-28`](../docs/decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md#ti-28-trial), [`ti-29`](../docs/decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md#ti-29-metadados-e-telemetria), [`ti-31`](../docs/decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md#ti-31-autenticacao-do-dbt-e-segredo), [`ti-32`](../docs/decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md#ti-32-leitura-da-bruta), [`ti-33`](../docs/decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md#ti-33-saida-do-mes-fechado), [`ti-34`](../docs/design/lld/consistencia-mes-fechado.md#ti-34-gravacao-atomica-do-par), [`ti-36`](../docs/decisions/0009-transformar-com-dbt-core.md#ti-36-segredo-do-par-de-chaves), [`ti-08`](../docs/design/infrastructure-design/pontos-em-aberto.md#ti-08-sobrescrita-data-modificacao), [`ti-09`](../docs/design/infrastructure-design/pontos-em-aberto.md#ti-09-ecs-exec), [`ti-10`](../docs/design/infrastructure-design/pontos-em-aberto.md#ti-10-trafego-nat), [`ti-11`, `ti-12` e `ti-13`](../docs/decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md#ti-11-soda-aviso-erro), [`ti-35`](../docs/decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md#ti-35-soda-snowflake-instalacao) |
-| 1 | [`ti-07`](../docs/design/infrastructure-design/pontos-em-aberto.md#ti-07-papeis-replica), [`ti-15` e `ti-16`](../docs/decisions/0013-manipular-o-lote-da-extracao-em-polars.md#ti-15-polars-coluna-nula), [`ti-18`](../docs/design/infrastructure-design/pontos-em-aberto.md#ti-18-medicao-rpo-rto-n), [`ti-24`](../docs/design/lld/modelo-dimensional/camadas-e-modelo-temporal.md#ti-24-check-cols-corte-anterior), [`ti-30`](../docs/decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md#ti-30-gateway-do-power-bi), [`ti-37`](../docs/design/infrastructure-design/pontos-em-aberto.md#ti-37-power-bi-refresh-snowflake) |
+| 1 | [`ti-15` e `ti-16`](../docs/decisions/0013-manipular-o-lote-da-extracao-em-polars.md#ti-15-polars-coluna-nula), [`ti-18`](../docs/design/infrastructure-design/pontos-em-aberto.md#ti-18-medicao-rpo-rto-n), [`ti-24`](../docs/design/lld/modelo-dimensional/camadas-e-modelo-temporal.md#ti-24-check-cols-corte-anterior) |
 | Quando houver gatilho | [`ti-17`](../docs/decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md#ti-17-cosmos-mapeamento) (o time precisar de repetição por modelo dbt), [`ti-20`](../docs/design/infrastructure-design/componentes-e-custo.md#ti-20-precos-sao-paulo) (a ADR do motor de consulta ser reaberta), [`ti-21`](../docs/design/engineering-guidelines.md#ti-21-retarget-pr-empilhado) (primeira pilha real de PR), [`ti-22`](../docs/design/engineering-guidelines.md#ti-22-botao-revert) (primeiro revert) e [`ti-23`](../docs/design/engineering-guidelines.md#ti-23-gh-stack) (o GitHub documentar o comportamento sob squash) |
 
 <a name="itens-adiados"></a>

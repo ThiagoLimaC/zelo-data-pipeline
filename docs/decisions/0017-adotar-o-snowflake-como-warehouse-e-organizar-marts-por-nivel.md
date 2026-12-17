@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 1.4
+Versão: 1.5
 Atualizado em: 2026-12-16
 ---
 
@@ -20,7 +20,7 @@ A [ADR 0003](./0003-admitir-padrao-de-arquitetura-so-com-fato-do-contexto.md) ex
 - A conta de portfólio não tem o Redshift (premissa do desenvolvedor), então o motor precisa existir fora dela e ficar atrás de porta.
 - O custo cabe no teto ([restrição 4](../intention/business-context.md#restricao-custo-previsivel-dentro-do-teto)). O teto base é de ~R$ 301 mil por mês e o conservador, de ~R$ 95 mil, no total da plataforma (valores da data desta decisão; os vigentes estão no [orçamento](../intention/business-context.md#orcamento-teto-plataforma)).
 - Dado pessoal é minimizado e mascarado ([restrição 2](../intention/business-context.md#restricao-dado-bureau-minimizado-mascarado)), e o acesso é por nível: N0 (agregado) para CFO, Parcerias e Compliance, e N1 (por contrato, com identificador substituto) para Risco, Controladoria, Cobrança e Time de dados ([níveis de acesso do security design](../design/security-design/acesso-segredos-e-logs.md#71-níveis-de-acesso)).
-- Operável por um engenheiro de dados mais o time atual ([restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro)): um motor reduz a lista de componentes que o time opera e deixa o acesso por nível numa superfície só. O consumidor usa Power BI e Excel.
+- Operável por um engenheiro de dados mais o time atual ([restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro)): um motor reduz a lista de componentes que o time opera e deixa o acesso por nível numa superfície só. O consumo é a página HTML estática do N0, decidida na [ADR 0021](./0021-consumir-a-carteira-em-pagina-html-estatica.md).
 - A camada tratada é tabela nativa do motor ([ADR 0005](./0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md)), a transformação é dbt ([ADR 0009](./0009-transformar-com-dbt-core.md)), e o processamento é batch diário ([ADR 0007](./0007-processar-em-batch-diario-com-sql-serverless.md)).
 - Nenhuma decisão do v1 exige frescor menor que um dia ([calendário de entrega esperado](../intention/business-context.md#calendario-entrega-esperado-sources)), então o consumo não pede consulta interativa em tempo real.
 - Dado e processamento ficam no Brasil por padrão ([ADR 0004](./0004-manter-dado-e-processamento-no-brasil-por-padrao.md)), e a ferramenta fica atrás de porta, com troca barata ([guidelines, agnosticismo de ferramenta](../design/engineering-guidelines.md#agnosticismo-de-ferramenta)).
@@ -62,7 +62,7 @@ Opção escolhida: "Opção 1", o **Snowflake na edição Standard, em São Paul
 | Gatilho anterior (ADR 0010) | Destino | Motivo |
 | --- | --- | --- |
 | <a name="gatilho-custo-120-creditos"></a>Custo: mais de 120 horas de uso do Redshift por mês | Reescrito | Passa a ser mais de 120 créditos de computação por mês, o dobro dos 60 créditos da base, o que dá R$ 2.046 de computação (120 créditos a US$ 3,10, câmbio de R$ 5,50), valor da data desta decisão. Ao disparar, reabre também o Athena como leitura ad hoc |
-| Latência: p95 acima de 20 s | Mantido | Mesmo valor, nos painéis da prévia gerencial, em três dias seguidos. Cobre também a falta de capacidade do warehouse XS |
+| Latência: p95 acima de 20 s | Mantido | Mesmo valor, na consulta da tarefa que gera a página da prévia gerencial, em três dias seguidos. Cobre também a falta de capacidade do warehouse XS |
 | Concorrência: 16 consultas DML simultâneas | Removido | Dependia da cota do Athena, que sai do fluxo |
 | Governança: política por linha em uma tabela só | Resolvido | Segue descartada pelo security design. A convenção de um mart por nível continua |
 | Consistência: teste de invariante falhar | Resolvido | A transação entre tabelas vem do motor 🧭. O mecanismo no dbt é ponto em aberto, e o teste de invariante segue valendo na implementação |
@@ -77,12 +77,7 @@ Esta decisão só registra a escolha e os gatilhos. Não há gatilho de dimensio
 - Teste de dados: a soma do N0 é igual à soma do N1 por unidade de consistência. O contrato de dados do N1 barra qualquer coluna de identificador direto.
 - A permissão é por esquema (um para cada nível), com `GRANT` para o papel humano que a matriz do security design autoriza. Os nomes dos [esquemas](../design/lld/modelo-dimensional/camadas-e-modelo-temporal.md#nomes-dos-esquemas) e dos [papéis do Snowflake](../design/security-design/acesso-segredos-e-logs.md#papeis-e-usuario-do-snowflake) estão nos documentos donos. A autenticação do dbt no Snowflake (par de chaves) e o segredo dela tocam as [ADR 0008](./0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md) e ADR 0009, e ficam no [ponto em aberto de autenticação](#ti-31-autenticacao-do-dbt-e-segredo) 🧭.
 
-**Consumo.**
-
-- Power BI em modo de importação por padrão, com refresh diário escalonado, um modelo e um workspace por nível. Excel consome o modelo do Power BI ("Analisar no Excel", não verificado 🧭).
-- O modo DirectQuery só entra se surgir uma decisão com frescor menor que um dia.
-- O conector do Power BI para Snowflake existe. A necessidade de gateway no refresh agendado não foi verificada: pelo que se leu, o gateway só parece valer para conectividade privada, e fica como premissa 🧭 no [ponto em aberto do gateway](#ti-30-gateway-do-power-bi). Se ele for necessário, o custo e a operação do host entram nas medições.
-- Licença do Power BI e do Excel é do cliente e está fora do teto da plataforma (premissa).
+**Consumo.** A [ADR 0021](./0021-consumir-a-carteira-em-pagina-html-estatica.md) é a dona do consumo e substitui o que esta ADR dizia até a versão 1.4 (Power BI em modo de importação, com o Excel sobre o modelo dele). Em resumo, uma tarefa do DAG gera uma página HTML estática só do N0 e a grava no S3, e o N1 segue por `GRANT` no próprio Snowflake. O modo DirectQuery, o gateway e a licença de Power BI e de Excel saem, e o `ti-30` fecha como não necessário.
 
 ## Consequências
 
@@ -92,7 +87,7 @@ Esta decisão só registra a escolha e os gatilhos. Não há gatilho de dimensio
 - Um motor e uma superfície de acesso por nível, sem compactação de Iceberg nem consulta paralela para o time operar.
 - A conta de portfólio não precisa do Redshift, e a computação cobra por crédito só enquanto o warehouse roda.
 - Dois marts por nível dão a separação do security design sem política por linha ou por atributo, que o security design descartou para o time pequeno.
-- O Power BI em importação tira a carga de consulta dos usuários e a põe num refresh previsível.
+- O consumo em página estática tira a carga de consulta dos usuários e a põe numa tarefa do batch, sem host novo ([ADR 0021](./0021-consumir-a-carteira-em-pagina-html-estatica.md)).
 - O custo continua dentro dos dois tetos.
 
 ### Negativas
@@ -102,7 +97,6 @@ Esta decisão só registra a escolha e os gatilhos. Não há gatilho de dimensio
 - A edição Standard não tem política por linha nem viagem no tempo longa. Se uma delas virar exigência, o custo sobe para o da Enterprise (R$ 1.557).
 - O histórico e o merge ficam presos ao Snowflake. A portabilidade depende de a camada bruta em Parquet estar íntegra e de o SQL do dbt ser reexecutável em outro dialeto.
 - Dois marts duplicam o dado derivado e exigem o teste de soma para não divergirem.
-- O refresh agendado do Power BI pode exigir um gateway com um host a operar, ainda não confirmado.
 
 ## Custo mensal
 
@@ -112,7 +106,6 @@ Preço do crédito (US$ 3,10) e do armazenamento (US$ 40,50 por TB) conferidos n
 | --- | --- |
 | Snowflake Standard (XS, 60 créditos por mês, 100 GB da camada tratada em 12 meses 🧮) | **R$ 1.045** |
 | Snowflake Enterprise, se a edição for reaberta | R$ 1.557 |
-| Gateway do Power BI, se necessário | não calculado |
 
 No v1 são ~0,35% do teto base e ~1,1% do conservador. Os tetos e os valores de uso são os da data desta decisão, e os vigentes estão no [orçamento](../intention/business-context.md#orcamento-teto-plataforma) e no [documento de infraestrutura](../design/infrastructure-design/README.md). As 60 horas são cerca de 2 horas por dia de batch e consulta, e os 120 créditos do gatilho de custo são a sensibilidade.
 
@@ -126,9 +119,10 @@ No v1 são ~0,35% do teto base e ~1,1% do conservador. Os tetos e os valores de 
   - <a name="ti-27-edicoes-em-sao-paulo"></a>**Edições em São Paulo:** confirmar que a edição Standard está disponível na região, já que o mapa de edições foi lido por resumo. Informado pelo desenvolvedor em 2026-11-25: a conta em `AWS_SA_EAST_1` usa a edição Standard, e SQL, tabelas e dbt funcionam nela. Não foi conferido na página de edições do Snowflake nem no console. A conta trial nova, aberta em 2026-12-15, manteve a região `AWS_SA_EAST_1` e a edição Standard, também sem conferência no console.
   - <a name="ti-28-trial"></a>**Trial:** conferir região, crédito e edição do trial de 30 dias. Verificado em 2026-11-25: a região das contas usadas no fluxo é `AWS_SA_EAST_1`, como mostra o teste real do fluxo sintético. Fechado como não necessário em 2026-12-16, por decisão do desenvolvedor: o crédito e a edição do trial não serão medidos. O primeiro trial venceu, e a conta nova, aberta em 2026-12-15, manteve a região `AWS_SA_EAST_1` e a edição Standard.
   - <a name="ti-29-metadados-e-telemetria"></a>**Metadados e telemetria:** confirmar com a Snowflake e com Compliance que metadados e telemetria ficam em `sa-east-1`, ou que a premissa de residência basta. Não medido na etapa 0: a confirmação com a Snowflake e com Compliance não aconteceu. O gatilho é o primeiro dado real, na etapa 1.
-  - <a name="ti-30-gateway-do-power-bi"></a>**Gateway do Power BI:** confirmar se o refresh agendado do conector do Snowflake exige gateway.
+  - <a name="ti-30-gateway-do-power-bi"></a>**Gateway do Power BI:** confirmar se o refresh agendado do conector do Snowflake exige gateway. Fechado como não necessário em 2026-12-16, por decisão do desenvolvedor: o consumo trocou o Power BI pela página HTML da [ADR 0021](./0021-consumir-a-carteira-em-pagina-html-estatica.md), então não há refresh nem gateway.
   - <a name="ti-31-autenticacao-do-dbt-e-segredo"></a>**Autenticação do dbt e segredo:** a [ADR 0009](./0009-transformar-com-dbt-core.md) decide o par de chaves de um usuário de serviço do dbt, e a passagem do segredo (guarda, rotação e entrega ao contêiner) está no [`ti-36`](./0009-transformar-com-dbt-core.md#ti-36-segredo-do-par-de-chaves) dela, com ponteiro à [ADR 0008](./0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md). Verificado em 2026-11-18 e 2026-11-25: a tarefa do Airflow autenticou no Snowflake com a chave do bloco `secrets` do ECS e o dbt rodou com o par de chaves; o que sobra em aberto é a rotação, no `ti-36`.
 - Substituição da ADR 0010: a [ADR 0010](./0010-escolher-motor-de-consulta-e-organizar-marts-por-nivel.md) escolhia o Redshift Serverless. Está no histórico do git.
 - Revisão de 2026-11-12 (adaptação das ADRs 0009 e 0012): os pontos `ti-25` e `ti-31` passam a apontar as decisões que os fecham.
 - Revisão de 2026-12-06 (versão 1.3): os pontos `ti-25`, `ti-26`, `ti-27`, `ti-28`, `ti-29` e `ti-31` ganham o resultado da etapa 0, o que foi verificado e o que não foi medido. A decisão sobre o warehouse não mudou.
 - Revisão de 2026-12-16 (versão 1.4): o ponto `ti-28` fecha como não necessário, e o `ti-27` registra que a conta trial nova manteve a região e a edição. A decisão sobre o warehouse não mudou.
+- Revisão de 2026-12-16 (versão 1.5): o trecho "Consumo" passa para a [ADR 0021](./0021-consumir-a-carteira-em-pagina-html-estatica.md), a página HTML estática no lugar do Power BI e do Excel, e o `ti-30` fecha como não necessário. A decisão sobre o warehouse não mudou.

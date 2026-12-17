@@ -10,7 +10,7 @@
                 <mxCell id="pessoas" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;fillColor=#fff2cc;strokeColor=#d6b656;" value="&lt;b&gt;Time de dados e Controladoria&lt;/b&gt;&lt;br&gt;&lt;small&gt;painel por papel [fora da AWS]&lt;/small&gt;" vertex="1">
                     <mxGeometry height="60" width="220" x="530" y="10" as="geometry"/>
                 </mxCell>
-                <mxCell id="pbi" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;fillColor=#fff2cc;strokeColor=#d6b656;" value="&lt;b&gt;Power BI Service e Excel&lt;/b&gt;&lt;br&gt;&lt;small&gt;tag PowerBI.BrazilSouth [fora da AWS]&lt;/small&gt;" vertex="1">
+                <mxCell id="pbi" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;fillColor=#fff2cc;strokeColor=#d6b656;" value="&lt;b&gt;Leitores do N0&lt;/b&gt;&lt;br&gt;&lt;small&gt;CFO, Parcerias e Compliance [fora da AWS]&lt;/small&gt;" vertex="1">
                     <mxGeometry height="60" width="220" x="795" y="10" as="geometry"/>
                 </mxCell>
                 <mxCell id="apis" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;fillColor=#fff2cc;strokeColor=#d6b656;" value="&lt;b&gt;APIs das sources 3 e 4&lt;/b&gt;&lt;br&gt;&lt;small&gt;[sistema externo]&lt;/small&gt;" vertex="1">
@@ -40,7 +40,7 @@
                 <mxCell id="graf" parent="priv" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" value="&lt;b&gt;Grafana&lt;/b&gt;&lt;br&gt;&lt;small&gt;painel por papel&lt;/small&gt;" vertex="1">
                     <mxGeometry height="60" width="200" x="240" y="45" as="geometry"/>
                 </mxCell>
-                <mxCell id="tar" parent="priv" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" value="&lt;b&gt;Airflow e tarefas&lt;/b&gt;&lt;br&gt;&lt;small&gt;extração, dbt e Soda Core&lt;/small&gt;" vertex="1">
+                <mxCell id="tar" parent="priv" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" value="&lt;b&gt;Airflow e tarefas&lt;/b&gt;&lt;br&gt;&lt;small&gt;extração, dbt, Soda Core e página&lt;/small&gt;" vertex="1">
                     <mxGeometry height="130" width="200" x="20" y="105" as="geometry"/>
                 </mxCell>
                 <mxCell id="meta" parent="priv" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=8;whiteSpace=wrap;html=1;fontSize=13;fillColor=#d5e8d4;strokeColor=#82b366;" value="&lt;b&gt;Banco de metadados&lt;/b&gt;&lt;br&gt;&lt;small&gt;RDS do Airflow&lt;/small&gt;" vertex="1">
@@ -73,10 +73,13 @@
                 <mxCell id="cw" parent="svc" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=12;" value="&lt;b&gt;CloudWatch&lt;/b&gt;&lt;br&gt;&lt;small&gt;logs, métricas e alarmes&lt;/small&gt;" vertex="1">
                     <mxGeometry height="70" width="200" x="720" y="45" as="geometry"/>
                 </mxCell>
+                <mxCell id="pag" parent="svc" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=8;whiteSpace=wrap;html=1;fontSize=13;fillColor=#d5e8d4;strokeColor=#82b366;" value="&lt;b&gt;S3, bucket da página&lt;/b&gt;&lt;br&gt;&lt;small&gt;página HTML do N0&lt;/small&gt;" vertex="1">
+                    <mxGeometry height="70" width="190" x="950" y="45" as="geometry"/>
+                </mxCell>
                 <mxCell id="sf" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;fillColor=#f5f5f5;strokeColor=#666666;" value="&lt;b&gt;Snowflake&lt;/b&gt;&lt;br&gt;&lt;small&gt;conta única [fora da AWS]&lt;/small&gt;" vertex="1">
                     <mxGeometry height="90" width="200" x="1520" y="380" as="geometry"/>
                 </mxCell>
-                <mxCell id="leg" parent="1" style="text;html=1;align=left;verticalAlign=top;whiteSpace=wrap;fontSize=11;strokeColor=#666666;fillColor=#ffffff;spacing=6;" value="&lt;b&gt;Legenda&lt;/b&gt;&lt;br&gt;Seta: caminho de rede que cruza uma fronteira&lt;br&gt;Caixa cinza: externo à AWS&lt;br&gt;O que o Airflow dispara e o fluxo do dado estão na Figura 4 e na seção 5" vertex="1">
+                <mxCell id="leg" parent="1" style="text;html=1;align=left;verticalAlign=top;whiteSpace=wrap;fontSize=11;strokeColor=#666666;fillColor=#ffffff;spacing=6;" value="&lt;b&gt;Legenda&lt;/b&gt;&lt;br&gt;Seta: caminho de rede que cruza uma fronteira&lt;br&gt;Caixa cinza: externo à AWS&lt;br&gt;O que o Airflow dispara e o fluxo do dado estão na Figura 5 e na seção 5" vertex="1">
                     <mxGeometry height="110" width="200" x="-40" y="420" as="geometry"/>
                 </mxCell>
                 <mxCell id="n1" edge="1" parent="1" source="pessoas" style="edgeStyle=orthogonalEdgeStyle;html=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="alb" value="HTTPS">
@@ -111,15 +114,7 @@
                         </Array>
                     </mxGeometry>
                 </mxCell>
-                <mxCell id="n3" edge="1" parent="1" source="pbi" style="edgeStyle=orthogonalEdgeStyle;html=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="sf" value="refresh, network policy">
-                    <mxGeometry relative="1" x="-0.6" as="geometry">
-                        <mxPoint as="offset"/>
-                        <Array as="points">
-                            <mxPoint x="1620" y="40"/>
-                        </Array>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="n10" edge="1" parent="1" source="nat" style="edgeStyle=orthogonalEdgeStyle;html=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.2;entryY=0;entryDx=0;entryDy=0;" target="sf" value="dbt e Soda, IP do NAT na policy">
+                <mxCell id="n10" edge="1" parent="1" source="nat" style="edgeStyle=orthogonalEdgeStyle;html=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.2;entryY=0;entryDx=0;entryDy=0;" target="sf" value="dbt, Soda e página, IP do NAT na policy">
                     <mxGeometry relative="1" x="0.5" as="geometry">
                         <mxPoint as="offset"/>
                         <Array as="points">
@@ -134,6 +129,24 @@
                         <Array as="points">
                             <mxPoint x="640" y="810"/>
                             <mxPoint x="1700" y="810"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="n12" edge="1" parent="1" source="tar" style="edgeStyle=orthogonalEdgeStyle;html=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="pag" value="grava a página">
+                    <mxGeometry relative="1" x="0.6" as="geometry">
+                        <mxPoint as="offset"/>
+                        <Array as="points">
+                            <mxPoint x="420" y="640"/>
+                            <mxPoint x="1325" y="640"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="n13" edge="1" parent="1" source="pbi" style="edgeStyle=orthogonalEdgeStyle;html=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="pag" value="abrem a página (acesso em aberto)">
+                    <mxGeometry relative="1" x="-0.8" as="geometry">
+                        <mxPoint as="offset"/>
+                        <Array as="points">
+                            <mxPoint x="1490" y="40"/>
+                            <mxPoint x="1490" y="730"/>
                         </Array>
                     </mxGeometry>
                 </mxCell>

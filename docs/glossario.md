@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.24
-Atualizado em: 2026-12-10
+Versão: 1.25
+Atualizado em: 2026-12-16
 ---
 
 # Glossário do projeto
@@ -91,6 +91,7 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | Crédito | unidade de computação do Snowflake: o warehouse XS consome 1 crédito por hora enquanto roda, e o gatilho de custo é medido em créditos ([ADR 0017](./decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md#gatilho-custo-120-creditos)). O crédito financeiro (concessão de crédito ao cliente) se distingue pelo contexto | hora de warehouse (como unidade de custo) |
 | Tabela nativa | tabela guardada pelo próprio Snowflake, em oposição à tabela Iceberg no S3; é onde vivem a camada tratada e os marts | tabela local, tabela interna |
 | Mart | tabela de consumo derivada da camada tratada, com um esquema por nível de acesso (N0 ou N1) | data mart sem nível, cubo |
+| Página da carteira | página HTML estática, gerada por uma tarefa do DAG a partir do mart N0 e gravada no S3; é o consumo do v1 e só mostra o N0 ([ADR 0021](./decisions/0021-consumir-a-carteira-em-pagina-html-estatica.md)) | dashboard, painel de BI, relatório do Power BI |
 | Snapshot diário | cópia de uma tabela da source num dia, completa ou, nos pagamentos da source 1, só da janela ([LLD](./design/lld/sources/cargas.md#ficha-source-1-pagamentos)); o diff entre dois snapshots revela exclusão e mudança retroativa. Não é o snapshot do dbt nem uma cópia de backup | dump, foto |
 | Réplica de leitura | cópia somente leitura de um banco da source 1 (uma por banco), de onde a extração lê para não competir com o core | espelho, standby |
 | Gatilho | condição com número escrito antes da medição que reabre a decisão de uma ADR | threshold, limiar (quando for o de uma ADR) |
@@ -102,8 +103,7 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | Custo por contrato ativo | custo mensal total da plataforma dividido pelos contratos ativos do mês; o valor derivado do v1 está no [documento de infraestrutura](./design/infrastructure-design/componentes-e-custo.md#custo-por-contrato-ativo) | custo unitário, unit cost |
 | Bucket de entrada | bucket do S3, sem Object Lock, onde caem os arquivos das sources 5, 7 e 8 antes da validação do contrato; cada source tem um prefixo, e um papel do IAM restringe a escrita a ele ([documento de infraestrutura](./design/infrastructure-design/rede-e-chegada-dos-arquivos.md#bucket-de-entrada)); não é a camada bruta | landing, área de pouso |
 | NAT | serviço da AWS (tradução de endereço de rede) que dá às tarefas em sub-rede privada a saída para a internet, com um endereço IPv4 público fixo; no v1 serve às APIs das sources 3 e 4 ([documento de infraestrutura](./design/infrastructure-design/rede-e-chegada-dos-arquivos.md#saida-de-rede)) | NAT Gateway, gateway de saída |
-| Network policy | regra do Snowflake que aceita conexão só de faixas de IP indicadas; no v1 libera a origem do Power BI Service (pela service tag regional) e o IP do NAT, origem do dbt, ao endpoint público do Snowflake ([documento de infraestrutura](./design/infrastructure-design/rede-e-chegada-dos-arquivos.md#power-bi-workgroup-publico)) | lista de permissão (sozinho), whitelist, allowlist |
-| Service tag | grupo de faixas de IP que a Microsoft publica e atualiza toda semana; o v1 usa a tag regional `PowerBI.BrazilSouth` na network policy | etiqueta de serviço |
+| Network policy | regra do Snowflake que aceita conexão só de faixas de IP indicadas; no v1 libera só o IP do NAT, origem do dbt e da tarefa que gera a página da carteira, ao endpoint público do Snowflake ([documento de infraestrutura](./design/infrastructure-design/rede-e-chegada-dos-arquivos.md#endpoint-publico-do-snowflake)) | lista de permissão (sozinho), whitelist, allowlist |
 | ECS Exec | recurso do ECS que abre um shell ou roda um comando em contêiner Fargate; é como o engenheiro de dados roda o backfill sem expor a interface do Airflow ([documento de infraestrutura](./design/infrastructure-design/rede-e-chegada-dos-arquivos.md#acesso-grafana-airflow)) | acesso por SSH, shell remoto |
 | VPC | rede virtual privada da AWS; o v1 usa uma só, na conta única, com sub-redes por ambiente | rede privada, rede virtual |
 | Etapa | fatia vertical do plano de implementação, de uma source (ou da base ou da consolidação), que termina com algo consumível; cada etapa tem um plano de tópico e uma milestone | fase, camada, sprint |
