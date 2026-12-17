@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.13
-Atualizado em: 2026-12-10
+Versão: 1.14
+Atualizado em: 2026-12-16
 ---
 
 # Low-level design (LLD) de dados do pipeline v1
@@ -36,9 +36,9 @@ O LLD já é uma pasta de documentos por tema, e o critério para dividir um doc
 
 O dado passa por seis camadas, da entrada ao consumo, mais o mês fechado. A **camada tratada** do [glossário](../../../glossario.md) se divide em duas: `stg` e `int`. O `stg` e o `int` não existem nas ADRs nem no HLD, e este documento os define.
 
-![Camadas do pipeline: as sources alimentam a camada bruta no S3 pela função de extração e pelo dlt. Do Snowflake, a camada tratada (stg no esquema TRATADA e int no esquema INT, escritos pelo dbt) lê a bruta por tabela externa, o mart N1 sai do int e o N0 sai do N1. O Soda Core envia os registros reprovados da bruta para a quarentena, em um esquema transitório do Snowflake. Da camada tratada, o `COPY INTO` grava o mês fechado em Parquet imutável no S3, e o consumo no Power BI e no Excel lê por nível.](../../../assets/svg/design/lld/lld-camadas.svg)
+![Camadas do pipeline: as sources alimentam a camada bruta no S3 pela função de extração e pelo dlt. Do Snowflake, a camada tratada (stg no esquema TRATADA e int no esquema INT, escritos pelo dbt) lê a bruta por tabela externa, o mart N1 sai do int e o N0 sai do N1. O Soda Core envia os registros reprovados da bruta para a quarentena, em um esquema transitório do Snowflake. Da camada tratada, o `COPY INTO` grava o mês fechado em Parquet imutável no S3, e a página da carteira, gerada por uma tarefa do DAG a partir do N0, vai para o S3.](../../../assets/svg/design/lld/lld-camadas.svg)
 
-*Camadas e as ferramentas que escrevem em cada uma: extração e dlt na bruta, Soda Core na quarentena, dbt em `stg`, `int` e marts, `COPY INTO` no mês fechado. Dentro do Snowflake, as setas entre `stg`, `int` e marts são transformações do dbt. A linha tracejada é a cópia imutável. Fonte editável: [`lld-camadas.drawio`](../../../assets/drawio/design/lld/lld-camadas.drawio).*
+*Camadas e as ferramentas que escrevem em cada uma: extração e dlt na bruta, Soda Core na quarentena, dbt em `stg`, `int` e marts, `COPY INTO` no mês fechado, tarefa da página da carteira no S3. Dentro do Snowflake, as setas entre `stg`, `int` e marts são transformações do dbt. A linha tracejada é a cópia imutável. Fonte editável: [`lld-camadas.drawio`](../../../assets/drawio/design/lld/lld-camadas.drawio).*
 
 | Camada | Guarda | Muda? | Chave | Grão | Quem escreve | Decisão |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -53,6 +53,8 @@ O dado passa por seis camadas, da entrada ao consumo, mais o mês fechado. A **c
 **O `int` guarda o fato atômico.** O saldo diário, o pagamento, a parcela, a consulta e o registro de cobrança ficam no `int` no grão em que acontecem. O N1 é um resumo por mês e se reconstrói a partir deles, de modo que uma pergunta nova ou uma revisão de regra nunca depende de dado que o N1 já descartou.
 
 **Quem não escreve.** O dbt não escreve na bruta, na quarentena nem no mês fechado. Ele lê as tabelas externas da bruta e, da quarentena, só as visões de chave, sem o HMAC, para o `int` tirar o registro rejeitado. O Soda Core não escreve em `stg`, `int` nem nos marts. A fronteira de cada escritor segue a regra de que a regra de negócio é lógica pura, com leitura e escrita nas bordas ([engineering guidelines, regra 2](../../engineering-guidelines.md#regra-transformacao-separada-de-es)).
+
+**Página da carteira.** Ela não é uma camada: uma tarefa do DAG lê o N0 e grava um arquivo HTML no S3, e a [ADR 0021](../../../decisions/0021-consumir-a-carteira-em-pagina-html-estatica.md) é a dona dessa decisão. O consumo do N1 não passa por arquivo.
 
 <a name="nomes-dos-esquemas"></a>
 **Nomes dos esquemas no Snowflake.** Cada ambiente tem um banco ([nome do banco](../../infrastructure-design/ambientes-operacao-e-recuperacao.md#nomes-do-banco-e-do-warehouse)) com cinco esquemas, um por camada: `TRATADA`, `INT`, `QUARENTENA`, `MART_N1` e `MART_N0`. A `TRATADA` guarda o `stg` e as tabelas externas que leem a bruta e os rejeitados. O `INT` guarda o `int`, em esquema próprio porque o dbt dá um esquema a cada camada (`generate_schema_name`, [ADR 0009](../../../decisions/0009-transformar-com-dbt-core.md)). A `QUARENTENA` é a quarentena, em esquema transitório. O `MART_N1` e o `MART_N0` são os marts, um esquema por nível ([ADR 0017](../../../decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md)). Os papéis que escrevem e leem em cada esquema estão no [security design](../../security-design/acesso-segredos-e-logs.md#papeis-e-usuario-do-snowflake).
