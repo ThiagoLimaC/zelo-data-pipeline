@@ -79,7 +79,7 @@ Todos em versão mínima, a ampliar nas etapas seguintes. O dono do desenho é o
 | Orquestração | Airflow em contêiner próprio, com o banco de metadados, passando a data de processamento ([ADR 0007](../docs/decisions/0007-processar-em-batch-diario-com-sql-serverless.md#decisão), [ADR 0008](../docs/decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md#decisão)) |
 | Camada tratada e marts | Snowflake (warehouse XS), um esquema por nível de acesso ([ADR 0017](../docs/decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md#decisão)) |
 | Transformação | dbt Core com versão fixada ([ADR 0009](../docs/decisions/0009-transformar-com-dbt-core.md#decisão)) |
-| Mapa de identificadores | guarda a correspondência entre o identificador e o original mascarado, com acesso restrito; o local está em aberto no design 🧭 ([HLD](../docs/design/system-design-hld.md#3-contêineres)) |
+| Mapa de identificadores | guarda a correspondência entre o identificador e o original mascarado, com acesso restrito, no bucket `mapa` do S3 ([HLD](../docs/design/system-design-hld.md#3-contêineres)) |
 | Extração e validação | função de extração em Polars, validação do contrato antes da bruta e mascaramento ([ADR 0013](../docs/decisions/0013-manipular-o-lote-da-extracao-em-polars.md#decisão), [ADR 0015](../docs/decisions/0015-validar-o-dado-antes-da-camada-bruta.md#decisão)) |
 | Qualidade | verificação de qualidade e quarentena ([ADR 0012](../docs/decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md#decisão)) |
 | Mês fechado | cópia em Parquet por mês e versão ([ADR 0011](../docs/decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md#decisão)) |
@@ -101,7 +101,7 @@ Premissas da conta, todas 🧮: a janela é de 2 h, premissa do desenvolvedor, e
 | --- | --- | --- | --- |
 | Função de extração | sim (ECS) | incluído nas tarefas em contêiner | roda como tarefa; Lambda e ECS sem recursos hoje |
 | Réplica de leitura (source 1) | não se aplica | 0,00 | a etapa 0 usa dado sintético, sem source real; RDS sem bancos hoje |
-| Mapa de identificadores | sim (S3, se for o local) | menos de 0,01 | o local está em aberto no design 🧭 |
+| Mapa de identificadores | sim (S3, bucket `mapa`) | menos de 0,01 | local decidido: bucket `mapa` no S3 |
 | Camada bruta (S3) | sim (S3) | menos de 0,01 | dado sintético pequeno; S3 sem buckets hoje |
 | Verificação de qualidade (Soda Core) | sim (ECS) | incluído nas tarefas em contêiner | software em tarefa em contêiner |
 | Quarentena | não se aplica | incluído no Snowflake | tabela do Snowflake |
