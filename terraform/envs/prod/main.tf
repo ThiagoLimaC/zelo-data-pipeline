@@ -65,12 +65,13 @@ module "rede" {
 # API server, exigência da configuração do Airflow 3.3.2), a chave do HMAC da
 # extração (texto puro; só o papel de execução da extração a lê) e o par de chaves
 # de cada usuário de serviço do fluxo (JSON com chave_privada_pem e passphrase, como o dbt-chave).
-# Só o nome nasce aqui: o desenvolvedor grava o valor fora do código.
+# Só o nome nasce aqui: o desenvolvedor grava o valor fora do código. O source1-leitor é a senha do usuário
+# somente leitura da réplica da source 1 (a tarefa de extração a injeta quando a extração da source 1 existir).
 module "segredos" {
   source = "../../modules/segredos"
 
   nome     = local.nome
-  segredos = ["dbt-chave", "airflow-banco-senha", "airflow-jwt", "airflow-senha", "hmac-chave", "qualidade-chave", "elimina-hmac-chave", "mes-fechado-chave"]
+  segredos = ["dbt-chave", "airflow-banco-senha", "airflow-jwt", "airflow-senha", "hmac-chave", "qualidade-chave", "elimina-hmac-chave", "mes-fechado-chave", "source1-leitor"]
 }
 
 # Retenção de 5 anos (1827 dias), premissa 🧭.
@@ -141,6 +142,14 @@ module "ecr" {
   source = "../../modules/ecr"
 
   nome = local.nome
+}
+
+# Endereço da réplica da source 1, que o ops/ambiente.sh lê da raiz source1-replica e passa a cada
+# ligar. Nulo, a tarefa de extração fica sem SOURCE1_HOST.
+variable "source1_host" {
+  description = "Endereço do RDS da réplica da source 1, passado à tarefa de extração."
+  type        = string
+  default     = null
 }
 
 variable "tag_imagem" {
@@ -215,6 +224,7 @@ module "extracao" {
   imagem           = module.airflow[0].imagem_tarefas
   grupo_de_log     = module.observabilidade.grupos_de_log["tarefas"]
   segredo_hmac_arn = module.segredos.arns["hmac-chave"]
+  source1_host     = var.source1_host
   buckets = {
     bruta      = { bucket = module.bucket_bruta.bucket, arn = module.bucket_bruta.arn }
     rejeitados = { bucket = module.bucket_rejeitados.bucket, arn = module.bucket_rejeitados.arn }
@@ -316,6 +326,11 @@ output "nat_ligado" {
 output "subnet_ids_privadas" {
   description = "Identificadores das subnets privadas de produção."
   value       = module.rede.subnet_ids_privadas
+}
+
+output "security_group_extracao_id" {
+  description = "Grupo de segurança da extração, que a raiz source1-replica lê para liberar a entrada na réplica."
+  value       = module.rede.security_group_extracao_id
 }
 
 output "segredos_arns" {
