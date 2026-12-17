@@ -1,6 +1,6 @@
 ---
 Status: Em vigor
-Versão: 2.3
+Versão: 2.4
 Atualizado em: 2026-12-16
 ---
 
@@ -44,7 +44,7 @@ O nível de prompt segue a fronteira entre o que é contexto e o que é imposiç
 <a name="molde-de-cinco-epicos"></a>
 ### 2.1 Molde de cinco épicos por etapa de source
 
-As etapas de source 1, 2 e 3 do [plano global](./plano-global.md#etapas) são as etapas-modelo, e cada uma tem cinco épicos, um por camada, na ordem em que a fatia se monta. As etapas seguintes partem do mesmo molde e o ajustam na ficha, conforme o que a etapa anterior ensinar.
+A etapa de source 1 do [plano global](./plano-global.md#etapas) abre o molde, e as etapas 2 e 3 são os modelos de arquivo e de API, porque a source 1 é a única réplica e não serve de modelo a outra source do mesmo tipo. Cada uma das três tem cinco épicos, um por camada, na ordem em que a fatia se monta. As etapas seguintes partem do mesmo molde e o ajustam na ficha, conforme o que a etapa anterior ensinar.
 
 | Épico | Camada | O que cobre |
 | --- | --- | --- |
@@ -91,7 +91,7 @@ Todo critério de pronto se verifica por comando, teste ou gate. Um critério qu
 
 - **Tópico, etapa e milestone são 1 para 1 para 1.** O prazo da milestone acompanha a etapa, e não um período fixo. Cada milestone traz a justificativa do prazo e um plano, e o tempo real é medido para calibrar as seguintes. Uma milestone sem prazo justificado repete o erro da milestone única de documentação, que não justificou nem planejou o prazo.
 - **Prazo é hipótese.** O prazo da etapa 0 (2026-11-09 a 2026-11-20, nove dias úteis, porque 20/11 é feriado) é um valor inicial 🧭. O tempo real é registrado e calibra o prazo das etapas seguintes.
-- **Só a primeira tem prazo completo.** A milestone da etapa 0 traz prazo e justificativa. As seguintes ficam com "prazo definido ao abrir a etapa", porque ainda não há medição para justificá-lo.
+- **Só a primeira tem prazo justificado.** A milestone da etapa 0 traz prazo e justificativa. A da etapa 1 traz o prazo de 4 dias que o desenvolvedor decidiu, sem medição que o justifique. As demais ficam com "prazo definido ao abrir a etapa", porque ainda não há medição para justificá-lo.
 - **Registro do tempo.** A ficha de cada etapa tem uma linha "Tempo gasto" que recebe o tempo real quando a etapa fecha.
 
 **Hipótese a provar:** um design longo acelera a implementação. O tempo real por etapa, registrado na ficha, é a evidência. Se o tempo por tarefa não cair da etapa 0 para as seguintes, a hipótese não se sustenta e o plano de design de cada etapa deve diminuir.
