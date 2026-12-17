@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.5
-Atualizado em: 2026-11-13
+Versão: 1.6
+Atualizado em: 2026-12-16
 ---
 
 # Infrastructure design doc do pipeline v1: rede e chegada dos arquivos
@@ -11,7 +11,7 @@ Atualizado em: 2026-11-13
 <a name="rede-e-acesso"></a>
 ## 7. Rede e acesso
 
-Toda a plataforma roda numa VPC (rede virtual privada da AWS) única, na conta única da [seção 4.1](./ambientes-operacao-e-recuperacao.md#ambientes), em São Paulo. As subseções seguem o caminho do dado: a ligação com o core (7.1), a credencial da extração (7.2), a saída de rede das tarefas (7.3), o acesso das pessoas (7.4) e o caminho do Power BI (7.5). Quem pode fazer o quê segue o [security design](../security-design/acesso-segredos-e-logs.md#81-segredos-e-credenciais), sem repetir valor aqui.
+Toda a plataforma roda numa VPC (rede virtual privada da AWS) única, na conta única da [seção 4.1](./ambientes-operacao-e-recuperacao.md#ambientes), em São Paulo. As subseções seguem o caminho do dado: a ligação com o core (7.1), a credencial da extração (7.2), a saída de rede das tarefas (7.3), o acesso das pessoas (7.4) e o endpoint público do Snowflake (7.5). Quem pode fazer o quê segue o [security design](../security-design/acesso-segredos-e-logs.md#81-segredos-e-credenciais), sem repetir valor aqui.
 
 <a name="ligacao-core-aws"></a>
 ### 7.1 Ligação entre o core e a AWS
@@ -40,7 +40,7 @@ Esta é a proposta de cumprir a [restrição 3](../../intention/business-context
 <a name="saida-de-rede"></a>
 ### 7.3 Saída de rede e VPC
 
-As tarefas em contêiner ficam em sub-redes privadas. As sources 3 e 4 são APIs de terceiros ([HLD, contexto](../system-design-hld.md#2-contexto-do-sistema)), então as tarefas precisam de saída para a internet, e endpoints de rede só alcançam serviços da AWS. A saída é um NAT (tradução de endereço de rede) em uma zona, com um endereço IPv4 público fixo. O IP fixo é necessário por dois motivos: a network policy do Snowflake o lista como a origem do dbt ([seção 7.5](#power-bi-workgroup-publico)), e vale também se uma API das sources 3 e 4 exigir lista de permissão do lado dela 🧭. Nenhum documento do projeto diz se alguma API exige, e a resposta depende do fornecedor. Reabre quando o contrato com o fornecedor disser. O tráfego para o S3 não passa pelo NAT: o endpoint de gateway do S3 não tem cobrança adicional ([AWS, endpoints de gateway](https://docs.aws.amazon.com/vpc/latest/privatelink/vpce-gateway.html)).
+As tarefas em contêiner ficam em sub-redes privadas. As sources 3 e 4 são APIs de terceiros ([HLD, contexto](../system-design-hld.md#2-contexto-do-sistema)), então as tarefas precisam de saída para a internet, e endpoints de rede só alcançam serviços da AWS. A saída é um NAT (tradução de endereço de rede) em uma zona, com um endereço IPv4 público fixo. O IP fixo é necessário por dois motivos: a network policy do Snowflake o lista como a origem do dbt e da tarefa da página ([seção 7.5](#endpoint-publico-do-snowflake)), e vale também se uma API das sources 3 e 4 exigir lista de permissão do lado dela 🧭. Nenhum documento do projeto diz se alguma API exige, e a resposta depende do fornecedor. Reabre quando o contrato com o fornecedor disser. O tráfego para o S3 não passa pelo NAT: o endpoint de gateway do S3 não tem cobrança adicional ([AWS, endpoints de gateway](https://docs.aws.amazon.com/vpc/latest/privatelink/vpce-gateway.html)).
 
 O custo está na [tabela 3.2](./componentes-e-custo.md#custo-mensal): R$ 373 de horas, R$ 20 do endereço e R$ 15 de tráfego. Se a zona do NAT cair, as cargas falham até ela voltar, e o [backfill](./ambientes-operacao-e-recuperacao.md#backfill) cobre o dia, dentro do RTO de 1 dia útil ([seção 6.1](./ambientes-operacao-e-recuperacao.md#metas-rpo-rto)).
 
@@ -66,25 +66,20 @@ O Airflow não é exposto. O engenheiro de dados entra no contêiner por ECS Exe
 
 A documentação lida não lista o custo do ECS Exec nem a versão mínima da plataforma do Fargate. Ficam descartados um ALB para os dois serviços, que expõe a interface do Airflow à internet com restrição só por IP, e dois ALB no v1, que dobram o custo sem ganho de acesso. O pessimista mantém dois ALB como máximo plausível.
 
-<a name="power-bi-workgroup-publico"></a>
-### 7.5 Power BI e endpoint público do Snowflake
+<a name="endpoint-publico-do-snowflake"></a>
+### 7.5 Endpoint público do Snowflake
 
-O Power BI Service precisa alcançar o Snowflake para o refresh agendado. O Snowflake é um serviço fora da AWS e já tem endpoint público, então o caminho de partida é esse endpoint, com uma network policy (lista de IP permitidos da conta) que admite só a origem do Power BI e a do dbt. É o único caminho sem host novo a operar ([restrição 5](../../intention/business-context.md#restricao-operavel-por-um-engenheiro)), e não cria linha de custo de rede: não há internet gateway, IP público nem endereço a pagar do lado da AWS. A documentação do Snowflake sobre [OAuth com o Power BI](https://docs.snowflake.com/en/user-guide/oauth-powerbi) e sobre [network policies](https://docs.snowflake.com/en/user-guide/network-policies) foi lida por resumo, e o texto da página não foi conferido 🧭.
+A tarefa que gera a página da carteira ([ADR 0021](../../decisions/0021-consumir-a-carteira-em-pagina-html-estatica.md)) e o dbt precisam alcançar o Snowflake. O Snowflake é um serviço fora da AWS e já tem endpoint público, então o caminho é esse endpoint, com uma network policy (lista de IP permitidos da conta) que admite só a origem das tarefas, o IP fixo do NAT ([seção 7.3](#saida-de-rede)). É o único caminho sem host novo a operar ([restrição 5](../../intention/business-context.md#restricao-operavel-por-um-engenheiro)), e não cria linha de custo de rede: não há internet gateway, IP público nem endereço a pagar do lado da AWS. A documentação do Snowflake sobre [network policies](https://docs.snowflake.com/en/user-guide/network-policies) foi lida por resumo, e o texto da página não foi conferido 🧭. Como a policy tem uma só origem, não há lista de IP de terceiro a atualizar. As mitigações do endpoint público são:
 
-A network policy usa a service tag regional `PowerBI.BrazilSouth` ([Microsoft, service tags](https://learn.microsoft.com/en-us/fabric/security/security-service-tags)) mais o IP fixo do NAT, que é a origem do dbt ([seção 7.3](#saida-de-rede)). No arquivo de service tags publicado em 2026-11-03 (versão 2026.11.02), a tag regional tem 19 faixas IPv4 e 4 IPv6. A tag global `PowerBI` tem 939 faixas, 726 delas IPv4, e muda toda semana. A Microsoft atualiza o arquivo toda semana ([Microsoft, arquivo de service tags](https://www.microsoft.com/download/details.aspx?id=56519)), então uma rotina semanal do engenheiro de dados atualiza a policy. O limite de entradas de uma network policy do Snowflake não foi lido 🧭. As mitigações do endpoint público são:
-
-- a network policy, que barra qualquer origem fora das duas listas;
-- um usuário de leitura do Power BI que alcança só os marts, com autenticação por par de chaves ([security design, seção 8.1](../security-design/acesso-segredos-e-logs.md#81-segredos-e-credenciais)): o usuário é do tipo `SERVICE`, que não expira, e a chave se rotaciona com a segunda chave pública (`RSA_PUBLIC_KEY_2`) sem parar o refresh ([Microsoft, conector do Snowflake](https://learn.microsoft.com/en-us/power-query/connectors/snowflake), lida por resumo 🧭);
+- a network policy, que barra qualquer origem fora do IP do NAT;
+- um usuário de leitura da página que alcança só o `MART_N0`, pelo papel `ZELO_<ambiente>_LEITOR_N0`, com autenticação por par de chaves ([security design, seção 8.1](../security-design/acesso-segredos-e-logs.md#81-segredos-e-credenciais)): o usuário é do tipo `SERVICE`, que não expira, e a chave se rotaciona com a segunda chave pública (`RSA_PUBLIC_KEY_2`) sem parar a tarefa;
 - a homologação na mesma conta Snowflake, em database, warehouse e papel próprios ([seção 4.1](./ambientes-operacao-e-recuperacao.md#ambientes)).
-
-Que a tag regional cubra a origem do refresh do conector do Snowflake é inferência 🧭, e que o par de chaves funcione no refresh agendado do Power BI Service também não foi confirmado 🧭. O teste do refresh decide, e fica como ponto em aberto [`ti-37`](./pontos-em-aberto.md#ti-37-power-bi-refresh-snowflake). Se a tag não cobrir a origem ou se o gateway for exigido, o caminho passa a ser o **gateway de dados padrão**, um host em contêiner na VPC, que cria uma linha nova de custo e de operação. Se o par de chaves não valer no refresh, o plano B é o token de acesso programático (PAT) do Snowflake, que expira e pede uma rotina de renovação.
 
 Ficam descartados:
 
 - **Endpoint sem lista de IP.** Deixaria a conta aberta à internet inteira, com a senha ou a chave como única barreira.
-- **Gateway de dados na VPC como caminho de partida.** Cria um host a operar sem fato que o exija.
 - **PrivateLink.** Exige a edição Business Critical, e a ADR 0017 escolhe a Standard. A disponibilidade em `sa-east-1` também não foi confirmada 🧭, e o preço não foi achado ([seção 3.6](./componentes-e-custo.md#36-pontos-em-aberto-do-custo)).
-- **Autenticação do Power BI por token de acesso programático (PAT), por senha ou por Entra ID.** O PAT expira e pede rotina de renovação. A senha vale só para o usuário `LEGACY_SERVICE`, que passa a `SERVICE`, tipo que bloqueia senha. O Entra ID só vale em DirectQuery, e o projeto usa importação.
+- **Autenticação da tarefa por token de acesso programático (PAT) ou por senha.** O PAT expira e pede rotina de renovação. A senha vale só para o usuário `LEGACY_SERVICE`, que passa a `SERVICE`, tipo que bloqueia senha.
 
 <a name="chegada-dos-arquivos"></a>
 ## 8. Chegada dos arquivos
