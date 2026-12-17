@@ -1,0 +1,110 @@
+"""Tarefa de semeio da source 1: grava o estado do gerador na réplica Postgres dos dois bancos.
+
+Liga o gerador ao semeador e não decide regra. A data de referência entra por --data, então reexecutar com a mesma
+data dá o mesmo banco (`TRUNCATE` mais carga). Falha devolve código diferente de zero, sem valor de campo no log.
+
+Variáveis de ambiente (o ECS injeta as senhas pelo bloco `secrets`):
+  SOURCE1_HOST, SOURCE1_MESTRE_USUARIO, SOURCE1_MESTRE_SENHA, SOURCE1_LEITOR_PROD_SENHA,
+  SOURCE1_LEITOR_HOMOLOGACAO_SENHA; opcionais: SOURCE1_PORTA (5432) e SOURCE1_SSLMODE (require).
+"""
+
+from __future__ import annotations
+
+import argparse
+import logging
+import os
+import sys
+from collections.abc import Mapping
+from datetime import date
+
+import psycopg
+from psycopg import Connection
+
+from zelo_pipeline.adapters import gerador_source1, semeador_postgres
+
+log = logging.getLogger("task_semear_source1")
+
+VARIAVEIS = (
+    "SOURCE1_HOST",
+    "SOURCE1_MESTRE_USUARIO",
+    "SOURCE1_MESTRE_SENHA",
+    "SOURCE1_LEITOR_PROD_SENHA",
+    "SOURCE1_LEITOR_HOMOLOGACAO_SENHA",
+)
+SEMENTE_PADRAO = 42
+
+
+def ler_data(texto: str) -> date:
+    """Converte AAAA-MM-DD na data de referência, ou levanta ValueError."""
+    return date.fromisoformat(texto)
+
+
+def ler_leitores(ambiente: Mapping[str, str]) -> dict[str, str]:
+    """Devolve a senha de cada leitor; só os nomes das variáveis ausentes vão na mensagem, nunca os valores."""
+    if faltando := [nome for nome in VARIAVEIS if not ambiente.get(nome)]:
+        raise semeador_postgres.ErroDeSemeio(f"Variáveis ausentes: {', '.join(faltando)}")
+    return {
+        "leitor_prod": ambiente["SOURCE1_LEITOR_PROD_SENHA"],
+        "leitor_homologacao": ambiente["SOURCE1_LEITOR_HOMOLOGACAO_SENHA"],
+    }
+
+
+def _porta(ambiente: Mapping[str, str]) -> int:
+    texto = ambiente.get("SOURCE1_PORTA", "5432")
+    if not texto.isdigit():
+        raise semeador_postgres.ErroDeSemeio("SOURCE1_PORTA inválida")
+    return int(texto)
+
+
+def conectar(ambiente: Mapping[str, str], banco: str) -> Connection:
+    """Abre a conexão do usuário mestre ao banco da source 1."""
+    return psycopg.connect(
+        host=ambiente["SOURCE1_HOST"],
+        port=_porta(ambiente),
+        dbname=banco,
+        user=ambiente["SOURCE1_MESTRE_USUARIO"],
+        password=ambiente["SOURCE1_MESTRE_SENHA"],
+        sslmode=ambiente.get("SOURCE1_SSLMODE", "require"),
+        connect_timeout=10,
+    )
+
+
+def executar(
+    data: date, semente: int, conexoes: Mapping[str, Connection], leitores: Mapping[str, str]
+) -> dict[str, dict[str, int]]:
+    """Gera o estado da data e o grava nos bancos; devolve as linhas carregadas por banco e tabela."""
+    estado = gerador_source1.estado_em(semente, data)
+    return semeador_postgres.semear(conexoes, estado, leitores)
+
+
+def main(argv: list[str] | None = None, ambiente: Mapping[str, str] | None = None) -> int:
+    """Lê a data, monta as conexões a partir do ambiente e semeia; devolve 0 no sucesso e 1 na falha."""
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    analisador = argparse.ArgumentParser(description=__doc__)
+    analisador.add_argument("--data", required=True, type=ler_data, help="data de referência, AAAA-MM-DD")
+    analisador.add_argument("--semente", type=int, default=SEMENTE_PADRAO, help="semente do gerador")
+    args = analisador.parse_args(argv)
+    ambiente = os.environ if ambiente is None else ambiente
+
+    conexoes: dict[str, Connection] = {}
+    try:
+        leitores = ler_leitores(ambiente)
+        for banco in semeador_postgres.TABELAS_DO_BANCO:
+            conexoes[banco] = conectar(ambiente, banco)
+        executar(args.data, args.semente, conexoes, leitores)
+    except semeador_postgres.ErroDeSemeio as erro:
+        # Só este erro tem mensagem controlada (nomes de variável, de tabela e de leitor); o resto loga só o tipo.
+        log.error("semeio falhou: %s", erro)
+        return 1
+    except Exception as erro:
+        # A mensagem do driver pode trazer valor de linha; só o tipo do erro vai ao log.
+        log.error("semeio falhou: %s", type(erro).__name__)
+        return 1
+    finally:
+        for conexao in conexoes.values():
+            conexao.close()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
