@@ -1,12 +1,12 @@
 ---
 Status: Em vigor
-Versão: 1.1
-Atualizado em: 2026-12-10
+Versão: 1.2
+Atualizado em: 2026-12-16
 ---
 
 # Tarefas: detalhe de cada tarefa
 
-> **Escopo:** guarda o detalhe de cada tarefa do plano (escopo, pronto e rastro), em uma seção por tópico, isto é, por etapa. A ficha da etapa e a tabela resumida das tarefas estão em [`topics.md`](./topics.md). O método está na [metodologia](./metodologia.md), e os termos seguem o [glossário](../docs/glossario.md). Tem só as tarefas da etapa 0: a seção da etapa 1 nasce junto com a ficha dela, quando a etapa 0 fecha.
+> **Escopo:** guarda o detalhe de cada tarefa do plano (escopo, pronto e rastro), em uma seção por tópico, isto é, por etapa. A ficha da etapa e a tabela resumida das tarefas estão em [`topics.md`](./topics.md). O método está na [metodologia](./metodologia.md), e os termos seguem o [glossário](../docs/glossario.md). Tem as tarefas das etapas 0 e 1: a seção de cada etapa seguinte nasce junto com a ficha dela, quando a etapa anterior fecha.
 
 ## Regras do arquivo
 
@@ -107,3 +107,65 @@ Copie o bloco abaixo dentro da seção da etapa.
 - o Airflow dispara uma tarefa de teste que passa a data de processamento e conecta ao Snowflake, e as consultas de isolamento e transação (`ti-25`) e de tamanho XS e esquema (`ti-26`) rodam na conta.
 
 **Rastro:** [contêineres no HLD](../docs/design/system-design-hld.md#3-contêineres), [ADR 0007](../docs/decisions/0007-processar-em-batch-diario-com-sql-serverless.md#decisão), [ADR 0008](../docs/decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md#decisão), [ADR 0017](../docs/decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md#decisão), [`ti-09`](../docs/design/infrastructure-design/pontos-em-aberto.md#ti-09-ecs-exec), [`ti-25`](../docs/decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md#ti-25-isolamento-e-transacao), [`ti-26`](../docs/decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md#ti-26-xs-e-esquema), [`ti-27`](../docs/decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md#ti-27-edicoes-em-sao-paulo), [`ti-28`](../docs/decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md#ti-28-trial), [`ti-29`](../docs/decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md#ti-29-metadados-e-telemetria), [`ti-31`](../docs/decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md#ti-31-autenticacao-do-dbt-e-segredo), [`ti-36`](../docs/decisions/0009-transformar-com-dbt-core.md#ti-36-segredo-do-par-de-chaves).
+
+<a name="etapa-1"></a>
+## Etapa 1
+
+### T1: Fonte simulada e contrato da source 1
+
+**Épico:** [#297](https://github.com/ThiagoLimaC/zelo-data-pipeline/issues/297).
+**Escopo:** Um RDS Postgres de fonte com os dois bancos, crédito e pagamentos, compartilhado pela homologação e pela produção, numa pilha própria de fonte, criado e destruído pelo `ops/ambiente.sh`, com o gerador de semente fixa (na forma do dicionário da source 1) semeando ao ligar. O tratamento do RDS no ligar e no desligar e o lugar da pilha no Terraform saem da rodada de design. O contrato ODCS da source 1 em `contracts/`, com a chave `(banco, ID)`, e o mascaramento na borda: o CPF vira o substituto, o estado é derivado do CEP e o contato é descartado. O T1 também atualiza, no documento dono, a [origem do dado da homologação](../docs/design/infrastructure-design/ambientes-operacao-e-recuperacao.md#origem-do-dado-da-homologacao) e a figura de implantação por ambiente, que ainda mostram o banco sintético só na homologação. Fica de fora a extração, que é o T2.
+**Pronto:**
+- o gerador dá a mesma saída para a mesma semente (teste);
+- o contrato valida, e um teste de violação aborta o lote;
+- um teste de unidade confere que nenhum CPF nem contato sai da borda;
+- o `terraform plan` da pilha de fonte roda sem erro.
+
+**Rastro:** [US8](../docs/intention/user-stories.md#2-user-stories-v1), [réplica de leitura no HLD](../docs/design/system-design-hld.md#3-contêineres), [contrato da source 1](../docs/design/lld/sources/contrato-por-source.md#contrato-source-1), [ficha de carga](../docs/design/lld/sources/cargas.md#ficha-source-1), [dicionário](../docs/design/lld/sources/dicionario-das-sources.md#forma-do-dicionario), [credencial da extração](../docs/design/infrastructure-design/rede-e-chegada-dos-arquivos.md#credencial-da-extracao), [ADR 0006](../docs/decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md#decisão).
+
+### T2: Extração da source 1 para a camada bruta
+
+**Épico:** [#298](https://github.com/ThiagoLimaC/zelo-data-pipeline/issues/298).
+**Escopo:** O adaptador da réplica Postgres na porta de leitura, com snapshot completo de cada banco, em Polars, e a gravação da partição em Parquet na camada bruta. Entram os pontos `ti-15` e `ti-16`. Fica de fora a qualidade, que é o T3.
+**Pronto:**
+- o teste do adaptador com fixture passa sem AWS;
+- reexecutar a mesma data de processamento grava a mesma partição (teste);
+- o lote com coluna 100% nula é tratado (teste);
+- a extração roda na homologação e grava a partição dos dois bancos.
+
+**Rastro:** [US8](../docs/intention/user-stories.md#2-user-stories-v1), [carga diária no HLD](../docs/design/system-design-hld.md#51-carga-diária), [ADR 0005](../docs/decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md#decisão), [ADR 0006](../docs/decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md#decisão), [ADR 0013](../docs/decisions/0013-manipular-o-lote-da-extracao-em-polars.md#decisão), [`ti-15`](../docs/decisions/0013-manipular-o-lote-da-extracao-em-polars.md#ti-15-polars-coluna-nula), [`ti-16`](../docs/decisions/0013-manipular-o-lote-da-extracao-em-polars.md#ti-16-tamanho-tarefa-extracao).
+
+### T3: Qualidade e quarentena da source 1
+
+**Épico:** [#299](https://github.com/ThiagoLimaC/zelo-data-pipeline/issues/299).
+**Escopo:** Os checks do Soda sobre a bruta da source 1, a quarentena dos registros que violam a qualidade e o limite de rejeitados no fechamento ([regra do erro de registro](../docs/design/engineering-guidelines.md#regra-contrato-aborta-qualidade-quarentena)).
+**Pronto:**
+- um registro que viola a qualidade vai para a quarentena, e o lote segue;
+- a carga incremental publica os registros bons, e o fechamento aborta acima do limite;
+- os checks rodam contra o Snowflake na homologação.
+
+**Rastro:** [US8](../docs/intention/user-stories.md#2-user-stories-v1), [limite de rejeitados e fechamento mensal](../docs/design/engineering-guidelines.md#limite-rejeitados-e-fechamento-mensal), [carga diária no HLD](../docs/design/system-design-hld.md#51-carga-diária), [ADR 0012](../docs/decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md#decisão).
+
+### T4: Modelos dbt da carteira do core
+
+**Épico:** [#300](https://github.com/ThiagoLimaC/zelo-data-pipeline/issues/300).
+**Escopo:** Os modelos `stg`, `int` e `mart` de contratos, parcelas e pagamentos, com o histórico SCD Type 2 derivado e o ponto `ti-24`, os testes unitários e o contrato dbt. O mart da carteira por safra e produto é a base da US4.
+**Pronto:**
+- o `dbt build` passa na homologação;
+- os testes unitários com entradas e saídas mockadas passam;
+- o mart da carteira por safra e produto existe com o contrato dbt imposto;
+- o `ti-24` tem resultado registrado no diário.
+
+**Rastro:** [US4](../docs/intention/user-stories.md#2-user-stories-v1), [camadas e modelo temporal](../docs/design/lld/modelo-dimensional/camadas-e-modelo-temporal.md#scd2-derivado), [N0 dos marts](../docs/design/lld/modelo-dimensional/modelo-dimensional-marts.md#n0), [ADR 0009](../docs/decisions/0009-transformar-com-dbt-core.md#decisão), [ADR 0017](../docs/decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md#decisão), [`ti-24`](../docs/design/lld/modelo-dimensional/camadas-e-modelo-temporal.md#ti-24-check-cols-corte-anterior).
+
+### T5: DAG, prova da fatia e página HTML da carteira
+
+**Épico:** [#301](https://github.com/ThiagoLimaC/zelo-data-pipeline/issues/301).
+**Escopo:** A DAG da source 1 no Airflow, com a data de processamento como parâmetro, o mês fechado reproduzível, a fonte faltante sinalizada e o alerta de falha (US10), e a página HTML estática da carteira, gerada do mart N0 por uma tarefa do DAG. Entra o ponto `ti-18`. A página é o último passo do épico, depois da DAG e da prova da fatia, e entra como duas filhas: uma de design da página, feita numa sessão no Claude Design, e a de implementação, bloqueada pela de design. O design sai em seções independentes, um cartão por tema com título, número ou mini-tabela e selo de estado (provisório ou estimado), para as etapas seguintes só acrescentarem blocos. O desenho do bucket e do acesso de leitura da página sai da rodada de design.
+**Pronto:**
+- a DAG roda a fatia de ponta a ponta na homologação;
+- reexecutar o mês dá diferença zero contra o mês fechado;
+- uma source faltante marca a prévia, e uma falha gera alerta;
+- um comando gera a página HTML, e um teste sobre um mart de fixture confere que ela traz a safra e o produto.
+
+**Rastro:** [US3 e US10](../docs/intention/user-stories.md#2-user-stories-v1), [fechamento mensal no HLD](../docs/design/system-design-hld.md#52-fechamento-mensal), [alerta de atraso no HLD](../docs/design/system-design-hld.md#53-alerta-de-atraso), [igual na reprodução](../docs/design/lld/consistencia-mes-fechado.md#igual-na-reproducao), [fonte faltante](../docs/design/lld/consistencia-mes-fechado.md#fonte-faltante), [pronto de uma fatia](./plano-global.md#pronto-de-uma-fatia), [ADR 0021](../docs/decisions/0021-consumir-a-carteira-em-pagina-html-estatica.md#decisão), [`ti-18`](../docs/design/infrastructure-design/pontos-em-aberto.md#ti-18-medicao-rpo-rto-n).
