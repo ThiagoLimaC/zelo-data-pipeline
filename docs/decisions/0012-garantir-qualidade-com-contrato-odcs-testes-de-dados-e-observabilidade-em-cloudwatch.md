@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.10
-Atualizado em: 2026-12-07
+Versão: 1.11
+Atualizado em: 2026-12-16
 ---
 
 # 0012. Garantir qualidade com contrato ODCS, testes de dados e observabilidade em CloudWatch
@@ -38,7 +38,7 @@ A qualidade do dado e a saúde da execução têm três peças ligadas: o contra
 **Observabilidade e painel.**
 
 - **Opção X: CloudWatch como destino do log, das métricas e dos alarmes, mais Grafana de código aberto em contêiner em São Paulo.** O log usa o `logging` do Python, sem porta.
-- **Opção Y: Power BI sobre as métricas.** Sem custo novo. O painel passa a depender do refresh agendado (8 por dia na capacidade compartilhada), dos modelos de BI e do Snowflake, que são justamente o que ele observa.
+- **Opção Y: Power BI sobre as métricas.** Sem custo novo. O painel passa a depender do refresh agendado (8 por dia na capacidade compartilhada), dos modelos de BI e do Snowflake, que são justamente o que ele observa. Segue descartada, e o Power BI deixou de ser o consumo do v1 na [ADR 0021](./0021-consumir-a-carteira-em-pagina-html-estatica.md).
 - **Opção Z: painéis nativos do CloudWatch.** O acesso passa pelo console da nuvem, que o fato da [seção 8.3](../intention/business-context.md#calendario-entrega-esperado-sources) exclui.
 - **Opção W: Amazon Managed Grafana.** Não existe em São Paulo (a tabela oficial de preços lista só Estados Unidos, Europa e Ásia). Usá-lo exige uma exceção da ADR 0004 e a trilha regulatória, e nenhum fato do contexto a justifica.
 - **Opção V: só alarmes, sem painel.** Não cumpre o fato da [seção 8.3](../intention/business-context.md#calendario-entrega-esperado-sources).
@@ -52,7 +52,7 @@ Opção escolhida: "Opção 2, Opção A e Opção X", com a Opção 3 admitida 
 - **Autenticação:** o Soda e o Great Expectations entram no Snowflake pelo desenho de par de chaves de um usuário de serviço, decidido na [ADR 0009](./0009-transformar-com-dbt-core.md), com a passagem do segredo no [`ti-36`](./0009-transformar-com-dbt-core.md#ti-36-segredo-do-par-de-chaves) dela.
 - **Contrato:** o ODCS v3 em YAML é a fonte única (subconjunto: estrutura, qualidade, nível de serviço e dono). Dele derivam a validação de borda (Pandera, licença MIT, sobre Polars, [ADR 0013](./0013-manipular-o-lote-da-extracao-em-polars.md); a coerção de tipo não está implementada para PyArrow) e o `contract: enforced` dos modelos do dbt (que vale para modelos, e não para sources, seeds ou snapshots, e só impõe `not_null`). O conversor do ODCS para os dois é código nosso. A versão do ODCS é fixada na implementação (o repositório indica a v3.1.0 e o site, a v3.2.0).
 - **Observabilidade:** o log usa o `logging` do Python, e o destino (CloudWatch ou console) é configuração da tarefa em contêiner, sem porta nem adaptador. Métricas e alarmes também não passam por porta, e o caminho da métrica até o CloudWatch está em aberto ([`ti-39`](#ti-39-metrica-por-source)). O alerta de atraso é uma verificação própria da data esperada de cada source (P26), e não o SLA do Airflow. A verificação grava o estado de cada source na tabela de controle de sources, e a métrica de cada source e do fechamento é gerada a partir dessa tabela ([LLD](../design/lld/consistencia-mes-fechado.md#fonte-faltante)).
-- **Painel:** Grafana de código aberto em contêiner em São Paulo, lendo o CloudWatch, com acesso por papel. A decisão não depende do Power BI, para que o painel de operação continue de pé quando o consumo ou o Snowflake falharem.
+- **Painel:** Grafana de código aberto em contêiner em São Paulo, lendo o CloudWatch, com acesso por papel. O painel não depende do consumo nem do Snowflake, para continuar de pé quando eles falharem.
 - **Desempate:** pela facilidade de troca, depois do filtro de custo e de operação. Os testes e o contrato ficam em YAML e SQL portáveis, e as portas isolam as ferramentas de teste e de contrato.
 
 ## Consequências
@@ -73,7 +73,7 @@ Opção escolhida: "Opção 2, Opção A e Opção X", com a Opção 3 admitida 
 - O Grafana de código aberto é mais um serviço que o time opera ([restrição 5](../intention/business-context.md#restricao-operavel-por-um-engenheiro)), com autenticação por papel a configurar.
 - Dois serviços de teste admitidos aumentam a superfície a manter, se os dois forem usados.
 - A métrica e o alarme ficam ligados ao CloudWatch, sem porta: trocar de serviço de observabilidade mexe no código que publica a métrica.
-- O painel em Grafana custa mais que reaproveitar o Power BI. Se o teto apertar, o painel é a primeira linha a cortar, e o Power BI sobre as métricas é o recuo.
+- O painel em Grafana é uma linha de custo a mais. Se o teto apertar, é a primeira a cortar, mas não há mais recuo para ele: sem o Power BI no v1 ([ADR 0021](./0021-consumir-a-carteira-em-pagina-html-estatica.md)), cortar o painel deixa o fato da [seção 8.3](../intention/business-context.md#calendario-entrega-esperado-sources) sem cumprir, e a decisão reabre.
 
 ## Custo mensal
 
@@ -95,3 +95,4 @@ No v1 são ~0,10% do teto base e ~0,3% do conservador. Os tetos são os da data 
 - Revisão de 2026-11-12 (migração para o Snowflake): o Soda Core v4 passa a usar o `soda-snowflake`, o Great Expectations segue como segundo adaptador, a quarentena vira esquema transitório com retenção 0, e entram os pontos `ti-35` e a nova redação do `ti-13`. Está no histórico do git.
 - Revisão de 2026-12-06 (versão 1.9): os pontos `ti-11`, `ti-12`, `ti-13` e `ti-35` ganham o resultado da etapa 0, o que foi verificado e o que segue em aberto. A decisão sobre a qualidade não mudou.
 - Revisão de 2026-12-07 (versão 1.10): o log passa a usar o `logging` do Python, sem porta nem adaptador, e o CloudWatch fica como destino configurado na tarefa em contêiner, por decisão do desenvolvedor de 2026-11-22. Métricas e alarmes também saem da porta. A decisão sobre qualidade, contrato e painel não mudou.
+- Revisão de 2026-12-16 (versão 1.11): o Power BI sai do v1 pela [ADR 0021](./0021-consumir-a-carteira-em-pagina-html-estatica.md), então o recuo do painel deixa de existir, e o painel não cita mais o Power BI como dependência. A decisão sobre qualidade, contrato e painel não mudou.
