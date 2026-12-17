@@ -81,7 +81,7 @@ Os artefatos do ddf são o conjunto de arquivos que o [ddf](https://github.com/T
 <a name="identificador-substituto-e-mapeamento"></a>
 ### 4.1 Identificador substituto e tabela de mapeamento
 
-O identificador substituto é um valor aleatório que representa o titular no conjunto reproduzido. Ele não tem relação matemática com o dado original. A tabela de mapeamento liga cada identificador substituto aos identificadores diretos do titular, que são o nome e o CPF, e fica em armazenamento de acesso restrito, fora do conjunto reproduzido. O contato (e-mail, telefone e endereço) não entra na tabela nem no pipeline: é descartado na borda de entrada e continua só nos sistemas de origem 🧭.
+O identificador substituto é um valor aleatório que representa o titular no conjunto reproduzido. Ele não tem relação matemática com o dado original. A tabela de mapeamento liga cada identificador substituto aos identificadores diretos do titular, que são o nome e o CPF, e fica em armazenamento de acesso restrito, fora do conjunto reproduzido: o bucket `mapa` do S3, com o acesso público bloqueado, sem Object Lock (eliminar um titular é reescrever o arquivo) e sem expiração. Só o papel da tarefa de extração o grava, e a leitura da IA nele está registrada na [seção 7.2](./acesso-segredos-e-logs.md#credenciais-da-ia). O contato (e-mail, telefone e endereço) não entra na tabela nem no pipeline: é descartado na borda de entrada e continua só nos sistemas de origem 🧭.
 
 O substituto é gerado na borda de entrada e é o mesmo para o mesmo titular em todas as sources. A tabela resolve o CPF para o substituto, e é assim que as sources se juntam sem carregar o CPF.
 
