@@ -33,6 +33,7 @@ class ConexaoFalsa:
 @pytest.fixture
 def conexoes(monkeypatch):
     abertas = {}
+    monkeypatch.setattr(semeador_postgres, "garantir_bancos", lambda con, bancos: [])
 
     def conectar(ambiente, banco):
         abertas[banco] = ConexaoFalsa(banco)
@@ -154,3 +155,35 @@ def test_conectar_usa_ssl_porta_e_timeout(monkeypatch):
         "sslmode": "require",
         "connect_timeout": 10,
     }
+
+
+def test_cria_os_bancos_pelo_postgres_antes_de_conectar_neles(monkeypatch, chamadas):
+    ordem = []
+
+    def conectar(ambiente, banco):
+        ordem.append(("conectar", banco))
+        return ConexaoFalsa(banco)
+
+    def garantir(conexao, bancos):
+        ordem.append(("garantir", conexao.banco, conexao.fechada, bancos))
+        return []
+
+    monkeypatch.setattr(task_semear_source1, "conectar", conectar)
+    monkeypatch.setattr(semeador_postgres, "garantir_bancos", garantir)
+    assert task_semear_source1.main(["--data", "2026-05-20"], AMBIENTE) == 0
+    assert ordem[:2] == [("conectar", "postgres"), ("garantir", "postgres", False, ("credito", "pagamentos"))]
+    assert {banco for etapa, banco, *_ in ordem[2:]} == {"credito", "pagamentos"}
+
+
+def test_falha_ao_criar_os_bancos_devolve_um_fecha_a_conexao_e_loga_so_o_tipo(monkeypatch, caplog):
+    aberta = ConexaoFalsa("postgres")
+
+    def garantir(conexao, bancos):
+        raise OSError("DETALHE_DO_DRIVER")
+
+    monkeypatch.setattr(task_semear_source1, "conectar", lambda ambiente, banco: aberta)
+    monkeypatch.setattr(semeador_postgres, "garantir_bancos", garantir)
+    with caplog.at_level(logging.INFO):
+        assert task_semear_source1.main(["--data", "2026-05-20"], AMBIENTE) == 1
+    assert aberta.fechada
+    assert "OSError" in caplog.text and "DETALHE_DO_DRIVER" not in caplog.text
