@@ -12,7 +12,8 @@ build-backend = "uv_build"
 
 [dependency-groups]
 # import-linter: o gate de importação entre domínio, portas e adaptadores (lint-imports).
-dev = ["import-linter==2.17", "pytest==9.2.0", "ruff==0.17.6"]
+# testcontainers: sobe o Postgres real do teste do semeio (marcador postgres_real).
+dev = ["import-linter==2.17", "pytest==9.2.0", "ruff==0.17.6", "testcontainers[postgres]==4.15.0"]
 # contrato: lógica pura da borda (validação, mascaramento, qualidade). Um grupo por camada (regra 10).
 contrato = ["polars==2.1.0", "pandera[polars]==0.36.0", "pyyaml==6.0.4"]
 # extracao: dlt grava o Parquet no S3 e o boto3 lê e grava o mapa. O pyarrow converte o DataFrame
@@ -23,10 +24,12 @@ extracao = ["dlt[filesystem]==1.32.0", "boto3==1.43.117", "pyarrow==26.0.1"]
 qualidade = ["soda-core==4.31.0", "soda-snowflake==4.31.0", "snowflake-connector-python==5.2.0"]
 # transformacao: dbt Core 1.12 com o adaptador do Snowflake (ADR 0009); versões lidas no PyPI em 2026-11-23.
 transformacao = ["dbt-core==1.12.7", "dbt-snowflake==1.12.5"]
+# fonte: o semeador da source 1 grava na réplica Postgres por COPY (psycopg 3); versão lida no PyPI em 2026-12-17.
+fonte = ["psycopg[binary]==3.3.10"]
 
 [tool.uv]
-# Os grupos contrato, extracao, qualidade e transformacao entram no `uv run` padrão para os testes rodarem sem flag.
-default-groups = ["dev", "contrato", "extracao", "qualidade", "transformacao"]
+# Os grupos contrato, extracao, qualidade, transformacao e fonte entram no `uv run` padrão para os testes rodarem sem flag.
+default-groups = ["dev", "contrato", "extracao", "qualidade", "transformacao", "fonte"]
 
 [tool.pytest.ini_options]
 # importlib não mexe no sys.path; os diretórios abaixo entram por pythonpath.
@@ -40,6 +43,7 @@ testpaths = ["tests"]
 markers = [
     "ambiente_real: roda só no ambiente real, pelo desenvolvedor",
     "retry_dlt: dlt real contra servidor HTTP local, com a espera de retry real do botocore",
+    "postgres_real: Postgres real em contêiner (testcontainers); pula sem Docker e falha se CI=true",
 ]
 
 [tool.ruff]

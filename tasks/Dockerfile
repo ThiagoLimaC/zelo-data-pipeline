@@ -5,8 +5,9 @@
 # A imagem base entra por tag (o digest fica para depois). Versões conferidas no PyPI em 2026-11-23.
 FROM python:3.13.5-slim
 
-# As dependências saem do uv.lock (grupos contrato, extracao, qualidade e transformacao, sem o dev), então batem
-# com os testes. O conector do Snowflake vem do grupo qualidade, com a versão fixada no lock.
+# As dependências saem do uv.lock (grupos contrato, extracao, qualidade, transformacao e fonte, sem o dev), então
+# batem com os testes. O conector do Snowflake vem do grupo qualidade e o psycopg do grupo fonte, com a versão fixada
+# no lock. O psycopg[binary] traz a libpq, então a imagem slim não precisa de pacote do sistema.
 RUN pip install --no-cache-dir uv==0.13.9
 ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
     PATH=/opt/venv/bin:$PATH
