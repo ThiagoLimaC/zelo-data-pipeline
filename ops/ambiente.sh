@@ -7,11 +7,11 @@
 # Uso: ops/ambiente.sh ligar|desligar [--sim]
 #   --sim  pula só a pergunta antes de cada apply (o plano e os textos saem iguais).
 #
-# ligar: um apply por raiz, na ordem réplica da source 1, prod e homologação (a homologação acha o NAT da
-# produção por tag, então vem depois dela). A réplica é a primeira porque o endereço do RDS entra nos
-# dois ambientes por -var, para a tarefa de extração. O NAT sobe junto do Airflow porque o `validation`
-# de terraform/envs/prod/main.tf exige `nat_ligado` com `airflow_ligado`. Antes de qualquer apply, um
-# pré-voo confere que os segredos airflow-senha dos dois ambientes, os dois leitores da source 1 e o
+# ligar: um apply por raiz, na ordem réplica da source 1, prod e homologação. A réplica é a primeira
+# porque o endereço do RDS entra nos dois ambientes por -var, para a tarefa de extração. Cada ambiente tem
+# VPC e NAT próprios e as variáveis dele (nat_<ambiente>_ligado e as do Airflow). O NAT sobe junto do
+# Airflow porque o `validation` do serviço, em cada raiz, exige o NAT ligado com o Airflow. Antes de
+# qualquer apply, um pré-voo confere que os segredos airflow-senha dos dois ambientes, os dois leitores da source 1 e o
 # mestre da réplica têm valor; sem isso o roteiro aborta e diz o passo que resolve. O ECR é persistente e
 # não é tocado aqui. Com o ECR já criado e sem imagem, o plano do Terraform falha na leitura da imagem e
 # nada é aplicado: o desenvolvedor espera o deploy da CI. Sem o ECR criado, a leitura adia para o apply,
@@ -77,7 +77,7 @@ set +a
 export AWS_DEFAULT_REGION="${REGIAO}"
 
 # Só o `ligar` precisa da conta do Snowflake: o `validation` dos dois ambientes exige
-# com airflow_ligado=true, e o `desligar` aplica com ele em false.
+# com airflow_<ambiente>_ligado=true, e o `desligar` aplica com ele em false.
 if [[ "${acao}" == "ligar" && -z "${TF_VAR_snowflake_conta:-}" ]]; then
   echo "Falta TF_VAR_snowflake_conta no .env." >&2
   exit 1
@@ -115,10 +115,10 @@ texto_da_acao() {
       echo "Liga o NAT, o RDS novo e vazio, o cluster e o serviço do Airflow de prod, com a imagem mais recente do ECR, e passa o endereço da réplica à extração. O NAT e o RDS passam a cobrar por hora."
       ;;
     ligar:homologacao)
-      echo "Liga o RDS novo e vazio, o cluster e o serviço do Airflow da homologação, com a rota de saída pelo NAT de prod, e passa o endereço da réplica à extração. O RDS passa a cobrar por hora."
+      echo "Liga o NAT, o RDS novo e vazio, o cluster e o serviço do Airflow da homologação, com a imagem mais recente do ECR, e passa o endereço da réplica à extração. O NAT e o RDS passam a cobrar por hora."
       ;;
     desligar:homologacao)
-      echo "Desliga o serviço, o cluster e o RDS da homologação e tira a rota pelo NAT. O RDS é destruído sem snapshot. As imagens do ECR ficam."
+      echo "Desliga o serviço, o cluster, o RDS e o NAT da homologação. O RDS é destruído sem snapshot. As imagens do ECR ficam."
       ;;
     desligar:prod)
       echo "Desliga o serviço, o cluster, o RDS e o NAT de prod. O RDS é destruído sem snapshot. As imagens do ECR ficam."
@@ -294,8 +294,8 @@ if [[ "${acao}" == "ligar" ]]; then
         exit 1
       fi
     else
-      aplicar "${passo}" "${ambiente}" ligar -var=nat_ligado=true -var=airflow_ligado=true \
-        -var=airflow_servico_ligado=true -var="source1_host=${endereco_replica}"
+      aplicar "${passo}" "${ambiente}" ligar -var="nat_${ambiente}_ligado=true" -var="airflow_${ambiente}_ligado=true" \
+        -var="airflow_servico_${ambiente}_ligado=true" -var="source1_host=${endereco_replica}"
     fi
   done
   echo
@@ -308,8 +308,8 @@ else
     if [[ "${ambiente}" == "source1-replica" ]]; then
       aplicar "${passo}" "${ambiente}" desligar -var=ligada=false
     else
-      aplicar "${passo}" "${ambiente}" desligar -var=nat_ligado=false -var=airflow_ligado=false \
-        -var=airflow_servico_ligado=false
+      aplicar "${passo}" "${ambiente}" desligar -var="nat_${ambiente}_ligado=false" -var="airflow_${ambiente}_ligado=false" \
+        -var="airflow_servico_${ambiente}_ligado=false"
     fi
   done
   echo
