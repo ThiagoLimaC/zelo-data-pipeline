@@ -387,9 +387,8 @@ run "tag_imagem_trava_o_par" {
   }
 }
 
-# A raiz source1-replica lê estas duas coisas do estado de prod: o nome do segredo do leitor existe mesmo
-# com o Airflow desligado, e a saída é o security group da extração (o único que a réplica aceita), nunca o
-# das tarefas.
+# A réplica de prod usa estas duas coisas: o nome do segredo do leitor existe mesmo com o Airflow
+# desligado, e a saída é o security group da extração (o único que a réplica aceita), nunca o das tarefas.
 run "segredo_e_security_group_da_extracao_da_source1" {
   command = plan
 
