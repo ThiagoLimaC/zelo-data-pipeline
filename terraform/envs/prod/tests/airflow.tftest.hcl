@@ -386,3 +386,20 @@ run "tag_imagem_trava_o_par" {
     error_message = "Com tag_imagem, as duas imagens são escolhidas por ela, e não pela mais recente."
   }
 }
+
+# A raiz source1-replica lê estas duas coisas do estado de prod: o nome do segredo do leitor existe mesmo
+# com o Airflow desligado, e a saída é o security group da extração (o único que a réplica aceita), nunca o
+# das tarefas.
+run "segredo_e_security_group_da_extracao_da_source1" {
+  command = plan
+
+  assert {
+    condition     = contains(keys(module.segredos.arns), "source1-leitor")
+    error_message = "O segredo source1-leitor existe em prod, para o desenvolvedor gravar a senha do leitor."
+  }
+
+  assert {
+    condition     = output.security_group_extracao_id == module.rede.security_group_extracao_id && output.security_group_extracao_id != module.rede.security_group_tarefas_id
+    error_message = "A saída security_group_extracao_id é o security group da extração, e não o das tarefas."
+  }
+}
