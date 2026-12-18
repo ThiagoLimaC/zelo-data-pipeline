@@ -1,7 +1,6 @@
 # Confere o Object Lock da homologação, sem credencial: bruta e mês fechado travados em GOVERNANCE,
 # com versionamento e retenção curta de 7 dias; entrada, mapa e rejeitados sem trava. O conteúdo do
 # módulo bucket-travado já é provado em prod e nos testes do módulo: aqui só a ligação desta raiz.
-# A VPC e o NAT da produção entram por override_data.
 # Fonte: https://developer.hashicorp.com/terraform/language/tests/mocking
 
 mock_provider "aws" {
@@ -31,21 +30,6 @@ mock_provider "aws" {
   }
 }
 
-override_data {
-  target = data.aws_vpc.prod
-  values = {
-    id = "vpc-0123456789abcdef0"
-  }
-}
-
-override_data {
-  target = data.aws_nat_gateway.prod[0]
-  values = {
-    id = "nat-0123456789abcdef0"
-  }
-}
-
-# Padrão (NAT desligado): a busca do NAT some e a validação do módulo rede passa.
 run "bruta_e_mes_fechado_travados_em_governanca" {
   command = plan
 
@@ -90,19 +74,39 @@ run "entrada_mapa_e_rejeitados_sem_object_lock" {
   }
 }
 
-# NAT ligado: a busca acha o NAT da produção e o módulo rede recebe o id dele.
-run "nat_ligado_com_o_id_do_nat_da_producao" {
+# A homologação tem VPC própria, pelo mesmo módulo de prod, em faixa que não sobrepõe a dela (10.0.0.0/16).
+# Os recursos da rede são provados no teste do módulo: aqui só o que esta raiz passa a ele.
+run "vpc_propria_da_homologacao" {
   command = plan
 
+  assert {
+    condition     = module.rede.cidr_vpc == "10.1.0.0/16"
+    error_message = "A VPC da homologação é a 10.1.0.0/16, e não a de prod."
+  }
+}
+
+# Padrão (NAT desligado): sem NAT, e portanto sem rota de saída.
+run "nat_desligado_por_padrao" {
+  command = plan
+
+  assert {
+    condition     = module.rede.nat_gateway_id == null
+    error_message = "Sem nat_homologacao_ligado, a homologação não tem NAT."
+  }
+}
+
+# NAT ligado: o NAT é o da própria homologação, criado pelo módulo rede.
+run "nat_ligado_cria_o_nat_da_homologacao" {
+  command = apply
+
   variables {
-    nat_ligado = true
+    nat_homologacao_ligado = true
   }
 
   assert {
-    condition     = module.rede.nat_gateway_id == "nat-0123456789abcdef0"
-    error_message = "Com nat_ligado, o módulo rede deve usar o NAT da produção."
+    condition     = module.rede.nat_gateway_id != null
+    error_message = "Com nat_homologacao_ligado, a homologação tem o NAT dela."
   }
-
 }
 
 # Leitura do Snowflake (ti-32): um usuário IAM com chave de acesso, que lê só a pasta dlt/ da bruta e dos

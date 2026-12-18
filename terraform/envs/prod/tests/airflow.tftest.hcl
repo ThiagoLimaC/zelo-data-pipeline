@@ -116,7 +116,7 @@ run "ligado_sem_conta_falha" {
   command = plan
 
   variables {
-    airflow_ligado = true
+    airflow_prod_ligado = true
   }
 
   expect_failures = [var.snowflake_conta]
@@ -126,31 +126,31 @@ run "servico_exige_airflow_ligado" {
   command = plan
 
   variables {
-    airflow_servico_ligado = true
-    nat_ligado             = true
+    airflow_servico_prod_ligado = true
+    nat_prod_ligado             = true
   }
 
-  expect_failures = [var.airflow_servico_ligado]
+  expect_failures = [var.airflow_servico_prod_ligado]
 }
 
 run "servico_exige_nat_ligado" {
   command = plan
 
   variables {
-    airflow_ligado         = true
-    airflow_servico_ligado = true
-    snowflake_conta        = "org-conta"
+    airflow_prod_ligado         = true
+    airflow_servico_prod_ligado = true
+    snowflake_conta             = "org-conta"
   }
 
-  expect_failures = [var.airflow_servico_ligado]
+  expect_failures = [var.airflow_servico_prod_ligado]
 }
 
 run "tres_conteineres_da_mesma_imagem" {
   command = apply
 
   variables {
-    airflow_ligado  = true
-    snowflake_conta = "org-conta"
+    airflow_prod_ligado = true
+    snowflake_conta     = "org-conta"
   }
 
   assert {
@@ -254,10 +254,10 @@ run "servico_sobe_so_com_o_interruptor" {
   command = apply
 
   variables {
-    airflow_ligado         = true
-    airflow_servico_ligado = true
-    nat_ligado             = true
-    snowflake_conta        = "org-conta"
+    airflow_prod_ligado         = true
+    airflow_servico_prod_ligado = true
+    nat_prod_ligado             = true
+    snowflake_conta             = "org-conta"
   }
 
   assert {
@@ -272,8 +272,8 @@ run "tarefa_de_extracao_ligada" {
   command = apply
 
   variables {
-    airflow_ligado  = true
-    snowflake_conta = "org-conta"
+    airflow_prod_ligado = true
+    snowflake_conta     = "org-conta"
   }
 
   assert {
@@ -309,8 +309,8 @@ run "tarefas_do_fluxo_ligadas" {
   command = apply
 
   variables {
-    airflow_ligado  = true
-    snowflake_conta = "org-conta"
+    airflow_prod_ligado = true
+    snowflake_conta     = "org-conta"
   }
 
   # A imagem das tarefas não tem ENTRYPOINT padrão: as cinco task definitions que a usam (extração e as
@@ -376,9 +376,9 @@ run "tag_imagem_trava_o_par" {
   command = apply
 
   variables {
-    airflow_ligado  = true
-    snowflake_conta = "org-conta"
-    tag_imagem      = "ffffffffffff"
+    airflow_prod_ligado = true
+    snowflake_conta     = "org-conta"
+    tag_imagem          = "ffffffffffff"
   }
 
   assert {

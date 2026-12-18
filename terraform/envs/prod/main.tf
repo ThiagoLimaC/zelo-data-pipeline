@@ -1,7 +1,7 @@
 # Ambiente de produção (ADR 0016). O bucket do estado nasce de
 # ops/bootstrap-estado.sh e entra por -backend-config:
 #   terraform init -backend-config="bucket=zelo-tfstate-<conta>"
-# A VPC e o NAT ficam neste estado, e a homologação os acha por tag Name.
+# A VPC e o NAT ficam neste estado. A homologação tem os dela.
 
 terraform {
   required_version = "~> 1.17.0"
@@ -44,11 +44,11 @@ locals {
 }
 
 # O NAT cobra por hora (US$ 0,045 em Ohio). Padrão desligado: liga só para usar.
-#   terraform apply -var nat_ligado=true    # antes de trabalhar
-#   terraform apply -var nat_ligado=false   # ao terminar
+#   terraform apply -var nat_prod_ligado=true    # antes de trabalhar
+#   terraform apply -var nat_prod_ligado=false   # ao terminar
 # O resto da base (VPC, buckets, segredos, logs) fica ligado, porque os buckets
 # com Object Lock não se destroem.
-variable "nat_ligado" {
+variable "nat_prod_ligado" {
   description = "Liga o NAT da produção. O endereço IPv4 fica alocado de qualquer forma."
   type        = bool
   default     = false
@@ -58,7 +58,7 @@ module "rede" {
   source = "../../modules/rede"
 
   nome       = local.nome
-  nat_ligado = var.nat_ligado
+  nat_ligado = var.nat_prod_ligado
 }
 
 # Os segredos da etapa 0, o JWT do Airflow (a mesma chave no scheduler e no
@@ -82,26 +82,26 @@ module "observabilidade" {
   retencao_dias = 1827
 }
 
-# Airflow (T9). Apply em fases: 1) airflow_ligado=false cria os segredos, e o
-# desenvolvedor grava os valores; 2) airflow_ligado=true cria RDS, cluster e
+# Airflow (T9). Apply em fases: 1) airflow_prod_ligado=false cria os segredos, e o
+# desenvolvedor grava os valores; 2) airflow_prod_ligado=true cria RDS, cluster e
 # papéis, com o serviço em 0 (o ECR é sempre ligado); 3) depois do push das imagens,
-# airflow_servico_ligado=true sobe o serviço. O RDS e o Fargate cobram por hora.
-variable "airflow_ligado" {
+# airflow_servico_prod_ligado=true sobe o serviço. O RDS e o Fargate cobram por hora.
+variable "airflow_prod_ligado" {
   description = "Cria o Airflow (RDS, cluster, papéis e task definitions). Os segredos precisam ter valor antes."
   type        = bool
   default     = false
 }
 
-variable "airflow_servico_ligado" {
-  description = "Sobe o serviço do Airflow (1 tarefa). Exige airflow_ligado, que já exige as duas imagens enviadas pela CI ao ECR."
+variable "airflow_servico_prod_ligado" {
+  description = "Sobe o serviço do Airflow (1 tarefa). Exige airflow_prod_ligado, que já exige as duas imagens enviadas pela CI ao ECR."
   type        = bool
   default     = false
 
   # A imagem (ECR), os segredos, os logs, o ECS Exec e o Snowflake saem todos
   # pelo NAT: sem ele a tarefa não inicia e o ECS tenta de novo.
   validation {
-    condition     = !var.airflow_servico_ligado || (var.airflow_ligado && var.nat_ligado)
-    error_message = "airflow_servico_ligado exige airflow_ligado e nat_ligado."
+    condition     = !var.airflow_servico_prod_ligado || (var.airflow_prod_ligado && var.nat_prod_ligado)
+    error_message = "airflow_servico_prod_ligado exige airflow_prod_ligado e nat_prod_ligado."
   }
 }
 
@@ -111,8 +111,8 @@ variable "snowflake_conta" {
   default     = ""
 
   validation {
-    condition     = !var.airflow_ligado || length(var.snowflake_conta) > 0
-    error_message = "Com airflow_ligado, informe snowflake_conta."
+    condition     = !var.airflow_prod_ligado || length(var.snowflake_conta) > 0
+    error_message = "Com airflow_prod_ligado, informe snowflake_conta."
   }
 }
 
@@ -160,7 +160,7 @@ variable "tag_imagem" {
 
 module "airflow" {
   source = "../../modules/airflow"
-  count  = var.airflow_ligado ? 1 : 0
+  count  = var.airflow_prod_ligado ? 1 : 0
 
   nome                      = local.nome
   vpc_id                    = module.rede.vpc_id
@@ -170,7 +170,7 @@ module "airflow" {
   grupos_de_log             = module.observabilidade.grupos_de_log
   repositorios_ecr          = module.ecr.repositorios
   tag_imagem                = var.tag_imagem
-  desired_count             = var.airflow_servico_ligado ? 1 : 0
+  desired_count             = var.airflow_servico_prod_ligado ? 1 : 0
   versao_senha_banco        = var.airflow_versao_senha_banco
 }
 
@@ -218,7 +218,7 @@ module "bucket_rejeitados" {
 # Tarefa de extração da T5. Usa a imagem das tarefas, que o módulo airflow monta, então só existe com o Airflow ligado.
 module "extracao" {
   source = "../../modules/extracao"
-  count  = var.airflow_ligado ? 1 : 0
+  count  = var.airflow_prod_ligado ? 1 : 0
 
   nome             = local.nome
   imagem           = module.airflow[0].imagem_tarefas
@@ -282,7 +282,7 @@ output "chaves_snowflake" {
 # módulo airflow monta, então só existem com o Airflow ligado.
 module "fluxo" {
   source = "../../modules/fluxo"
-  count  = var.airflow_ligado ? 1 : 0
+  count  = var.airflow_prod_ligado ? 1 : 0
 
   nome                = local.nome
   imagem              = module.airflow[0].imagem_tarefas
@@ -320,7 +320,7 @@ output "vpc_id" {
 
 output "nat_ligado" {
   description = "Diz se o NAT gateway está ligado."
-  value       = var.nat_ligado
+  value       = var.nat_prod_ligado
 }
 
 output "subnet_ids_privadas" {
@@ -346,7 +346,7 @@ output "grupos_de_log" {
 output "airflow" {
   description = "Estado do Airflow de produção: interruptor, repositórios ECR, cluster e serviço (nulos com o Airflow desligado)."
   value = {
-    ligado       = var.airflow_ligado
+    ligado       = var.airflow_prod_ligado
     repositorios = module.ecr.repositorios
     cluster      = one(module.airflow[*].cluster)
     servico      = one(module.airflow[*].servico)

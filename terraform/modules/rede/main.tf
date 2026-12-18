@@ -1,9 +1,6 @@
 # Rede da v1 (ADR 0016): VPC, sub-rede pública com o NAT, duas sub-redes
 # privadas (duas zonas, para o RDS da T9), rotas e endpoint de gateway do S3.
-#
-# Com vpc_id_existente e nat_gateway_id_existente (caso do ambiente de homologação),
-# o módulo não cria VPC nem NAT: só as sub-redes privadas, a rota, o endpoint e
-# o security group do ambiente.
+# Cada ambiente instancia o módulo e tem a própria rede, com NAT e IP próprios.
 
 variable "nome" {
   description = "Prefixo dos recursos (prod ou homologacao)."
@@ -11,13 +8,13 @@ variable "nome" {
 }
 
 variable "cidr_vpc" {
-  description = "CIDR da VPC. Ignorado quando vpc_id_existente é informado."
+  description = "CIDR da VPC."
   type        = string
   default     = "10.0.0.0/16"
 }
 
 variable "cidr_publica" {
-  description = "CIDR da sub-rede pública, onde fica o NAT. Ignorado com vpc_id_existente."
+  description = "CIDR da sub-rede pública, onde fica o NAT."
   type        = string
   default     = "10.0.0.0/24"
 }
@@ -33,27 +30,8 @@ variable "cidrs_privadas" {
   }
 }
 
-variable "vpc_id_existente" {
-  description = "VPC já criada (a da produção, vista pela homologação). Nulo cria uma VPC."
-  type        = string
-  default     = null
-}
-
-variable "nat_gateway_id_existente" {
-  description = "NAT já criado (o da produção, visto pela homologação). Obrigatório com vpc_id_existente."
-  type        = string
-  default     = null
-
-  # Com vpc_id_existente e nat_ligado, o id do NAT é obrigatório. Com o NAT
-  # desligado (ou sem vpc_id_existente), ele deve ficar nulo.
-  validation {
-    condition     = (var.vpc_id_existente != null && var.nat_ligado) == (var.nat_gateway_id_existente != null)
-    error_message = "nat_gateway_id_existente só vale com vpc_id_existente e nat_ligado: informe o id nesse caso e deixe nulo nos demais."
-  }
-}
-
 variable "nat_ligado" {
-  description = "Liga o NAT, que cobra por hora. Desligado, o NAT e a rota de saída somem e o endereço IPv4 fica alocado, para o IP não mudar. Com vpc_id_existente (homologação), liga só a rota para o NAT da produção, que precisa estar ligado."
+  description = "Liga o NAT, que cobra por hora. Desligado, o NAT e a rota de saída somem e o endereço IPv4 fica alocado, para o IP não mudar."
   type        = bool
   default     = true
 }
@@ -65,13 +43,9 @@ variable "tags" {
 }
 
 locals {
-  cria_vpc = var.vpc_id_existente == null
-  vpc_id   = local.cria_vpc ? aws_vpc.this[0].id : var.vpc_id_existente
-  # Há NAT a usar quando nat_ligado: criado aqui, ou o da produção visto pelo
-  # homologação. É valor conhecido no plan.
-  tem_nat = var.nat_ligado
-  nat_id  = local.cria_vpc ? one(aws_nat_gateway.this[*].id) : var.nat_gateway_id_existente
-  zonas   = slice(data.aws_availability_zones.disponiveis.names, 0, 2)
+  vpc_id = aws_vpc.this[0].id
+  nat_id = one(aws_nat_gateway.this[*].id)
+  zonas  = slice(data.aws_availability_zones.disponiveis.names, 0, 2)
 }
 
 data "aws_availability_zones" "disponiveis" {
@@ -80,8 +54,11 @@ data "aws_availability_zones" "disponiveis" {
 
 data "aws_region" "atual" {}
 
+# O count = 1 da VPC, do gateway de internet, da sub-rede pública, da tabela de rotas dela e do IP do
+# NAT mantém os endereços no estado de prod (aws_vpc.this[0] e os demais): sem ele, o plano de prod
+# trocaria a VPC, as sub-redes e as rotas.
 resource "aws_vpc" "this" {
-  count = local.cria_vpc ? 1 : 0
+  count = 1
 
   cidr_block           = var.cidr_vpc
   enable_dns_support   = true
@@ -91,7 +68,7 @@ resource "aws_vpc" "this" {
 }
 
 resource "aws_internet_gateway" "this" {
-  count = local.cria_vpc ? 1 : 0
+  count = 1
 
   vpc_id = aws_vpc.this[0].id
 
@@ -99,7 +76,7 @@ resource "aws_internet_gateway" "this" {
 }
 
 resource "aws_subnet" "publica" {
-  count = local.cria_vpc ? 1 : 0
+  count = 1
 
   vpc_id            = aws_vpc.this[0].id
   cidr_block        = var.cidr_publica
@@ -109,7 +86,7 @@ resource "aws_subnet" "publica" {
 }
 
 resource "aws_route_table" "publica" {
-  count = local.cria_vpc ? 1 : 0
+  count = 1
 
   vpc_id = aws_vpc.this[0].id
 
@@ -122,7 +99,7 @@ resource "aws_route_table" "publica" {
 }
 
 resource "aws_route_table_association" "publica" {
-  count = local.cria_vpc ? 1 : 0
+  count = 1
 
   subnet_id      = aws_subnet.publica[0].id
   route_table_id = aws_route_table.publica[0].id
@@ -131,17 +108,16 @@ resource "aws_route_table_association" "publica" {
 # O endereço fica alocado mesmo com o NAT desligado (cerca de US$ 3,60 por mês),
 # para o IP da network policy do Snowflake não mudar a cada ciclo.
 resource "aws_eip" "nat" {
-  count = local.cria_vpc ? 1 : 0
+  count = 1
 
   domain = "vpc"
 
   tags = merge(var.tags, { Name = "${var.nome}-nat" })
 }
 
-# NAT zonal (padrão do provedor), na sub-rede pública. A tag Name é a chave que
-# o ambiente de homologação usa para achá-lo por data source. Só existe ligado.
+# NAT zonal (padrão do provedor), na sub-rede pública. Só existe ligado.
 resource "aws_nat_gateway" "this" {
-  count = local.cria_vpc && var.nat_ligado ? 1 : 0
+  count = var.nat_ligado ? 1 : 0
 
   allocation_id = aws_eip.nat[0].id
   subnet_id     = aws_subnet.publica[0].id
@@ -169,7 +145,7 @@ resource "aws_route_table" "privada" {
 
 # Rota de saída pelo NAT, em recurso próprio para sumir com o NAT desligado.
 resource "aws_route" "privada_saida" {
-  count = local.tem_nat ? 1 : 0
+  count = var.nat_ligado ? 1 : 0
 
   route_table_id         = aws_route_table.privada.id
   destination_cidr_block = "0.0.0.0/0"
@@ -229,8 +205,13 @@ output "vpc_id" {
   value       = local.vpc_id
 }
 
+output "cidr_vpc" {
+  description = "CIDR da VPC."
+  value       = aws_vpc.this[0].cidr_block
+}
+
 output "nat_gateway_id" {
-  description = "Identificador do NAT gateway: o criado pelo módulo ou o existente informado (nulo se não houver)."
+  description = "Identificador do NAT gateway (nulo com o NAT desligado)."
   value       = local.nat_id
 }
 
