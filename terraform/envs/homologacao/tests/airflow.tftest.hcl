@@ -118,8 +118,8 @@ run "segredos_iguais_aos_de_prod" {
   command = plan
 
   assert {
-    condition     = toset(keys(module.segredos.arns)) == toset(["dbt-chave", "airflow-banco-senha", "airflow-jwt", "airflow-senha", "hmac-chave", "qualidade-chave", "elimina-hmac-chave", "mes-fechado-chave", "source1-leitor"])
-    error_message = "A homologação tem os mesmos nove segredos da produção."
+    condition     = toset(keys(module.segredos.arns)) == toset(["dbt-chave", "airflow-banco-senha", "airflow-jwt", "airflow-senha", "hmac-chave", "qualidade-chave", "elimina-hmac-chave", "mes-fechado-chave", "source1-leitor", "source1-mestre"])
+    error_message = "A homologação tem os mesmos dez segredos da produção."
   }
 }
 
@@ -317,20 +317,14 @@ run "tag_imagem_trava_o_par" {
   }
 }
 
-# O endereço da réplica da source 1 chega à extração só quando o ops/ambiente.sh o passa, e o security
-# group da extração existe sempre, para a réplica o liberar.
-run "endereco_da_replica_na_extracao" {
+# O security group da extração existe sempre, para a réplica o liberar. O endereço da réplica na extração
+# é conferido em replica.tftest.hcl.
+run "security_group_da_extracao" {
   command = apply
 
   variables {
     airflow_homologacao_ligado = true
     snowflake_conta            = "org-conta"
-    source1_host               = "source1-replica.abcdefghijkl.us-east-2.rds.amazonaws.com"
-  }
-
-  assert {
-    condition     = module.extracao[0].ambiente["SOURCE1_HOST"] == "source1-replica.abcdefghijkl.us-east-2.rds.amazonaws.com"
-    error_message = "A extração recebe o endereço da réplica em SOURCE1_HOST."
   }
 
   assert {
