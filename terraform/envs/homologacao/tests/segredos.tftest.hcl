@@ -22,20 +22,6 @@ mock_provider "aws" {
   }
 }
 
-override_data {
-  target = data.aws_vpc.prod
-  values = {
-    id = "vpc-0123456789abcdef0"
-  }
-}
-
-override_data {
-  target = data.aws_nat_gateway.prod[0]
-  values = {
-    id = "nat-0123456789abcdef0"
-  }
-}
-
 run "os_mesmos_segredos_de_prod" {
   command = plan
 
