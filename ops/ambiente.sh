@@ -1,67 +1,80 @@
 #!/usr/bin/env bash
-# Liga e desliga o ambiente pago, que cobra por hora: a réplica simulada da source 1 (RDS), e nos dois
-# ambientes (prod e homologação) o NAT, o RDS de metadados do Airflow, o Airflow e o serviço. É só o interruptor de custo: não constrói, não envia e não escolhe imagem. A CI é
-# a dona das imagens, e o Terraform escolhe por digest a mais recente do ECR. O desenvolvedor roda este
-# roteiro com as credenciais da AWS; a IA nunca o executa nem aplica Terraform.
+# Liga e desliga o ambiente pago de UM ambiente (prod ou homologação), que cobra por hora: o NAT, o RDS de
+# metadados do Airflow, o Airflow, o serviço e a réplica simulada da source 1 (RDS e semeio). É só o
+# interruptor de custo: não constrói, não envia e não escolhe imagem. A CI é a dona das imagens, e o
+# Terraform escolhe por digest a mais recente do ECR. O desenvolvedor roda este roteiro com as credenciais
+# da AWS; a IA nunca o executa nem aplica Terraform.
 #
-# Uso: ops/ambiente.sh ligar|desligar [--sim]
+# Uso: ops/ambiente.sh ligar prod|homologacao [--sim]
+#      ops/ambiente.sh desligar [prod|homologacao] [--sim]
 #   --sim  pula só a pergunta antes de cada apply (o plano e os textos saem iguais).
 #
-# ligar: um apply por raiz, na ordem réplica da source 1, prod e homologação. A réplica é a primeira
-# porque o endereço do RDS entra nos dois ambientes por -var, para a tarefa de extração. Cada ambiente tem
-# VPC e NAT próprios e as variáveis dele (nat_<ambiente>_ligado e as do Airflow). O NAT sobe junto do
-# Airflow porque o `validation` do serviço, em cada raiz, exige o NAT ligado com o Airflow. Antes de
-# qualquer apply, um pré-voo confere que os segredos airflow-senha dos dois ambientes, os dois leitores da source 1 e o
-# mestre da réplica têm valor; sem isso o roteiro aborta e diz o passo que resolve. O ECR é persistente e
-# não é tocado aqui. Com o ECR já criado e sem imagem, o plano do Terraform falha na leitura da imagem e
-# nada é aplicado: o desenvolvedor espera o deploy da CI. Sem o ECR criado, a leitura adia para o apply,
-# que falha no meio; rode `desligar` antes para criá-lo. O RDS da réplica nasce vazio: encher é outro
-# passo, ops/semear-source1.sh, que o desenvolvedor roda quando quiser, com a data que quiser.
+# ligar liga um ambiente por vez, e o ambiente é obrigatório: o plano gratuito da AWS limita as instâncias
+# RDS, e a réplica e o Airflow de cada ambiente não cabem juntos com os do outro. É um apply só, na raiz do
+# ambiente, com tudo dele (nat_<ambiente>_ligado, airflow_<ambiente>_ligado, airflow_servico_<ambiente>_ligado
+# e replica_<ambiente>_ligada): cada ambiente tem VPC, NAT, Airflow e réplica próprios, e o endereço da
+# réplica chega à extração dentro do mesmo apply. O NAT sobe junto do Airflow porque o `validation` do
+# serviço exige o NAT ligado com o Airflow.
 #
-# desligar faz o inverso: homologação sem NAT, sem Airflow e sem serviço, depois prod, no mesmo
-# estado, e por último a réplica (`ligada=false`). Os RDS são destruídos sem snapshot (já é assim nos
-# módulos): o `ligar` seguinte os cria vazios. O ECR, as imagens e os nomes dos segredos ficam.
+# Antes de qualquer apply, um pré-voo confere que o outro ambiente não tem RDS (o Airflow nem a réplica dele)
+# e que os segredos airflow-senha, source1-leitor e source1-mestre do ambiente têm valor; sem isso o roteiro
+# aborta e diz o passo que resolve, antes de criar qualquer coisa que cobra. O ECR é persistente e não é
+# tocado aqui. Com o ECR já criado e sem imagem, o plano do Terraform falha na leitura da imagem e nada é
+# aplicado: o desenvolvedor espera o deploy da CI. Sem o ECR criado, a leitura adia para o apply, que falha
+# no meio; rode `desligar` antes para criá-lo. O RDS da réplica nasce vazio: encher é outro passo,
+# ops/semear-source1.sh, que o desenvolvedor roda quando quiser, com a data que quiser.
 #
-# Os ambientes sobem e descem juntos de propósito: aplicar um ambiente sem os `-var` de ligado derrubaria
-# o Airflow dele. Reexecutar `ligar` com tudo ligado é seguro: com o mesmo digest o plano não muda nada, e
-# o resumo diz isso. Com um digest novo (a CI enviou uma imagem), o plano substitui as task definitions e o
-# serviço do Airflow, e o resumo conta isso como esperado.
+# desligar faz o inverso: sem argumento desliga os dois ambientes (homologação, depois prod); com o ambiente,
+# só ele. Cada ambiente fica sem NAT, sem Airflow, sem serviço e sem réplica, no mesmo apply. Os RDS são
+# destruídos sem snapshot (já é assim nos módulos): o `ligar` seguinte os cria vazios. O ECR, as imagens e os
+# nomes dos segredos ficam.
 #
-# Precisa do `.env` na raiz, com TF_VAR_snowflake_conta (e as credenciais da AWS, se não vierem do
-# perfil). A imagem do semeio é a mais recente que o deploy da homologação enviou ao ECR. Na primeira
-# vez, os segredos dos dois ambientes já têm de ter valor (o Airflow lê
-# airflow-banco-senha ao criar o RDS e airflow-senha ao subir).
+# Reexecutar `ligar` com o ambiente já ligado é seguro: com o mesmo digest o plano não muda nada, e o resumo
+# diz isso. Com um digest novo (a CI enviou uma imagem), o plano substitui as task definitions e o serviço do
+# Airflow, e o resumo conta isso como esperado.
+#
+# Precisa do `.env` na raiz, com TF_VAR_snowflake_conta (e as credenciais da AWS, se não vierem do perfil). A
+# imagem do semeio é a mais recente que o deploy da homologação enviou ao ECR. Na primeira vez, os segredos
+# do ambiente já têm de ter valor (o Airflow lê airflow-banco-senha ao criar o RDS e airflow-senha ao subir).
 set -Eeuo pipefail
 umask 077
 
 REGIAO="us-east-2"
-AMBIENTES_DO_LIGAR=(source1-replica prod homologacao)
-AMBIENTES_DO_DESLIGAR=(homologacao prod source1-replica)
-AMBIENTES_COM_AIRFLOW=(prod homologacao)
+AMBIENTES_DO_DESLIGAR=(homologacao prod)
 
 raiz="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${raiz}"
 
 uso() {
-  echo "Uso: ops/ambiente.sh ligar|desligar [--sim]" >&2
+  echo "Uso: ops/ambiente.sh ligar prod|homologacao [--sim]" >&2
+  echo "     ops/ambiente.sh desligar [prod|homologacao] [--sim]" >&2
   exit 2
 }
 
 (($# >= 1)) || uso
 acao="${1}"
 shift
-sim=0
 case "${acao}" in
-  ligar | desligar)
-    (($# <= 1)) || uso
-    case "${1:-}" in
-      "") ;;
-      --sim) sim=1 ;;
-      *) uso ;;
-    esac
-    ;;
+  ligar | desligar) ;;
   *) uso ;;
 esac
+
+sim=0
+alvo=""
+for argumento in "$@"; do
+  case "${argumento}" in
+    --sim) sim=1 ;;
+    prod | homologacao)
+      [[ -z "${alvo}" ]] || uso
+      alvo="${argumento}"
+      ;;
+    *) uso ;;
+  esac
+done
+if [[ "${acao}" == "ligar" && -z "${alvo}" ]]; then
+  echo "O ligar pede o ambiente: a réplica e o Airflow de cada ambiente não cabem juntos com os do outro no plano gratuito, então liga-se um por vez." >&2
+  uso
+fi
 
 # O .env entra por `source`, em tempo de execução: o valor nunca passa pela IA.
 if [[ ! -f .env ]]; then
@@ -76,7 +89,7 @@ set +a
 # região vale para todos, mesmo sem região padrão no perfil.
 export AWS_DEFAULT_REGION="${REGIAO}"
 
-# Só o `ligar` precisa da conta do Snowflake: o `validation` dos dois ambientes exige
+# Só o `ligar` precisa da conta do Snowflake: o `validation` do ambiente a exige
 # com airflow_<ambiente>_ligado=true, e o `desligar` aplica com ele em false.
 if [[ "${acao}" == "ligar" && -z "${TF_VAR_snowflake_conta:-}" ]]; then
   echo "Falta TF_VAR_snowflake_conta no .env." >&2
@@ -90,10 +103,11 @@ for ferramenta in aws terraform jq; do
   fi
 done
 
-case "${acao}" in
-  ligar) ambientes=("${AMBIENTES_DO_LIGAR[@]}") ;;
-  desligar) ambientes=("${AMBIENTES_DO_DESLIGAR[@]}") ;;
-esac
+if [[ -n "${alvo}" ]]; then
+  ambientes=("${alvo}")
+else
+  ambientes=("${AMBIENTES_DO_DESLIGAR[@]}")
+fi
 total="${#ambientes[@]}"
 
 # O bucket do estado vem da conta, como em ops/bootstrap-estado.sh.
@@ -104,27 +118,15 @@ bucket="zelo-tfstate-${conta}"
 tmp="$(mktemp -d)"
 trap 'rm -rf "${tmp}"' EXIT
 
-# Texto fixo de cada ação e ambiente: o que o apply liga ou desliga e o que custa.
+# Texto fixo da ação sobre um ambiente: o que o apply liga ou desliga e o que custa.
 texto_da_acao() {
   local acao_do_texto="$1" ambiente="$2"
-  case "${acao_do_texto}:${ambiente}" in
-    ligar:source1-replica)
-      echo "Liga o RDS novo e vazio da réplica da source 1, e a task definition do semeio. O RDS passa a cobrar por hora."
+  case "${acao_do_texto}" in
+    ligar)
+      echo "Liga o NAT, o RDS novo e vazio, o cluster e o serviço do Airflow de ${ambiente}, com a imagem mais recente do ECR, e o RDS novo e vazio da réplica da source 1 de ${ambiente}, cujo endereço vai à extração no mesmo apply. O NAT e os dois RDS passam a cobrar por hora."
       ;;
-    ligar:prod)
-      echo "Liga o NAT, o RDS novo e vazio, o cluster e o serviço do Airflow de prod, com a imagem mais recente do ECR, e passa o endereço da réplica à extração. O NAT e o RDS passam a cobrar por hora."
-      ;;
-    ligar:homologacao)
-      echo "Liga o NAT, o RDS novo e vazio, o cluster e o serviço do Airflow da homologação, com a imagem mais recente do ECR, e passa o endereço da réplica à extração. O NAT e o RDS passam a cobrar por hora."
-      ;;
-    desligar:homologacao)
-      echo "Desliga o serviço, o cluster, o RDS e o NAT da homologação. O RDS é destruído sem snapshot. As imagens do ECR ficam."
-      ;;
-    desligar:prod)
-      echo "Desliga o serviço, o cluster, o RDS e o NAT de prod. O RDS é destruído sem snapshot. As imagens do ECR ficam."
-      ;;
-    desligar:source1-replica)
-      echo "Desliga o RDS da réplica da source 1, com os dados dela. O RDS é destruído sem snapshot. Os nomes dos segredos ficam."
+    desligar)
+      echo "Desliga o serviço, o cluster, o RDS do Airflow, a réplica da source 1 (RDS e semeio) e o NAT de ${ambiente}. Os RDS são destruídos sem snapshot, e a réplica perde os dados. As imagens do ECR e os nomes dos segredos ficam."
       ;;
   esac
 }
@@ -133,7 +135,7 @@ texto_da_acao() {
 # conta.
 painel_inicial() {
   local i=0 ambiente
-  echo "== ops/ambiente.sh ${acao}: ${total} passos =="
+  echo "== ops/ambiente.sh ${acao}: ${total} passo(s) =="
   for ambiente in "${ambientes[@]}"; do
     i=$((i + 1))
     echo "  [${i}/${total}] ${ambiente} · ${acao}: $(texto_da_acao "${acao}" "${ambiente}")"
@@ -163,7 +165,7 @@ conferir_segredo() {
     erro="${versoes}"
     if [[ "${erro}" == *ResourceNotFoundException* ]]; then
       abortar_preparo "o segredo ${segredo} não existe." \
-        "ops/ambiente.sh desligar (cria os nomes dos segredos) e depois grave ${o_que_gravar}."
+        "ops/ambiente.sh desligar ${alvo} (cria os nomes dos segredos) e depois grave ${o_que_gravar}."
     fi
     echo "Falha ao conferir o segredo ${segredo}: ${erro}" >&2
     exit 1
@@ -174,45 +176,57 @@ conferir_segredo() {
   fi
 }
 
-# Os três segredos da source 1: o dos leitores de cada ambiente e o do mestre da réplica.
-conferir_segredos_da_source1() {
-  local ambiente
-  for ambiente in "${AMBIENTES_COM_AIRFLOW[@]}"; do
-    conferir_segredo "${ambiente}-source1-leitor" "a senha do usuário leitor da source 1 de ${ambiente} (só letras e números)"
-    echo "  ${ambiente}-source1-leitor tem valor."
-  done
-  conferir_segredo "source1-replica-mestre" "a senha do usuário mestre da réplica da source 1 (só letras e números, 16 caracteres ou mais)"
-  echo "  source1-replica-mestre tem valor."
+# Aborta se o RDS (primeiro argumento) existir em qualquer estado, inclusive apagando: ele ainda conta no
+# limite de instâncias do plano gratuito. O segundo argumento é o ambiente dono do RDS.
+conferir_rds_ausente() {
+  local rds="$1" ambiente_do_rds="$2" retorno
+  if retorno="$(aws rds describe-db-instances --db-instance-identifier "${rds}" \
+    --query 'DBInstances[0].DBInstanceStatus' --output text 2>&1)"; then
+    abortar_preparo "o RDS ${rds} existe (estado ${retorno}), e o limite de instâncias RDS do plano gratuito não comporta os dois ambientes ligados." \
+      "ops/ambiente.sh desligar ${ambiente_do_rds}, espere o RDS sumir e rode de novo."
+  fi
+  if [[ "${retorno}" != *DBInstanceNotFound* ]]; then
+    echo "Falha ao conferir o RDS ${rds}: ${retorno}" >&2
+    exit 1
+  fi
+  echo "  RDS ${rds} não existe."
 }
 
-# Pré-voo do `ligar`: nos dois ambientes e na réplica, antes de qualquer apply, para o segundo apply
-# não falhar depois de o primeiro já ter ligado e começado a cobrar.
+# Pré-voo do `ligar`, antes do apply, para não criar nada que cobra e só então descobrir que falta
+# segredo ou que a AWS recusa a instância: o outro ambiente sem RDS e os três segredos do ambiente.
 pre_voo() {
-  local ambiente
+  local ambiente="$1" outro
+  if [[ "${ambiente}" == "prod" ]]; then
+    outro="homologacao"
+  else
+    outro="prod"
+  fi
   echo
-  echo "== Pré-voo: senha do Airflow e segredos da source 1 =="
-  for ambiente in "${AMBIENTES_COM_AIRFLOW[@]}"; do
-    conferir_segredo "${ambiente}-airflow-senha" "a senha do Airflow de ${ambiente} (AIRFLOW_SENHA_* do .env)"
-    echo "  ${ambiente}-airflow-senha tem valor."
-  done
-  conferir_segredos_da_source1
+  echo "== Pré-voo: ${outro} sem RDS, senha do Airflow e segredos da source 1 de ${ambiente} =="
+  conferir_rds_ausente "${outro}-airflow" "${outro}"
+  conferir_rds_ausente "${outro}-source1-replica" "${outro}"
+  conferir_segredo "${ambiente}-airflow-senha" "a senha do Airflow de ${ambiente} (AIRFLOW_SENHA_* do .env)"
+  echo "  ${ambiente}-airflow-senha tem valor."
+  conferir_segredo "${ambiente}-source1-leitor" "a senha do usuário leitor da source 1 de ${ambiente} (só letras e números)"
+  echo "  ${ambiente}-source1-leitor tem valor."
+  conferir_segredo "${ambiente}-source1-mestre" "a senha do usuário mestre da réplica da source 1 de ${ambiente} (só letras e números, 16 caracteres ou mais)"
+  echo "  ${ambiente}-source1-mestre tem valor."
 }
 
 # Resume o plano salvo (primeiro argumento, o caminho do JSON de `terraform show
 # -json`): quantos recursos criar, alterar, destruir e substituir, e as destruições
 # fora da lista esperada da ação (segundo argumento, ligar ou desligar). Um recurso
 # substituído conta como substituição, e não como criação nem destruição. Lista
-# esperada do `desligar`: o Airflow, o fluxo, a extração, o NAT e a rota dele, e na réplica o RDS, a
-# task definition do semeio e a política dos segredos. No `ligar`, só a substituição de task definition e
-# de serviço ECS é esperada (o digest novo entra no contêiner, e o endereço novo do RDS entra na
-# extração); qualquer outra destruição é destacada.
+# esperada do `desligar`: o Airflow, o fluxo, a extração, o NAT e a rota dele, e tudo o que mora no módulo
+# da réplica (o RDS, os grupos de segurança, o cluster e a task definition do semeio, os papéis e o log). No
+# `ligar`, só a substituição de task definition e de serviço ECS é esperada (o digest novo entra no
+# contêiner, e o endereço novo do RDS entra na extração); qualquer outra destruição é destacada.
 resumir_plano() {
   local json="$1" acao_do_resumo="$2"
   jq -r --arg acao "${acao_do_resumo}" '
     def esperado_no_desligar:
-      test("^module\\.(airflow|fluxo|extracao)\\[")
-      or test("^module\\.rede\\.aws_(nat_gateway\\.this|route\\.privada_saida)\\[")
-      or test("^aws_(db_instance\\.replica|ecs_task_definition\\.semeio|iam_role_policy\\.execucao_segredos)\\[");
+      test("^module\\.(airflow|fluxo|extracao|source1_replica)\\[")
+      or test("^module\\.rede\\.aws_(nat_gateway\\.this|route\\.privada_saida)\\[");
     def esperado_no_ligar: test("(^|\\.)aws_ecs_(task_definition|service)\\.");
     def destroi: (.change.actions | index("delete")) != null;
     def substitui: destroi and (.change.actions | index("create")) != null;
@@ -231,8 +245,30 @@ resumir_plano() {
   ' "${json}"
 }
 
-# Roda init, plano, resumo e apply de uma raiz. Os três primeiros argumentos são o número do
-# passo, a raiz (source1-replica, prod ou homologacao) e a ação; o resto são os -var.
+# Depois de começar um apply, uma falha (ou um cancelamento) deixa o ambiente como está, e o NAT e os RDS que
+# já nasceram cobram: diz isso e o que fazer, em vez de sair em silêncio. O ambiente entra em `tocados` antes
+# do apply, porque um apply que falha no meio já criou parte do que cobra, e sai dali quando o apply termina,
+# para o aviso cobrir só o apply em andamento. Os que terminaram ficam em `concluidos`.
+tocados=()
+concluidos=()
+avisar_estado_parcial() {
+  local ambiente
+  if ((${#concluidos[@]} > 0)); then
+    echo "Já concluído nesta execução: ${concluidos[*]}." >&2
+  fi
+  ((${#tocados[@]} > 0)) || return 0
+  for ambiente in "${tocados[@]}"; do
+    if [[ "${acao}" == "ligar" ]]; then
+      echo "O apply de ${ambiente} começou e pode não ter terminado: o NAT e os RDS que ele já criou cobram por hora. Repita ops/ambiente.sh ligar ${ambiente} (converge) ou rode ops/ambiente.sh desligar ${ambiente}." >&2
+    else
+      echo "O apply de ${ambiente} começou e pode não ter terminado: o que sobrou dele pode estar cobrando. Repita ops/ambiente.sh desligar ${ambiente}." >&2
+    fi
+  done
+}
+trap 'avisar_estado_parcial' ERR
+
+# Roda init, plano, resumo e apply da raiz de um ambiente. Os três primeiros argumentos são o número do
+# passo, o ambiente e a ação; o resto são os -var.
 aplicar() {
   local numero="$1" ambiente="$2" acao_do_passo="$3"
   shift 3
@@ -259,59 +295,37 @@ aplicar() {
       exit 1
     fi
   fi
+  tocados+=("${ambiente}")
   terraform -chdir="${dir}" apply -input=false "${plano}"
-  aplicados+=("${ambiente}")
+  concluidos+=("${ambiente}")
+  tocados=()
 }
-
-# Depois de um apply, uma falha no resto do roteiro deixa o que já foi aplicado como está: diz isso, em
-# vez de sair em silêncio com o NAT e os RDS cobrando.
-aplicados=()
-avisar_estado_parcial() {
-  if ((${#aplicados[@]} > 0)); then
-    echo "Falha depois de aplicar: ${aplicados[*]}. Essas raízes ficaram no estado novo; repita ops/ambiente.sh ${acao} (os -var são fixos) ou rode a ação contrária." >&2
-    if [[ " ${aplicados[*]} " == *" source1-replica "* ]]; then
-      echo "A réplica da source 1 (RDS) cobra por hora enquanto estiver ligada: se não for repetir, rode ops/ambiente.sh desligar." >&2
-    fi
-  fi
-}
-trap 'avisar_estado_parcial' ERR
 
 painel_inicial
 
+# Os quatro interruptores do ambiente andam juntos num só apply, para o plano nunca ligar o Airflow sem o NAT
+# nem a réplica sem o ambiente: todos true no ligar e todos false no desligar.
 if [[ "${acao}" == "ligar" ]]; then
-  pre_voo
-  passo=0
-  endereco_replica=""
-  for ambiente in "${ambientes[@]}"; do
-    passo=$((passo + 1))
-    if [[ "${ambiente}" == "source1-replica" ]]; then
-      aplicar "${passo}" "${ambiente}" ligar -var=ligada=true
-      # O endereço entra nos dois ambientes por -var: a tarefa de extração o recebe em SOURCE1_HOST.
-      endereco_replica="$(terraform -chdir="terraform/envs/${ambiente}" output -json endereco | jq -r '. // empty')"
-      if [[ -z "${endereco_replica}" ]]; then
-        echo "O Terraform não devolveu o endereço da réplica da source 1." >&2
-        avisar_estado_parcial
-        exit 1
-      fi
-    else
-      aplicar "${passo}" "${ambiente}" ligar -var="nat_${ambiente}_ligado=true" -var="airflow_${ambiente}_ligado=true" \
-        -var="airflow_servico_${ambiente}_ligado=true" -var="source1_host=${endereco_replica}"
-    fi
-  done
-  echo
-  echo "Ambientes ligados. A réplica da source 1 está vazia: quando quiser enchê-la, rode ops/semear-source1.sh --data AAAA-MM-DD."
-  echo "Lembre de rodar ops/ambiente.sh desligar ao terminar."
+  valor="true"
+  pre_voo "${alvo}"
 else
-  passo=0
-  for ambiente in "${ambientes[@]}"; do
-    passo=$((passo + 1))
-    if [[ "${ambiente}" == "source1-replica" ]]; then
-      aplicar "${passo}" "${ambiente}" desligar -var=ligada=false
-    else
-      aplicar "${passo}" "${ambiente}" desligar -var="nat_${ambiente}_ligado=false" -var="airflow_${ambiente}_ligado=false" \
-        -var="airflow_servico_${ambiente}_ligado=false"
-    fi
-  done
-  echo
-  echo "Ambientes desligados. As imagens do ECR continuam lá."
+  valor="false"
+fi
+
+passo=0
+for ambiente in "${ambientes[@]}"; do
+  passo=$((passo + 1))
+  aplicar "${passo}" "${ambiente}" "${acao}" \
+    -var="nat_${ambiente}_ligado=${valor}" \
+    -var="airflow_${ambiente}_ligado=${valor}" \
+    -var="airflow_servico_${ambiente}_ligado=${valor}" \
+    -var="replica_${ambiente}_ligada=${valor}"
+done
+
+echo
+if [[ "${acao}" == "ligar" ]]; then
+  echo "Ambiente ${alvo} ligado. A réplica da source 1 está vazia: quando quiser enchê-la, rode ops/semear-source1.sh --ambiente ${alvo} --data AAAA-MM-DD."
+  echo "Lembre de rodar ops/ambiente.sh desligar ${alvo} ao terminar."
+else
+  echo "Desligado: ${ambientes[*]}. As imagens do ECR continuam lá."
 fi
