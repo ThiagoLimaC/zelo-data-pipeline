@@ -179,7 +179,9 @@ semear() {
   echo "  Tarefa iniciada: ${arn##*/}. Esperando o fim (até 10 minutos)."
 
   if ! aws ecs wait tasks-stopped --cluster "${cluster}" --tasks "${arn}"; then
-    echo "O semeio não terminou a tempo. A réplica segue ligada e cobrando: rode ops/ambiente.sh desligar." >&2
+    # O desligar não para tarefa (o cluster é mantido), então para aqui: ela seguiria escrevendo no banco.
+    aws ecs stop-task --cluster "${cluster}" --task "${arn}" --reason "semeio sem fim em 10 minutos" >/dev/null || true
+    echo "O semeio não terminou a tempo e a tarefa foi parada. A réplica ficou com dado parcial e cobrando: semeie de novo ou rode ops/ambiente.sh desligar." >&2
     exit 1
   fi
   codigo="$(aws ecs describe-tasks --cluster "${cluster}" --tasks "${arn}" \
