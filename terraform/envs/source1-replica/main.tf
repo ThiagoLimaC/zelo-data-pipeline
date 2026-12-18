@@ -1,7 +1,7 @@
 # Réplica simulada da source 1: um RDS Postgres que faz o papel da réplica de leitura do core, mais a
 # tarefa Fargate que o semeia. É fonte compartilhada, então tem estado próprio e fica fora dos ambientes
-# (prefixo source1-replica-). Lê a VPC, as sub-redes e o ECR do estado do prod por terraform_remote_state e
-# os security groups da extração do estado de prod e de homologação. O ops/ambiente.sh liga e desliga:
+# (prefixo source1-replica-). Lê a VPC e as sub-redes do estado do prod, o ECR do estado da homologação e os
+# security groups da extração do estado de prod e de homologação, tudo por terraform_remote_state. O ops/ambiente.sh liga e desliga:
 # `ligada=false` destrói o RDS e mantém o segredo do mestre, o cluster e os papéis.
 # O bucket do estado nasce de ops/bootstrap-estado.sh e entra por -backend-config:
 #   terraform init -backend-config="bucket=zelo-tfstate-<conta>"
@@ -59,6 +59,17 @@ variable "versao_postgres" {
   default     = "18"
 }
 
+variable "tag_imagem_semeio" {
+  description = "Trava opcional: tag da imagem das tarefas no ECR da homologação (hash de 12 caracteres do commit). Nula, o semeio usa a imagem mais recente que o deploy da homologação enviou."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.tag_imagem_semeio == null || can(regex("^[0-9a-f]{12}$", var.tag_imagem_semeio))
+    error_message = "tag_imagem_semeio é o hash de 12 caracteres do commit (a tag de homologacao-tarefas)."
+  }
+}
+
 variable "versao_senha_mestre" {
   description = "Aumente para o RDS reaplicar a senha depois de trocar o valor do segredo source1-replica-mestre (argumento write-only)."
   type        = number
@@ -99,9 +110,9 @@ locals {
 
   vpc_id     = data.terraform_remote_state.prod.outputs.vpc_id
   subnet_ids = data.terraform_remote_state.prod.outputs.subnet_ids_privadas
-  # O repositório das tarefas de prod, o mesmo da extração. A imagem é a mais recente dele, e não o par que
-  # `tag_imagem` trava no Airflow: o semeio só precisa do código mais novo do gerador.
-  repositorio_tarefas = data.terraform_remote_state.prod.outputs.airflow.repositorios["tarefas"]
+  # O ECR da homologação, e não o de prod: a imagem chega a ele no merge na main, e a `prod-tarefas` só
+  # recebe a imagem com a tag de produção. A VPC e as sub-redes seguem as de prod, onde o NAT está.
+  repositorio_tarefas = data.terraform_remote_state.homologacao.outputs.airflow.repositorios["tarefas"]
 }
 
 # Só o nome do segredo do mestre nasce aqui: o desenvolvedor grava o valor fora do código, e ele
@@ -172,8 +183,8 @@ ephemeral "aws_secretsmanager_secret_version" "mestre" {
 
   secret_id = module.segredos.arns["mestre"]
 
-  # A senha vai a um literal do semeio e o RDS recusa alguns símbolos: só letras e números, com 16
-  # caracteres ou mais. A mensagem não mostra o valor.
+  # O RDS recusa alguns símbolos na senha do mestre: só letras e números, com 16 caracteres ou mais.
+  # A mensagem não mostra o valor.
   lifecycle {
     postcondition {
       condition     = can(regex("^[A-Za-z0-9]{16,}$", self.secret_string))
@@ -211,7 +222,7 @@ resource "aws_db_instance" "replica" {
 }
 
 # Semeio: tarefa Fargate que recria o esquema e carrega o estado do gerador. O ops/semear-source1.sh a
-# dispara com `--data`. A imagem é a mais recente do repositório das tarefas de prod, por digest.
+# dispara com `--data`. A imagem é a mais recente que o deploy da homologação enviou (ou a tag travada em tag_imagem_semeio), fixada por digest na task definition.
 resource "aws_ecs_cluster" "semeio" {
   name = "${local.nome}-semeio"
 }
@@ -232,7 +243,8 @@ data "aws_ecr_image" "tarefas" {
   count = var.ligada ? 1 : 0
 
   repository_name = split("/", local.repositorio_tarefas)[1]
-  most_recent     = true
+  image_tag       = var.tag_imagem_semeio
+  most_recent     = var.tag_imagem_semeio == null ? true : null
 }
 
 resource "aws_iam_role" "execucao" {
