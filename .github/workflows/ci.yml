@@ -58,6 +58,7 @@ jobs:
           - modules/escrita-ia-snowflake
           - modules/leitura-ia-snowflake
           - modules/rede
+          - modules/source1-replica
           - envs/prod
           - envs/homologacao
           - envs/snowflake

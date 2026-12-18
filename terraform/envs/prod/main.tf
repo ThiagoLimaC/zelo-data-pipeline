@@ -66,12 +66,13 @@ module "rede" {
 # extração (texto puro; só o papel de execução da extração a lê) e o par de chaves
 # de cada usuário de serviço do fluxo (JSON com chave_privada_pem e passphrase, como o dbt-chave).
 # Só o nome nasce aqui: o desenvolvedor grava o valor fora do código. O source1-leitor é a senha do usuário
-# somente leitura da réplica da source 1 (a tarefa de extração a injeta quando a extração da source 1 existir).
+# somente leitura da réplica da source 1 (a tarefa de extração a injeta quando a extração da source 1 existir),
+# e o source1-mestre é a do dono do esquema da réplica, que só o RDS e o semeio leem.
 module "segredos" {
   source = "../../modules/segredos"
 
   nome     = local.nome
-  segredos = ["dbt-chave", "airflow-banco-senha", "airflow-jwt", "airflow-senha", "hmac-chave", "qualidade-chave", "elimina-hmac-chave", "mes-fechado-chave", "source1-leitor"]
+  segredos = ["dbt-chave", "airflow-banco-senha", "airflow-jwt", "airflow-senha", "hmac-chave", "qualidade-chave", "elimina-hmac-chave", "mes-fechado-chave", "source1-leitor", "source1-mestre"]
 }
 
 # Retenção de 5 anos (1827 dias), premissa 🧭.
@@ -142,14 +143,6 @@ module "ecr" {
   source = "../../modules/ecr"
 
   nome = local.nome
-}
-
-# Endereço da réplica da source 1, que o ops/ambiente.sh lê da raiz source1-replica e passa a cada
-# ligar. Nulo, a tarefa de extração fica sem SOURCE1_HOST.
-variable "source1_host" {
-  description = "Endereço do RDS da réplica da source 1, passado à tarefa de extração."
-  type        = string
-  default     = null
 }
 
 variable "tag_imagem" {
@@ -224,12 +217,59 @@ module "extracao" {
   imagem           = module.airflow[0].imagem_tarefas
   grupo_de_log     = module.observabilidade.grupos_de_log["tarefas"]
   segredo_hmac_arn = module.segredos.arns["hmac-chave"]
-  source1_host     = var.source1_host
+  source1_host     = one(module.source1_replica[*].endereco)
   buckets = {
     bruta      = { bucket = module.bucket_bruta.bucket, arn = module.bucket_bruta.arn }
     rejeitados = { bucket = module.bucket_rejeitados.bucket, arn = module.bucket_rejeitados.arn }
     mapa       = { bucket = module.bucket_mapa.bucket, arn = module.bucket_mapa.arn }
   }
+}
+
+# Réplica da source 1 de prod (RDS e semeio), na VPC de prod. O RDS cobra por hora e conta no limite de 2
+# instâncias RDS do plano gratuito, então nasce desligada: o ops/ambiente.sh liga com
+# replica_prod_ligada=true. Desligada, o RDS, o semeio e as regras somem, e os segredos ficam.
+variable "replica_prod_ligada" {
+  description = "Cria a réplica da source 1 de prod (RDS, security groups e semeio). Os segredos source1-mestre e source1-leitor precisam ter valor antes."
+  type        = bool
+  default     = false
+}
+
+# A CI só envia imagem ao ECR da homologação (no merge na main), então o semeio de prod usa a imagem das
+# tarefas de lá. O data fica atrás do mesmo interruptor da réplica, para o plano sem réplica não depender
+# do repositório da homologação.
+data "aws_ecr_repository" "tarefas_da_homologacao" {
+  count = var.replica_prod_ligada ? 1 : 0
+
+  name = "homologacao-tarefas"
+}
+
+# Para trocar a senha do mestre: grave o novo valor no segredo source1-mestre e some 1 aqui. O RDS reaplica a
+# senha (argumento write-only).
+variable "source1_versao_senha_mestre" {
+  description = "Versão da senha do mestre da réplica de prod. Aumente depois de trocar o valor do segredo source1-mestre."
+  type        = number
+  default     = 1
+}
+
+variable "source1_tag_imagem_semeio" {
+  description = "Trava opcional: tag da imagem das tarefas no ECR da homologação (hash de 12 caracteres do commit). Nula, o semeio usa a imagem mais recente."
+  type        = string
+  default     = null
+}
+
+module "source1_replica" {
+  source = "../../modules/source1-replica"
+  count  = var.replica_prod_ligada ? 1 : 0
+
+  nome                       = local.nome
+  vpc_id                     = module.rede.vpc_id
+  subnet_ids                 = module.rede.subnet_ids_privadas
+  security_group_extracao_id = module.rede.security_group_extracao_id
+  segredo_mestre_arn         = module.segredos.arns["source1-mestre"]
+  segredo_leitor_arn         = module.segredos.arns["source1-leitor"]
+  repositorio_tarefas        = data.aws_ecr_repository.tarefas_da_homologacao[0].repository_url
+  versao_senha_mestre        = var.source1_versao_senha_mestre
+  tag_imagem_semeio          = var.source1_tag_imagem_semeio
 }
 
 # Usuário IAM que o Snowflake usa, pela chave de acesso do stage, para ler a bruta e rejeitados/ pela tabela
@@ -329,8 +369,13 @@ output "subnet_ids_privadas" {
 }
 
 output "security_group_extracao_id" {
-  description = "Grupo de segurança da extração, que a raiz source1-replica lê para liberar a entrada na réplica."
+  description = "Grupo de segurança da extração, o único que a réplica da source 1 de prod aceita na 5432."
   value       = module.rede.security_group_extracao_id
+}
+
+output "semeio" {
+  description = "Onde o roteiro de semeio dispara a tarefa: cluster, família da task definition, sub-redes, security group e grupo de log. Nulo com a réplica desligada."
+  value       = one(module.source1_replica[*].semeio)
 }
 
 output "segredos_arns" {

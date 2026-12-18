@@ -185,7 +185,7 @@ resource "aws_vpc_security_group_egress_rule" "tarefas_saida" {
 }
 
 # Security group da extração: sem entrada, saída livre. É o único que a réplica da source 1 aceita
-# (a raiz source1-replica referencia o id dele), então só a tarefa que o usa alcança o banco.
+# (o módulo source1-replica do mesmo ambiente referencia o id dele), então só a tarefa que o usa alcança o banco.
 resource "aws_security_group" "extracao" {
   name        = "${var.nome}-extracao"
   description = "Extracao da source 1: sem entrada, saida livre"
