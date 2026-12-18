@@ -1,7 +1,6 @@
 # Confere o Airflow e o fluxo da homologação, sem credencial: desligados por padrão, os interruptores
 # e suas validações, o isolamento por prefixo `homologacao-` (nada da produção) e a retenção de 7 dias
 # no mês fechado. O conteúdo dos módulos já é provado em prod: aqui só a ligação desta raiz.
-# A VPC e o NAT da produção entram por override_data.
 # Fonte: https://developer.hashicorp.com/terraform/language/tests/mocking
 
 mock_provider "aws" {
@@ -59,20 +58,6 @@ mock_provider "aws" {
     defaults = {
       secret_string = "valorficticiodeteste"
     }
-  }
-}
-
-override_data {
-  target = data.aws_vpc.prod
-  values = {
-    id = "vpc-0123456789abcdef0"
-  }
-}
-
-override_data {
-  target = data.aws_nat_gateway.prod[0]
-  values = {
-    id = "nat-0123456789abcdef0"
   }
 }
 
@@ -142,7 +127,7 @@ run "ligado_sem_conta_falha" {
   command = plan
 
   variables {
-    airflow_ligado = true
+    airflow_homologacao_ligado = true
   }
 
   expect_failures = [var.snowflake_conta]
@@ -152,32 +137,32 @@ run "servico_exige_airflow_ligado" {
   command = plan
 
   variables {
-    airflow_servico_ligado = true
-    nat_ligado             = true
+    airflow_servico_homologacao_ligado = true
+    nat_homologacao_ligado             = true
   }
 
-  expect_failures = [var.airflow_servico_ligado]
+  expect_failures = [var.airflow_servico_homologacao_ligado]
 }
 
 run "servico_exige_nat_ligado" {
   command = plan
 
   variables {
-    airflow_ligado         = true
-    airflow_servico_ligado = true
-    snowflake_conta        = "org-conta"
+    airflow_homologacao_ligado         = true
+    airflow_servico_homologacao_ligado = true
+    snowflake_conta                    = "org-conta"
   }
 
-  expect_failures = [var.airflow_servico_ligado]
+  expect_failures = [var.airflow_servico_homologacao_ligado]
 }
 
 # Fase 1: o Airflow nasce com o serviço em 0 e tudo com o prefixo da homologação.
-run "airflow_ligado_com_o_prefixo_da_homologacao" {
+run "airflow_homologacao_ligado_com_o_prefixo_da_homologacao" {
   command = apply
 
   variables {
-    airflow_ligado  = true
-    snowflake_conta = "org-conta"
+    airflow_homologacao_ligado = true
+    snowflake_conta            = "org-conta"
   }
 
   # A imagem das tarefas não tem ENTRYPOINT padrão: as cinco task definitions que a usam (extração e as
@@ -260,8 +245,8 @@ run "snowflake_e_buckets_so_da_homologacao" {
   command = apply
 
   variables {
-    airflow_ligado  = true
-    snowflake_conta = "org-conta"
+    airflow_homologacao_ligado = true
+    snowflake_conta            = "org-conta"
   }
 
   assert {
@@ -290,8 +275,8 @@ run "mes_fechado_recebe_a_retencao_de_7_dias" {
   command = apply
 
   variables {
-    airflow_ligado  = true
-    snowflake_conta = "org-conta"
+    airflow_homologacao_ligado = true
+    snowflake_conta            = "org-conta"
   }
 
   assert {
@@ -304,10 +289,10 @@ run "servico_sobe_so_com_o_interruptor" {
   command = apply
 
   variables {
-    airflow_ligado         = true
-    airflow_servico_ligado = true
-    nat_ligado             = true
-    snowflake_conta        = "org-conta"
+    airflow_homologacao_ligado         = true
+    airflow_servico_homologacao_ligado = true
+    nat_homologacao_ligado             = true
+    snowflake_conta                    = "org-conta"
   }
 
   assert {
@@ -321,9 +306,9 @@ run "tag_imagem_trava_o_par" {
   command = apply
 
   variables {
-    airflow_ligado  = true
-    snowflake_conta = "org-conta"
-    tag_imagem      = "ffffffffffff"
+    airflow_homologacao_ligado = true
+    snowflake_conta            = "org-conta"
+    tag_imagem                 = "ffffffffffff"
   }
 
   assert {
@@ -338,9 +323,9 @@ run "endereco_da_replica_na_extracao" {
   command = apply
 
   variables {
-    airflow_ligado  = true
-    snowflake_conta = "org-conta"
-    source1_host    = "source1-replica.abcdefghijkl.us-east-2.rds.amazonaws.com"
+    airflow_homologacao_ligado = true
+    snowflake_conta            = "org-conta"
+    source1_host               = "source1-replica.abcdefghijkl.us-east-2.rds.amazonaws.com"
   }
 
   assert {
@@ -358,8 +343,8 @@ run "extracao_sem_endereco_nao_leva_source1_host" {
   command = apply
 
   variables {
-    airflow_ligado  = true
-    snowflake_conta = "org-conta"
+    airflow_homologacao_ligado = true
+    snowflake_conta            = "org-conta"
   }
 
   assert {
