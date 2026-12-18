@@ -28,7 +28,8 @@
 # serviço do Airflow, e o resumo conta isso como esperado.
 #
 # Precisa do `.env` na raiz, com TF_VAR_snowflake_conta (e as credenciais da AWS, se não vierem do
-# perfil). Na primeira vez, os segredos dos dois ambientes já têm de ter valor (o Airflow lê
+# perfil). A imagem do semeio é a mais recente que o deploy da homologação enviou ao ECR. Na primeira
+# vez, os segredos dos dois ambientes já têm de ter valor (o Airflow lê
 # airflow-banco-senha ao criar o RDS e airflow-senha ao subir).
 set -Eeuo pipefail
 umask 077
