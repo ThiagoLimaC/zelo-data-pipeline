@@ -1,0 +1,179 @@
+# Contrato de dados da source 1 (core de empréstimos): três tabelas, dois bancos (crédito e pagamentos).
+# Fonte única do contrato (ADR 0012). As colunas são as que o pipeline exige, com o nome real da source.
+# O que a source entrega e este contrato não declara (valor_principal, taxa_juros_mensal, numero_parcela,
+# meio_pagamento, telefone, email, endereco, cidade, cep, renda_mensal) é descartado na borda. O `estado` que a
+# source entrega é convertido em UF e fica. `required: true` vale como "não nulo". Coluna `required: false` pode
+# faltar e entra nula.
+# `dominio` é metadado de qualidade: a violação vai para a quarentena e não aborta o lote.
+apiVersion: v3.0.2
+kind: DataContract
+id: source1
+name: source1
+version: 1.0.0
+status: active
+domain: zelo
+description:
+  purpose: Contrato da réplica de leitura do core de empréstimos, validado na borda antes do mascaramento.
+team:
+  name: dados
+schema:
+  - name: contratos
+    physicalType: table
+    description: Um contrato de crédito por linha, no banco de crédito.
+    properties:
+      - name: banco
+        logicalType: string
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 1
+        description: Banco de origem (crédito ou pagamentos).
+        customProperties:
+          - property: acrescentada_pela_extracao
+            value: true
+      - name: id_contrato
+        logicalType: string
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 2
+        description: Identificador do contrato, único dentro do banco.
+      - name: cpf_cliente
+        logicalType: string
+        required: false
+        description: CPF do titular, 11 dígitos. Mascarado na borda.
+        customProperties:
+          - property: dado_pessoal
+            value: cpf
+      - name: status
+        logicalType: string
+        required: true
+        description: Situação do contrato no ciclo de vida.
+        customProperties:
+          - property: dominio
+            value: [ativo, em_atraso, quitado, renegociado, baixado]
+      - name: produto
+        logicalType: string
+        required: true
+        description: Código do produto de crédito contratado.
+      - name: id_parceiro
+        logicalType: string
+        required: false
+        description: Parceiro que originou o contrato. Nulo quando a origem é o app próprio.
+      - name: condicoes_renegociadas
+        logicalType: string
+        required: false
+        description: Resumo das condições da última renegociação. Nulo enquanto não houve renegociação.
+      - name: quantidade_parcelas
+        logicalType: integer
+        required: true
+        description: Número de parcelas contratado.
+      - name: data_origem
+        logicalType: date
+        required: true
+        description: Data de concessão do contrato.
+      - name: estado
+        logicalType: string
+        required: false
+        description: UF convertida na borda do estado que a source entrega, por sigla ou por nome. Nula se não fecha.
+        customProperties:
+          - property: convertida_na_borda
+            value: true
+      - name: saldo_devedor
+        logicalType: number
+        required: true
+        description: Saldo que o cliente ainda deve, em reais.
+      - name: valor_atualizado
+        logicalType: number
+        required: false
+        description: Saldo devedor com os encargos. Nulo quando o contrato não está em atraso.
+      - name: receita_juros_mes
+        logicalType: number
+        required: true
+        description: Juros reconhecidos no mês corrente, em reais.
+      - name: updated_at
+        logicalType: timestamp
+        required: false
+        description: Momento da última alteração da linha. Fora do critério de igual; confiabilidade desconhecida.
+  - name: parcelas
+    physicalType: table
+    description: Uma parcela devida de um contrato por linha, no banco de crédito.
+    properties:
+      - name: banco
+        logicalType: string
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 1
+        description: Banco de origem (crédito ou pagamentos).
+        customProperties:
+          - property: acrescentada_pela_extracao
+            value: true
+      - name: id_parcela
+        logicalType: string
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 2
+        description: Identificador da parcela, único dentro do banco.
+      - name: id_contrato
+        logicalType: string
+        required: true
+        description: Contrato a que a parcela pertence.
+      - name: situacao
+        logicalType: string
+        required: true
+        description: Situação da parcela.
+        customProperties:
+          - property: dominio
+            value: [aberta, vencida, paga, renegociada]
+      - name: data_vencimento
+        logicalType: date
+        required: true
+        description: Data de vencimento da parcela.
+      - name: valor_devido
+        logicalType: number
+        required: true
+        description: Valor da parcela na data de vencimento, em reais.
+      - name: updated_at
+        logicalType: timestamp
+        required: false
+        description: Momento da última alteração da linha. Fora do critério de igual.
+  - name: pagamentos
+    physicalType: table
+    description: Um pagamento recebido de uma parcela por linha, no banco de pagamentos.
+    properties:
+      - name: banco
+        logicalType: string
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 1
+        description: Banco de origem (crédito ou pagamentos).
+        customProperties:
+          - property: acrescentada_pela_extracao
+            value: true
+      - name: id_pagamento
+        logicalType: string
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 2
+        description: Identificador do pagamento, único dentro do banco.
+      - name: id_parcela
+        logicalType: string
+        required: true
+        description: Parcela que o pagamento quita (no outro banco; a ligação é feita no int).
+      - name: valor_pago
+        logicalType: number
+        required: true
+        description: Valor recebido, em reais.
+      - name: data_pagamento
+        logicalType: date
+        required: true
+        description: Data em que o pagamento ocorreu.
+      - name: situacao
+        logicalType: string
+        required: true
+        description: Situação do pagamento.
+        customProperties:
+          - property: dominio
+            value: [confirmado, estornado]
+      - name: updated_at
+        logicalType: timestamp
+        required: false
+        description: Momento da última alteração da linha. Fora do critério de igual.
