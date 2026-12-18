@@ -57,6 +57,7 @@ jobs:
           - modules/leitura-ia-aws
           - modules/escrita-ia-snowflake
           - modules/leitura-ia-snowflake
+          - modules/rede
           - envs/prod
           - envs/homologacao
           - envs/snowflake
