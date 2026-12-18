@@ -1,7 +1,7 @@
 # Ambiente de homologação (ADR 0016): espelha a produção com os mesmos módulos, para o teste
 # real do fluxo valer para prod. Tem Object Lock em GOVERNANCE com retenção curta (7 dias), Airflow,
-# e as task definitions, cada um atrás do seu interruptor, como em prod (o ECR fica sempre ligado). Não cria VPC nem NAT:
-# acha os da produção por tag Name, então o plan real da homologação só roda depois do apply da produção.
+# e as task definitions, cada um atrás do seu interruptor, como em prod (o ECR fica sempre ligado). Tem VPC,
+# NAT e IP próprios, pelo mesmo módulo rede de prod, e não lê o estado nem a rede de prod.
 # O bucket do estado nasce de ops/bootstrap-estado.sh e entra por -backend-config:
 #   terraform init -backend-config="bucket=zelo-tfstate-<conta>"
 
@@ -39,35 +39,34 @@ data "aws_caller_identity" "atual" {}
 
 data "aws_region" "atual" {}
 
-# O NAT da produção cobra por hora e fica desligado por padrão. Com nat_ligado,
-# a homologação acha o NAT da produção e roteia a saída das sub-redes privadas por ele
-# (a produção precisa estar com nat_ligado = true).
-variable "nat_ligado" {
-  description = "Liga a rota da homologação para o NAT da produção."
+# O NAT da homologação cobra por hora e fica desligado por padrão. O endereço IPv4 fica alocado de
+# qualquer forma, para o IP não mudar a cada ciclo.
+variable "nat_homologacao_ligado" {
+  description = "Liga o NAT da homologação e a rota de saída das sub-redes privadas por ele."
   type        = bool
   default     = false
 }
 
-# Airflow, como em prod: 1) airflow_ligado=false cria os segredos, e o desenvolvedor grava os
-# valores; 2) airflow_ligado=true cria RDS, cluster e papéis, com o serviço em 0 (o ECR é sempre
-# ligado); 3) depois do push das imagens, airflow_servico_ligado=true sobe o serviço. O RDS e o
+# Airflow, como em prod: 1) airflow_homologacao_ligado=false cria os segredos, e o desenvolvedor grava os
+# valores; 2) airflow_homologacao_ligado=true cria RDS, cluster e papéis, com o serviço em 0 (o ECR é sempre
+# ligado); 3) depois do push das imagens, airflow_servico_homologacao_ligado=true sobe o serviço. O RDS e o
 # Fargate cobram por hora.
-variable "airflow_ligado" {
+variable "airflow_homologacao_ligado" {
   description = "Cria o Airflow da homologação (RDS, cluster, papéis e task definitions). Os segredos precisam ter valor antes."
   type        = bool
   default     = false
 }
 
-variable "airflow_servico_ligado" {
-  description = "Sobe o serviço do Airflow da homologação (1 tarefa). Exige airflow_ligado, que já exige as duas imagens enviadas pela CI ao ECR."
+variable "airflow_servico_homologacao_ligado" {
+  description = "Sobe o serviço do Airflow da homologação (1 tarefa). Exige airflow_homologacao_ligado, que já exige as duas imagens enviadas pela CI ao ECR."
   type        = bool
   default     = false
 
   # A imagem (ECR), os segredos, os logs, o ECS Exec e o Snowflake saem todos pelo NAT da
-  # produção: sem ele a tarefa não inicia e o ECS tenta de novo.
+  # homologação: sem ele a tarefa não inicia e o ECS tenta de novo.
   validation {
-    condition     = !var.airflow_servico_ligado || (var.airflow_ligado && var.nat_ligado)
-    error_message = "airflow_servico_ligado exige airflow_ligado e nat_ligado."
+    condition     = !var.airflow_servico_homologacao_ligado || (var.airflow_homologacao_ligado && var.nat_homologacao_ligado)
+    error_message = "airflow_servico_homologacao_ligado exige airflow_homologacao_ligado e nat_homologacao_ligado."
   }
 }
 
@@ -77,8 +76,8 @@ variable "snowflake_conta" {
   default     = ""
 
   validation {
-    condition     = !var.airflow_ligado || length(var.snowflake_conta) > 0
-    error_message = "Com airflow_ligado, informe snowflake_conta."
+    condition     = !var.airflow_homologacao_ligado || length(var.snowflake_conta) > 0
+    error_message = "Com airflow_homologacao_ligado, informe snowflake_conta."
   }
 }
 
@@ -86,23 +85,6 @@ variable "airflow_versao_senha_banco" {
   description = "Versão da senha do banco do Airflow. Aumente depois de trocar o valor do segredo airflow-banco-senha."
   type        = number
   default     = 1
-}
-
-# Os nomes vêm das tags Name do módulo rede da produção.
-data "aws_vpc" "prod" {
-  tags = {
-    Name = "prod-vpc"
-  }
-}
-
-data "aws_nat_gateway" "prod" {
-  count = var.nat_ligado ? 1 : 0
-
-  state = "available"
-
-  tags = {
-    Name = "prod-nat"
-  }
 }
 
 locals {
@@ -118,12 +100,12 @@ locals {
 module "rede" {
   source = "../../modules/rede"
 
-  nome                     = local.nome
-  vpc_id_existente         = data.aws_vpc.prod.id
-  nat_ligado               = var.nat_ligado
-  nat_gateway_id_existente = one(data.aws_nat_gateway.prod[*].id)
-  # CIDRs próprios dentro da VPC da produção (10.0.0.0/16), sem colidir com os dela.
-  cidrs_privadas = ["10.0.20.0/24", "10.0.21.0/24"]
+  nome       = local.nome
+  nat_ligado = var.nat_homologacao_ligado
+  # Faixa própria, sem sobrepor a VPC de prod (10.0.0.0/16).
+  cidr_vpc       = "10.1.0.0/16"
+  cidr_publica   = "10.1.0.0/24"
+  cidrs_privadas = ["10.1.10.0/24", "10.1.11.0/24"]
 }
 
 # Os mesmos segredos da produção (o Airflow e o fluxo leem todos). Só o nome nasce aqui: o
@@ -172,7 +154,7 @@ variable "tag_imagem" {
 
 module "airflow" {
   source = "../../modules/airflow"
-  count  = var.airflow_ligado ? 1 : 0
+  count  = var.airflow_homologacao_ligado ? 1 : 0
 
   nome                      = local.nome
   vpc_id                    = module.rede.vpc_id
@@ -182,7 +164,7 @@ module "airflow" {
   grupos_de_log             = module.observabilidade.grupos_de_log
   repositorios_ecr          = module.ecr.repositorios
   tag_imagem                = var.tag_imagem
-  desired_count             = var.airflow_servico_ligado ? 1 : 0
+  desired_count             = var.airflow_servico_homologacao_ligado ? 1 : 0
   versao_senha_banco        = var.airflow_versao_senha_banco
 }
 
@@ -257,7 +239,7 @@ module "escrita_snowflake" {
 # Tarefa de extração da T5. Usa a imagem das tarefas, que o módulo airflow monta, então só existe com o Airflow ligado.
 module "extracao" {
   source = "../../modules/extracao"
-  count  = var.airflow_ligado ? 1 : 0
+  count  = var.airflow_homologacao_ligado ? 1 : 0
 
   nome             = local.nome
   imagem           = module.airflow[0].imagem_tarefas
@@ -275,7 +257,7 @@ module "extracao" {
 # módulo airflow monta, então só existem com o Airflow ligado. O mês fechado trava cada objeto por local.retencao_dias.
 module "fluxo" {
   source = "../../modules/fluxo"
-  count  = var.airflow_ligado ? 1 : 0
+  count  = var.airflow_homologacao_ligado ? 1 : 0
 
   nome                = local.nome
   imagem              = module.airflow[0].imagem_tarefas
@@ -387,7 +369,7 @@ output "segredos_arns" {
 output "airflow" {
   description = "Estado do Airflow da homologação: interruptor, repositórios ECR, cluster e serviço (nulos com o Airflow desligado)."
   value = {
-    ligado       = var.airflow_ligado
+    ligado       = var.airflow_homologacao_ligado
     repositorios = module.ecr.repositorios
     cluster      = one(module.airflow[*].cluster)
     servico      = one(module.airflow[*].servico)
