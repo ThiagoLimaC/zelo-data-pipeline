@@ -1,43 +1,47 @@
 #!/usr/bin/env bash
-# Semeia a réplica simulada da source 1: dispara a tarefa Fargate do semeio, que recria o esquema dos dois
-# bancos, carrega o estado do gerador na data e recria os dois leitores. É um passo à parte do
-# ops/ambiente.sh, de propósito: ligar a infraestrutura não obriga a semear, e quando semear, com qual
-# data e quantas vezes é escolha do desenvolvedor (o jeito de gerar o dado sintético pode mudar entre uma
-# execução e outra). Reexecutar com a mesma data dá o mesmo banco (TRUNCATE mais carga). O desenvolvedor
+# Semeia a réplica simulada da source 1 de um ambiente: dispara a tarefa Fargate do semeio, que recria o
+# esquema dos dois bancos, carrega o estado do gerador na data e recria o leitor do ambiente. É um passo à
+# parte do ops/ambiente.sh, de propósito: ligar a infraestrutura não obriga a semear, e quando semear, com
+# qual data e quantas vezes é escolha do desenvolvedor (o jeito de gerar o dado sintético pode mudar entre
+# uma execução e outra). Reexecutar com a mesma data dá o mesmo banco (TRUNCATE mais carga). O desenvolvedor
 # roda este roteiro com as credenciais da AWS; a IA nunca o executa.
 #
-# Uso: ops/semear-source1.sh --data AAAA-MM-DD [--sim]
+# Uso: ops/semear-source1.sh --ambiente prod|homologacao --data AAAA-MM-DD [--sim]
 #   --sim  pula só a pergunta antes de disparar a tarefa.
 #
-# A tarefa roda na sub-rede privada de prod e sai pelo NAT, então o pré-voo confere que o RDS da réplica
-# existe e está disponível, que o NAT de prod está ligado (ops/ambiente.sh ligar) e que os três segredos
-# têm valor. Falha do semeio aborta: a réplica fica com dado parcial e cobrando, e o roteiro manda rodar
-# `ops/ambiente.sh desligar` (ou semear de novo, que converge).
+# A tarefa roda na sub-rede privada do ambiente e sai pelo NAT dele, então o pré-voo confere que o RDS da
+# réplica do ambiente existe e está disponível, que o NAT do ambiente está ligado (ops/ambiente.sh ligar) e
+# que os dois segredos da source 1 do ambiente (leitor e mestre) têm valor. Falha do semeio aborta: a réplica
+# fica com dado parcial e cobrando, e o roteiro manda rodar `ops/ambiente.sh desligar <ambiente>` (ou semear
+# de novo, que converge).
 #
 # Precisa do `.env` na raiz (as credenciais da AWS, se não vierem do perfil).
 set -Eeuo pipefail
 umask 077
 
 REGIAO="us-east-2"
-RDS_DA_REPLICA="source1-replica"
-NAT_DE_PROD="prod-nat"
-DIR_REPLICA="terraform/envs/source1-replica"
 
 raiz="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${raiz}"
 
 uso() {
-  echo "Uso: ops/semear-source1.sh --data AAAA-MM-DD [--sim]" >&2
+  echo "Uso: ops/semear-source1.sh --ambiente prod|homologacao --data AAAA-MM-DD [--sim]" >&2
   exit 2
 }
 
 sim=0
 data=""
+ambiente=""
 while (($# > 0)); do
   case "${1}" in
     --sim)
       sim=1
       shift
+      ;;
+    --ambiente)
+      (($# >= 2)) || uso
+      ambiente="${2}"
+      shift 2
       ;;
     --data)
       (($# >= 2)) || uso
@@ -48,6 +52,13 @@ while (($# > 0)); do
   esac
 done
 [[ -n "${data}" ]] || uso
+case "${ambiente}" in
+  prod | homologacao) ;;
+  *) uso ;;
+esac
+rds_da_replica="${ambiente}-source1-replica"
+nat_do_ambiente="${ambiente}-nat"
+dir_do_ambiente="terraform/envs/${ambiente}"
 # O date -d aceita "tomorrow" e datas fora do calendário; a volta à forma canônica barra os dois.
 if [[ ! "${data}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || [[ "$(date -d "${data}" +%F 2>/dev/null)" != "${data}" ]]; then
   echo "Data inválida: use AAAA-MM-DD, uma data de calendário." >&2
@@ -95,7 +106,7 @@ conferir_segredo() {
     erro="${versoes}"
     if [[ "${erro}" == *ResourceNotFoundException* ]]; then
       abortar_preparo "o segredo ${segredo} não existe." \
-        "ops/ambiente.sh desligar (cria os nomes dos segredos) e depois grave ${o_que_gravar}."
+        "ops/ambiente.sh desligar ${ambiente} (cria os nomes dos segredos) e depois grave ${o_que_gravar}."
     fi
     echo "Falha ao conferir o segredo ${segredo}: ${erro}" >&2
     exit 1
@@ -106,15 +117,15 @@ conferir_segredo() {
   fi
 }
 
-# O RDS da réplica existe e está disponível, o NAT de prod está ligado (a tarefa sai por ele para o ECR, os
-# segredos e o log) e os três segredos têm valor.
+# O RDS da réplica do ambiente existe e está disponível, o NAT do ambiente está ligado (a tarefa sai por ele
+# para o ECR, os segredos e o log) e os dois segredos da source 1 do ambiente têm valor.
 pre_voo() {
-  local estado nats ambiente
-  echo "== Pré-voo: réplica, NAT de prod e segredos da source 1 =="
-  if ! estado="$(aws rds describe-db-instances --db-instance-identifier "${RDS_DA_REPLICA}" \
+  local estado nats
+  echo "== Pré-voo: réplica, NAT e segredos da source 1 de ${ambiente} =="
+  if ! estado="$(aws rds describe-db-instances --db-instance-identifier "${rds_da_replica}" \
     --query 'DBInstances[0].DBInstanceStatus' --output text 2>&1)"; then
     if [[ "${estado}" == *DBInstanceNotFound* ]]; then
-      abortar_preparo "o RDS da réplica da source 1 não existe." "ops/ambiente.sh ligar."
+      abortar_preparo "o RDS da réplica da source 1 de ${ambiente} não existe." "ops/ambiente.sh ligar ${ambiente}."
     fi
     echo "Falha ao conferir o RDS da réplica: ${estado}" >&2
     exit 1
@@ -123,20 +134,18 @@ pre_voo() {
     abortar_preparo "o RDS da réplica está em '${estado}', e não disponível." \
       "espere o RDS ficar disponível e rode de novo."
   fi
-  echo "  RDS ${RDS_DA_REPLICA} disponível."
+  echo "  RDS ${rds_da_replica} disponível."
   nats="$(aws ec2 describe-nat-gateways \
-    --filter "Name=tag:Name,Values=${NAT_DE_PROD}" "Name=state,Values=available" \
+    --filter "Name=tag:Name,Values=${nat_do_ambiente}" "Name=state,Values=available" \
     --query 'length(NatGateways)' --output text)"
   if [[ "${nats}" != "1" ]]; then
-    abortar_preparo "o NAT de prod não está ligado, e a tarefa do semeio sai por ele." "ops/ambiente.sh ligar."
+    abortar_preparo "o NAT de ${ambiente} não está ligado, e a tarefa do semeio sai por ele." "ops/ambiente.sh ligar ${ambiente}."
   fi
-  echo "  NAT de prod ligado."
-  for ambiente in prod homologacao; do
-    conferir_segredo "${ambiente}-source1-leitor" "a senha do usuário leitor da source 1 de ${ambiente} (só letras e números)"
-    echo "  ${ambiente}-source1-leitor tem valor."
-  done
-  conferir_segredo "source1-replica-mestre" "a senha do usuário mestre da réplica da source 1 (só letras e números, 16 caracteres ou mais)"
-  echo "  source1-replica-mestre tem valor."
+  echo "  NAT ${nat_do_ambiente} ligado."
+  conferir_segredo "${ambiente}-source1-leitor" "a senha do usuário leitor da source 1 de ${ambiente} (só letras e números)"
+  echo "  ${ambiente}-source1-leitor tem valor."
+  conferir_segredo "${ambiente}-source1-mestre" "a senha do usuário mestre da réplica da source 1 de ${ambiente} (só letras e números, 16 caracteres ou mais)"
+  echo "  ${ambiente}-source1-mestre tem valor."
 }
 
 # Dispara a tarefa e espera o fim. É uma sequência linear (ler as saídas, confirmar, disparar, esperar e
@@ -144,20 +153,21 @@ pre_voo() {
 semear() {
   local saida cluster familia subnets grupo_seguranca grupo_de_log rede sobrescritas retorno arn codigo motivo resposta=""
 
-  terraform -chdir="${DIR_REPLICA}" init -input=false -reconfigure -backend-config="bucket=${bucket}"
-  saida="$(terraform -chdir="${DIR_REPLICA}" output -json semeio)"
-  cluster="$(jq -r '.cluster' <<<"${saida}")"
+  terraform -chdir="${dir_do_ambiente}" init -input=false -reconfigure -backend-config="bucket=${bucket}"
+  saida="$(terraform -chdir="${dir_do_ambiente}" output -json semeio)"
+  # A saída é nula com a réplica desligada no estado do Terraform; o `// empty` evita o erro do jq nos campos.
   familia="$(jq -r '.familia // empty' <<<"${saida}")"
+  if [[ -z "${familia}" ]]; then
+    abortar_preparo "a task definition do semeio não existe: a réplica de ${ambiente} está desligada no estado do Terraform." "ops/ambiente.sh ligar ${ambiente}."
+  fi
+  cluster="$(jq -r '.cluster' <<<"${saida}")"
   subnets="$(jq -r '.subnets | join(",")' <<<"${saida}")"
   grupo_seguranca="$(jq -r '.security_group' <<<"${saida}")"
   grupo_de_log="$(jq -r '.grupo_de_log' <<<"${saida}")"
-  if [[ -z "${familia}" ]]; then
-    abortar_preparo "a task definition do semeio não existe: a réplica está desligada no estado do Terraform." "ops/ambiente.sh ligar."
-  fi
 
   echo
-  echo "== Semear a réplica da source 1 com a data ${data} =="
-  echo "Recria o esquema da réplica, carrega o estado de ${data} e recria os dois leitores. Reexecutar com a mesma data dá o mesmo banco."
+  echo "== Semear a réplica da source 1 de ${ambiente} com a data ${data} =="
+  echo "Recria o esquema da réplica, carrega o estado de ${data} e recria o leitor de ${ambiente}. Reexecutar com a mesma data dá o mesmo banco."
   if ((!sim)); then
     read -r -p "Semear? [s/N] " resposta || true
     if [[ "${resposta}" != "s" && "${resposta}" != "S" ]]; then
@@ -173,7 +183,7 @@ semear() {
   arn="$(jq -r '.tasks[0].taskArn // empty' <<<"${retorno}")"
   if [[ -z "${arn}" ]]; then
     echo "O ECS não iniciou a tarefa do semeio: $(jq -r '[.failures[]?.reason] | join("; ")' <<<"${retorno}")." >&2
-    echo "  A réplica segue ligada e cobrando: rode ops/ambiente.sh desligar." >&2
+    echo "  A réplica segue ligada e cobrando: rode ops/ambiente.sh desligar ${ambiente}." >&2
     exit 1
   fi
   echo "  Tarefa iniciada: ${arn##*/}. Esperando o fim (até 10 minutos)."
@@ -181,7 +191,7 @@ semear() {
   if ! aws ecs wait tasks-stopped --cluster "${cluster}" --tasks "${arn}"; then
     # O desligar não para tarefa (o cluster é mantido), então para aqui: ela seguiria escrevendo no banco.
     aws ecs stop-task --cluster "${cluster}" --task "${arn}" --reason "semeio sem fim em 10 minutos" >/dev/null || true
-    echo "O semeio não terminou a tempo e a tarefa foi parada. A réplica ficou com dado parcial e cobrando: semeie de novo ou rode ops/ambiente.sh desligar." >&2
+    echo "O semeio não terminou a tempo e a tarefa foi parada. A réplica ficou com dado parcial e cobrando: semeie de novo ou rode ops/ambiente.sh desligar ${ambiente}." >&2
     exit 1
   fi
   codigo="$(aws ecs describe-tasks --cluster "${cluster}" --tasks "${arn}" \
@@ -191,7 +201,7 @@ semear() {
       --query 'tasks[0].stoppedReason' --output text)"
     echo "O semeio falhou (código de saída: ${codigo}; motivo: ${motivo})." >&2
     echo "  Log: grupo ${grupo_de_log}, fluxo ecs/semeio/${arn##*/}." >&2
-    echo "  A réplica ficou com dado parcial e cobrando: semeie de novo ou rode ops/ambiente.sh desligar." >&2
+    echo "  A réplica ficou com dado parcial e cobrando: semeie de novo ou rode ops/ambiente.sh desligar ${ambiente}." >&2
     exit 1
   fi
   echo "  Semeio concluído para ${data}."
