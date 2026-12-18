@@ -36,6 +36,12 @@ variable "buckets" {
   }
 }
 
+variable "source1_host" {
+  description = "Endereço da réplica da source 1 (RDS). Nulo, a variável SOURCE1_HOST não entra na tarefa."
+  type        = string
+  default     = null
+}
+
 variable "tags" {
   description = "Tags extras."
   type        = map(string)
@@ -170,12 +176,12 @@ resource "aws_ecs_task_definition" "this" {
       image      = var.imagem
       essential  = true
       entryPoint = ["python", "task_extracao.py"]
-      environment = [
+      environment = concat([
         { name = "BUCKET_BRUTA", value = var.buckets["bruta"].bucket },
         { name = "BUCKET_REJEITADOS", value = var.buckets["rejeitados"].bucket },
         { name = "BUCKET_MAPA", value = var.buckets["mapa"].bucket },
         { name = "AWS_DEFAULT_REGION", value = local.regiao },
-      ]
+      ], var.source1_host == null ? [] : [{ name = "SOURCE1_HOST", value = var.source1_host }])
       # O segredo é um texto puro: o valor inteiro vira a chave do HMAC.
       secrets = [
         { name = "HMAC_CHAVE", valueFrom = var.segredo_hmac_arn },

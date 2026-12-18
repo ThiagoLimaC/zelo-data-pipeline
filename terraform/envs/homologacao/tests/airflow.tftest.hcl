@@ -133,8 +133,8 @@ run "segredos_iguais_aos_de_prod" {
   command = plan
 
   assert {
-    condition     = toset(keys(module.segredos.arns)) == toset(["dbt-chave", "airflow-banco-senha", "airflow-jwt", "airflow-senha", "hmac-chave", "qualidade-chave", "elimina-hmac-chave", "mes-fechado-chave"])
-    error_message = "A homologação tem os mesmos oito segredos da produção."
+    condition     = toset(keys(module.segredos.arns)) == toset(["dbt-chave", "airflow-banco-senha", "airflow-jwt", "airflow-senha", "hmac-chave", "qualidade-chave", "elimina-hmac-chave", "mes-fechado-chave", "source1-leitor"])
+    error_message = "A homologação tem os mesmos nove segredos da produção."
   }
 }
 
@@ -329,5 +329,41 @@ run "tag_imagem_trava_o_par" {
   assert {
     condition     = module.airflow[0].tag_das_imagens == "ffffffffffff"
     error_message = "Com tag_imagem, as duas imagens são escolhidas por ela, e não pela mais recente."
+  }
+}
+
+# O endereço da réplica da source 1 chega à extração só quando o ops/ambiente.sh o passa, e o security
+# group da extração existe sempre, para a réplica o liberar.
+run "endereco_da_replica_na_extracao" {
+  command = apply
+
+  variables {
+    airflow_ligado  = true
+    snowflake_conta = "org-conta"
+    source1_host    = "source1-replica.abcdefghijkl.us-east-2.rds.amazonaws.com"
+  }
+
+  assert {
+    condition     = module.extracao[0].ambiente["SOURCE1_HOST"] == "source1-replica.abcdefghijkl.us-east-2.rds.amazonaws.com"
+    error_message = "A extração recebe o endereço da réplica em SOURCE1_HOST."
+  }
+
+  assert {
+    condition     = output.security_group_extracao_id == module.rede.security_group_extracao_id && output.security_group_extracao_id != module.rede.security_group_tarefas_id
+    error_message = "A saída é o security group da extração, e não o das tarefas."
+  }
+}
+
+run "extracao_sem_endereco_nao_leva_source1_host" {
+  command = apply
+
+  variables {
+    airflow_ligado  = true
+    snowflake_conta = "org-conta"
+  }
+
+  assert {
+    condition     = !contains(keys(module.extracao[0].ambiente), "SOURCE1_HOST")
+    error_message = "Sem endereço, a extração fica sem SOURCE1_HOST."
   }
 }

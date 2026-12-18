@@ -208,6 +208,22 @@ resource "aws_vpc_security_group_egress_rule" "tarefas_saida" {
   cidr_ipv4         = "0.0.0.0/0"
 }
 
+# Security group da extração: sem entrada, saída livre. É o único que a réplica da source 1 aceita
+# (a raiz source1-replica referencia o id dele), então só a tarefa que o usa alcança o banco.
+resource "aws_security_group" "extracao" {
+  name        = "${var.nome}-extracao"
+  description = "Extracao da source 1: sem entrada, saida livre"
+  vpc_id      = local.vpc_id
+
+  tags = merge(var.tags, { Name = "${var.nome}-extracao" })
+}
+
+resource "aws_vpc_security_group_egress_rule" "extracao_saida" {
+  security_group_id = aws_security_group.extracao.id
+  ip_protocol       = "-1"
+  cidr_ipv4         = "0.0.0.0/0"
+}
+
 output "vpc_id" {
   description = "Identificador da VPC."
   value       = local.vpc_id
@@ -226,4 +242,9 @@ output "subnet_ids_privadas" {
 output "security_group_tarefas_id" {
   description = "Identificador do grupo de segurança das tarefas."
   value       = aws_security_group.tarefas.id
+}
+
+output "security_group_extracao_id" {
+  description = "Identificador do grupo de segurança da extração, o único que a réplica da source 1 aceita."
+  value       = aws_security_group.extracao.id
 }
