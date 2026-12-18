@@ -55,6 +55,21 @@ mock_provider "aws" {
   }
 }
 
+# ARNs distintos por leitor: com o mesmo ARN nos dois, trocar um leitor pelo outro passaria despercebido.
+override_data {
+  target = data.aws_secretsmanager_secret.leitor["prod"]
+  values = {
+    arn = "arn:aws:secretsmanager:us-east-2:123456789012:secret:prod-source1-leitor-AbCdEf"
+  }
+}
+
+override_data {
+  target = data.aws_secretsmanager_secret.leitor["homologacao"]
+  values = {
+    arn = "arn:aws:secretsmanager:us-east-2:123456789012:secret:homologacao-source1-leitor-GhIjKl"
+  }
+}
+
 override_data {
   target = data.terraform_remote_state.prod
   values = {
@@ -62,7 +77,6 @@ override_data {
       vpc_id                     = "vpc-0123456789abcdef0"
       subnet_ids_privadas        = ["subnet-0aaaaaaaaaaaaaaaa", "subnet-0bbbbbbbbbbbbbbbb"]
       security_group_extracao_id = "sg-0prod000000000000"
-      airflow                    = { repositorios = { tarefas = "123456789012.dkr.ecr.us-east-2.amazonaws.com/prod-tarefas", airflow = "123456789012.dkr.ecr.us-east-2.amazonaws.com/prod-airflow" } }
     }
   }
 }
@@ -72,6 +86,7 @@ override_data {
   values = {
     outputs = {
       security_group_extracao_id = "sg-0homologacao00000"
+      airflow                    = { repositorios = { tarefas = "123456789012.dkr.ecr.us-east-2.amazonaws.com/homologacao-tarefas", airflow = "123456789012.dkr.ecr.us-east-2.amazonaws.com/homologacao-airflow" } }
     }
   }
 }
@@ -138,7 +153,9 @@ run "ambiente_sem_security_group_da_extracao_nao_ganha_regra" {
   override_data {
     target = data.terraform_remote_state.homologacao
     values = {
-      outputs = {}
+      outputs = {
+        airflow = { repositorios = { tarefas = "123456789012.dkr.ecr.us-east-2.amazonaws.com/homologacao-tarefas" } }
+      }
     }
   }
 
@@ -172,8 +189,19 @@ run "nenhum_valor_de_segredo_no_plano" {
   }
 
   assert {
-    condition     = alltrue([for s in jsondecode(aws_ecs_task_definition.semeio[0].container_definitions)[0].secrets : startswith(s.valueFrom, "arn:aws:secretsmanager:")])
-    error_message = "Cada senha é um ARN do Secrets Manager."
+    condition = {
+      for s in jsondecode(aws_ecs_task_definition.semeio[0].container_definitions)[0].secrets : s.name => s.valueFrom
+      } == {
+      SOURCE1_MESTRE_SENHA             = "arn:aws:secretsmanager:us-east-2:123456789012:secret:source1-replica-mestre-AbCdEf"
+      SOURCE1_LEITOR_PROD_SENHA        = "arn:aws:secretsmanager:us-east-2:123456789012:secret:prod-source1-leitor-AbCdEf"
+      SOURCE1_LEITOR_HOMOLOGACAO_SENHA = "arn:aws:secretsmanager:us-east-2:123456789012:secret:homologacao-source1-leitor-GhIjKl"
+    }
+    error_message = "Cada senha vem do segredo do seu usuário: o mestre, o leitor de prod e o leitor da homologação."
+  }
+
+  assert {
+    condition     = toset(flatten([for st in jsondecode(aws_iam_role_policy.execucao_segredos[0].policy).Statement : st.Resource])) == toset(["arn:aws:secretsmanager:us-east-2:123456789012:secret:source1-replica-mestre-AbCdEf", "arn:aws:secretsmanager:us-east-2:123456789012:secret:prod-source1-leitor-AbCdEf", "arn:aws:secretsmanager:us-east-2:123456789012:secret:homologacao-source1-leitor-GhIjKl"])
+    error_message = "O papel de execução lê exatamente os três segredos que o bloco secrets injeta, sem curinga."
   }
 }
 
@@ -190,6 +218,11 @@ run "desligada_nao_cria_o_rds_e_mantem_o_segredo" {
   }
 
   assert {
+    condition     = output.semeio.familia == null && output.semeio.cluster == "source1-replica-semeio"
+    error_message = "Desligada, o roteiro de semeio não acha a família da tarefa, e o cluster segue existindo."
+  }
+
+  assert {
     condition     = toset(keys(module.segredos.arns)) == toset(["mestre"])
     error_message = "O nome do segredo do mestre existe com a réplica desligada."
   }
@@ -198,4 +231,68 @@ run "desligada_nao_cria_o_rds_e_mantem_o_segredo" {
     condition     = output.endereco == null
     error_message = "Sem RDS, não há endereço."
   }
+
+  assert {
+    condition     = length(data.aws_ecr_image.tarefas) == 0 && length(data.aws_secretsmanager_secret.leitor) == 0
+    error_message = "Desligada, a raiz não lê a imagem nem os segredos dos leitores."
+  }
+}
+
+run "imagem_mais_recente_do_ecr_da_homologacao" {
+  command = apply
+
+  variables {
+    ligada = true
+  }
+
+  assert {
+    condition     = output.semeio.familia == "source1-replica-semear" && output.ligada == true
+    error_message = "Ligada, o roteiro de semeio acha a família da task definition."
+  }
+
+  assert {
+    condition     = data.aws_ecr_image.tarefas[0].repository_name == "homologacao-tarefas" && data.aws_ecr_image.tarefas[0].most_recent == true && data.aws_ecr_image.tarefas[0].image_tag == null
+    error_message = "Sem trava, a imagem é a mais recente do repositório homologacao-tarefas."
+  }
+
+  assert {
+    condition     = startswith(jsondecode(aws_ecs_task_definition.semeio[0].container_definitions)[0].image, "123456789012.dkr.ecr.us-east-2.amazonaws.com/homologacao-tarefas@sha256:") && !strcontains(aws_ecs_task_definition.semeio[0].container_definitions, "prod-tarefas")
+    error_message = "A task definition fixa a imagem por digest do repositório da homologação, nunca o de prod."
+  }
+}
+
+run "tag_travada_usa_a_tag_informada" {
+  command = apply
+
+  variables {
+    ligada            = true
+    tag_imagem_semeio = "0123456789ab"
+  }
+
+  assert {
+    condition     = data.aws_ecr_image.tarefas[0].image_tag == "0123456789ab" && data.aws_ecr_image.tarefas[0].most_recent == null
+    error_message = "Com a trava, a imagem é a da tag informada, e não a mais recente."
+  }
+}
+
+run "tag_fora_do_formato_do_hash_falha" {
+  command = plan
+
+  variables {
+    ligada            = true
+    tag_imagem_semeio = "latest"
+  }
+
+  expect_failures = [var.tag_imagem_semeio]
+}
+
+run "tag_com_tamanho_ou_caixa_errados_falha" {
+  command = plan
+
+  variables {
+    ligada            = true
+    tag_imagem_semeio = "0123456789ABC"
+  }
+
+  expect_failures = [var.tag_imagem_semeio]
 }
