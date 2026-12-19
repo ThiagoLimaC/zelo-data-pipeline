@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Semeia a réplica simulada da source 1 de um ambiente: dispara a tarefa Fargate do semeio, que recria o
-# esquema dos dois bancos, carrega o estado do gerador na data e recria o leitor do ambiente. É um passo à
-# parte do ops/ambiente.sh, de propósito: ligar a infraestrutura não obriga a semear, e quando semear, com
-# qual data e quantas vezes é escolha do desenvolvedor (o jeito de gerar o dado sintético pode mudar entre
-# uma execução e outra). Reexecutar com a mesma data dá o mesmo banco (TRUNCATE mais carga). O desenvolvedor
-# roda este roteiro com as credenciais da AWS; a IA nunca o executa.
+# esquema dos dois bancos, carrega o estado do gerador na data e cria o leitor do ambiente ou renova a senha dele.
+# É um passo à parte do ops/ambiente.sh, de propósito: ligar a infraestrutura não obriga a semear, e
+# quando semear, com qual data e quantas vezes é escolha do desenvolvedor (o jeito de gerar o dado sintético
+# pode mudar entre uma execução e outra). Reexecutar com a mesma data dá o mesmo banco (TRUNCATE mais carga).
+# O desenvolvedor roda este roteiro com as credenciais da AWS; a IA nunca o executa.
 #
 # Uso: ops/semear-source1.sh --ambiente prod|homologacao --data AAAA-MM-DD [--sim]
 #   --sim  pula só a pergunta antes de disparar a tarefa.
@@ -167,7 +167,7 @@ semear() {
 
   echo
   echo "== Semear a réplica da source 1 de ${ambiente} com a data ${data} =="
-  echo "Recria o esquema da réplica, carrega o estado de ${data} e recria o leitor de ${ambiente}. Reexecutar com a mesma data dá o mesmo banco."
+  echo "Recria o esquema da réplica, carrega o estado de ${data} e cria o leitor de ${ambiente} ou renova a senha dele. Reexecutar com a mesma data dá o mesmo banco."
   if ((!sim)); then
     read -r -p "Semear? [s/N] " resposta || true
     if [[ "${resposta}" != "s" && "${resposta}" != "S" ]]; then
