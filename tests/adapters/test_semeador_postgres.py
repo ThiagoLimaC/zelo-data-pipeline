@@ -1,6 +1,8 @@
 """Testes do semeador da source 1 contra um Postgres real em contêiner (testcontainers).
 
 Sem Docker o teste pula; com CI=true a falta de Docker reprova, para a CI não deixar de provar o DDL, o COPY e o GRANT.
+O mestre dos testes não é superusuário nem tem REPLICATION, como o do RDS: com o superusuário do contêiner, o semeio
+passaria mesmo tentando alterar atributo que o mestre real não pode alterar.
 """
 
 import logging
@@ -20,15 +22,20 @@ pytestmark = pytest.mark.postgres_real
 IMAGEM = "postgres:18"  # mesma major do RDS for PostgreSQL 18
 SEMENTE = 7
 DATA = date(2026, 5, 20)
-SENHA_PROD = "SENHA_CANARIO_LEITOR_PROD"
-SENHA_HOMOLOGACAO = "SENHA_CANARIO_LEITOR_HOMOLOGACAO"
-LEITORES = {"leitor_prod": SENHA_PROD, "leitor_homologacao": SENHA_HOMOLOGACAO}
+AMBIENTE = "prod"
+LEITOR = "leitor_prod"
+SENHA_LEITOR = "SENHA_CANARIO_LEITOR"
+SENHA_NOVA = "SENHA_CANARIO_NOVA"
 BANCOS = ("credito", "pagamentos")
+MESTRE = "mestre_teste"
+SENHA_MESTRE = "SENHA_CANARIO_MESTRE"
 CANARIO_NOME, CANARIO_DOCUMENTO = CANARIOS
+ATRIBUTOS_DO_LEITOR = "rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolcanlogin"
+SEM_PRIVILEGIO = (False, False, False, False, True)
 
 
 @pytest.fixture(scope="session")
-def servidor():
+def superusuario():
     """Sobe um Postgres só com o banco `postgres`, como o RDS recém-criado; pula sem Docker, e reprova se CI=true."""
     try:
         import docker
@@ -40,36 +47,73 @@ def servidor():
             pytest.fail(f"CI=true exige Docker para o teste postgres_real: {type(erro).__name__}")
         pytest.skip("Docker inacessível")
     with PostgresContainer(IMAGEM, dbname="postgres", driver=None) as container:
-        dados = {
+        yield {
             "host": container.get_container_host_ip(),
             "port": int(container.get_exposed_port(5432)),
             "user": container.username,
             "password": container.password,
         }
-        yield dados
+
+
+@pytest.fixture(scope="session")
+def servidor(superusuario):
+    """Credenciais de um mestre sem SUPERUSER nem REPLICATION, como o do RDS; o defeito só aparece com ele."""
+    base = {chave: superusuario[chave] for chave in ("host", "port")}
+    with psycopg.connect(dbname="postgres", autocommit=True, **superusuario) as conexao:
+        conexao.execute(f"CREATE ROLE {MESTRE} LOGIN CREATEROLE CREATEDB PASSWORD '{SENHA_MESTRE}'")
+        limitado = conexao.execute(
+            "SELECT NOT rolsuper AND NOT rolreplication FROM pg_roles WHERE rolname = %s", (MESTRE,)
+        ).fetchone()
+    assert limitado == (True,)
+    return {**base, "user": MESTRE, "password": SENHA_MESTRE}
+
+
+@pytest.fixture(autouse=True)
+def reiniciar(superusuario):
+    """Apaga os bancos e os leitores antes de cada teste: o papel é do cluster, e o resultado não depende da ordem."""
+    with psycopg.connect(dbname="postgres", autocommit=True, **superusuario) as conexao:
+        for banco in BANCOS:
+            conexao.execute(f"DROP DATABASE IF EXISTS {banco} WITH (FORCE)")
+        for ambiente in semeador_postgres.AMBIENTES:
+            conexao.execute(f"DROP ROLE IF EXISTS {semeador_postgres.nome_do_leitor(ambiente)}")
 
 
 @pytest.fixture
 def administrativa(servidor):
-    """Conexão ao `postgres` com os dois bancos da source 1 apagados, como num RDS recém-criado."""
+    """Conexão do mestre ao `postgres`, com os bancos da source 1 ausentes, como num RDS recém-criado."""
     with psycopg.connect(dbname="postgres", autocommit=True, **servidor) as conexao:
-        for banco in BANCOS:
-            conexao.execute(f"DROP DATABASE IF EXISTS {banco} WITH (FORCE)")
         yield conexao
 
 
 @pytest.fixture
 def conexoes(servidor):
-    """Conexões do mestre aos dois bancos (criados se faltarem), com as tabelas apagadas a cada teste."""
+    """Conexões do mestre aos dois bancos, criados na hora."""
     with psycopg.connect(dbname="postgres", autocommit=True, **servidor) as administrativa:
         semeador_postgres.garantir_bancos(administrativa, BANCOS)
     abertas = {banco: psycopg.connect(dbname=banco, **servidor) for banco in BANCOS}
-    for conexao in abertas.values():
-        conexao.execute("DROP TABLE IF EXISTS contratos, parcelas, pagamentos")
-        conexao.commit()
     yield abertas
     for conexao in abertas.values():
         conexao.close()
+
+
+def _semear(conexoes, estado, ambiente=AMBIENTE, senha=SENHA_LEITOR):
+    return semeador_postgres.semear(conexoes, estado, ambiente, senha)
+
+
+def _como(servidor, usuario, senha, banco="credito"):
+    return psycopg.connect(dbname=banco, **{**servidor, "user": usuario, "password": senha})
+
+
+def _atributos(conexao, leitor):
+    linha = conexao.execute(f"SELECT {ATRIBUTOS_DO_LEITOR} FROM pg_roles WHERE rolname = %s", (leitor,)).fetchone()
+    conexao.rollback()
+    return linha
+
+
+def _hash_da_senha(superusuario, leitor):
+    """O hash está em `pg_authid`, que só o superusuário lê."""
+    with psycopg.connect(dbname="postgres", **superusuario) as conexao:
+        return conexao.execute("SELECT rolpassword FROM pg_authid WHERE rolname = %s", (leitor,)).fetchone()[0]
 
 
 def _bancos_do_servidor(conexao):
@@ -117,7 +161,7 @@ def _ler_tabela(conexao, tabela):
     colunas = ", ".join(semeador_postgres.colunas_da_tabela(tabela))
     chave = semeador_postgres.CHAVE_PRIMARIA[tabela]
     linhas = conexao.execute(f"SELECT {colunas} FROM {tabela} ORDER BY {chave}").fetchall()
-    # Sem fechar a transação de leitura, o semeio seguinte viraria savepoint e seguraria o ALTER ROLE do outro banco.
+    # Sem fechar a transação de leitura, o semeio seguinte viraria savepoint e seguraria o papel do outro banco.
     conexao.commit()
     return [tuple(_normalizar(v) for v in linha) for linha in linhas]
 
@@ -184,7 +228,7 @@ ESQUEMA_ESPERADO = {
 
 
 def test_ddl_cria_o_esquema_do_dicionario(conexoes, estado):
-    semeador_postgres.semear(conexoes, estado, LEITORES)
+    _semear(conexoes, estado)
     for banco, tabelas in semeador_postgres.TABELAS_DO_BANCO.items():
         for tabela in tabelas:
             colunas = conexoes[banco].execute(
@@ -217,7 +261,7 @@ def test_ddl_cria_o_esquema_do_dicionario(conexoes, estado):
 
 
 def test_carga_bate_com_o_gerador_inclusive_os_defeitos_plantados(conexoes, estado):
-    carregadas = semeador_postgres.semear(conexoes, estado, LEITORES)
+    carregadas = _semear(conexoes, estado)
     for (banco, tabela), df in estado.items():
         assert df.height > 0
         assert carregadas[banco][tabela] == df.height
@@ -229,89 +273,115 @@ def test_carga_bate_com_o_gerador_inclusive_os_defeitos_plantados(conexoes, esta
 
 
 def test_reexecutar_da_o_mesmo_banco_e_outra_data_da_outro(conexoes, estado):
-    semeador_postgres.semear(conexoes, estado, LEITORES)
+    _semear(conexoes, estado)
     primeiro = _banco_inteiro(conexoes)
-    semeador_postgres.semear(conexoes, estado, LEITORES)
+    _semear(conexoes, estado)
     assert _banco_inteiro(conexoes) == primeiro
 
     outro = gerador_source1.estado_em(SEMENTE, date(2026, 6, 25))
-    semeador_postgres.semear(conexoes, outro, LEITORES)
+    _semear(conexoes, outro)
     assert _banco_inteiro(conexoes) != primeiro
     for (banco, tabela), df in outro.items():
         assert _ler_tabela(conexoes[banco], tabela) == _do_gerador(outro, banco, tabela)
 
 
-def test_leitor_le_e_nao_escreve(conexoes, estado, servidor):
-    semeador_postgres.semear(conexoes, estado, LEITORES)
-    conexoes["credito"].execute("DROP TABLE IF EXISTS fora_do_dicionario")
+@pytest.mark.parametrize("ambiente", semeador_postgres.AMBIENTES)
+def test_leitor_le_e_nao_escreve(conexoes, estado, servidor, ambiente):
+    leitor = semeador_postgres.nome_do_leitor(ambiente)
+    _semear(conexoes, estado, ambiente)
     conexoes["credito"].execute("CREATE TABLE fora_do_dicionario (x integer)")
     conexoes["credito"].commit()
-    for leitor, senha in LEITORES.items():
-        with psycopg.connect(dbname="credito", **{**servidor, "user": leitor, "password": senha}) as conexao:
-            for tabela in ("contratos", "parcelas"):
-                contagem = conexao.execute(f"SELECT count(*) FROM {tabela}").fetchone()
-                assert contagem == (estado[("credito", tabela)].height,)
-            for comando in (
-                "INSERT INTO contratos (id_contrato) VALUES ('X')",
-                "UPDATE contratos SET status = 'ativo'",
-                "DELETE FROM parcelas",
-                "TRUNCATE contratos",
-                "CREATE TABLE intruso (x integer)",
-                "SELECT * FROM fora_do_dicionario",
-            ):
-                with pytest.raises(psycopg.errors.InsufficientPrivilege):
-                    conexao.execute(comando)
-                conexao.rollback()
-        with psycopg.connect(dbname="pagamentos", **{**servidor, "user": leitor, "password": senha}) as conexao:
-            contagem = conexao.execute("SELECT count(*) FROM pagamentos").fetchone()
-            assert contagem == (estado[("pagamentos", "pagamentos")].height,)
+    with _como(servidor, leitor, SENHA_LEITOR) as conexao:
+        for tabela in ("contratos", "parcelas"):
+            contagem = conexao.execute(f"SELECT count(*) FROM {tabela}").fetchone()
+            assert contagem == (estado[("credito", tabela)].height,)
+        for comando in (
+            "INSERT INTO contratos (id_contrato) VALUES ('X')",
+            "UPDATE contratos SET status = 'ativo'",
+            "DELETE FROM parcelas",
+            "TRUNCATE contratos",
+            "CREATE TABLE intruso (x integer)",
+            "SELECT * FROM fora_do_dicionario",
+        ):
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                conexao.execute(comando)
+            conexao.rollback()
+    with _como(servidor, leitor, SENHA_LEITOR, "pagamentos") as conexao:
+        contagem = conexao.execute("SELECT count(*) FROM pagamentos").fetchone()
+        assert contagem == (estado[("pagamentos", "pagamentos")].height,)
 
 
 def test_reexecutar_tira_o_acesso_que_nao_e_do_dicionario(conexoes, estado, servidor):
-    semeador_postgres.semear(conexoes, estado, LEITORES)
-    conexoes["credito"].execute("DROP TABLE IF EXISTS fora_do_dicionario")
+    _semear(conexoes, estado)
     conexoes["credito"].execute("CREATE TABLE fora_do_dicionario (x integer)")
-    conexoes["credito"].execute("GRANT SELECT ON fora_do_dicionario TO leitor_prod")
+    conexoes["credito"].execute(f"GRANT SELECT ON fora_do_dicionario TO {LEITOR}")
     conexoes["credito"].commit()
-    semeador_postgres.semear(conexoes, estado, LEITORES)
-    with psycopg.connect(dbname="credito", **{**servidor, "user": "leitor_prod", "password": SENHA_PROD}) as leitor:
+    _semear(conexoes, estado)
+    with _como(servidor, LEITOR, SENHA_LEITOR) as leitor:
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             leitor.execute("SELECT * FROM fora_do_dicionario")
 
 
-def test_leitor_nasce_sem_privilegio_de_administracao_e_com_senha_so_em_hash(conexoes, estado):
-    semeador_postgres.semear(conexoes, estado, LEITORES)
-    for leitor, senha in LEITORES.items():
-        super_, createdb, createrole, replicacao, hash_ = (
-            conexoes["credito"]
-            .execute(
-                "SELECT rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolpassword "
-                "FROM pg_authid WHERE rolname = %s",
-                (leitor,),
-            )
-            .fetchone()
-        )
-        assert (super_, createdb, createrole, replicacao) == (False, False, False, False)
-        assert hash_.startswith("SCRAM-SHA-256$") and senha not in hash_
-    conexoes["credito"].commit()
+@pytest.mark.parametrize("ambiente", semeador_postgres.AMBIENTES)
+def test_leitor_nasce_e_segue_sem_privilegio_com_senha_so_em_hash(conexoes, estado, superusuario, ambiente):
+    leitor = semeador_postgres.nome_do_leitor(ambiente)
+    for _ in range(2):
+        _semear(conexoes, estado, ambiente)
+        assert _atributos(conexoes["credito"], leitor) == SEM_PRIVILEGIO
+        assert _atributos(conexoes["pagamentos"], leitor) == SEM_PRIVILEGIO
+        hash_ = _hash_da_senha(superusuario, leitor)
+        assert hash_.startswith("SCRAM-SHA-256$")
+
+
+def test_semear_um_ambiente_nao_cria_o_leitor_do_outro(conexoes, estado, administrativa):
+    _semear(conexoes, estado, "prod")
+    papeis = {linha[0] for linha in administrativa.execute("SELECT rolname FROM pg_roles").fetchall()}
+    assert "leitor_prod" in papeis and "leitor_homologacao" not in papeis
 
 
 def test_conexao_com_transacao_aberta_e_recusada(conexoes, estado):
     conexoes["credito"].execute("SELECT 1")
     with pytest.raises(semeador_postgres.ErroDeSemeio, match="sem transação aberta"):
-        semeador_postgres.semear_banco(conexoes["credito"], "credito", estado, LEITORES)
+        semeador_postgres.semear_banco(conexoes["credito"], "credito", estado, LEITOR, SENHA_LEITOR)
     conexoes["credito"].rollback()
     assert conexoes["credito"].execute("SELECT to_regclass('contratos')").fetchone() == (None,)
 
 
-def test_reexecutar_renova_a_senha_do_leitor(conexoes, estado, servidor):
-    semeador_postgres.semear(conexoes, estado, LEITORES)
-    novas = {**LEITORES, "leitor_prod": "SENHA_CANARIO_NOVA"}
-    semeador_postgres.semear(conexoes, estado, novas)
-    with psycopg.connect(dbname="credito", **{**servidor, "user": "leitor_prod", "password": "SENHA_CANARIO_NOVA"}):
+def test_reexecutar_com_o_mestre_sem_superusuario_renova_a_senha_e_mantem_os_atributos(conexoes, estado, servidor):
+    _semear(conexoes, estado)
+    _semear(conexoes, estado, senha=SENHA_NOVA)
+    assert _atributos(conexoes["credito"], LEITOR) == SEM_PRIVILEGIO
+    with _como(servidor, LEITOR, SENHA_NOVA):
         pass
     with pytest.raises(psycopg.OperationalError):
-        psycopg.connect(dbname="credito", **{**servidor, "user": "leitor_prod", "password": SENHA_PROD})
+        _como(servidor, LEITOR, SENHA_LEITOR)
+
+
+@pytest.mark.parametrize("atributo", ["SUPERUSER", "CREATEDB", "CREATEROLE", "REPLICATION", "NOLOGIN"], ids=str.lower)
+def test_papel_promovido_depois_do_semeio_aborta_sem_trocar_a_senha_nem_perder_a_carga(
+    conexoes, estado, superusuario, atributo
+):
+    _semear(conexoes, estado)
+    carga = _banco_inteiro(conexoes)
+    antes = _hash_da_senha(superusuario, LEITOR)
+    with psycopg.connect(dbname="postgres", autocommit=True, **superusuario) as conexao:
+        conexao.execute(f"ALTER ROLE {LEITOR} {atributo}")
+    outro = gerador_source1.estado_em(SEMENTE, date(2026, 6, 25))
+    with pytest.raises(semeador_postgres.ErroDeSemeio) as erro:
+        _semear(conexoes, outro, senha=SENHA_NOVA)
+    assert LEITOR in str(erro.value)
+    assert SENHA_NOVA not in str(erro.value) and SENHA_LEITOR not in str(erro.value)
+    assert _hash_da_senha(superusuario, LEITOR) == antes
+    assert _banco_inteiro(conexoes) == carga
+
+
+def test_papel_existente_fora_do_semeio_com_atributo_a_mais_aborta_sem_deixar_tabela(conexoes, estado, superusuario):
+    with psycopg.connect(dbname="postgres", autocommit=True, **superusuario) as conexao:
+        conexao.execute(f"CREATE ROLE {LEITOR} LOGIN CREATEDB PASSWORD '{SENHA_LEITOR}'")
+    with pytest.raises(semeador_postgres.ErroDeSemeio, match=LEITOR):
+        _semear(conexoes, estado, senha=SENHA_NOVA)
+    for conexao in conexoes.values():
+        assert conexao.execute("SELECT to_regclass('contratos'), to_regclass('pagamentos')").fetchone() == (None, None)
 
 
 def test_dado_pessoal_e_senha_nao_aparecem_em_log(conexoes, estado, caplog):
@@ -323,24 +393,37 @@ def test_dado_pessoal_e_senha_nao_aparecem_em_log(conexoes, estado, caplog):
     )
     com_canario = {**estado, ("credito", "contratos"): contratos}
     with caplog.at_level(logging.DEBUG):
-        semeador_postgres.semear(conexoes, com_canario, LEITORES)
+        _semear(conexoes, com_canario)
+        _semear(conexoes, com_canario, senha=SENHA_NOVA)
     guardado = conexoes["credito"].execute("SELECT DISTINCT cpf_cliente FROM contratos").fetchall()
     assert guardado == [(CANARIO_DOCUMENTO,)], "o canário foi gravado, então o log teve a chance de vazar"
     texto = caplog.text
     assert caplog.records
-    for segredo in (CANARIO_DOCUMENTO, CANARIO_NOME, SENHA_PROD, SENHA_HOMOLOGACAO):
+    for segredo in (CANARIO_DOCUMENTO, CANARIO_NOME, SENHA_LEITOR, SENHA_NOVA):
         assert segredo not in texto
 
 
-def test_exige_os_dois_leitores(conexoes, estado):
-    with pytest.raises(ValueError, match="leitor_prod"):
-        semeador_postgres.semear(conexoes, estado, {"leitor_prod": SENHA_PROD})
+@pytest.mark.parametrize("ambiente", ["", "staging", "PROD", "leitor_prod"])
+def test_ambiente_invalido_aborta_antes_de_tocar_o_banco(conexoes, estado, ambiente):
+    with pytest.raises(semeador_postgres.ErroDeSemeio) as erro:
+        _semear(conexoes, estado, ambiente)
+    assert ambiente not in str(erro.value) if ambiente else True
+    for conexao in conexoes.values():
+        assert conexao.info.transaction_status == psycopg.pq.TransactionStatus.IDLE
+        assert conexao.execute("SELECT to_regclass('contratos'), to_regclass('pagamentos')").fetchone() == (None, None)
+
+
+def test_nome_do_leitor_deriva_do_ambiente():
+    assert [semeador_postgres.nome_do_leitor(a) for a in semeador_postgres.AMBIENTES] == [
+        "leitor_prod",
+        "leitor_homologacao",
+    ]
 
 
 def test_colunas_do_lote_fora_do_esquema_abortam_sem_valor_na_mensagem(conexoes, estado):
     contratos = estado[("credito", "contratos")].with_columns(extra=pl.lit(CANARIO_DOCUMENTO))
     with pytest.raises(ValueError) as erro:
-        semeador_postgres.semear(conexoes, {**estado, ("credito", "contratos"): contratos}, LEITORES)
+        _semear(conexoes, {**estado, ("credito", "contratos"): contratos})
     assert CANARIO_DOCUMENTO not in str(erro.value)
     conexoes["credito"].rollback()
     assert conexoes["credito"].execute("SELECT to_regclass('contratos')").fetchone() == (None,)
