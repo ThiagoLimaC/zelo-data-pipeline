@@ -4,8 +4,9 @@ Liga o gerador ao semeador e não decide regra. A data de referência entra por 
 data dá o mesmo banco (`TRUNCATE` mais carga). Falha devolve código diferente de zero, sem valor de campo no log.
 
 Variáveis de ambiente (o ECS injeta as senhas pelo bloco `secrets`):
-  SOURCE1_HOST, SOURCE1_MESTRE_USUARIO, SOURCE1_MESTRE_SENHA, SOURCE1_LEITOR_PROD_SENHA,
-  SOURCE1_LEITOR_HOMOLOGACAO_SENHA; opcionais: SOURCE1_PORTA (5432) e SOURCE1_SSLMODE (require).
+  SOURCE1_HOST, SOURCE1_MESTRE_USUARIO, SOURCE1_MESTRE_SENHA, SOURCE1_AMBIENTE (`prod` ou `homologacao`) e
+  SOURCE1_LEITOR_SENHA; opcionais: SOURCE1_PORTA (5432) e SOURCE1_SSLMODE (require). Cria só o leitor do ambiente,
+  ou renova a senha dele se o papel já existe.
 """
 
 from __future__ import annotations
@@ -28,8 +29,8 @@ VARIAVEIS = (
     "SOURCE1_HOST",
     "SOURCE1_MESTRE_USUARIO",
     "SOURCE1_MESTRE_SENHA",
-    "SOURCE1_LEITOR_PROD_SENHA",
-    "SOURCE1_LEITOR_HOMOLOGACAO_SENHA",
+    "SOURCE1_AMBIENTE",
+    "SOURCE1_LEITOR_SENHA",
 )
 SEMENTE_PADRAO = 42
 BANCO_ADMINISTRATIVO = "postgres"
@@ -40,14 +41,16 @@ def ler_data(texto: str) -> date:
     return date.fromisoformat(texto)
 
 
-def ler_leitores(ambiente: Mapping[str, str]) -> dict[str, str]:
-    """Devolve a senha de cada leitor; só os nomes das variáveis ausentes vão na mensagem, nunca os valores."""
+def ler_leitor(ambiente: Mapping[str, str]) -> tuple[str, str]:
+    """Devolve o ambiente e a senha do leitor dele, antes de abrir conexão.
+
+    Só os nomes das variáveis ausentes vão na mensagem, nunca os valores; o ambiente inválido é recusado por
+    `nome_do_leitor`, a dona da regra.
+    """
     if faltando := [nome for nome in VARIAVEIS if not ambiente.get(nome)]:
         raise semeador_postgres.ErroDeSemeio(f"Variáveis ausentes: {', '.join(faltando)}")
-    return {
-        "leitor_prod": ambiente["SOURCE1_LEITOR_PROD_SENHA"],
-        "leitor_homologacao": ambiente["SOURCE1_LEITOR_HOMOLOGACAO_SENHA"],
-    }
+    semeador_postgres.nome_do_leitor(ambiente["SOURCE1_AMBIENTE"])
+    return ambiente["SOURCE1_AMBIENTE"], ambiente["SOURCE1_LEITOR_SENHA"]
 
 
 def _porta(ambiente: Mapping[str, str]) -> int:
@@ -80,11 +83,11 @@ def criar_bancos(ambiente: Mapping[str, str]) -> None:
 
 
 def executar(
-    data: date, semente: int, conexoes: Mapping[str, Connection], leitores: Mapping[str, str]
+    data: date, semente: int, conexoes: Mapping[str, Connection], nome_do_ambiente: str, senha_leitor: str
 ) -> dict[str, dict[str, int]]:
     """Gera o estado da data e o grava nos bancos; devolve as linhas carregadas por banco e tabela."""
     estado = gerador_source1.estado_em(semente, data)
-    return semeador_postgres.semear(conexoes, estado, leitores)
+    return semeador_postgres.semear(conexoes, estado, nome_do_ambiente, senha_leitor)
 
 
 def main(argv: list[str] | None = None, ambiente: Mapping[str, str] | None = None) -> int:
@@ -98,11 +101,11 @@ def main(argv: list[str] | None = None, ambiente: Mapping[str, str] | None = Non
 
     conexoes: dict[str, Connection] = {}
     try:
-        leitores = ler_leitores(ambiente)
+        nome_do_ambiente, senha_leitor = ler_leitor(ambiente)
         criar_bancos(ambiente)
         for banco in semeador_postgres.TABELAS_DO_BANCO:
             conexoes[banco] = conectar(ambiente, banco)
-        executar(args.data, args.semente, conexoes, leitores)
+        executar(args.data, args.semente, conexoes, nome_do_ambiente, senha_leitor)
     except semeador_postgres.ErroDeSemeio as erro:
         # Só este erro tem mensagem controlada (nomes de variável, de tabela e de leitor); o resto loga só o tipo.
         log.error("semeio falhou: %s", erro)
