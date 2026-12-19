@@ -16,8 +16,8 @@ AMBIENTE = {
     "SOURCE1_HOST": "replica.interno",
     "SOURCE1_MESTRE_USUARIO": "mestre",
     "SOURCE1_MESTRE_SENHA": "SENHA_CANARIO_MESTRE",
-    "SOURCE1_LEITOR_PROD_SENHA": "SENHA_CANARIO_PROD",
-    "SOURCE1_LEITOR_HOMOLOGACAO_SENHA": "SENHA_CANARIO_HOMOLOGACAO",
+    "SOURCE1_AMBIENTE": "prod",
+    "SOURCE1_LEITOR_SENHA": "SENHA_CANARIO_LEITOR",
 }
 
 
@@ -47,7 +47,9 @@ def conexoes(monkeypatch):
 def chamadas(monkeypatch):
     registro = []
     monkeypatch.setattr(
-        semeador_postgres, "semear", lambda con, estado, leitores: registro.append((con, estado, leitores)) or {}
+        semeador_postgres,
+        "semear",
+        lambda con, estado, ambiente, senha: registro.append((con, estado, ambiente, senha)) or {},
     )
     return registro
 
@@ -63,10 +65,10 @@ def test_data_e_obrigatoria_e_valida():
 
 def test_semeia_o_estado_da_data_nos_dois_bancos_e_fecha_as_conexoes(conexoes, chamadas):
     assert task_semear_source1.main(["--data", "2026-05-20", "--semente", "7"], AMBIENTE) == 0
-    ((con, estado, leitores),) = chamadas
+    ((con, estado, ambiente, senha),) = chamadas
     assert set(con) == {"credito", "pagamentos"}
     assert all(c.fechada for c in conexoes.values())
-    assert leitores == {"leitor_prod": "SENHA_CANARIO_PROD", "leitor_homologacao": "SENHA_CANARIO_HOMOLOGACAO"}
+    assert (ambiente, senha) == ("prod", "SENHA_CANARIO_LEITOR")
     esperado = gerador_source1.estado_em(7, DATA)
     assert estado.keys() == esperado.keys()
     assert all(estado[k].equals(esperado[k]) for k in esperado)
@@ -86,12 +88,28 @@ def test_data_diferente_entrega_estado_diferente(conexoes, chamadas):
     assert not primeiro[1][("credito", "contratos")].equals(segundo[1][("credito", "contratos")])
 
 
-def test_variavel_ausente_falha_com_so_o_nome_no_log(conexoes, chamadas, caplog):
-    ambiente = {k: v for k, v in AMBIENTE.items() if k != "SOURCE1_MESTRE_SENHA"}
+def test_homologacao_segue_ate_o_semeador(conexoes, chamadas):
+    ambiente = {**AMBIENTE, "SOURCE1_AMBIENTE": "homologacao"}
+    assert task_semear_source1.main(["--data", "2026-05-20"], ambiente) == 0
+    ((_, _, nome, _),) = chamadas
+    assert nome == "homologacao"
+
+
+@pytest.mark.parametrize("ausente", ["SOURCE1_MESTRE_SENHA", "SOURCE1_AMBIENTE", "SOURCE1_LEITOR_SENHA"])
+def test_variavel_ausente_falha_com_so_o_nome_no_log(conexoes, chamadas, caplog, ausente):
+    ambiente = {k: v for k, v in AMBIENTE.items() if k != ausente}
     with caplog.at_level(logging.INFO):
         assert task_semear_source1.main(["--data", "2026-05-20"], ambiente) == 1
-    assert "SOURCE1_MESTRE_SENHA" in caplog.text
+    assert ausente in caplog.text
     assert not any(valor in caplog.text for valor in ambiente.values())
+    assert chamadas == [] and conexoes == {}
+
+
+@pytest.mark.parametrize("invalido", ["staging", "PROD", "leitor_prod"])
+def test_ambiente_invalido_falha_sem_abrir_conexao_e_sem_o_valor_no_log(conexoes, chamadas, caplog, invalido):
+    with caplog.at_level(logging.DEBUG):
+        assert task_semear_source1.main(["--data", "2026-05-20"], {**AMBIENTE, "SOURCE1_AMBIENTE": invalido}) == 1
+    assert invalido not in caplog.text and "SENHA_CANARIO_LEITOR" not in caplog.text
     assert chamadas == [] and conexoes == {}
 
 
@@ -128,9 +146,9 @@ def test_ler_data():
 
 
 def test_executar_passa_o_estado_do_gerador_ao_semeador(chamadas):
-    leitores = {"leitor_prod": "a", "leitor_homologacao": "b"}
-    task_semear_source1.executar(DATA, 7, {"credito": object()}, leitores)
-    ((_, estado, _),) = chamadas
+    task_semear_source1.executar(DATA, 7, {"credito": object()}, "prod", "a")
+    ((_, estado, ambiente, senha),) = chamadas
+    assert (ambiente, senha) == ("prod", "a")
     assert isinstance(estado[("credito", "contratos")], pl.DataFrame)
 
 

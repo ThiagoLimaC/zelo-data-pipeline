@@ -1,4 +1,4 @@
-"""Semeador da source 1: cria o esquema dos dois bancos, carrega o estado do gerador e libera a leitura.
+"""Semeador da source 1: cria o esquema dos dois bancos, carrega o estado do gerador e libera a leitura ao leitor.
 
 Não decide regra de negócio: recebe o estado pronto (`estado_em`) e o grava. Reexecutar com o mesmo estado dá o mesmo
 banco (`TRUNCATE` mais carga, regra 1). O esquema segue o dicionário da source (`NOT NULL` pela nulabilidade, chave
@@ -23,7 +23,17 @@ class ErroDeSemeio(ValueError):
     """Erro de uso do semeador, com mensagem controlada: só nomes de variável, de tabela e de leitor."""
 
 
-LEITORES = ("leitor_prod", "leitor_homologacao")
+AMBIENTES = ("prod", "homologacao")
+# rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolcanlogin: o leitor só entra e lê.
+ATRIBUTOS_DO_LEITOR = (False, False, False, False, True)
+
+
+def nome_do_leitor(ambiente: str) -> str:
+    """Valida o ambiente e devolve o papel de leitura dele; o valor inválido nunca vai na mensagem."""
+    if ambiente not in AMBIENTES:
+        raise ErroDeSemeio(f"o ambiente deve ser um destes: {', '.join(AMBIENTES)}")
+    return f"leitor_{ambiente}"
+
 
 # Coluna, tipo SQL e se aceita nulo, na ordem em que o gerador entrega. A nulabilidade é a do dicionário; as colunas
 # que a source tem e o dicionário não lista (cidade e estado) são nuláveis.
@@ -106,26 +116,34 @@ def _carregar(conexao: Connection, tabela: str, dados: pl.DataFrame) -> int:
     return dados.height
 
 
-def _liberar_leitura(conexao: Connection, tabelas: tuple[str, ...], leitores: Mapping[str, str]) -> None:
-    """Cria os leitores (ou renova a senha) e dá `SELECT` só nas tabelas do dicionário."""
+def _liberar_leitura(conexao: Connection, tabelas: tuple[str, ...], leitor: str, senha: str) -> None:
+    """Cria o leitor, ou renova só a senha dele se já existe, e dá `SELECT` só nas tabelas do dicionário.
+
+    O mestre do RDS não é superusuário e não tem REPLICATION, então não pode reaplicar atributos num papel que já
+    existe. Por isso o papel existente só é conferido (sem privilégio, com login) e recebe a senha nova.
+    """
     banco = conexao.execute("SELECT current_database()").fetchone()[0]
-    for leitor, senha in leitores.items():
-        existe = conexao.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (leitor,)).fetchone()
-        verbo = "ALTER" if existe else "CREATE"
-        # O hash SCRAM sai do cliente: a senha em claro nunca chega ao servidor, nem ao log de comando dele.
-        hash_da_senha = conexao.pgconn.encrypt_password(senha.encode(), leitor.encode(), b"scram-sha-256").decode()
+    atributos = conexao.execute(
+        "SELECT rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolcanlogin FROM pg_roles WHERE rolname = %s",
+        (leitor,),
+    ).fetchone()
+    # O hash SCRAM sai do cliente: a senha em claro nunca chega ao servidor, nem ao log de comando dele.
+    hash_da_senha = conexao.pgconn.encrypt_password(senha.encode(), leitor.encode(), b"scram-sha-256").decode()
+    if atributos is None:
         conexao.execute(
-            sql.SQL("{} ROLE {} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD {}").format(
-                sql.SQL(verbo), sql.Identifier(leitor), sql.Literal(hash_da_senha)
+            sql.SQL("CREATE ROLE {} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD {}").format(
+                sql.Identifier(leitor), sql.Literal(hash_da_senha)
             )
         )
-        conexao.execute(
-            sql.SQL("GRANT CONNECT ON DATABASE {} TO {}").format(sql.Identifier(banco), sql.Identifier(leitor))
-        )
-        conexao.execute(sql.SQL("GRANT USAGE ON SCHEMA public TO {}").format(sql.Identifier(leitor)))
-        conexao.execute(sql.SQL("REVOKE ALL ON ALL TABLES IN SCHEMA public FROM {}").format(sql.Identifier(leitor)))
-        for tabela in tabelas:
-            conexao.execute(sql.SQL("GRANT SELECT ON {} TO {}").format(sql.Identifier(tabela), sql.Identifier(leitor)))
+    elif tuple(atributos) != ATRIBUTOS_DO_LEITOR:
+        raise ErroDeSemeio(f"o papel {leitor} existe com atributos diferentes de só login e leitura")
+    else:
+        conexao.execute(sql.SQL("ALTER ROLE {} PASSWORD {}").format(sql.Identifier(leitor), sql.Literal(hash_da_senha)))
+    conexao.execute(sql.SQL("GRANT CONNECT ON DATABASE {} TO {}").format(sql.Identifier(banco), sql.Identifier(leitor)))
+    conexao.execute(sql.SQL("GRANT USAGE ON SCHEMA public TO {}").format(sql.Identifier(leitor)))
+    conexao.execute(sql.SQL("REVOKE ALL ON ALL TABLES IN SCHEMA public FROM {}").format(sql.Identifier(leitor)))
+    for tabela in tabelas:
+        conexao.execute(sql.SQL("GRANT SELECT ON {} TO {}").format(sql.Identifier(tabela), sql.Identifier(leitor)))
 
 
 def garantir_bancos(conexao: Connection, bancos: tuple[str, ...]) -> list[str]:
@@ -150,7 +168,7 @@ def garantir_bancos(conexao: Connection, bancos: tuple[str, ...]) -> list[str]:
 
 
 def semear_banco(
-    conexao: Connection, banco: str, estado: Mapping[tuple[str, str], pl.DataFrame], leitores: Mapping[str, str]
+    conexao: Connection, banco: str, estado: Mapping[tuple[str, str], pl.DataFrame], leitor: str, senha_leitor: str
 ) -> dict[str, int]:
     """Recria o conteúdo de um banco numa transação e devolve as linhas carregadas por tabela.
 
@@ -158,7 +176,8 @@ def semear_banco(
         conexao: conexão do usuário mestre ao banco.
         banco: `credito` ou `pagamentos`.
         estado: saída de `estado_em`, por (banco, tabela).
-        leitores: senha de cada leitor; nunca vai ao log.
+        leitor: papel de leitura do ambiente (`nome_do_leitor`).
+        senha_leitor: senha do leitor; nunca vai ao log.
     """
     if conexao.info.transaction_status != TransactionStatus.IDLE:
         # Com transação aberta, `transaction()` viraria savepoint e nada seria confirmado.
@@ -171,15 +190,20 @@ def semear_banco(
         conexao.execute(sql.SQL("TRUNCATE {}").format(sql.SQL(", ").join(map(sql.Identifier, tabelas))))
         for tabela in tabelas:
             carregadas[tabela] = _carregar(conexao, tabela, estado[(banco, tabela)])
-        _liberar_leitura(conexao, tabelas, leitores)
+        _liberar_leitura(conexao, tabelas, leitor, senha_leitor)
     log.info("banco semeado: %s %s", banco, carregadas)
     return carregadas
 
 
 def semear(
-    conexoes: Mapping[str, Connection], estado: Mapping[tuple[str, str], pl.DataFrame], leitores: Mapping[str, str]
+    conexoes: Mapping[str, Connection],
+    estado: Mapping[tuple[str, str], pl.DataFrame],
+    ambiente: str,
+    senha_leitor: str,
 ) -> dict[str, dict[str, int]]:
-    """Semeia cada banco com a conexão dele e devolve as linhas carregadas por banco e tabela."""
-    if set(leitores) != set(LEITORES):
-        raise ErroDeSemeio(f"os leitores devem ser {', '.join(LEITORES)}")
-    return {banco: semear_banco(conexao, banco, estado, leitores) for banco, conexao in conexoes.items()}
+    """Semeia cada banco com a conexão dele e devolve as linhas carregadas por banco e tabela.
+
+    Cria só o leitor do ambiente (`prod` ou `homologacao`), ou renova a senha dele se já existe.
+    """
+    leitor = nome_do_leitor(ambiente)
+    return {banco: semear_banco(conexao, banco, estado, leitor, senha_leitor) for banco, conexao in conexoes.items()}
