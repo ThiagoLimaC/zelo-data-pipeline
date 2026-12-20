@@ -86,8 +86,13 @@ def executar(
     return {t: (b.height, r.height) for t, (b, r) in preparadas.items()}
 
 
-def montar_bordas(ambiente: Mapping[str, str]) -> tuple[MapaDeIdentificadores, GravadorDeParticao, GravadorDeParticao]:
-    """Cria os adaptadores de nuvem a partir do ambiente. Só os nomes das variáveis vão na mensagem."""
+def montar_bordas(
+    ambiente: Mapping[str, str], dataset: str = DATASET_DLT
+) -> tuple[MapaDeIdentificadores, GravadorDeParticao, GravadorDeParticao]:
+    """Cria os adaptadores de nuvem a partir do ambiente. Só os nomes das variáveis vão na mensagem.
+
+    `dataset` é a pasta que o dlt cria antes da tabela, na bruta e nos rejeitados.
+    """
     faltando = [nome for nome in VARIAVEIS if not ambiente.get(nome)]
     if faltando:
         raise ValueError(f"Variáveis ausentes: {', '.join(faltando)}")
@@ -99,8 +104,8 @@ def montar_bordas(ambiente: Mapping[str, str]) -> tuple[MapaDeIdentificadores, G
     cliente = boto3.client("s3", config=Config(retries={"mode": "standard", "total_max_attempts": 3}))
     return (
         MapaS3(cliente, ambiente["BUCKET_MAPA"]),
-        GravadorDlt(f"s3://{ambiente['BUCKET_BRUTA']}", dataset=DATASET_DLT),
-        GravadorDlt(f"s3://{ambiente['BUCKET_REJEITADOS']}", dataset=DATASET_DLT),
+        GravadorDlt(f"s3://{ambiente['BUCKET_BRUTA']}", dataset=dataset),
+        GravadorDlt(f"s3://{ambiente['BUCKET_REJEITADOS']}", dataset=dataset),
     )
 
 

@@ -102,6 +102,11 @@ run "desligado_por_padrao" {
   }
 
   assert {
+    condition     = alltrue([for v in values(output.extracao) : v == null])
+    error_message = "Com o Airflow desligado a saída da extração é toda nula, e o roteiro de extração manda ligar o ambiente."
+  }
+
+  assert {
     condition     = keys(module.ecr.repositorios) == ["airflow", "tarefas"]
     error_message = "O ECR da homologação existe com o Airflow desligado: o desligar não o destrói."
   }
@@ -330,6 +335,32 @@ run "security_group_da_extracao" {
   assert {
     condition     = output.security_group_extracao_id == module.rede.security_group_extracao_id && output.security_group_extracao_id != module.rede.security_group_tarefas_id
     error_message = "A saída é o security group da extração, e não o das tarefas."
+  }
+}
+
+# Onde o ops/extrair-source1.sh dispara a tarefa: o cluster do Airflow, as sub-redes privadas e o security group da
+# extração, o único que a réplica aceita, e não o das tarefas.
+run "saida_da_extracao_da_source1" {
+  command = apply
+
+  variables {
+    airflow_homologacao_ligado = true
+    snowflake_conta            = "org-conta"
+  }
+
+  assert {
+    condition     = output.extracao.familia_source1 == "homologacao-tarefa-extracao-source1" && output.extracao.cluster == module.airflow[0].cluster
+    error_message = "A saída traz a família da tarefa da source 1 e o cluster do Airflow."
+  }
+
+  assert {
+    condition     = output.extracao.security_group == module.rede.security_group_extracao_id && output.extracao.security_group != module.rede.security_group_tarefas_id && output.extracao.subnets == module.rede.subnet_ids_privadas
+    error_message = "A tarefa roda nas sub-redes privadas com o security group da extração."
+  }
+
+  assert {
+    condition     = output.extracao.grupo_de_log == module.observabilidade.grupos_de_log["tarefas"]
+    error_message = "O log da tarefa vai ao grupo das tarefas."
   }
 }
 

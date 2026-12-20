@@ -213,11 +213,12 @@ module "extracao" {
   source = "../../modules/extracao"
   count  = var.airflow_prod_ligado ? 1 : 0
 
-  nome             = local.nome
-  imagem           = module.airflow[0].imagem_tarefas
-  grupo_de_log     = module.observabilidade.grupos_de_log["tarefas"]
-  segredo_hmac_arn = module.segredos.arns["hmac-chave"]
-  source1_host     = one(module.source1_replica[*].endereco)
+  nome                       = local.nome
+  imagem                     = module.airflow[0].imagem_tarefas
+  grupo_de_log               = module.observabilidade.grupos_de_log["tarefas"]
+  segredo_hmac_arn           = module.segredos.arns["hmac-chave"]
+  segredo_source1_leitor_arn = module.segredos.arns["source1-leitor"]
+  source1_host               = one(module.source1_replica[*].endereco)
   buckets = {
     bruta      = { bucket = module.bucket_bruta.bucket, arn = module.bucket_bruta.arn }
     rejeitados = { bucket = module.bucket_rejeitados.bucket, arn = module.bucket_rejeitados.arn }
@@ -404,8 +405,13 @@ output "fluxo" {
 }
 
 output "extracao" {
-  description = "Família da task definition da extração, ou nulo com o Airflow desligado."
+  description = "Onde disparar a extração: a família da sintética e a da source 1, mais o cluster, as sub-redes, o security group da extração e o grupo de log da source 1. Tudo nulo com o Airflow desligado."
   value = {
-    familia = one(module.extracao[*].familia)
+    familia         = one(module.extracao[*].familia)
+    familia_source1 = one(module.extracao[*].source1.familia)
+    cluster         = one(module.airflow[*].cluster)
+    subnets         = length(module.extracao) == 0 ? null : module.rede.subnet_ids_privadas
+    security_group  = length(module.extracao) == 0 ? null : module.rede.security_group_extracao_id
+    grupo_de_log    = length(module.extracao) == 0 ? null : module.observabilidade.grupos_de_log["tarefas"]
   }
 }

@@ -302,6 +302,16 @@ run "endereco_da_replica_na_extracao" {
     condition     = module.extracao[0].ambiente["SOURCE1_HOST"] == module.source1_replica[0].endereco && module.extracao[0].ambiente["SOURCE1_HOST"] == "homologacao-source1-replica.abcdefghijkl.us-east-2.rds.amazonaws.com"
     error_message = "A extração recebe o endereço da réplica da própria homologação em SOURCE1_HOST."
   }
+
+  assert {
+    condition     = module.extracao[0].source1.ambiente["SOURCE1_HOST"] == module.source1_replica[0].endereco && module.extracao[0].source1.ambiente["SOURCE1_AMBIENTE"] == "homologacao"
+    error_message = "A extração da source 1 recebe o endereço da réplica e o ambiente homologacao, que dá o nome do leitor."
+  }
+
+  assert {
+    condition     = module.extracao[0].source1.segredos["SOURCE1_LEITOR_SENHA"] == "arn:aws:secretsmanager:us-east-2:123456789012:secret:homologacao-source1-leitor-GhIjKl" && module.extracao[0].source1.segredos["HMAC_CHAVE"] != module.extracao[0].source1.segredos["SOURCE1_LEITOR_SENHA"]
+    error_message = "A senha do leitor vem do segredo source1-leitor do próprio ambiente, e a chave do HMAC de outro segredo."
+  }
 }
 
 run "replica_desligada_deixa_a_extracao_sem_endereco" {
@@ -316,5 +326,10 @@ run "replica_desligada_deixa_a_extracao_sem_endereco" {
   assert {
     condition     = !contains(keys(module.extracao[0].ambiente), "SOURCE1_HOST")
     error_message = "Sem réplica, a extração fica sem SOURCE1_HOST."
+  }
+
+  assert {
+    condition     = !contains(keys(module.extracao[0].source1.ambiente), "SOURCE1_HOST")
+    error_message = "Sem réplica, a extração da source 1 também fica sem SOURCE1_HOST."
   }
 }

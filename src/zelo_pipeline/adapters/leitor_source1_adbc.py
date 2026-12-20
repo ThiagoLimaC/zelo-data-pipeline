@@ -33,13 +33,15 @@ class ErroDeLeitura(RuntimeError):
     """Falha ao ler a réplica, com mensagem controlada: só o nome da tabela e o tipo da exceção do driver."""
 
 
-def uri_do_banco(host: str, porta: int, banco: str, usuario: str, senha: str) -> str:
+def uri_do_banco(host: str, porta: int, banco: str, usuario: str, senha: str, sslmode: str | None = None) -> str:
     """Monta o URI de um banco da réplica com o isolamento REPEATABLE READ fixado na conexão.
 
-    O URI leva a senha: quem o recebe o guarda só em memória e nunca o loga.
+    `sslmode` entra no URI quando informado; sem ele vale o padrão do libpq. O URI leva a senha: quem o recebe o
+    guarda só em memória e nunca o loga.
     """
     credencial = f"{quote(usuario, safe='')}:{quote(senha, safe='')}"
-    return f"postgresql://{credencial}@{host}:{porta}/{quote(banco, safe='')}?{_ISOLAMENTO_NA_URI}"
+    parametros = _ISOLAMENTO_NA_URI if sslmode is None else f"{_ISOLAMENTO_NA_URI}&sslmode={quote(sslmode, safe='')}"
+    return f"postgresql://{credencial}@{host}:{porta}/{quote(banco, safe='')}?{parametros}"
 
 
 def inicio_da_janela_de_pagamentos(data: date) -> date:
