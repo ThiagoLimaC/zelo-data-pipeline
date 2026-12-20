@@ -302,6 +302,42 @@ run "tarefa_de_extracao_ligada" {
   }
 }
 
+# Extração da source 1: a mesma imagem e os mesmos papéis da sintética, com outro entryPoint, o leitor do ambiente
+# no bloco secrets e o prefixo `source1/` nos dois buckets. O endereço da réplica é conferido em replica.tftest.hcl.
+run "tarefa_de_extracao_da_source1" {
+  command = apply
+
+  variables {
+    airflow_prod_ligado = true
+    snowflake_conta     = "org-conta"
+  }
+
+  assert {
+    condition     = module.extracao[0].source1.familia == "prod-tarefa-extracao-source1" && module.extracao[0].source1.entrypoint == ["python", "task_extracao_source1.py"]
+    error_message = "A tarefa da source 1 tem a própria família e roda task_extracao_source1.py."
+  }
+
+  assert {
+    condition     = keys(module.extracao[0].source1.segredos) == ["HMAC_CHAVE", "SOURCE1_LEITOR_SENHA"] && !contains(keys(module.extracao[0].source1.ambiente), "SOURCE1_LEITOR_SENHA") && !contains(keys(module.extracao[0].source1.ambiente), "HMAC_CHAVE")
+    error_message = "A senha do leitor e a chave do HMAC chegam só pelo bloco secrets, nunca como variável em texto."
+  }
+
+  assert {
+    condition     = module.extracao[0].source1.ambiente["SOURCE1_AMBIENTE"] == "prod" && alltrue([for n in ["BUCKET_BRUTA", "BUCKET_REJEITADOS", "BUCKET_MAPA", "AWS_DEFAULT_REGION"] : contains(keys(module.extracao[0].source1.ambiente), n)])
+    error_message = "O ambiente dá o nome do leitor, e a tarefa recebe os três buckets e a região."
+  }
+
+  assert {
+    condition     = length([for r in module.extracao[0].recursos_s3_da_tarefa : r if endswith(r, "/source1/*")]) == 2 && !contains(module.extracao[0].acoes_s3_da_tarefa, "s3:BypassGovernanceRetention")
+    error_message = "O papel da tarefa escreve na pasta source1/ da bruta e dos rejeitados, sem contornar a retenção."
+  }
+
+  assert {
+    condition     = output.extracao.familia_source1 == module.extracao[0].source1.familia && output.extracao.cluster == module.airflow[0].cluster && output.extracao.security_group == module.rede.security_group_extracao_id && output.extracao.security_group != module.rede.security_group_tarefas_id
+    error_message = "A saída diz onde disparar a tarefa: o cluster do Airflow e o security group da extração, e não o das tarefas."
+  }
+}
+
 # Fluxo da T5: as quatro tarefas do ECS, cada uma com a chave do próprio usuário
 # do Snowflake pelo bloco `secrets`, e só o mês fechado com papel de tarefa no S3, sem contorno do
 # modo governança. O Airflow dispara todas pela convenção de nome.
