@@ -1,12 +1,6 @@
-"""Testes do semeador da source 1 contra um Postgres real em contêiner (testcontainers).
-
-Sem Docker o teste pula; com CI=true a falta de Docker reprova, para a CI não deixar de provar o DDL, o COPY e o GRANT.
-O mestre dos testes não é superusuário nem tem REPLICATION, como o do RDS: com o superusuário do contêiner, o semeio
-passaria mesmo tentando alterar atributo que o mestre real não pode alterar.
-"""
+"""Testes do semeador da source 1 contra um Postgres real em contêiner (fixtures em `conftest.py`)."""
 
 import logging
-import os
 from datetime import date
 from decimal import Decimal
 
@@ -19,7 +13,6 @@ from zelo_pipeline.adapters import gerador_source1, semeador_postgres
 
 pytestmark = pytest.mark.postgres_real
 
-IMAGEM = "postgres:18"  # mesma major do RDS for PostgreSQL 18
 SEMENTE = 7
 DATA = date(2026, 5, 20)
 AMBIENTE = "prod"
@@ -27,45 +20,9 @@ LEITOR = "leitor_prod"
 SENHA_LEITOR = "SENHA_CANARIO_LEITOR"
 SENHA_NOVA = "SENHA_CANARIO_NOVA"
 BANCOS = ("credito", "pagamentos")
-MESTRE = "mestre_teste"
-SENHA_MESTRE = "SENHA_CANARIO_MESTRE"
 CANARIO_NOME, CANARIO_DOCUMENTO = CANARIOS
 ATRIBUTOS_DO_LEITOR = "rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolcanlogin"
 SEM_PRIVILEGIO = (False, False, False, False, True)
-
-
-@pytest.fixture(scope="session")
-def superusuario():
-    """Sobe um Postgres só com o banco `postgres`, como o RDS recém-criado; pula sem Docker, e reprova se CI=true."""
-    try:
-        import docker
-        from testcontainers.community.postgres import PostgresContainer
-
-        docker.from_env().ping()
-    except Exception as erro:
-        if os.environ.get("CI") == "true":
-            pytest.fail(f"CI=true exige Docker para o teste postgres_real: {type(erro).__name__}")
-        pytest.skip("Docker inacessível")
-    with PostgresContainer(IMAGEM, dbname="postgres", driver=None) as container:
-        yield {
-            "host": container.get_container_host_ip(),
-            "port": int(container.get_exposed_port(5432)),
-            "user": container.username,
-            "password": container.password,
-        }
-
-
-@pytest.fixture(scope="session")
-def servidor(superusuario):
-    """Credenciais de um mestre sem SUPERUSER nem REPLICATION, como o do RDS; o defeito só aparece com ele."""
-    base = {chave: superusuario[chave] for chave in ("host", "port")}
-    with psycopg.connect(dbname="postgres", autocommit=True, **superusuario) as conexao:
-        conexao.execute(f"CREATE ROLE {MESTRE} LOGIN CREATEROLE CREATEDB PASSWORD '{SENHA_MESTRE}'")
-        limitado = conexao.execute(
-            "SELECT NOT rolsuper AND NOT rolreplication FROM pg_roles WHERE rolname = %s", (MESTRE,)
-        ).fetchone()
-    assert limitado == (True,)
-    return {**base, "user": MESTRE, "password": SENHA_MESTRE}
 
 
 @pytest.fixture(autouse=True)
