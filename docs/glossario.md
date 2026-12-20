@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.25
-Atualizado em: 2026-12-16
+Versão: 1.26
+Atualizado em: 2026-12-19
 ---
 
 # Glossário do projeto
@@ -102,10 +102,10 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | Circuit breaker | recurso do ECS que reverte um deploy de serviço para a última versão estável quando ele não estabiliza; vale só para serviço, não para tarefa avulsa ([documento de infraestrutura](./design/infrastructure-design/ambientes-operacao-e-recuperacao.md#rollback)) | rollback automático (sem qualificar) |
 | Custo por contrato ativo | custo mensal total da plataforma dividido pelos contratos ativos do mês; o valor derivado do v1 está no [documento de infraestrutura](./design/infrastructure-design/componentes-e-custo.md#custo-por-contrato-ativo) | custo unitário, unit cost |
 | Bucket de entrada | bucket do S3, sem Object Lock, onde caem os arquivos das sources 5, 7 e 8 antes da validação do contrato; cada source tem um prefixo, e um papel do IAM restringe a escrita a ele ([documento de infraestrutura](./design/infrastructure-design/rede-e-chegada-dos-arquivos.md#bucket-de-entrada)); não é a camada bruta | landing, área de pouso |
-| NAT | serviço da AWS (tradução de endereço de rede) que dá às tarefas em sub-rede privada a saída para a internet, com um endereço IPv4 público fixo; no v1 serve às APIs das sources 3 e 4 ([documento de infraestrutura](./design/infrastructure-design/rede-e-chegada-dos-arquivos.md#saida-de-rede)) | NAT Gateway, gateway de saída |
+| NAT | serviço da AWS (tradução de endereço de rede) que dá às tarefas em sub-rede privada a saída para a internet, com um endereço IPv4 público fixo; no v1 cada ambiente tem o seu, e o de produção serve às APIs das sources 3 e 4 ([documento de infraestrutura](./design/infrastructure-design/rede-e-chegada-dos-arquivos.md#saida-de-rede)) | NAT Gateway, gateway de saída |
 | Network policy | regra do Snowflake que aceita conexão só de faixas de IP indicadas; no v1 libera só o IP do NAT, origem do dbt e da tarefa que gera a página da carteira, ao endpoint público do Snowflake ([documento de infraestrutura](./design/infrastructure-design/rede-e-chegada-dos-arquivos.md#endpoint-publico-do-snowflake)) | lista de permissão (sozinho), whitelist, allowlist |
 | ECS Exec | recurso do ECS que abre um shell ou roda um comando em contêiner Fargate; é como o engenheiro de dados roda o backfill sem expor a interface do Airflow ([documento de infraestrutura](./design/infrastructure-design/rede-e-chegada-dos-arquivos.md#acesso-grafana-airflow)) | acesso por SSH, shell remoto |
-| VPC | rede virtual privada da AWS; o v1 usa uma só, na conta única, com sub-redes por ambiente | rede privada, rede virtual |
+| VPC | rede virtual privada da AWS; o v1 usa uma por ambiente, na conta única, cada uma com NAT e sub-redes próprios | rede privada, rede virtual |
 | Etapa | fatia vertical do plano de implementação, de uma source (ou da base ou da consolidação), que termina com algo consumível; cada etapa tem um plano de tópico e uma milestone | fase, camada, sprint |
 | Plano de tópico | também chamado ficha da etapa: plano de uma etapa, com objetivo, componentes, contratos e dados, pontos de medição, pronto da etapa, fora de escopo e tempo gasto, com a tabela resumida das tarefas; é uma seção por etapa, que nasce quando a etapa anterior fecha | plano da etapa |
 | Tarefa (épico no GitHub) | unidade de trabalho de uma etapa, chamada `T<n>` no plano, com escopo, pronto técnico verificável e linha "Rastro:"; no GitHub é um épico, que se divide em issues filhas pequenas de implementação. Editável, com cada mudança datada nos desvios do diário | ticket, story técnica |

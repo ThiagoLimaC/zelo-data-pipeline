@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.13
-Atualizado em: 2026-12-16
+Versão: 1.14
+Atualizado em: 2026-12-19
 ---
 
 # Infrastructure design doc do pipeline v1: componentes e custo
@@ -31,7 +31,7 @@ A tabela lista os componentes que o [HLD](../system-design-hld.md#3-contêineres
 | CloudWatch | logs, métricas e alarmes, e o estado de cada source | [0012](../../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | gerenciado |
 | Grafana | painel de operação por papel, lendo o CloudWatch | [0012](../../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | time |
 | Página da carteira | tarefa do DAG que gera uma página HTML estática do N0 e a grava no S3, lendo o Snowflake pelo endpoint público com network policy | [0021](../../decisions/0021-consumir-a-carteira-em-pagina-html-estatica.md), [seção 7.5](./rede-e-chegada-dos-arquivos.md#endpoint-publico-do-snowflake) | time |
-| NAT (tradução de endereço de rede) | dá a saída de rede e o IP fixo das tarefas em contêiner para as APIs das sources 3 e 4 | [seção 7.3](./rede-e-chegada-dos-arquivos.md#saida-de-rede) | gerenciado |
+| NAT (tradução de endereço de rede) | um por ambiente; dá a saída de rede e o IP fixo das tarefas em contêiner para as APIs das sources 3 e 4 | [seção 7.3](./rede-e-chegada-dos-arquivos.md#saida-de-rede) | gerenciado |
 | Balanceador (ALB) | acesso das pessoas ao Grafana; o Airflow não é exposto | [seção 7.4](./rede-e-chegada-dos-arquivos.md#acesso-grafana-airflow) | gerenciado |
 | Bucket de entrada (S3) | recebe os arquivos das sources 5, 7 e 8 antes do mascaramento, sem Object Lock | [seção 8.1](./rede-e-chegada-dos-arquivos.md#bucket-de-entrada) | gerenciado |
 
@@ -85,7 +85,7 @@ Em R$ por mês, câmbio de R$ 5,50, no volume do v1. As linhas de componente sã
 | [0008](../../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md) | Airflow, plano de controle | 2 vCPU e 4 GB no Fargate (contêineres sem servidor da AWS), 730 h 🧮 | R$ 681,00 |
 | [0008](../../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md) | Banco de metadados do Airflow | db.t4g.micro e 20 GB 🧮 | R$ 161,00 |
 | [0008](../../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md) | Tarefas em contêiner | 4 vCPU e 16 GB por 90 h 🧮 | R$ 198,00 |
-| [0008](../../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md) | Secrets Manager | 14 segredos 🧮: os 10 anteriores, o par de chaves do dbt, o da página da carteira, o `airflow-jwt` e o `airflow-senha` ([security design, segredos por nome](../security-design/acesso-segredos-e-logs.md#segredos-da-v1-por-nome)) | R$ 30,80 |
+| [0008](../../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md) | Secrets Manager | 16 segredos 🧮: os 10 anteriores, o par de chaves do dbt, o da página da carteira, o `airflow-jwt`, o `airflow-senha`, o `source1-leitor` e o `source1-mestre` ([security design, segredos por nome](../security-design/acesso-segredos-e-logs.md#segredos-da-v1-por-nome)) | R$ 35,20 |
 | [0008](../../decisions/0008-orquestrar-com-airflow-em-conteiner-proprio-e-segredos-no-secrets-manager.md) | ECR (registro de imagens) | 2 repositórios de produção (`airflow` e `tarefas`), cerca de 10 GB 🧮, sempre ligado ([preço](#premissa-ecr)) | R$ 5,50 |
 | [0017](../../decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md) | Snowflake Standard | [uso do Snowflake](#premissa-uso-snowflake): XS, 60 créditos, 100 GB | R$ 1.045,00 |
 | [0011](../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md) | Mês fechado (S3) | 5 anos ([security design](../security-design/retencao-e-exclusao.md#55-donos-dos-prazos-copiados)), até 2 versões por mês, 36 GB 🧮 | R$ 8,00 |
@@ -97,12 +97,12 @@ Em R$ por mês, câmbio de R$ 5,50, no volume do v1. As linhas de componente sã
 | [7.3](./rede-e-chegada-dos-arquivos.md#saida-de-rede) | NAT, tráfego | 30 GB por mês 🧮 | R$ 15,00 |
 | [7.4](./rede-e-chegada-dos-arquivos.md#acesso-grafana-airflow) | Balanceador do Grafana | 1 balanceador, 730 h, 1 LCU 🧮 | R$ 181,00 |
 | [7.4](./rede-e-chegada-dos-arquivos.md#acesso-grafana-airflow) | Endereços IPv4 do balanceador | 2 endereços (2 zonas), 730 h 🧮 | R$ 40,00 |
-| | Ambientes não produtivos | homologação reduzida ligada N = 20 h por mês 🧮, conta em [4.4](./ambientes-operacao-e-recuperacao.md#custo-nao-producao) | R$ 462,10 |
-| | **Total** | | **R$ 6.498,40** |
+| | Ambientes não produtivos | homologação reduzida ligada N = 20 h por mês 🧮, conta em [4.4](./ambientes-operacao-e-recuperacao.md#custo-nao-producao) | R$ 497,50 |
+| | **Total** | | **R$ 6.538,20** |
 | | <a name="custo-total-pct-teto"></a>% do teto base (~R$ 301 mil) | | 2,2% |
-| | % do teto conservador (~R$ 95 mil) | | 6,8% |
+| | % do teto conservador (~R$ 95 mil) | | 6,9% |
 
-As linhas de rede somam R$ 629,00 (NAT R$ 408,00 e balanceador R$ 221,00), e a produção, sem a homologação, soma R$ 6.036,30. Contas: Snowflake, (60 × 3,10 + 0,1 × 40,50) × 5,50 = R$ 1.045; NAT, 0,093 × 730 × 5,50; IPv4, 0,005 × 730 × 5,50 por endereço; tráfego, 30 × 0,093 × 5,50; balanceador, (0,034 × 730 + 0,011 × 1 × 730) × 5,50, tudo com os preços da [seção 3.1](#31-premissas-de-custo). O total soma abaixo do teto base. O KMS, o único candidato da [seção 2](#candidatos), não está no total, e o [cenário pessimista](#custo-pessimista) o cobre, com a homologação ligada o mês inteiro.
+As linhas de rede somam R$ 629,00 (NAT R$ 408,00 e balanceador R$ 221,00), e a produção, sem a homologação, soma R$ 6.040,70. Contas: Snowflake, (60 × 3,10 + 0,1 × 40,50) × 5,50 = R$ 1.045; NAT, 0,093 × 730 × 5,50; IPv4, 0,005 × 730 × 5,50 por endereço; tráfego, 30 × 0,093 × 5,50; balanceador, (0,034 × 730 + 0,011 × 1 × 730) × 5,50, tudo com os preços da [seção 3.1](#31-premissas-de-custo). O total soma abaixo do teto base. O KMS, o único candidato da [seção 2](#candidatos), não está no total, e o [cenário pessimista](#custo-pessimista) o cobre, com a homologação ligada o mês inteiro.
 
 ### 3.3 Custo lido contra os dois tetos
 
@@ -111,13 +111,13 @@ As linhas de rede somam R$ 629,00 (NAT R$ 408,00 e balanceador R$ 221,00), e a p
 | | Teto base | Teto conservador |
 | --- | --- | --- |
 | Teto mensal | R$ 301.000,00 | R$ 95.000,00 |
-| Folga no v1 (R$ 6.498,40) | R$ 294.501,60 (o teto é 46 vezes o custo) | R$ 88.501,60 (o teto é 15 vezes o custo) |
-| Folga no pessimista (R$ 9.275,40) | R$ 291.724,60 (o teto é 32 vezes) | R$ 85.724,60 (o teto é 10 vezes) |
+| Folga no v1 (R$ 6.538,20) | R$ 294.461,80 (o teto é 46 vezes o custo) | R$ 88.461,80 (o teto é 15 vezes o custo) |
+| Folga no pessimista (R$ 9.692,20) | R$ 291.307,80 (o teto é 31 vezes) | R$ 85.307,80 (o teto é 10 vezes) |
 
-**Teste do teto conservador.** O v1 e o pessimista cabem no conservador sem mudar parâmetro nenhum, com 6,8% e 9,8% dele. A retenção de 5 anos do log operacional ([security design, seção 8.3](../security-design/acesso-segredos-e-logs.md#retencao-de-log)) não entra nas linhas do CloudWatch: o armazenamento acumulado chega a cerca de R$ 269 por mês no quinto ano (20 GB por mês, conta sem compressão 🧮), e cabe na folga do teto sem mudar a homologação. Os parâmetros que a homologação reduziria, se o teto apertasse, são a frequência da carga (que corta créditos do Snowflake e horas de tarefas em contêiner), a retenção da camada tratada e as horas N do ambiente de homologação ([seção 4.4](./ambientes-operacao-e-recuperacao.md#custo-nao-producao)). A retenção da camada bruta e a do mês fechado são de 5 anos pela trilha e não entram como alavanca.
+**Teste do teto conservador.** O v1 e o pessimista cabem no conservador sem mudar parâmetro nenhum, com 6,9% e 10,2% dele. A retenção de 5 anos do log operacional ([security design, seção 8.3](../security-design/acesso-segredos-e-logs.md#retencao-de-log)) não entra nas linhas do CloudWatch: o armazenamento acumulado chega a cerca de R$ 269 por mês no quinto ano (20 GB por mês, conta sem compressão 🧮), e cabe na folga do teto sem mudar a homologação. Os parâmetros que a homologação reduziria, se o teto apertasse, são a frequência da carga (que corta créditos do Snowflake e horas de tarefas em contêiner), a retenção da camada tratada e as horas N do ambiente de homologação ([seção 4.4](./ambientes-operacao-e-recuperacao.md#custo-nao-producao)). A retenção da camada bruta e a do mês fechado são de 5 anos pela trilha e não entram como alavanca.
 
 <a name="custo-pessimista"></a>
-**Cenário pessimista.** Soma ao custo de produção do v1 sem as linhas de rede (R$ 5.407,30) as linhas de rede no uso máximo, o KMS, que ainda não está na tabela, e os 5 anos da camada tratada, e troca a homologação de N horas pela homologação ligada o mês inteiro. Cada uso é o máximo plausível, premissa 🧮 deste documento, e o preço é o de São Paulo da [seção 3.1](#31-premissas-de-custo). As linhas de rede do v1 (R$ 629) não se somam a estas: o pessimista as substitui pelo máximo.
+**Cenário pessimista.** Soma ao custo de produção do v1 sem as linhas de rede (R$ 5.411,70) as linhas de rede no uso máximo, o KMS, que ainda não está na tabela, e os 5 anos da camada tratada, e troca a homologação de N horas pela homologação ligada o mês inteiro. Cada uso é o máximo plausível, premissa 🧮 deste documento, e o preço é o de São Paulo da [seção 3.1](#31-premissas-de-custo). As linhas de rede do v1 (R$ 629) não se somam a estas: o pessimista as substitui pelo máximo.
 
 | Linha | Premissa de uso máximo 🧮 | Conta | R$ por mês |
 | --- | --- | --- | --- |
@@ -127,10 +127,10 @@ As linhas de rede somam R$ 629,00 (NAT R$ 408,00 e balanceador R$ 221,00), e a p
 | KMS | 10 chaves e 1 mi de requisições por mês | (10 × 1 + 100 × 0,03) × 5,50 | R$ 72,00 |
 | Endereço IPv4 público | 6 endereços: 1 por gateway NAT e 1 por zona de cada balanceador, 730 h | 6 × 0,005 × 730 × 5,50 | R$ 120,00 |
 | Camada tratada em 5 anos | 511 GB (100 GB em 12 meses, [ADR 0005](../../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md)); os 100 GB do v1 já estão na linha do Snowflake, o acréscimo é de 411 GB, no armazenamento do Snowflake | 0,411 × 40,50 × 5,50 | R$ 92,00 |
-| Ambientes não produtivos | homologação reduzida ligada o mês inteiro, [conta em 4.4](./ambientes-operacao-e-recuperacao.md#custo-nao-producao) | soma da coluna "ligado o mês inteiro" | R$ 2.111,10 |
-| **Acréscimo** | | | **R$ 3.868,10** |
-| **Total pessimista** (5.407,30 + 3.868,10) | | | **R$ 9.275,40** |
-| % do teto base / do conservador | | | 3,1% / 9,8% |
+| Ambientes não produtivos | homologação reduzida ligada o mês inteiro, [conta em 4.4](./ambientes-operacao-e-recuperacao.md#custo-nao-producao) | soma da coluna "ligado o mês inteiro" | R$ 2.523,50 |
+| **Acréscimo** | | | **R$ 4.280,50** |
+| **Total pessimista** (5.411,70 + 4.280,50) | | | **R$ 9.692,20** |
+| % do teto base / do conservador | | | 3,2% / 10,2% |
 
 Os 511 GB inteiros custariam R$ 114 por mês no mesmo preço. A camada tratada não tem cópia agendada: a recuperação é o Time Travel de 1 dia mais a reexecução sobre a bruta ([seção 6.2](./ambientes-operacao-e-recuperacao.md#protecao-do-que-nao-se-refaz)), e o armazenamento de Time Travel e de fail-safe não está contado 🧭.
 
@@ -139,8 +139,8 @@ Os 511 GB inteiros custariam R$ 114 por mês no mesmo preço. A camada tratada n
 
 | | Custo total | Por contrato ativo por mês |
 | --- | --- | --- |
-| v1 | R$ 6.498,40 | R$ 0,0043 |
-| Pessimista | R$ 9.275,40 | R$ 0,0062 |
+| v1 | R$ 6.538,20 | R$ 0,0044 |
+| Pessimista | R$ 9.692,20 | R$ 0,0065 |
 | Teto base | R$ 301.000,00 | R$ 0,2007 |
 | Teto conservador | R$ 95.000,00 | R$ 0,0633 |
 
@@ -168,10 +168,10 @@ O dimensionamento do design usa o volume do v1 (P28). O volume em linhas e GB po
 | Réplicas de leitura | degrau por banco (cada banco soma uma réplica de R$ 1.345), e não por volume analítico | o tamanho do banco do core, que nenhum documento do projeto traz; o disco de 200 GB por réplica é premissa da ADR 0006 | R$ 2.690,00 |
 | Tarefas em contêiner | escalam com as horas de execução (90 h viram 900 h) | nenhum | R$ 1.980,00 |
 | Airflow, plano de controle e banco de metadados | degrau: ficam fixos até o escalonador não dar conta das tarefas simultâneas | o escalonador de 1 vCPU, sem medição | R$ 842,00 (R$ 681,00 e R$ 161,00) |
-| Secrets Manager, ECR e Grafana | fixos | nenhum | R$ 206,30 (R$ 30,80, R$ 5,50 e R$ 170,00) |
+| Secrets Manager, ECR e Grafana | fixos | nenhum | R$ 210,70 (R$ 35,20, R$ 5,50 e R$ 170,00) |
 | CloudWatch | o log escala com o volume (20 GB viram 200 GB), e os 20 alarmes ficam fixos | nenhum | R$ 1.050,00 |
 | Rede e acesso (NAT, balanceador e endereços) | os componentes são fixos; só o tráfego do NAT escala com o volume (30 GB viram 300 GB) | nenhum | R$ 767,00 (R$ 614,00 fixos e R$ 153,00 de tráfego) |
-| **Total** | | | **R$ 21.068,30** |
+| **Total** | | | **R$ 21.072,70** |
 
 O total do ×10 é ~7,0% do teto base e ~22,2% do conservador, ou seja, a sensibilidade cabe nos dois tetos, sem contar o degrau do escalonador do Airflow, que ainda não tem número.
 

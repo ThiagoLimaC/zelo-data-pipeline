@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.10
-Atualizado em: 2026-12-16
+Versão: 1.11
+Atualizado em: 2026-12-19
 ---
 
 # Infrastructure design doc do pipeline v1: pontos em aberto
@@ -40,3 +40,4 @@ Atualizado em: 2026-12-16
 | <a name="ti-08-sobrescrita-data-modificacao"></a>**Sobrescrita e data de modificação:** que um novo envio atualize a data de modificação do objeto é inferência 🧭 ([seção 8.2](./rede-e-chegada-dos-arquivos.md#deteccao-da-chegada)). Não medido na etapa 0, que usa dado sintético sem remetente real. | desenvolvedor | o primeiro envio real ao bucket de entrada, na etapa 1 |
 | <a name="ti-09-ecs-exec"></a>**ECS Exec:** o custo e a versão mínima da plataforma do Fargate não constam na documentação lida ([seção 7.4](./rede-e-chegada-dos-arquivos.md#acesso-grafana-airflow)). Verificado em 2026-11-18: o acesso por ECS Exec ao serviço do Airflow funcionou na plataforma 1.4.0. O custo não foi medido na etapa 0. | desenvolvedor | a primeira fatura com o Airflow ligado, na etapa 1 |
 | <a name="ti-10-trafego-nat"></a>**Tráfego do NAT:** o v1 conta 30 GB por mês (APIs mais log). O tráfego de imagens e de chamadas a serviços da AWS pelo NAT não está contado 🧭. Não medido na etapa 0: o fluxo sintético rodou, mas o tráfego do NAT não foi lido. | desenvolvedor | a medição do NAT no primeiro mês de fluxo, na etapa 1 |
+| <a name="ti-41-network-policy-por-ambiente"></a>**Network policy do Snowflake por ambiente:** não existe policy criada, nem no Terraform nem à mão (desenvolvedor, 2026-12-18) 🧭. Cada ambiente tem o IP do próprio NAT ([seção 7.3](./rede-e-chegada-dos-arquivos.md#saida-de-rede)), então a policy, quando existir, lista o IP de cada ambiente. Fica aberto se ela é uma por usuário de serviço ou uma da conta com os dois IPs ([seção 7.5](./rede-e-chegada-dos-arquivos.md#endpoint-publico-do-snowflake)). | desenvolvedor | a criação da network policy |
