@@ -24,8 +24,8 @@ extracao = ["dlt[filesystem]==1.32.0", "boto3==1.43.117", "pyarrow==26.0.1"]
 qualidade = ["soda-core==4.31.0", "soda-snowflake==4.31.0", "snowflake-connector-python==5.2.0"]
 # transformacao: dbt Core 1.12 com o adaptador do Snowflake (ADR 0009); versões lidas no PyPI em 2026-11-23.
 transformacao = ["dbt-core==1.12.7", "dbt-snowflake==1.12.5"]
-# fonte: o semeador da source 1 grava na réplica Postgres por COPY (psycopg 3); versão lida no PyPI em 2026-12-17.
-fonte = ["psycopg[binary]==3.3.10"]
+# fonte: o semeador da source 1 grava na réplica Postgres por COPY (psycopg 3), e o leitor a lê em Arrow pelo ADBC; versões lidas no PyPI em 2026-12-17 e 2026-12-20.
+fonte = ["psycopg[binary]==3.3.10", "adbc-driver-postgresql==1.13.0"]
 
 [tool.uv]
 # Os grupos contrato, extracao, qualidade, transformacao e fonte entram no `uv run` padrão para os testes rodarem sem flag.
