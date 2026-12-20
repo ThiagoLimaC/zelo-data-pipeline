@@ -87,6 +87,22 @@ def colunas_chave(odcs: dict[str, Any], tabela: str) -> list[str]:
     return [c["name"] for c in sorted(chave, key=lambda c: c.get("primaryKeyPosition", 1))]
 
 
+def colunas_da_source(odcs: dict[str, Any], tabela: str) -> list[str]:
+    """Lista as colunas que a source entrega, ou seja, as do contrato menos as que a extração acrescenta."""
+    return [c["name"] for c in _tabela(odcs, tabela)["properties"] if not _propriedade(c, "acrescentada_pela_extracao")]
+
+
+def chave_da_source(odcs: dict[str, Any], tabela: str) -> list[str]:
+    """Lista as colunas da chave primária que a source entrega, sem as que a extração acrescenta."""
+    entregues = colunas_da_source(odcs, tabela)
+    return [c for c in colunas_chave(odcs, tabela) if c in entregues]
+
+
+def tipos_polars(odcs: dict[str, Any], tabela: str) -> dict[str, type[pl.DataType]]:
+    """Devolve o tipo do Polars que o contrato declara para cada coluna da tabela."""
+    return {c["name"]: _TIPOS[c["logicalType"]] for c in _tabela(odcs, tabela)["properties"]}
+
+
 def dominio(odcs: dict[str, Any], tabela: str, coluna: str) -> list[str] | None:
     """Devolve o domínio fechado de valores da coluna, ou None se ela não declara um."""
     for c in _tabela(odcs, tabela)["properties"]:
@@ -108,8 +124,22 @@ def esquema_pandera(odcs: dict[str, Any], tabela: str) -> pa.DataFrameSchema:
     return pa.DataFrameSchema(colunas)
 
 
+def converter_colunas_nulas(lote: pl.DataFrame, odcs: dict[str, Any], tabela: str) -> pl.DataFrame:
+    """Converte no tipo do contrato a coluna declarada que chega 100% nula, sem tipo (`Null`).
+
+    A concatenação de lotes e as sources sem tipo no esquema entregam `Null` quando nenhum valor da coluna existe, e
+    isso não é mudança de tipo (o ADBC devolve o tipo do Postgres, mesmo com a coluna toda nula). Só o `Null` é
+    relaxado: outra divergência de tipo segue abortando em `validar_lote`, e a coluna obrigatória convertida aborta
+    pelo nulo, não pelo tipo.
+    """
+    tipos = tipos_polars(odcs, tabela)
+    nulas = [pl.col(nome).cast(tipos[nome]) for nome in lote.columns if nome in tipos and lote.schema[nome] == pl.Null]
+    return lote.with_columns(nulas)
+
+
 def _preparar(lote: pl.DataFrame, odcs: dict[str, Any], tabela: str) -> pl.DataFrame:
-    """Descarta a coluna não declarada e completa com nulo a opcional que faltou."""
+    """Descarta a coluna não declarada, converte a coluna só de nulos e completa a opcional que faltou."""
+    lote = converter_colunas_nulas(lote, odcs, tabela)
     declaradas = _tabela(odcs, tabela)["properties"]
     for c in declaradas:
         if not c["required"] and c["name"] not in lote.columns:
