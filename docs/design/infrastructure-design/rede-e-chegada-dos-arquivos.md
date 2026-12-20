@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.6
-Atualizado em: 2026-12-16
+Versão: 1.7
+Atualizado em: 2026-12-19
 ---
 
 # Infrastructure design doc do pipeline v1: rede e chegada dos arquivos
@@ -11,12 +11,12 @@ Atualizado em: 2026-12-16
 <a name="rede-e-acesso"></a>
 ## 7. Rede e acesso
 
-Toda a plataforma roda numa VPC (rede virtual privada da AWS) única, na conta única da [seção 4.1](./ambientes-operacao-e-recuperacao.md#ambientes), em São Paulo. As subseções seguem o caminho do dado: a ligação com o core (7.1), a credencial da extração (7.2), a saída de rede das tarefas (7.3), o acesso das pessoas (7.4) e o endpoint público do Snowflake (7.5). Quem pode fazer o quê segue o [security design](../security-design/acesso-segredos-e-logs.md#81-segredos-e-credenciais), sem repetir valor aqui.
+Cada ambiente roda na sua VPC (rede virtual privada da AWS), na conta única da [seção 4.1](./ambientes-operacao-e-recuperacao.md#ambientes), em São Paulo. As subseções seguem o caminho do dado: a ligação com o core (7.1), a credencial da extração (7.2), a saída de rede das tarefas (7.3), o acesso das pessoas (7.4) e o endpoint público do Snowflake (7.5). Quem pode fazer o quê segue o [security design](../security-design/acesso-segredos-e-logs.md#81-segredos-e-credenciais), sem repetir valor aqui.
 
 <a name="ligacao-core-aws"></a>
 ### 7.1 Ligação entre o core e a AWS
 
-A premissa de projeto é que o core roda na mesma conta AWS e na mesma VPC do pipeline: a [ADR 0006](../../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md) supõe Postgres gerenciado "na nuvem do projeto", e a conta é única. A réplica de leitura nasce ao lado do primário, uma por banco, e a extração a alcança por rede privada. Não há componente de ligação nem linha de custo própria: as réplicas já estão na [tabela 3.2](./componentes-e-custo.md#custo-mensal).
+A premissa de projeto é que o core roda na mesma conta AWS e na mesma VPC do pipeline de produção: a [ADR 0006](../../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md) supõe Postgres gerenciado "na nuvem do projeto", e a conta é única. A réplica de leitura nasce ao lado do primário, uma por banco, e a extração a alcança por rede privada. Não há componente de ligação nem linha de custo própria: as réplicas já estão na [tabela 3.2](./componentes-e-custo.md#custo-mensal).
 
 Ficam descartadas duas alternativas, que valem como caminho se a premissa mudar:
 
@@ -32,8 +32,10 @@ A [restrição 3](../../intention/business-context.md#restricao-extracao-nao-deg
 
 A restrição à réplica vem da rede, e não do usuário. A réplica é uma cópia física do primário. O PostgreSQL diz que os papéis são globais ao cluster ([PostgreSQL, papéis](https://www.postgresql.org/docs/current/database-roles.html)) e que os comandos administrativos se executam no primário e chegam à réplica por propagação ([PostgreSQL, hot standby](https://www.postgresql.org/docs/current/hot-standby.html)). O usuário é então criado no primário, pelo dono do core, e vale nos dois bancos. Que `CREATE ROLE` seja barrado na réplica é inferência 🧭, e a documentação do RDS não confirma a propagação dos papéis. Por isso o security group faz o corte:
 
-- o security group da réplica aceita conexão só da tarefa de extração;
+- o security group da réplica aceita conexão só da tarefa de extração, pelo security group `extracao` do ambiente (sem entrada e com saída livre, o único que a réplica aceita), e nunca por faixa de endereços;
 - o security group do primário não aceita a tarefa de extração.
+
+Na fonte simulada não há primário, então a prova é só que a extração alcança a réplica. A réplica simulada aceita uma segunda entrada, a tarefa do semeio ([seção 4.2](./ambientes-operacao-e-recuperacao.md#origem-do-dado-da-homologacao)), porque é ela que recria o esquema. O nome dos recursos da réplica segue o prefixo do ambiente (`<ambiente>-source1-replica`).
 
 Esta é a proposta de cumprir a [restrição 3](../../intention/business-context.md#restricao-extracao-nao-degrada-core), a confirmar na implementação: a extração só aponta para a réplica porque só alcança a rede dela. Fica descartada a autenticação IAM do RDS, que troca a senha por um token de 15 minutos. Ela pede de 300 a 1000 MiB de memória extra no banco, não aceita condição de IP, e a documentação lida não diz se vale em réplica de leitura ([AWS, autenticação IAM do RDS](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.IAMDBAuth.html)).
 
@@ -42,16 +44,17 @@ Esta é a proposta de cumprir a [restrição 3](../../intention/business-context
 
 As tarefas em contêiner ficam em sub-redes privadas. As sources 3 e 4 são APIs de terceiros ([HLD, contexto](../system-design-hld.md#2-contexto-do-sistema)), então as tarefas precisam de saída para a internet, e endpoints de rede só alcançam serviços da AWS. A saída é um NAT (tradução de endereço de rede) em uma zona, com um endereço IPv4 público fixo. O IP fixo é necessário por dois motivos: a network policy do Snowflake o lista como a origem do dbt e da tarefa da página ([seção 7.5](#endpoint-publico-do-snowflake)), e vale também se uma API das sources 3 e 4 exigir lista de permissão do lado dela 🧭. Nenhum documento do projeto diz se alguma API exige, e a resposta depende do fornecedor. Reabre quando o contrato com o fornecedor disser. O tráfego para o S3 não passa pelo NAT: o endpoint de gateway do S3 não tem cobrança adicional ([AWS, endpoints de gateway](https://docs.aws.amazon.com/vpc/latest/privatelink/vpce-gateway.html)).
 
-O custo está na [tabela 3.2](./componentes-e-custo.md#custo-mensal): R$ 373 de horas, R$ 20 do endereço e R$ 15 de tráfego. Se a zona do NAT cair, as cargas falham até ela voltar, e o [backfill](./ambientes-operacao-e-recuperacao.md#backfill) cobre o dia, dentro do RTO de 1 dia útil ([seção 6.1](./ambientes-operacao-e-recuperacao.md#metas-rpo-rto)).
+O custo do NAT de produção está na [tabela 3.2](./componentes-e-custo.md#custo-mensal): R$ 373 de horas, R$ 20 do endereço e R$ 15 de tráfego. Se a zona do NAT cair, as cargas falham até ela voltar, e o [backfill](./ambientes-operacao-e-recuperacao.md#backfill) cobre o dia, dentro do RTO de 1 dia útil ([seção 6.1](./ambientes-operacao-e-recuperacao.md#metas-rpo-rto)).
 
-A homologação divide a VPC com a produção, em sub-redes e security groups próprios, e usa o NAT da produção, sem custo adicional. O isolamento fica na política, no security group e no prefixo `homologacao-`, como na [seção 4.1](./ambientes-operacao-e-recuperacao.md#ambientes).
+Cada ambiente tem VPC, sub-redes, NAT e endereço IPv4 próprios: a produção em 10.0.0.0/16 e a homologação em 10.1.0.0/16, sem sobreposição. O NAT da homologação só existe enquanto o ambiente está ligado, e o `ops/ambiente.sh` o cria e o remove a cada `ligar` e `desligar` ([seção 4.1](./ambientes-operacao-e-recuperacao.md#ambientes)). O endereço fica alocado com o NAT desligado, para o IP não mudar a cada ciclo. O custo do NAT da homologação está na [seção 4.4](./ambientes-operacao-e-recuperacao.md#custo-nao-producao). Além do isolamento por política, por security group e por prefixo `homologacao-`, a homologação não depende mais da rede da produção: ligar ou desligar uma não muda a saída da outra.
 
-Ficam descartadas quatro alternativas:
+Ficam descartadas cinco alternativas:
 
+- **Homologação na VPC da produção, com o NAT dela.** Era o desenho anterior, e acoplava o ciclo da homologação ao NAT de produção: com o NAT de produção desligado, a tarefa do semeio da homologação ficava sem saída para a imagem, os segredos e o log.
+- **VPC própria da homologação ligada à da produção por peering.** Mantém o acoplamento à VPC de produção, e a tarefa do semeio continuaria sem saída própria.
 - **Dois NAT, um por zona.** É o máximo plausível do [cenário pessimista](./componentes-e-custo.md#custo-pessimista), com R$ 747 por mês só de horas. A alta disponibilidade não paga, porque o RTO de 1 dia útil já aceita a queda de uma zona.
 - **Tarefas em sub-rede pública, com IP público por tarefa e sem NAT.** O IP muda a cada execução, o que fecha a porta da lista de permissão, e o isolamento é mais fraco.
 - **VPC própria da homologação, com endpoints de interface e sem NAT.** Quatro endpoints (ECR API, ECR de imagens, Secrets Manager e CloudWatch Logs) custariam cerca de R$ 340 por mês, cobrados com a homologação desligada. Os quatro serviços são premissa 🧮.
-- **VPC própria da homologação, com NAT ligado só nas N horas.** Custaria cerca de R$ 11 por mês, mas exige criar e remover o NAT a cada ciclo da homologação, um procedimento que a [seção 4.4](./ambientes-operacao-e-recuperacao.md#custo-nao-producao) deixa para a implementação. É o próximo passo se o isolamento de rede virar exigência.
 
 <a name="acesso-grafana-airflow"></a>
 ### 7.4 Acesso ao Grafana e ao Airflow
@@ -69,7 +72,7 @@ A documentação lida não lista o custo do ECS Exec nem a versão mínima da pl
 <a name="endpoint-publico-do-snowflake"></a>
 ### 7.5 Endpoint público do Snowflake
 
-A tarefa que gera a página da carteira ([ADR 0021](../../decisions/0021-consumir-a-carteira-em-pagina-html-estatica.md)) e o dbt precisam alcançar o Snowflake. O Snowflake é um serviço fora da AWS e já tem endpoint público, então o caminho é esse endpoint, com uma network policy (lista de IP permitidos da conta) que admite só a origem das tarefas, o IP fixo do NAT ([seção 7.3](#saida-de-rede)). É o único caminho sem host novo a operar ([restrição 5](../../intention/business-context.md#restricao-operavel-por-um-engenheiro)), e não cria linha de custo de rede: não há internet gateway, IP público nem endereço a pagar do lado da AWS. A documentação do Snowflake sobre [network policies](https://docs.snowflake.com/en/user-guide/network-policies) foi lida por resumo, e o texto da página não foi conferido 🧭. Como a policy tem uma só origem, não há lista de IP de terceiro a atualizar. As mitigações do endpoint público são:
+A tarefa que gera a página da carteira ([ADR 0021](../../decisions/0021-consumir-a-carteira-em-pagina-html-estatica.md)) e o dbt precisam alcançar o Snowflake. O Snowflake é um serviço fora da AWS e já tem endpoint público, então o caminho é esse endpoint, com uma network policy (lista de IP permitidos da conta) que admite só a origem das tarefas, o IP fixo do NAT ([seção 7.3](#saida-de-rede)). Como cada ambiente tem o NAT e o IP próprios, a policy de cada ambiente lista só o IP do NAT dele. Hoje não há network policy criada, nem no Terraform nem à mão (desenvolvedor, 2026-12-18) 🧭, e quando ela for criada a lista traz o IP de cada ambiente ([ponto em aberto](./pontos-em-aberto.md#ti-41-network-policy-por-ambiente)). É o único caminho sem host novo a operar ([restrição 5](../../intention/business-context.md#restricao-operavel-por-um-engenheiro)), e não cria linha de custo de rede: não há internet gateway, IP público nem endereço a pagar do lado da AWS. A documentação do Snowflake sobre [network policies](https://docs.snowflake.com/en/user-guide/network-policies) foi lida por resumo, e o texto da página não foi conferido 🧭. Os IPs listados são os dos NAT do projeto, então não há lista de IP de terceiro a atualizar. As mitigações do endpoint público são:
 
 - a network policy, que barra qualquer origem fora do IP do NAT;
 - um usuário de leitura da página que alcança só o `MART_N0`, pelo papel `ZELO_<ambiente>_LEITOR_N0`, com autenticação por par de chaves ([security design, seção 8.1](../security-design/acesso-segredos-e-logs.md#81-segredos-e-credenciais)): o usuário é do tipo `SERVICE`, que não expira, e a chave se rotaciona com a segunda chave pública (`RSA_PUBLIC_KEY_2`) sem parar a tarefa;
