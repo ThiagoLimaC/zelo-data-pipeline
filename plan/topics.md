@@ -199,7 +199,7 @@ O detalhe de cada tarefa (escopo, pronto e rastro) está em [`tarefas.md`](./tar
 
 Construir a primeira fatia real: a carteira da source 1, o core de empréstimos, da fonte à página consumível, com mês fechado reproduzível. A etapa atende a US3, a US8, a US10 e a base da US4, a carteira por safra e produto ([user stories](../docs/intention/user-stories.md#2-user-stories-v1)).
 
-Não há core real no portfólio, então a fonte é simulada e faz o papel da réplica de leitura: um RDS Postgres de fonte com os dois bancos da source 1, crédito e pagamentos, compartilhado pela homologação e pela produção. Ele fica numa pilha própria de fonte, criada e destruída pelo `ops/ambiente.sh`, e o gerador de semente fixa o semeia ao ligar. O consumível é a página HTML estática do N0, gerada por uma tarefa do DAG ([ADR 0021](../docs/decisions/0021-consumir-a-carteira-em-pagina-html-estatica.md#decisão)). Ela é o último passo da T5, com o design feito no Claude Design, em seções independentes que as etapas seguintes ampliam. A etapa abre o [molde de cinco épicos](./metodologia.md#molde-de-cinco-epicos), mas não é modelo para outra source: a source 1 é a única réplica, e o que vale para todos os tipos já sai dos cinco épicos.
+Não há core real no portfólio, então a fonte é simulada e faz o papel da réplica de leitura: um RDS Postgres de fonte com os dois bancos da source 1, crédito e pagamentos, uma por ambiente. Ele fica na VPC do ambiente, criado e destruído com o ambiente pelo `ops/ambiente.sh`, e o gerador de semente fixa o semeia à parte, pelo `ops/semear-source1.sh`. O consumível é a página HTML estática do N0, gerada por uma tarefa do DAG ([ADR 0021](../docs/decisions/0021-consumir-a-carteira-em-pagina-html-estatica.md#decisão)). Ela é o último passo da T5, com o design feito no Claude Design, em seções independentes que as etapas seguintes ampliam. A etapa abre o [molde de cinco épicos](./metodologia.md#molde-de-cinco-epicos), mas não é modelo para outra source: a source 1 é a única réplica, e o que vale para todos os tipos já sai dos cinco épicos.
 
 <a name="etapa-1-componentes"></a>
 ### Componentes
@@ -208,7 +208,7 @@ O dono do desenho é o [HLD](../docs/design/system-design-hld.md#3-contêineres)
 
 | Componente | O que a etapa constrói |
 | --- | --- |
-| Fonte simulada | o RDS Postgres de fonte com os dois bancos e o gerador de semente fixa, na pilha própria de fonte; faz o papel da réplica de leitura ([ADR 0006](../docs/decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md#decisão), [credencial da extração](../docs/design/infrastructure-design/rede-e-chegada-dos-arquivos.md#credencial-da-extracao)) |
+| Fonte simulada | o RDS Postgres de fonte com os dois bancos, um por ambiente, e o gerador de semente fixa; faz o papel da réplica de leitura ([ADR 0006](../docs/decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md#decisão), [credencial da extração](../docs/design/infrastructure-design/rede-e-chegada-dos-arquivos.md#credencial-da-extracao)) |
 | Extração e camada bruta | adaptador da réplica Postgres atrás da porta de leitura, em Polars, com snapshot completo de cada banco, e a partição em Parquet já mascarada ([ADR 0006](../docs/decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md#decisão), [ADR 0013](../docs/decisions/0013-manipular-o-lote-da-extracao-em-polars.md#decisão), [ADR 0005](../docs/decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md#decisão)) |
 | Mapa de identificadores | a correspondência entre o CPF e o identificador substituto, com acesso restrito, no bucket `mapa` ([HLD](../docs/design/system-design-hld.md#3-contêineres)) |
 | Qualidade | verificação de qualidade, quarentena e limite de rejeitados ([ADR 0012](../docs/decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md#decisão), [limite de rejeitados](../docs/design/engineering-guidelines.md#limite-rejeitados-e-fechamento-mensal)) |
@@ -244,7 +244,7 @@ Os pontos `ti-30` e `ti-37` fecharam como não necessários, com a troca do Powe
 
 Todos os critérios se verificam por comando, teste ou gate. A etapa termina com algo consumível: a página HTML da carteira por safra e produto, que o negócio confere sem ler código.
 
-- O gerador de semente fixa dá a mesma saída para a mesma semente, e o `terraform plan` da pilha de fonte roda sem erro.
+- O gerador de semente fixa dá a mesma saída para a mesma semente, e o `terraform plan` da réplica de cada ambiente roda sem erro.
 - O contrato da source 1 valida, e o lote que o viola aborta e lista todas as violações.
 - Nenhum CPF nem contato sai da borda, e nenhum log contém o valor de um campo pessoal ([regra do log sem dado pessoal](../docs/design/engineering-guidelines.md#regra-log-sem-dado-pessoal)).
 - A extração grava na homologação a partição dos dois bancos, e reexecutar a mesma data de processamento grava a mesma partição.
