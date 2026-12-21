@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.2
-Atualizado em: 2026-10-28
+Versão: 1.3
+Atualizado em: 2026-12-20
 ---
 
 # 0013. Manipular o lote da extração em Polars
@@ -89,7 +89,9 @@ O registro acima é contexto e não sustenta a decisão: o motivo principal vem 
 
 ## Mais informações
 
-- Gatilho de revisão: a medição de memória do primeiro snapshot real passar do que a tarefa de extração comporta (a saída é ler em partes, ou o Arrow direto da Opção 3), o Parquet do Polars continuar maior depois do ajuste e pesar no volume bruto, ou o Pandera sobre Polars não cobrir uma checagem do contrato que o Pandas cobre (a saída é a Opção 2).
+- Gatilho de revisão: a medição de memória do primeiro snapshot real passar do que a tarefa de extração comporta (a saída é ler em partes: o Arrow direto da Opção 3 já é o caminho de leitura da réplica da source 1), o Parquet do Polars continuar maior depois do ajuste e pesar no volume bruto, ou o Pandera sobre Polars não cobrir uma checagem do contrato que o Pandas cobre (a saída é a Opção 2).
 - Fontes: [Pandera, suporte a Polars](https://pandera.readthedocs.io/en/stable/polars.html), [dlt, tabelas Arrow, Pandas e Polars](https://dlthub.com/docs/dlt-ecosystem/verified-sources/arrow-pandas), [Polars, migração do pandas](https://docs.pola.rs/user-guide/migration/pandas/), [Polars, tipos de dado](https://docs.pola.rs/user-guide/concepts/data-types-and-structures/) e [pandas, dado faltante](https://pandas.pydata.org/docs/user_guide/missing_data.html), lidos em 2026-10-28. Blogs de comparação de desempenho não foram usados como evidência, porque trazem medições próprias e sem método reproduzível aqui.
-- Pontos em aberto, a verificar na implementação: <a name="ti-15-polars-coluna-nula"></a>(1) o lote com uma coluna 100% nula, que o registro do ddf mostra chegar como `Null` e quebrar a concatenação estrita do Polars, e como a validação de borda e o `required: false` do contrato o tratam; <a name="ti-16-tamanho-tarefa-extracao"></a>(2) o tamanho da tarefa de extração a partir da largura real das colunas, e não de uma média estimada.
-- O roteiro do teste e os dados gerados ficam fora do repositório, na área temporária da sessão. O PyArrow direto (Opção 3) e o dlt ligado ao Polars não foram medidos.
+- Pontos em aberto, a verificar na implementação, ambos fechados pela extração da source 1:
+  - <a name="ti-15-polars-coluna-nula"></a>(1) **A coluna 100% nula (fechado).** O leitor da réplica lê em Arrow pelo ADBC (`adbc-driver-postgresql`), com REPEATABLE READ fixado por banco na conexão, e entrega o lote ao Polars já nos tipos do contrato (o NUMERIC do Postgres vira `number`, e o inteiro de 32 bits se alarga para o de 64). Pelo ADBC a coluna toda nula não chega como `Null`, porque o esquema Arrow vem do tipo da coluna no banco, e não do dado. A regra de domínio cobre o caminho em que ela chega: a coluna `Null` é convertida no tipo do contrato antes da validação, a obrigatória 100% nula aborta por nulo, e qualquer outra divergência de tipo segue abortando o lote. Isso move a leitura da réplica para a Opção 3 (tabela Arrow direta) e mantém o Polars como estrutura do lote dentro da função de extração. O `required: false` do contrato continua deixando a coluna faltar ou chegar nula.
+  - <a name="ti-16-tamanho-tarefa-extracao"></a>(2) **O tamanho da tarefa (fechado).** Na homologação, com a data de processamento 2026-05-20, a tarefa de extração da source 1 (512 de CPU e 1024 MB) leu 60 contratos, 61 parcelas e 53 pagamentos, e o pico de memória do processo foi de 264 MB, medido por `resource.getrusage` e registrado no log da própria tarefa. O volume é o do dado sintético semeado com a semente padrão, de centenas de linhas: o pico mede sobretudo a base fixa do processo (Python, driver, Polars e dlt), e não a carga de ~1,5 mi de contratos e ~9 mi de parcelas das [premissas de volume](../intention/business-context.md#premissas-numeradas). Por isso 1024 MB comporta o que foi provado, e o gatilho de revisão acima segue valendo para o volume de produção.
+- O roteiro do teste e os dados gerados ficam fora do repositório, na área temporária da sessão. O dlt ligado ao Polars não foi medido. O PyArrow direto (Opção 3) é o caminho de leitura da réplica da source 1, provado na homologação (ponto `ti-16`).
