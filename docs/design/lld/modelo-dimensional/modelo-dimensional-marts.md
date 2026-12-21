@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.4
-Atualizado em: 2026-11-14
+Versão: 1.5
+Atualizado em: 2026-12-20
 ---
 
 # Low-level design (LLD) do modelo dimensional dos marts: dimensões, N1, N0, medidas e rateio
@@ -124,7 +124,7 @@ As cinco dimensões seguem o mesmo padrão, com uma exceção no membro "não in
 | --- | --- | --- | --- | --- | --- | --- |
 | `chave_cliente` | inteiro | dimensão | chave da dimensão | 0 é o membro "não informado" | — | gerada |
 | `id_cliente` | texto | natural (1) | identificador substituto do titular | valor aleatório, sem relação matemática com o CPF | 1, 3, 4 | `cpf_cliente` do [contrato](../sources/dicionario-das-sources.md#dicionario-source-1-contratos), `applicantCpf` da [proposta](../sources/dicionario-das-sources.md#dicionario-source-3-propostas), `cpf_consultado` da [consulta](../sources/dicionario-das-sources.md#dicionario-source-4-consultas), trocados pelo substituto na borda |
-| `estado` | texto | não | unidade da federação do titular, atributo generalizado do cliente | quase-identificador: conta no teste de k-anonimato, com k = 4 🧭. Nasce só na source 1, e o cliente que aparece apenas nas sources 3 e 4 fica sem estado. Nulo quando o CEP falta ou não dá uma unidade da federação. Guarda o valor mais recente (Tipo 1), e a granularidade não passa do estado | 1 core | derivada: `cep` do [contrato](../sources/dicionario-das-sources.md#dicionario-source-1-contratos), na extração, antes de o CEP ser descartado. Segue da bruta e da `stg` direto para `dim_cliente`, sem coluna no `int` |
+| `estado` | texto | não | unidade da federação do titular, atributo generalizado do cliente | quase-identificador: conta no teste de k-anonimato, com k = 4 🧭. Nasce só na source 1, e o cliente que aparece apenas nas sources 3 e 4 fica sem estado. Nulo quando a source não entrega o estado ou ele não fecha em uma unidade da federação. Guarda o valor mais recente (Tipo 1), e a granularidade não passa do estado | 1 core | convertida: `estado` do [contrato](../sources/dicionario-das-sources.md#dicionario-source-1-contratos), que a source entrega por sigla ou por nome e a extração converte em UF. Segue da bruta e da `stg` direto para `dim_cliente`, sem coluna no `int` |
 
 <a name="n1"></a>
 ## 3. O N1
@@ -364,7 +364,7 @@ Cada linha é uma premissa 🧭 do projeto, não validada, com o gatilho que a r
 | O contrato cedido permanece no denominador do K6, com a marca `cedido` ([matriz](#matriz-k6)) | Risco | revisão do N1 na implementação |
 | A partilha do saldo que os fundos não financiam e o plano de contas por natureza não existem e ficam fora do rateio no v1 ([seção 6](#rateio)) | Tesouraria e Controladoria | decisão de negócio que crie as regras |
 
-O estado do cliente, derivado do CEP, é premissa do [contrato por source](../sources/contrato-por-source.md#pontos-em-aberto) e conta no teste de k-anonimato do [security design](../../security-design/classificacao-e-mascaramento.md#anonimizacao-como-resultado).
+O estado do cliente, que a source 1 entrega e a extração converte em UF, é premissa do [contrato por source](../sources/contrato-por-source.md#pontos-em-aberto) e conta no teste de k-anonimato do [security design](../../security-design/classificacao-e-mascaramento.md#anonimizacao-como-resultado).
 
 <a name="fontes"></a>
 ## 9. Fontes
