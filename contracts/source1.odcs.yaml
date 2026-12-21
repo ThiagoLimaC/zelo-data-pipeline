@@ -5,6 +5,9 @@
 # source entrega é convertido em UF e fica. `required: true` vale como "não nulo". Coluna `required: false` pode
 # faltar e entra nula.
 # `dominio` é metadado de qualidade: a violação vai para a quarentena e não aborta o lote.
+# As regras de qualidade saem do contrato: o domínio, a chave conflitante (`primaryKey`) e o CPF (`dado_pessoal`)
+# são implícitos, e a regra de valor se declara em `quality` com a métrica `invalidValues` (limite zero, versão 1).
+# `tipo_de_carga: foto` diz que o mesmo registro reaparece a cada lote: o fechamento do mês conta só o último.
 apiVersion: v3.0.2
 kind: DataContract
 id: source1
@@ -16,6 +19,9 @@ description:
   purpose: Contrato da réplica de leitura do core de empréstimos, validado na borda antes do mascaramento.
 team:
   name: dados
+customProperties:
+  - property: tipo_de_carga
+    value: foto
 schema:
   - name: contratos
     physicalType: table
@@ -66,6 +72,17 @@ schema:
         logicalType: integer
         required: true
         description: Número de parcelas contratado.
+        quality:
+          - name: quantidade_parcelas_positiva
+            type: library
+            metric: invalidValues
+            mustBe: 0
+            description: A quantidade de parcelas deve ser maior que zero.
+            arguments:
+              exclusiveMinimum: 0
+            customProperties:
+              - property: versao
+                value: 1
       - name: data_origem
         logicalType: date
         required: true
@@ -81,6 +98,17 @@ schema:
         logicalType: number
         required: true
         description: Saldo que o cliente ainda deve, em reais.
+        quality:
+          - name: saldo_devedor_nao_negativo
+            type: library
+            metric: invalidValues
+            mustBe: 0
+            description: O saldo devedor não pode ser negativo.
+            arguments:
+              minimum: 0
+            customProperties:
+              - property: versao
+                value: 1
       - name: valor_atualizado
         logicalType: number
         required: false
@@ -131,6 +159,17 @@ schema:
         logicalType: number
         required: true
         description: Valor da parcela na data de vencimento, em reais.
+        quality:
+          - name: valor_devido_nao_negativo
+            type: library
+            metric: invalidValues
+            mustBe: 0
+            description: O valor devido da parcela não pode ser negativo.
+            arguments:
+              minimum: 0
+            customProperties:
+              - property: versao
+                value: 1
       - name: updated_at
         logicalType: timestamp
         required: false
@@ -162,6 +201,17 @@ schema:
         logicalType: number
         required: true
         description: Valor recebido, em reais.
+        quality:
+          - name: valor_pago_positivo
+            type: library
+            metric: invalidValues
+            mustBe: 0
+            description: O valor pago deve ser maior que zero.
+            arguments:
+              exclusiveMinimum: 0
+            customProperties:
+              - property: versao
+                value: 1
       - name: data_pagamento
         logicalType: date
         required: true
