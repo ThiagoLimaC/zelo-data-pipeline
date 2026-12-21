@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.11
-Atualizado em: 2026-11-07
+Versão: 1.12
+Atualizado em: 2026-12-20
 ---
 
 # Low-level design (LLD) de cargas e defeitos por source
@@ -92,7 +92,7 @@ A marca `tardio` por registro não é calculada no v1 🧭 ([seção 5](#pontos-
 <a name="fichas"></a>
 ## 3. Fichas das sources
 
-Todas as extrações das sources 1, 3, 4, 5, 7 e 8 passam pela função de extração: a borda valida o contrato, descarta em memória a coluna não declarada ([seção 2.3](#mudanca-de-esquema)), mascara o CPF quando ele vem e, na source 1, deriva o estado do cliente do `cep` antes de descartá-lo ([contrato por source](./contrato-por-source.md#pontos-em-aberto)). O dlt só grava a partição, atrás da porta. A origem de `valid_from` de cada source segue a regra do [modelo temporal](../modelo-dimensional/camadas-e-modelo-temporal.md#scd2-derivado): a data de início de vigência da versão, quando a source a informa, e a data de processamento em que a versão apareceu, quando não informa.
+Todas as extrações das sources 1, 3, 4, 5, 7 e 8 passam pela função de extração: a borda valida o contrato, descarta em memória a coluna não declarada ([seção 2.3](#mudanca-de-esquema)), mascara o CPF quando ele vem e, na source 1, converte o `estado` que a source entrega em UF ([contrato por source](./contrato-por-source.md#pontos-em-aberto)). O dlt só grava a partição, atrás da porta. A origem de `valid_from` de cada source segue a regra do [modelo temporal](../modelo-dimensional/camadas-e-modelo-temporal.md#scd2-derivado): a data de início de vigência da versão, quando a source a informa, e a data de processamento em que a versão apareceu, quando não informa.
 
 <a name="ficha-source-1"></a>
 ### 3.1 Source 1: core de empréstimos
@@ -108,7 +108,7 @@ A source 1 tem **dois bancos PostgreSQL**: crédito (contratos e parcelas) e pag
 
 | Item | Ficha |
 | --- | --- |
-| Extração e janela | snapshot noturno completo de contratos e de parcelas em aberto, da réplica ([ADR 0006](../../../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md)) |
+| Extração e janela | snapshot noturno completo de contratos e de parcelas em aberto, da réplica ([ADR 0006](../../../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md)): `contratos` inteiro, e `parcelas` menos as de situação `paga` (a linha sem situação entra, para o contrato abortar o lote em vez de ela sumir). Leitura, janela e gravação em [leitura da réplica e layout da bruta](#leitura-da-replica-source-1) |
 | Chave natural | (banco, ID do contrato) e (banco, ID da parcela), como no [dicionário](./dicionario-das-sources.md#dicionario-source-1-contratos) |
 | Grão | um contrato ou uma parcela por snapshot |
 | Deduplicação | critério da [seção 2.2](#igual-e-deduplicacao), dentro do lote |
@@ -126,19 +126,31 @@ A source 1 tem **dois bancos PostgreSQL**: crédito (contratos e parcelas) e pag
 
 **Comportamento no tempo.** A source reescreve o passado: a renegociação reescreve o contrato mantendo o ID, e o status muda retroativamente. A confiabilidade de `updated_at` é desconhecida, e por isso a carga não depende dela: o snapshot completo e o diff entre dias pegam a mudança. O volume é de ~1,5 mi de contratos ativos e ~9 mi de parcelas em aberto por snapshot ([premissas de volume](../../../intention/business-context.md#premissas-numeradas)).
 
+<a name="leitura-da-replica-source-1"></a>
+#### Leitura da réplica e layout da bruta
+
+A extração da source 1 é uma tarefa só, que lê as três tabelas, passa cada lote pela borda e só então grava. O adaptador de leitura abre uma conexão por banco, em `REPEATABLE READ` (as tabelas do mesmo banco saem da mesma foto), seleciona só as colunas que o contrato declara e ordena cada tabela pela chave em ordem de byte (`COLLATE "C"`), para a mesma entrada dar o mesmo lote. A data de processamento é parâmetro da consulta. Não há retry na leitura: repeti-la depois de uma queda tiraria outra foto do banco. O leitor fecha, e a transação com ele, antes de a borda e a gravação começarem.
+
+- **Layout.** A bruta e os rejeitados guardam `source1/<tabela>/data=AAAA-MM-DD/lote.parquet`, uma partição por tabela e por data. A partição só é escrita quando a tabela tem registro, porque o dlt não grava lote vazio.
+- **Tudo-ou-nada na validação.** A tarefa valida e mascara as três tabelas antes de gravar qualquer uma, e a violação de contrato em uma delas aborta o lote inteiro. Uma falha no meio da gravação no S3 pode deixar só parte das tabelas, e rodar de novo com a mesma data converge.
+- **Reexecução.** A mesma data regrava as mesmas partições, com o mesmo conteúdo se a réplica não mudou. A partição que a releitura deixa sem registro não é apagada, e fica a da execução anterior, porque a tarefa não apaga objeto.
+- **Limite conhecido: não há transação comum entre `credito` e `pagamentos`.** São dois bancos, e cada um tem a própria foto, fixada no primeiro comando da transação que o leitor abre na primeira leitura dele. Contratos e parcelas coincidem no instante, mas um pagamento pode refletir um instante um pouco diferente do das parcelas que ele quita. A ligação entre eles é feita no `int`, e não na carga.
+
+O roteiro que dispara a extração está em [infraestrutura, extração da source 1](../../infrastructure-design/ambientes-operacao-e-recuperacao.md#extracao-da-source-1).
+
 <a name="ficha-source-1-pagamentos"></a>
 #### Banco de pagamentos
 
 | Item | Ficha |
 | --- | --- |
-| Extração e janela | snapshot completo dos pagamentos do mês corrente e do mês anterior, lido toda noite da réplica, até o fechamento do mês anterior |
+| Extração e janela | snapshot completo dos pagamentos do primeiro dia do mês anterior até a data de processamento (inclusive), lido toda noite da réplica. O mês anterior é lido inteiro durante todo o mês corrente. A linha sem `data_pagamento` entra, para o contrato abortar o lote |
 | Chave natural | (banco, ID do pagamento), como no [dicionário](./dicionario-das-sources.md#dicionario-source-1-pagamentos) |
 | Grão | um pagamento por snapshot |
 | Deduplicação | critério da [seção 2.2](#igual-e-deduplicacao), dentro do lote |
 | Atraso e dado tardio | pela janela: o estorno e a baixa duplicada aparecem como diferença entre dois snapshots dentro da janela. A janela é o ciclo do fechamento (D+5). Um estorno depois do fechamento vira revisão |
 | Ligação com a parcela | no `int` |
 
-A janela completa do mês corrente e do anterior evita um campo de atualização, que a renegociação pode não mexer, e evita um número fixo de dias, que seria um chute. O custo é de até ~3 mi de linhas por noite (dois meses de ~1,5 mi de pagamentos por mês, [premissas de volume](../../../intention/business-context.md#premissas-numeradas)).
+A janela completa do mês anterior e do corrente evita um campo de atualização, que a renegociação pode não mexer, e evita um número fixo de dias, que seria um chute. O custo é de até ~3 mi de linhas por noite (dois meses de ~1,5 mi de pagamentos por mês, [premissas de volume](../../../intention/business-context.md#premissas-numeradas)).
 
 | Perfil conferível | Classe |
 | --- | --- |
