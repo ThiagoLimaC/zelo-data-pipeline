@@ -6,6 +6,7 @@ O Soda Core não guarda os registros reprovados: a quarentena é da porta `Quare
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from datetime import date
 from typing import Any
@@ -20,7 +21,10 @@ from zelo_pipeline.adapters.checks_soda import (
     regras_sql,
     relacao_bruta,
 )
+from zelo_pipeline.domain.qualidade import avisos_de_lote
 from zelo_pipeline.ports.medidor_de_qualidade import MedidorDeQualidade, ResultadoCheck
+
+log = logging.getLogger("medidor_soda")
 
 NOME_FONTE = "zelo"
 
@@ -85,4 +89,15 @@ class MedidorSoda(MedidorDeQualidade):
         # Check não avaliado ou excluído não prova que a regra passou: aborta em vez de calar.
         if nao_medidos := [r for r in resultados if not (r.is_passed or r.is_failed or r.is_warned)]:
             raise MedicaoFalhou(f"o Soda não avaliou {len(nao_medidos)} regra(s) da tabela {tabela}")
-        return [ResultadoCheck(r.check.qualifier or r.check.name, r.is_failed or r.is_warned) for r in resultados]
+        # A faixa de linhas só avisa: vai para o log e fica fora do resultado, que decide a quarentena.
+        faixas = {a.nome for a in avisos_de_lote(self._odcs) if a.tabela == tabela}
+        medidas = []
+        for r in resultados:
+            nome = r.check.qualifier or r.check.name
+            if nome not in faixas:
+                medidas.append(ResultadoCheck(nome, r.is_failed or r.is_warned))
+            elif r.is_failed or r.is_warned:
+                log.warning(
+                    "qualidade tabela=%s data=%s faixa_de_linhas=%s fora_da_faixa", tabela, data_processamento, nome
+                )
+        return medidas
