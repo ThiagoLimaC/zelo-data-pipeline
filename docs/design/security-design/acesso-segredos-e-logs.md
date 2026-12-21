@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.18
-Atualizado em: 2026-12-19
+Versão: 1.19
+Atualizado em: 2026-12-20
 ---
 
 # Security design doc: acesso por papel, segredos e logs
@@ -107,7 +107,7 @@ A LGPD exige medidas de segurança aptas a proteger de acesso não autorizado (a
     - `airflow-jwt` guarda o segredo que assina o token da API do Airflow, e o scheduler e o API server precisam ler o mesmo valor, por exigência do Airflow 3.3.2 (referência de configuração, seção `[api_auth]`).
     - `hmac-chave` guarda a chave do HMAC da quarentena, em texto puro, que só o papel de execução da extração lê;
     - `qualidade-chave`, `elimina-hmac-chave` e `mes-fechado-chave` guardam a chave privada e a passphrase do usuário do Snowflake de cada uma dessas tarefas do fluxo, no mesmo desenho do `dbt-chave` (item 9);
-    - `source1-leitor` guarda a senha do usuário somente leitura da source 1 (item 6). O semeio da réplica simulada cria o papel `leitor_<ambiente>` com essa senha ou a renova, e só o leitor do próprio ambiente;
+    - `source1-leitor` guarda a senha do usuário somente leitura da source 1 (item 6). O semeio da réplica simulada cria o papel `leitor_<ambiente>` com essa senha ou a renova, e só o leitor do próprio ambiente. Quem lê o segredo na extração é o papel de execução da task definition da source 1, que o injeta por `secrets` como `SOURCE1_LEITOR_SENHA`. A tarefa o monta em URI só em memória, sem log nem exceção que o traga, e o leitor da réplica o usa para ler as colunas do contrato com `REPEATABLE READ`;
     - `source1-mestre` guarda a senha do usuário dono do RDS da réplica simulada, que só o Terraform e a tarefa do semeio do mesmo ambiente leem, sem alcance ao segredo de outro ambiente. Tem só letras e números, com 16 caracteres ou mais, e a infraestrutura confere a regra antes de criar o banco.
 
     A homologação tem os mesmos segredos da produção, com o prefixo `homologacao-`. O Terraform cria o nome do segredo, e o valor é gravado pelo desenvolvedor fora do código, sem passar pelo estado do Terraform. A senha do banco do Airflow tem só letras e números, com 16 caracteres ou mais: ela entra na URL de conexão sem codificação, e o RDS recusa alguns símbolos. A infraestrutura confere a regra antes de criar o banco. Os dois segredos da source 1 entram na [tabela de custo](../infrastructure-design/componentes-e-custo.md#custo-mensal), e o `airflow-jwt` soma 1 segredo a ela, na premissa de que ele não está entre os 10 anteriores 🧮.
