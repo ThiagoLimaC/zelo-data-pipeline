@@ -223,7 +223,7 @@ O dono do desenho é o [HLD](../docs/design/system-design-hld.md#3-contêineres)
 
 - **Source 1:** o [contrato](../docs/design/lld/sources/contrato-por-source.md#contrato-source-1), a [ficha de carga](../docs/design/lld/sources/cargas.md#ficha-source-1) e o [dicionário de dados](../docs/design/lld/sources/dicionario-das-sources.md#forma-do-dicionario) são os do design. O contrato ODCS da source 1 mora em `contracts/`, com a chave `(banco, ID)`.
 - **Dado sintético de semente fixa**, gerado na forma do dicionário da source 1, sem dado pessoal real. O gerador dá a mesma saída para a mesma semente.
-- **Mascaramento na borda:** o CPF vira o identificador substituto, o estado é derivado do CEP e o contato é descartado ([regra do dado pessoal](../docs/design/engineering-guidelines.md#regra-dado-pessoal-mascarado-na-borda)).
+- **Mascaramento na borda:** o CPF vira o identificador substituto, o estado que a source entrega é convertido em UF e o contato é descartado ([regra do dado pessoal](../docs/design/engineering-guidelines.md#regra-dado-pessoal-mascarado-na-borda)).
 - **Mês fechado** de um período sintético, comparado com a reexecução ([reprodutibilidade de mês fechado](../docs/design/engineering-guidelines.md#reprodutibilidade-mes-fechado)).
 
 <a name="etapa-1-pontos-de-medicao"></a>
