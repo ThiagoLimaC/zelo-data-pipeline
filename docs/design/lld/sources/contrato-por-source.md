@@ -1,14 +1,14 @@
 ---
 Status: Em vigor
-Versão: 1.8
-Atualizado em: 2026-11-07
+Versão: 1.9
+Atualizado em: 2026-12-20
 ---
 
 # Low-level design (LLD) do contrato de dados por source
 
 > **Escopo:** define, para cada source do v1, o contrato de dados: as colunas que o pipeline exige, com obrigatoriedade, papel e origem rastreável, cada uma pelo nome real que a source usa. É o dono do fato de quais colunas carregam dado pessoal. O tipo e a nulabilidade de cada coluna são do [dicionário de dados das sources](./dicionario-das-sources.md), que este contrato aponta sem copiar. Detalha o que a [ADR 0012](../../../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) decidiu quanto ao formato e não o reabre. A terminologia segue o [glossário](../../../glossario.md).
 >
-> **Convenção:** 🧭 marca posição do projeto que o dicionário de dados ainda não decidiu. As colunas, as chaves e os tipos das seis sources estão decididos no dicionário e não levam a marca. O que o dicionário não decide, como o estado derivado do CEP, fica nas premissas e pontos em aberto da [seção 6](#pontos-em-aberto).
+> **Convenção:** 🧭 marca posição do projeto que o dicionário de dados ainda não decidiu. As colunas, as chaves e os tipos das seis sources estão decididos no dicionário e não levam a marca. O que o dicionário não decide, como a conversão do estado em UF, fica nas premissas e pontos em aberto da [seção 6](#pontos-em-aberto).
 
 <a name="escopo-e-nao-metas"></a>
 ## 1. Escopo e não-metas
@@ -61,7 +61,7 @@ Cada coluna do contrato declara:
 
 Três regras valem para todos os contratos:
 
-- **O contato, o endereço, o CEP e a renda não entram em nenhum contrato.** A família é descartada na borda de entrada e fica só nos sistemas de origem ([security design, técnica por família](../../security-design/classificacao-e-mascaramento.md#42-técnica-por-família-de-campo)). A renda em faixa, que o security design prevê para a família de renda e vínculo, só passa a valer se um contrato vier a declará-la. Se uma coluna dessa família chegar, ela é uma coluna não declarada e cai na regra de descarte. O estado, derivado do CEP da source 1 na extração antes de o CEP ser descartado, entra no contrato da source 1 como coluna derivada e fica no cliente como quase-identificador generalizado ([seção 6](#pontos-em-aberto)).
+- **O contato, o endereço, o CEP e a renda não entram em nenhum contrato.** A família é descartada na borda de entrada e fica só nos sistemas de origem ([security design, técnica por família](../../security-design/classificacao-e-mascaramento.md#42-técnica-por-família-de-campo)). A renda em faixa, que o security design prevê para a família de renda e vínculo, só passa a valer se um contrato vier a declará-la. Se uma coluna dessa família chegar, ela é uma coluna não declarada e cai na regra de descarte. O estado, que a source 1 entrega por sigla ou por nome e a borda converte em UF, entra no contrato da source 1 como coluna convertida na borda e fica no cliente como quase-identificador generalizado ([seção 6](#pontos-em-aberto)).
 - **O identificador direto é declarado só onde o pipeline precisa dele.** O CPF é declarado nas sources em que a ligação com o cliente exige o identificador substituto. A função de extração o troca pelo substituto na borda ([ADR 0006](../../../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md)). Se um identificador chegar dentro de uma coluna declarada, a função o mascara como nas demais sources.
 - **As sources 7 e 8 não declaram CPF.** Elas passam pela função de extração como as demais, e o contrato de cada uma pede só o identificador do contrato. Uma coluna de identificação que chegasse seria descartada na borda como coluna não declarada.
 
@@ -91,7 +91,7 @@ Tabela de contratos:
 | `condicoes_renegociadas` | não | abre versão | histórico do contrato |
 | `quantidade_parcelas` | sim | abre versão | histórico do contrato: a renegociação pode alterá-lo |
 | `data_origem` | sim | atributo | safra, K3 |
-| `estado` | não | atributo, derivada de `cep` na borda | atributo generalizado do cliente em `dim_cliente`, quase-identificador no teste de k-anonimato ([seção 6](#pontos-em-aberto)). O `cep` não é declarado e é descartado depois da derivação |
+| `estado` | não | atributo, convertida em UF na borda | atributo generalizado do cliente em `dim_cliente`, quase-identificador no teste de k-anonimato ([seção 6](#pontos-em-aberto)). A source o entrega por sigla ou por nome, e o valor que não fecha em UF fica nulo. O `cep` não é declarado e é descartado |
 | `saldo_devedor` | sim | medida, não abre versão | saldo e exposição, N1 e N0 |
 | `valor_atualizado` | não | medida, não abre versão | saldo e exposição, N1 e N0 |
 | `receita_juros_mes` | sim | medida | receita de juros, K3 |
@@ -210,7 +210,7 @@ Cada linha é uma premissa 🧭 do projeto, não validada, com o gatilho que a r
 
 | Premissa | Dono | Gatilho |
 | --- | --- | --- |
-| O estado entra como atributo generalizado do cliente (quase-identificador), derivado do CEP na extração da source 1, sem dimensão nova, e conta no teste de k-anonimato com k = 4. A granularidade não passa do estado: cidade e faixa de CEP ficam fora, e o CEP continua fora do contrato ([modelo dimensional dos marts](../modelo-dimensional/modelo-dimensional-marts.md#dim-cliente)) | Risco | o teste de k-anonimato falhar com o estado, ou análise que exija recorte além do estado |
+| O estado entra como atributo generalizado do cliente (quase-identificador), que a source 1 entrega e a extração converte em UF, sem dimensão nova, e conta no teste de k-anonimato com k = 4. A granularidade não passa do estado: cidade e faixa de CEP ficam fora, e o CEP continua fora do contrato ([modelo dimensional dos marts](../modelo-dimensional/modelo-dimensional-marts.md#dim-cliente)) | Risco | o teste de k-anonimato falhar com o estado, ou análise que exija recorte além do estado |
 
 O score da source 4 (entrada do valor no contrato, que hoje guarda só a versão do score e o custo) é premissa de [cargas](./cargas.md#pontos-em-aberto).
 
