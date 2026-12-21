@@ -1,12 +1,14 @@
 """Conversor do contrato ODCS para os checks do Soda Core v4 e para o SQL da quarentena (ti-12).
 
-Parte das regras de `qualidade.regras_padrao`, a única lista de regras, e traduz cada uma para
-uma expressão do Snowflake. A mesma expressão alimenta o check `failed_rows` do Soda e o
-`INSERT` da quarentena, então medir e quarentenar não divergem. Sem E/S.
+Parte das regras de `qualidade.regras_do_contrato`, a única lista de regras, e traduz cada uma pela métrica
+(não pelo nome) para uma expressão do Snowflake. A mesma expressão alimenta o check `failed_rows` do Soda e o
+`INSERT` da quarentena, então medir e quarentenar não divergem. A faixa de linhas (`rowCount`) vira check de
+aviso. Os nomes das relações levam o prefixo da source, menos os do sintético. Sem E/S.
 """
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass
 from datetime import date
@@ -15,7 +17,15 @@ from typing import Any
 import yaml
 
 from zelo_pipeline.domain import contrato, mascaramento
-from zelo_pipeline.domain.qualidade import Regra, regras_padrao
+from zelo_pipeline.domain.qualidade import (
+    METRICA_CHAVE_DUPLICADA,
+    METRICA_CPF_AUSENTE,
+    METRICA_CPF_MALFORMADO,
+    METRICA_VALOR_INVALIDO,
+    Regra,
+    avisos_de_lote,
+    regras_do_contrato,
+)
 
 COLUNA_PARTICAO = "data_particao"
 ESQUEMA_EXTERNAS = "TRATADA"
@@ -24,9 +34,11 @@ ESQUEMA_QUARENTENA = "QUARENTENA"
 # Regra que o Soda não mede: o CPF malformado nunca chega à bruta, vai direto para `rejeitados/`.
 REGRA_DOS_REJEITADOS = "cpf_formato_valido"
 
+# Prefixo de cada source nos nomes das relações; o sintético da etapa 0 não tem. A source fora do mapa usa o nome.
+PREFIXO_POR_SOURCE = {"zelo_sintetico": ""}
+
 _IDENTIFICADOR = re.compile(r"^[a-z_][a-z0-9_]*$")
-_SUFIXO_NAO_NEGATIVO = "_nao_negativo"
-_SUFIXO_DOMINIO = "_no_dominio"
+_PREFIXO = re.compile(r"^([A-Z][A-Z0-9_]*_)?$")
 
 
 @dataclass(frozen=True)
@@ -39,19 +51,33 @@ class RegraSql:
     expressao: str
 
 
-def relacao_bruta(tabela: str) -> str:
+def prefixo_da_source(odcs: dict[str, Any]) -> str:
+    """Devolve o prefixo dos nomes das relações da source (`SOURCE1_`), ou vazio para o sintético."""
+    nome = contrato.source(odcs)
+    if nome in PREFIXO_POR_SOURCE:
+        return PREFIXO_POR_SOURCE[nome]
+    return f"{identificador(nome).upper()}_"
+
+
+def _prefixado(base: str, tabela: str, prefixo: str) -> str:
+    if not _PREFIXO.match(prefixo):
+        raise ValueError(f"prefixo fora do padrão: {prefixo!r}")
+    return f"{base}{prefixo}{identificador(tabela).upper()}"
+
+
+def relacao_bruta(tabela: str, prefixo: str = "") -> str:
     """Devolve o nome da tabela externa sobre a camada bruta, sem esquema."""
-    return f"BRUTA_{identificador(tabela).upper()}"
+    return _prefixado("BRUTA_", tabela, prefixo)
 
 
-def relacao_rejeitados(tabela: str) -> str:
+def relacao_rejeitados(tabela: str, prefixo: str = "") -> str:
     """Devolve o nome da tabela externa sobre `rejeitados/`, sem esquema."""
-    return f"REJEITADOS_{identificador(tabela).upper()}"
+    return _prefixado("REJEITADOS_", tabela, prefixo)
 
 
-def relacao_quarentena(tabela: str) -> str:
+def relacao_quarentena(tabela: str, prefixo: str = "") -> str:
     """Devolve o nome da tabela da quarentena, sem esquema."""
-    return identificador(tabela).upper()
+    return _prefixado("", tabela, prefixo)
 
 
 def identificador(nome: str) -> str:
@@ -67,30 +93,55 @@ def _literal(valor: str) -> str:
     return "'" + valor.replace("\\", "\\\\").replace("'", "''") + "'"
 
 
+def _valor_sql(valor: Any) -> str:
+    """Escreve um valor do contrato como literal do Snowflake: texto escapado ou número finito."""
+    if isinstance(valor, str):
+        return _literal(valor)
+    if isinstance(valor, bool) or not isinstance(valor, int | float) or not math.isfinite(valor):
+        raise ValueError("valor fora do formato do contrato: só texto ou número finito")
+    return repr(valor)
+
+
+def _valor_invalido(regra: Regra) -> str:
+    """Traduz `invalidValues`: um termo por argumento declarado, ligados por OR."""
+    coluna = identificador(regra.coluna or "")
+    args = regra.argumentos
+    termos = []
+    if "validValues" in args:
+        if not args["validValues"]:
+            raise ValueError(f"regra {regra.nome}: validValues vazio")
+        termos.append(f"{coluna} NOT IN ({', '.join(_valor_sql(v) for v in args['validValues'])})")
+    if "pattern" in args:
+        termos.append(f"NOT REGEXP_LIKE({coluna}, {_literal(args['pattern'])})")
+    for argumento, operador in (
+        ("minimum", "<"),
+        ("exclusiveMinimum", "<="),
+        ("maximum", ">"),
+        ("exclusiveMaximum", ">="),
+    ):
+        if argumento in args:
+            termos.append(f"{coluna} {operador} {_valor_sql(args[argumento])}")
+    if not termos:
+        raise ValueError(f"regra {regra.nome} sem tradução para o Snowflake")
+    return termos[0] if len(termos) == 1 else " OR ".join(f"({t})" for t in termos)
+
+
 def _expressao(odcs: dict[str, Any], regra: Regra, relacao: str, data: date) -> str:
-    """Traduz o nome da regra para a expressão do Snowflake. Regra sem tradução aborta."""
-    nome, tabela = regra.nome, regra.tabela
-    if nome.endswith(_SUFIXO_NAO_NEGATIVO):
-        coluna = nome.removesuffix(_SUFIXO_NAO_NEGATIVO)
-        if coluna in contrato.colunas(odcs, tabela):
-            return f"{identificador(coluna)} < 0"
-    if nome.endswith(_SUFIXO_DOMINIO):
-        coluna = nome.removesuffix(_SUFIXO_DOMINIO)
-        valores = contrato.dominio(odcs, tabela, coluna)
-        if valores:
-            return f"{identificador(coluna)} NOT IN ({', '.join(_literal(v) for v in valores)})"
-    if nome == "chave_duplicada_conflitante":
-        return _chave_conflitante(odcs, tabela, relacao, data)
-    if nome == "cpf_presente":
+    """Traduz a métrica da regra para a expressão do Snowflake. Métrica sem tradução aborta."""
+    if regra.metrica == METRICA_VALOR_INVALIDO:
+        return _valor_invalido(regra)
+    if regra.metrica == METRICA_CHAVE_DUPLICADA:
+        return _chave_conflitante(odcs, regra.tabela, regra.argumentos["properties"], relacao, data)
+    if regra.metrica == METRICA_CPF_AUSENTE:
         return f"cpf_motivo = {_literal(mascaramento.MOTIVO_AUSENTE)}"
-    if nome == REGRA_DOS_REJEITADOS:
+    if regra.metrica == METRICA_CPF_MALFORMADO:
         return f"cpf_motivo = {_literal(mascaramento.MOTIVO_MALFORMADO)}"
-    raise ValueError(f"regra {nome} sem tradução para o Snowflake")
+    raise ValueError(f"regra {regra.nome} sem tradução para o Snowflake")
 
 
-def _chave_conflitante(odcs: dict[str, Any], tabela: str, relacao: str, data: date) -> str:
+def _chave_conflitante(odcs: dict[str, Any], tabela: str, colunas: list[str], relacao: str, data: date) -> str:
     """Chave que aparece com conteúdo diferente: a duplicata exata não conta (ela se deduplica)."""
-    chave = ", ".join(identificador(c) for c in contrato.colunas_chave(odcs, tabela))
+    chave = ", ".join(identificador(c) for c in colunas)
     todas = ", ".join(identificador(c) for c in mascaramento.colunas_publicadas(odcs, tabela))
     return (
         f"({chave}) IN (SELECT {chave} FROM {relacao} WHERE {COLUNA_PARTICAO} = {_literal(data.isoformat())} "
@@ -99,10 +150,10 @@ def _chave_conflitante(odcs: dict[str, Any], tabela: str, relacao: str, data: da
 
 
 def regras_sql(odcs: dict[str, Any], tabela: str, relacao: str, data: date) -> list[RegraSql]:
-    """Traduz as regras da tabela, na ordem de `regras_padrao`, para a relação e a data dadas."""
+    """Traduz as regras da tabela, na ordem de `regras_do_contrato`, para a relação e a data dadas."""
     return [
         RegraSql(r.nome, r.versao, tabela, _expressao(odcs, r, relacao, data))
-        for r in regras_padrao(odcs)
+        for r in regras_do_contrato(odcs)
         if r.tabela == tabela
     ]
 
@@ -113,7 +164,24 @@ def regras_medidas(regras: list[RegraSql]) -> list[RegraSql]:
 
 
 def contrato_soda(odcs: dict[str, Any], tabela: str, regras: list[RegraSql], dataset: str, data: date) -> str:
-    """Gera o contrato YAML do Soda para uma tabela: um `failed_rows` por regra, na partição da data."""
+    """Gera o contrato YAML do Soda para uma tabela: um `failed_rows` por regra e um `row_count` de aviso por faixa.
+
+    Tudo vale para a partição da data. A faixa de linhas só avisa (`level: warn`): sem quarentena nem aborto.
+    """
+    faixas = [
+        {
+            "row_count": {
+                "name": a.nome,
+                "qualifier": a.nome,
+                "threshold": {
+                    "must_be_between": {"greater_than": a.minimo, "less_than": a.maximo},
+                    "level": "warn",
+                },
+            }
+        }
+        for a in avisos_de_lote(odcs)
+        if a.tabela == tabela
+    ]
     corpo = {
         "dataset": dataset,
         "filter": f"{COLUNA_PARTICAO} = {_literal(data.isoformat())}",
@@ -122,6 +190,7 @@ def contrato_soda(odcs: dict[str, Any], tabela: str, regras: list[RegraSql], dat
         "checks": [
             {"failed_rows": {"name": r.nome, "qualifier": r.nome, "expression": r.expressao}}
             for r in regras_medidas(regras)
-        ],
+        ]
+        + faixas,
     }
     return yaml.safe_dump(corpo, sort_keys=False, allow_unicode=True)
