@@ -64,8 +64,9 @@ def _tabela(odcs: dict[str, Any], nome: str) -> dict[str, Any]:
     raise ValueError(f"tabela {nome} não existe no contrato")
 
 
-def _propriedade(coluna: dict[str, Any], nome: str) -> Any:
-    for item in coluna.get("customProperties", []):
+def _propriedade(dono: dict[str, Any], nome: str) -> Any:
+    """Lê a `customProperties` de um contrato, coluna ou regra de qualidade, ou None se ela não existe."""
+    for item in dono.get("customProperties", []):
         if item["property"] == nome:
             return item["value"]
     return None
@@ -109,6 +110,72 @@ def dominio(odcs: dict[str, Any], tabela: str, coluna: str) -> list[str] | None:
         if c["name"] == coluna:
             return _propriedade(c, "dominio")
     raise ValueError(f"coluna {coluna} não existe na tabela {tabela}")
+
+
+def source(odcs: dict[str, Any]) -> str:
+    """Devolve o nome da source, que é o `name` do contrato."""
+    return odcs["name"]
+
+
+def tipo_de_carga(odcs: dict[str, Any]) -> str:
+    """Devolve o `tipo_de_carga` declarado no contrato (`foto` ou `delta`), ou `delta` se ele não declara."""
+    return _propriedade(odcs, "tipo_de_carga") or "delta"
+
+
+@dataclass(frozen=True)
+class RegraDeclarada:
+    """Uma regra do bloco `quality` do contrato, lida sem interpretar a métrica nem os argumentos.
+
+    `coluna` é None na regra do esquema. `operadores` guarda os operadores do ODCS (`mustBe`, `mustBeBetween`).
+    Os limites ficam como foram escritos, e o domínio os converte.
+    """
+
+    nome: str
+    tabela: str
+    coluna: str | None
+    metrica: str
+    argumentos: dict[str, Any]
+    operadores: dict[str, Any]
+    versao: int
+    limite_aviso: dict[str, Any]
+    limite_erro: dict[str, Any]
+    justificativa: str | None
+
+
+def _declarada(item: dict[str, Any], tabela: str, coluna: str | None) -> RegraDeclarada:
+    """Lê uma regra de `quality`. Só o tipo `library` é aceito, e `name` e `metric` são obrigatórios."""
+    onde = f"tabela {tabela}" + (f", coluna {coluna}" if coluna else "")
+    if item.get("type", "library") != "library":
+        raise ValueError(f"regra de qualidade da {onde}: só o type library é aceito")
+    for campo in ("name", "metric"):
+        if not item.get(campo):
+            raise ValueError(f"regra de qualidade da {onde} sem {campo}")
+    versao = _propriedade(item, "versao")
+    versao = 1 if versao is None else versao
+    if isinstance(versao, bool) or not isinstance(versao, int) or versao < 1:
+        raise ValueError(f"regra de qualidade da {onde}: a versao deve ser um inteiro a partir de 1")
+    return RegraDeclarada(
+        nome=item["name"],
+        tabela=tabela,
+        coluna=coluna,
+        metrica=item["metric"],
+        argumentos=dict(item.get("arguments") or {}),
+        operadores={k: v for k, v in item.items() if k.startswith("mustBe") or k.startswith("mustNotBe")},
+        versao=versao,
+        limite_aviso=dict(_propriedade(item, "limite_aviso") or {}),
+        limite_erro=dict(_propriedade(item, "limite_erro") or {}),
+        justificativa=_propriedade(item, "justificativa"),
+    )
+
+
+def regras_declaradas(odcs: dict[str, Any], tabela: str) -> list[RegraDeclarada]:
+    """Lista as regras de `quality` da tabela: as das colunas, na ordem do contrato, e depois as do esquema."""
+    declaracao = _tabela(odcs, tabela)
+    das_colunas = [
+        _declarada(item, tabela, c["name"]) for c in declaracao["properties"] for item in c.get("quality") or []
+    ]
+    do_esquema = [_declarada(item, tabela, None) for item in declaracao.get("quality") or []]
+    return das_colunas + do_esquema
 
 
 def esquema_pandera(odcs: dict[str, Any], tabela: str) -> pa.DataFrameSchema:
