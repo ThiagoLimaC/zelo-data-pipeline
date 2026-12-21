@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.4
-Atualizado em: 2026-11-07
+Versão: 1.5
+Atualizado em: 2026-12-20
 ---
 
 # Low-level design (LLD) do dicionário de dados das sources
@@ -97,8 +97,12 @@ O core tem dois bancos PostgreSQL. O banco de crédito tem as tabelas de contrat
 | `telefone` | texto | não | sim | telefone de contato do titular | descartada na borda |
 | `email` | texto | não | sim | e-mail de contato do titular | descartada na borda |
 | `endereco` | texto | não | sim | endereço residencial do titular | descartada na borda |
-| `cep` | texto | não | sim | CEP do endereço do titular | descartada na borda, depois de derivar o estado do cliente ([contrato por source](./contrato-por-source.md#pontos-em-aberto)) |
+| `cep` | texto | não | sim | CEP do endereço do titular | descartada na borda |
+| `cidade` | texto | não | sim | cidade do endereço do titular | descartada na borda |
+| `estado` | texto | não | sim | estado do endereço do titular | a source o entrega por sigla ou por nome. A borda o converte em UF e o mantém, como atributo generalizado do cliente ([contrato por source](./contrato-por-source.md#pontos-em-aberto)). Nulo quando a conversão não fecha |
 | `renda_mensal` | número | não | sim | renda mensal declarada pelo titular | descartada na borda |
+
+**Leitura pelas colunas do contrato.** O leitor da réplica seleciona só as colunas que o [contrato da source 1](./contrato-por-source.md#contrato-source-1) declara, e não todas as deste dicionário. O telefone, o e-mail, o endereço, a cidade, o CEP e a renda, que são descartados na borda, não chegam à memória do processo ([regra 6 das guidelines](../../engineering-guidelines.md#regra-dado-pessoal-mascarado-na-borda)).
 
 <a name="dicionario-source-1-parcelas"></a>
 ### 3.2 Parcelas (banco de crédito)
@@ -308,7 +312,7 @@ O ERP e a planilha da Controladoria entregam o fechamento mensal. O contrato cor
 As premissas e os pontos em aberto que tocam este dicionário têm dono em outro documento e não se repetem aqui:
 
 - o valor do score da source 4 (`score`) e as marcas derivadas `consulta_repetida` e `tardio`: [cargas](./cargas.md#pontos-em-aberto);
-- o estado do cliente, derivado do CEP, que é coluna derivada e por isso não pertence a este dicionário: [contrato por source](./contrato-por-source.md#pontos-em-aberto).
+- a UF do estado, que a borda converte do `estado` da source e que o contrato declara como coluna convertida: [contrato por source](./contrato-por-source.md#pontos-em-aberto).
 
 <a name="fontes"></a>
 ## 10. Fontes
