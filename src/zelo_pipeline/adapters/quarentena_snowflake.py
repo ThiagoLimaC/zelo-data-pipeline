@@ -18,6 +18,7 @@ from zelo_pipeline.adapters.checks_soda import (
     REGRA_DOS_REJEITADOS,
     RegraSql,
     identificador,
+    prefixo_da_source,
     regras_sql,
     relacao_bruta,
     relacao_quarentena,
@@ -63,7 +64,7 @@ def _inserir(
     colunas = colunas_quarentena(odcs, tabela)
     # Só os rejeitados trazem o HMAC; os reprovados do Soda entram com ele nulo (a bruta não o tem).
     selecao = [c if com_hmac or c != "cpf_hmac" else "NULL" for c in colunas]
-    destino = f"{banco}.{ESQUEMA_QUARENTENA}.{relacao_quarentena(tabela)}"
+    destino = f"{banco}.{ESQUEMA_QUARENTENA}.{relacao_quarentena(tabela, prefixo_da_source(odcs))}"
     externa = f"{banco}.{ESQUEMA_EXTERNAS}.{origem}"
     return (
         f"INSERT INTO {destino} ({', '.join(colunas)}, {COLUNA_PARTICAO}, regra, versao_regra) "
@@ -72,11 +73,10 @@ def _inserir(
     )
 
 
-def sql_apagar(banco: str, tabela: str, data: date) -> str:
+def sql_apagar(banco: str, tabela: str, data: date, prefixo: str) -> str:
     """Apaga da quarentena os registros da tabela na partição, para a carga a refazer."""
-    return (
-        f"DELETE FROM {banco}.{ESQUEMA_QUARENTENA}.{relacao_quarentena(tabela)} WHERE {COLUNA_PARTICAO} = {_data(data)}"
-    )
+    relacao = relacao_quarentena(tabela, prefixo)
+    return f"DELETE FROM {banco}.{ESQUEMA_QUARENTENA}.{relacao} WHERE {COLUNA_PARTICAO} = {_data(data)}"
 
 
 class QuarentenaSnowflake(Quarentena):
@@ -86,6 +86,7 @@ class QuarentenaSnowflake(Quarentena):
         self._conexao = conexao
         self._odcs = odcs
         self._banco = banco
+        self._prefixo = prefixo_da_source(odcs)
 
     def _executar(self, sql: str) -> int:
         cursor = self._conexao.cursor()
@@ -97,12 +98,13 @@ class QuarentenaSnowflake(Quarentena):
 
     def atualizar_particao(self, tabela: str, data_processamento: date) -> None:
         """Atualiza a tabela externa da bruta e, se a tabela tem rejeitados, a deles."""
-        self._executar(sql_atualizar(self._banco, relacao_bruta(tabela), data_processamento))
+        self._executar(sql_atualizar(self._banco, relacao_bruta(tabela, self._prefixo), data_processamento))
         if tem_rejeitados(self._odcs, tabela):
-            self._executar(sql_atualizar(self._banco, relacao_rejeitados(tabela), data_processamento))
+            relacao = relacao_rejeitados(tabela, self._prefixo)
+            self._executar(sql_atualizar(self._banco, relacao, data_processamento))
 
     def _regras(self, tabela: str, data: date) -> dict[str, RegraSql]:
-        relacao = f"{self._banco}.{ESQUEMA_EXTERNAS}.{relacao_bruta(tabela)}"
+        relacao = f"{self._banco}.{ESQUEMA_EXTERNAS}.{relacao_bruta(tabela, self._prefixo)}"
         return {r.nome: r for r in regras_sql(self._odcs, tabela, relacao, data)}
 
     def substituir_particao(self, tabela: str, data_processamento: date, regras: list[str]) -> dict[str, int]:
@@ -113,17 +115,17 @@ class QuarentenaSnowflake(Quarentena):
         entraram: dict[str, int] = {}
         self._executar("BEGIN")
         try:
-            self._executar(sql_apagar(self._banco, tabela, data_processamento))
+            self._executar(sql_apagar(self._banco, tabela, data_processamento, self._prefixo))
             for nome in regras:
                 regra = conhecidas[nome]
-                externa = relacao_bruta(tabela)
+                externa = relacao_bruta(tabela, self._prefixo)
                 sql = _inserir(
                     self._odcs, self._banco, tabela, externa, regra, data_processamento, regra.expressao, False
                 )
                 entraram[nome] = self._executar(sql)
             if tem_rejeitados(self._odcs, tabela):
                 regra = conhecidas[REGRA_DOS_REJEITADOS]
-                externa = relacao_rejeitados(tabela)
+                externa = relacao_rejeitados(tabela, self._prefixo)
                 sql = _inserir(self._odcs, self._banco, tabela, externa, regra, data_processamento, "TRUE", True)
                 entraram["rejeitados"] = self._executar(sql)
             else:
