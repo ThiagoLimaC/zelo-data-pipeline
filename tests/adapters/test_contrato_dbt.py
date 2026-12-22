@@ -47,6 +47,21 @@ def test_schema_versionado_e_o_gerado_do_contrato(odcs, odcs_mart):
     assert contrato_dbt.CAMINHO_SAIDA.read_text(encoding="utf-8") == esperado
 
 
+def test_fontes_da_source1_apontam_para_as_relacoes_com_o_prefixo():
+    odcs = contrato.carregar_contrato(contrato.CAMINHO_PADRAO.with_name("source1.odcs.yaml"))
+    bruta, quarentena = contrato_dbt.fontes(odcs)
+    assert [t["identifier"] for t in bruta["tables"]] == [
+        "BRUTA_SOURCE1_CONTRATOS",
+        "BRUTA_SOURCE1_PARCELAS",
+        "BRUTA_SOURCE1_PAGAMENTOS",
+    ]
+    assert [t["identifier"] for t in quarentena["tables"]] == [
+        "CHAVES_SOURCE1_CONTRATOS",
+        "CHAVES_SOURCE1_PARCELAS",
+        "CHAVES_SOURCE1_PAGAMENTOS",
+    ]
+
+
 def test_todo_modelo_e_toda_coluna_tem_descricao_e_tipo(documento):
     for modelo in documento["models"]:
         assert modelo["description"], modelo["name"]
