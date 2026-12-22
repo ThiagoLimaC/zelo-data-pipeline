@@ -158,6 +158,19 @@ def test_medidor_traduz_o_resultado_do_soda_por_regra(odcs):
     assert len(chamadas[0]["contract_yaml_sources"]) == 1
 
 
+def test_medidor_mede_a_tabela_externa_da_source1(odcs_source1):
+    contratos = []
+
+    def executar(**kwargs):
+        contratos.append(yaml.safe_load(kwargs["contract_yaml_sources"][0].yaml_str))
+        return _sessao_falsa()
+
+    MedidorSoda(odcs_source1, "name: zelo\n", "ZELO_HOMOLOGACAO", executar).medir("contratos", DATA)
+    assert contratos[0]["dataset"] == "zelo/ZELO_HOMOLOGACAO/TRATADA/BRUTA_SOURCE1_CONTRATOS"
+    chave = next(c["failed_rows"] for c in contratos[0]["checks"] if "chave" in c["failed_rows"]["name"])
+    assert "FROM ZELO_HOMOLOGACAO.TRATADA.BRUTA_SOURCE1_CONTRATOS WHERE" in chave["expression"]
+
+
 def test_erro_do_soda_aborta_sem_vazar_a_mensagem(odcs):
     medidor = MedidorSoda(odcs, "name: zelo\n", "ZELO_HOMOLOGACAO", lambda **_: _sessao_falsa(erros=[CHAVE_PEM_FALSA]))
     with pytest.raises(MedicaoFalhou) as erro:
