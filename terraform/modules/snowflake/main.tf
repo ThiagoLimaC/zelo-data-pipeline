@@ -244,27 +244,44 @@ resource "snowflake_grant_account_role" "dbt_ao_usuario" {
 }
 
 # Leitura da bruta e dos rejeitados pelo Snowflake (ADR 0005, ti-32) e quarentena (ADR 0012, ti-35).
-# As colunas saem do contrato ODCS, a mesma fonte do conversor do Soda em
-# src/zelo_pipeline/adapters/checks_soda.py: os nomes BRUTA_<TABELA>, REJEITADOS_<TABELA> e
-# QUARENTENA.<TABELA> e as colunas de mascaramento valem nos dois lados.
+# As colunas saem dos contratos ODCS, a mesma fonte do conversor do Soda em
+# src/zelo_pipeline/adapters/checks_soda.py: os nomes BRUTA_<PREFIXO><TABELA>, REJEITADOS_<PREFIXO><TABELA>
+# e QUARENTENA.<PREFIXO><TABELA> e as colunas de mascaramento valem nos dois lados. Neste módulo, uma source
+# nova entra com o contrato e uma linha em `contratos`; `dataset` é a pasta que o dlt cria no bucket.
 locals {
   # `nonsensitive` só do teste de nulo: a chave em si segue sensível, mas `count` não aceita condição sensível.
   leitura_s3 = var.bucket_bruta != null && var.bucket_rejeitados != null && nonsensitive(var.chave_aws_leitura != null)
 
-  contrato = yamldecode(file("${path.module}/../../../contracts/zelo_sintetico.odcs.yaml"))
+  # O sintético da etapa 0 não tem prefixo: os objetos dele mantêm os nomes.
+  contratos = {
+    sintetico = { arquivo = "zelo_sintetico.odcs.yaml", dataset = "dlt", prefixo = "" }
+    source1   = { arquivo = "source1.odcs.yaml", dataset = "source1", prefixo = "SOURCE1_" }
+  }
+
+  odcs = { for k, c in local.contratos : k => yamldecode(file("${path.module}/../../../contracts/${c.arquivo}")) }
+
+  # STG_BRUTA no sintético, STG_BRUTA_SOURCE1 na source 1.
+  sufixos = { for k, c in local.contratos : k => c.prefixo == "" ? "" : "_${trimsuffix(c.prefixo, "_")}" }
 
   # `number` vira FLOAT: a bruta guarda o valor sem arredondar, e o dbt converte no stg.
   tipos = { string = "VARCHAR", date = "DATE", number = "FLOAT", integer = "NUMBER(38,0)", timestamp = "TIMESTAMP_NTZ" }
 
-  tabelas = {
-    for t in local.contrato.schema : t.name => {
-      pessoal = anytrue([for p in t.properties : contains([for c in try(p.customProperties, []) : c.property], "dado_pessoal")])
-      comuns = [
-        for p in t.properties : { name = p.name, type = local.tipos[p.logicalType] }
-        if !contains([for c in try(p.customProperties, []) : c.property], "dado_pessoal")
-      ]
+  # A chave é o prefixo em minúsculas mais a tabela (`contratos`, `source1_contratos`): em maiúsculas, é o
+  # nome da relação.
+  tabelas = merge([
+    for k, c in local.contratos : {
+      for t in local.odcs[k].schema : "${lower(c.prefixo)}${t.name}" => {
+        contrato = k
+        tabela   = t.name
+        pessoal  = anytrue([for p in t.properties : contains([for x in try(p.customProperties, []) : x.property], "dado_pessoal")])
+        chave    = [for p in t.properties : p.name if try(p.primaryKey, false)]
+        comuns = [
+          for p in t.properties : { name = p.name, type = local.tipos[p.logicalType] }
+          if !contains([for x in try(p.customProperties, []) : x.property], "dado_pessoal")
+        ]
+      }
     }
-  }
+  ]...)
 
   # O que o mascaramento publica na bruta: o CPF sai, entram o substituto e o motivo. O HMAC só existe
   # nos rejeitados e na quarentena (regra 6).
@@ -291,15 +308,27 @@ locals {
     )
   }
 
-  # A pasta `dlt/` é a do dataset do dlt; o Soda e a tabela externa leem só `dlt/<tabela>/`.
-  stages = local.leitura_s3 ? {
-    STG_BRUTA      = var.bucket_bruta
-    STG_REJEITADOS = var.bucket_rejeitados
-  } : {}
+  # Um stage por bucket e dataset do dlt; a tabela externa lê só `<dataset>/<tabela>/`.
+  stages = local.leitura_s3 ? merge([
+    for k, c in local.contratos : {
+      "STG_BRUTA${local.sufixos[k]}"      = "s3://${var.bucket_bruta}/${c.dataset}/"
+      "STG_REJEITADOS${local.sufixos[k]}" = "s3://${var.bucket_rejeitados}/${c.dataset}/"
+    }
+  ]...) : {}
 
   externas = local.leitura_s3 ? merge(
-    { for n, c in local.colunas_bruta : "BRUTA_${upper(n)}" => { tabela = n, stage = "STG_BRUTA", colunas = c } },
-    { for n, c in local.colunas_rejeitados : "REJEITADOS_${upper(n)}" => { tabela = n, stage = "STG_REJEITADOS", colunas = c } }
+    {
+      for n, c in local.colunas_bruta : "BRUTA_${upper(n)}" => {
+        contrato = local.tabelas[n].contrato, tabela = local.tabelas[n].tabela,
+        stage    = "STG_BRUTA${local.sufixos[local.tabelas[n].contrato]}", colunas = c
+      }
+    },
+    {
+      for n, c in local.colunas_rejeitados : "REJEITADOS_${upper(n)}" => {
+        contrato = local.tabelas[n].contrato, tabela = local.tabelas[n].tabela,
+        stage    = "STG_REJEITADOS${local.sufixos[local.tabelas[n].contrato]}", colunas = c
+      }
+    }
   ) : {}
 }
 
@@ -313,7 +342,7 @@ resource "snowflake_stage_external_s3" "this" {
   database = snowflake_database.this.name
   schema   = snowflake_schema.this["TRATADA"].name
   name     = each.key
-  url      = "s3://${each.value}/dlt/"
+  url      = each.value
 
   credentials {
     aws_key_id     = var.chave_aws_leitura.id
@@ -493,6 +522,10 @@ resource "snowflake_grant_ownership" "externa_para_qualidade" {
 
   account_role_name = snowflake_account_role.qualidade.name
 
+  # O grant futuro do agente de IA já alcança a tabela externa na criação, e o Snowflake recusa a troca de dono de
+  # objeto com concessão sem COPY ou REVOKE. No sintético fica nulo: o atributo recriaria a troca já aplicada.
+  outbound_privileges = local.contratos[local.externas[each.key].contrato].prefixo == "" ? null : "COPY"
+
   on {
     object_type = "EXTERNAL TABLE"
     object_name = each.value.fully_qualified_name
@@ -529,10 +562,7 @@ resource "snowflake_grant_privileges_to_account_role" "dbt_quarentena_esquema" {
 # visão só com a chave e a partição, o bastante para tirar o rejeitado do int.
 locals {
   colunas_visao_de_chaves = {
-    for t in local.contrato.schema : t.name => concat(
-      [for p in t.properties : p.name if try(p.primaryKey, false)],
-      ["data_particao"]
-    )
+    for n, t in local.tabelas : n => concat(t.chave, ["data_particao"])
   }
 }
 
@@ -624,8 +654,36 @@ output "tabelas_externas" {
 }
 
 output "tabelas_quarentena" {
-  description = "Tabelas da quarentena, uma por tabela do contrato."
+  description = "Tabelas da quarentena, uma por tabela de cada contrato, pela chave com o prefixo em minúsculas."
   value       = sort(keys(snowflake_table.quarentena))
+}
+
+output "concessoes_na_troca_de_dono" {
+  description = "O que a troca de dono faz com as concessões de cada tabela externa: COPY, ou nulo no sintético."
+  type        = map(string)
+  value       = { for n, g in snowflake_grant_ownership.externa_para_qualidade : n => g.outbound_privileges }
+}
+
+output "stages" {
+  description = "URL de cada stage de leitura, por nome."
+  type        = map(string)
+  value       = { for n, s in snowflake_stage_external_s3.this : n => s.url }
+}
+
+output "locais_das_externas" {
+  description = "Stage e pasta que cada tabela externa lê, por nome."
+  type        = map(string)
+  value       = { for n, t in snowflake_external_table.this : n => t.location }
+}
+
+output "nomes_na_quarentena" {
+  description = "Nomes, na quarentena, da tabela e das visões de chaves e do mês fechado, pela chave da tabela."
+  type        = object({ tabelas = map(string), chaves = map(string), mes_fechado = map(string) })
+  value = {
+    tabelas     = { for n, t in snowflake_table.quarentena : n => t.name }
+    chaves      = { for n, v in snowflake_view.chaves_da_quarentena : n => v.name }
+    mes_fechado = { for n, v in snowflake_view.mes_fechado : n => v.name }
+  }
 }
 
 output "colunas_publicadas" {
