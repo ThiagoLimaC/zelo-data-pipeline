@@ -1,5 +1,6 @@
 # Usuário IAM com chave de acesso que o Snowflake usa para ler a bruta e os rejeitados pelo stage externo
-# (ADR 0005, ti-32; security design, seção 4.4). Só leitura, só da pasta `dlt/` (o dataset do dlt).
+# (ADR 0005, ti-32; security design, seção 4.4). Só leitura, só das pastas dos datasets do dlt: `dlt/` (sintético)
+# e `source1/`.
 #
 # O stage usa a chave do usuário no lugar de uma integração de storage: a integração da conta de trial
 # não conseguia assumir o papel (AssumeRole negado em todos os papéis, mesmo com a trust policy aberta).
@@ -24,8 +25,9 @@ variable "tags" {
 
 locals {
   nome_do_usuario = "zelo-${var.nome}-snowflake-leitura"
-  # A pasta do dataset do dlt: o mesmo prefixo do stage e da tabela externa.
-  pasta = "dlt/"
+  # As pastas dos datasets do dlt: os mesmos prefixos dos stages do Snowflake.
+  pastas  = ["dlt/", "source1/"]
+  objetos = [for par in setproduct(var.buckets_arn, local.pastas) : "${par[0]}/${par[1]}*"]
 }
 
 resource "aws_iam_user" "this" {
@@ -45,13 +47,13 @@ resource "aws_iam_user_policy" "leitura" {
       {
         Effect   = "Allow"
         Action   = ["s3:GetObject", "s3:GetObjectVersion"]
-        Resource = [for arn in var.buckets_arn : "${arn}/${local.pasta}*"]
+        Resource = local.objetos
       },
       {
         Effect    = "Allow"
         Action    = "s3:ListBucket"
         Resource  = var.buckets_arn
-        Condition = { StringLike = { "s3:prefix" = ["${local.pasta}*"] } }
+        Condition = { StringLike = { "s3:prefix" = [for p in local.pastas : "${p}*"] } }
       },
       {
         Effect   = "Allow"
@@ -77,14 +79,25 @@ output "chave" {
   sensitive   = true
 }
 
-output "pasta_lida" {
-  description = "Pasta que o usuário lê em cada bucket."
-  value       = local.pasta
+output "pastas_lidas" {
+  description = "Pastas que o usuário lê em cada bucket."
+  value       = local.pastas
 }
 
 output "buckets_lidos" {
-  description = "Recursos S3 de objeto do usuário: a pasta de cada bucket."
-  value       = [for arn in var.buckets_arn : "${arn}/${local.pasta}*"]
+  description = "Recursos que a política libera para ler objeto: cada pasta de cada bucket."
+  value = distinct(flatten([
+    for s in jsondecode(aws_iam_user_policy.leitura.policy).Statement : flatten([s.Resource])
+    if anytrue([for a in flatten([s.Action]) : startswith(a, "s3:GetObject") || a == "*" || a == "s3:*"])
+  ]))
+}
+
+output "prefixos_listados" {
+  description = "Prefixos que o ListBucket da política libera; `*` se algum statement lista sem condição."
+  value = flatten([
+    for s in jsondecode(aws_iam_user_policy.leitura.policy).Statement : try(s.Condition.StringLike["s3:prefix"], ["*"])
+    if contains(flatten([s.Action]), "s3:ListBucket")
+  ])
 }
 
 output "acoes_s3" {
