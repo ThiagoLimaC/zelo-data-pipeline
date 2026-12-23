@@ -1,7 +1,8 @@
 """Tarefa de semeio da source 1: grava o estado do gerador na réplica Postgres dos dois bancos.
 
 Liga o gerador ao semeador e não decide regra. A data de referência entra por --data, então reexecutar com a mesma
-data dá o mesmo banco (`TRUNCATE` mais carga). Falha devolve código diferente de zero, sem valor de campo no log.
+data e a mesma opção dá o mesmo banco (`TRUNCATE` mais carga). Com --sem-defeitos grava o estado sem os defeitos
+de qualidade plantados. Falha devolve código diferente de zero, sem valor de campo no log.
 
 Variáveis de ambiente (o ECS injeta as senhas pelo bloco `secrets`):
   SOURCE1_HOST, SOURCE1_MESTRE_USUARIO, SOURCE1_MESTRE_SENHA, SOURCE1_AMBIENTE (`prod` ou `homologacao`) e
@@ -83,10 +84,16 @@ def criar_bancos(ambiente: Mapping[str, str]) -> None:
 
 
 def executar(
-    data: date, semente: int, conexoes: Mapping[str, Connection], nome_do_ambiente: str, senha_leitor: str
+    data: date,
+    semente: int,
+    conexoes: Mapping[str, Connection],
+    nome_do_ambiente: str,
+    senha_leitor: str,
+    com_defeitos: bool = True,
 ) -> dict[str, dict[str, int]]:
     """Gera o estado da data e o grava nos bancos; devolve as linhas carregadas por banco e tabela."""
-    estado = gerador_source1.estado_em(semente, data)
+    log.info("semeio data=%s modo=%s", data.isoformat(), "com defeitos" if com_defeitos else "sem defeitos")
+    estado = gerador_source1.estado_em(semente, data, com_defeitos=com_defeitos)
     return semeador_postgres.semear(conexoes, estado, nome_do_ambiente, senha_leitor)
 
 
@@ -96,6 +103,7 @@ def main(argv: list[str] | None = None, ambiente: Mapping[str, str] | None = Non
     analisador = argparse.ArgumentParser(description=__doc__)
     analisador.add_argument("--data", required=True, type=ler_data, help="data de referência, AAAA-MM-DD")
     analisador.add_argument("--semente", type=int, default=SEMENTE_PADRAO, help="semente do gerador")
+    analisador.add_argument("--sem-defeitos", action="store_true", help="grava o estado sem os defeitos plantados")
     args = analisador.parse_args(argv)
     ambiente = os.environ if ambiente is None else ambiente
 
@@ -105,7 +113,7 @@ def main(argv: list[str] | None = None, ambiente: Mapping[str, str] | None = Non
         criar_bancos(ambiente)
         for banco in semeador_postgres.TABELAS_DO_BANCO:
             conexoes[banco] = conectar(ambiente, banco)
-        executar(args.data, args.semente, conexoes, nome_do_ambiente, senha_leitor)
+        executar(args.data, args.semente, conexoes, nome_do_ambiente, senha_leitor, not args.sem_defeitos)
     except semeador_postgres.ErroDeSemeio as erro:
         # Só este erro tem mensagem controlada (nomes de variável, de tabela e de leitor); o resto loga só o tipo.
         log.error("semeio falhou: %s", erro)
