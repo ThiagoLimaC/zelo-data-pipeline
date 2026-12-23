@@ -14,7 +14,7 @@ from zelo_pipeline.adapters.gerador_source1 import (
     GeradorSource1,
     estado_em,
 )
-from zelo_pipeline.domain import borda, contrato
+from zelo_pipeline.domain import borda, contrato, qualidade
 
 DATA = date(2026, 4, 30)
 CONTRATOS = ("credito", "contratos")
@@ -281,6 +281,36 @@ class PassaPelaBordaTest:
         assert not pessoais & saidas
         for coluna in [*FAMILIA_PESSOAL, "renda_mensal", "valor_principal", "taxa_juros_mensal"]:
             assert coluna not in resultado.columns
+
+    @pytest.mark.parametrize("data", [date(2026, 11, 30), date(2026, 5, 31)])
+    @pytest.mark.parametrize(
+        ("chave", "nome", "banco"),
+        [
+            (CONTRATOS, "contratos", "credito"),
+            (PARCELAS, "parcelas", "credito"),
+            (PAGAMENTOS, "pagamentos", "pagamentos"),
+        ],
+    )
+    def test_o_estado_sem_defeitos_fecha_o_mes_com_a_quarentena_vazia(self, chave, nome, banco, data):
+        odcs = contrato.carregar_contrato(CAMINHO_CONTRATO)
+        lote = tabela(42, data, chave)
+        mascarado = borda.aplicar_borda(lote, odcs, nome, banco, MapaEmMemoria(), b"chave-de-teste")
+        resultado = qualidade.avaliar(
+            mascarado,
+            nome,
+            qualidade.regras_do_contrato(odcs),
+            qualidade.Modo.FECHAMENTO_MENSAL,
+            tuple(contrato.colunas_pessoais(odcs, nome)),
+        )
+        assert resultado.quarentena.height == 0
+        assert resultado.bons.height == lote.height
+
+    def test_em_30_de_novembro_nao_ha_pagamento_no_mes_nem_no_anterior(self):
+        assert tabela(42, date(2026, 11, 30), PAGAMENTOS).height == 0
+
+    def test_em_31_de_maio_ha_pagamentos_para_o_lote_limpo_nao_passar_vazio(self):
+        # 53 é a contagem medida na réplica de homologação nesta data, com a semente 42.
+        assert tabela(42, date(2026, 5, 31), PAGAMENTOS).height == 53
 
     def test_parcelas_e_pagamentos_com_defeito_tambem_passam_o_contrato(self):
         odcs = contrato.carregar_contrato(CAMINHO_CONTRATO)
