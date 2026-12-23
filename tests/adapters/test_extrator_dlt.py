@@ -5,6 +5,7 @@ from datetime import date
 
 import polars as pl
 import pytest
+from fsspec.implementations.local import LocalFileSystem
 from log_sem_dado_pessoal import achar_dado_pessoal
 
 from zelo_pipeline.adapters.extrator_dlt import GravadorDlt
@@ -57,6 +58,35 @@ class GravadorDltTest:
             "dlt/contratos/data=2026-01-21/lote.parquet",
             "dlt/parcelas/data=2026-01-20/lote.parquet",
         ]
+
+    def test_limpar_apaga_so_o_arquivo_da_tabela_e_da_data(self, gravador, tmp_path):
+        gravador.gravar("contratos", DATA, lote())
+        gravador.gravar("contratos", date(2026, 1, 21), lote())
+        gravador.gravar("parcelas", DATA, lote())
+        gravador.limpar_particao("contratos", DATA)
+        assert [str(p) for p in parquets(tmp_path)] == [
+            "dlt/contratos/data=2026-01-21/lote.parquet",
+            "dlt/parcelas/data=2026-01-20/lote.parquet",
+        ]
+
+    def test_limpar_particao_vazia_nao_falha(self, gravador, tmp_path):
+        gravador.limpar_particao("contratos", DATA)
+        assert parquets(tmp_path) == []
+
+    def test_limpar_nao_engole_falha_de_permissao(self, gravador, monkeypatch):
+        def negar(sistema, caminho):
+            raise PermissionError("acesso negado")
+
+        monkeypatch.setattr(LocalFileSystem, "rm_file", negar)
+        with pytest.raises(PermissionError):
+            gravador.limpar_particao("contratos", DATA)
+
+    def test_gravar_depois_de_limpar_recria_a_particao(self, gravador, tmp_path):
+        gravador.gravar("contratos", DATA, lote())
+        gravador.limpar_particao("contratos", DATA)
+        gravador.gravar("contratos", DATA, lote((3, 4)))
+        lido = pl.read_parquet(tmp_path / "bucket/dlt/contratos/data=2026-01-20/lote.parquet")
+        assert lido.equals(lote((3, 4)))
 
     def test_canario_do_lote_nao_vai_para_o_log(self, gravador, caplog):
         entrada = pl.DataFrame({"id": [1], "nome": [CANARIO]})

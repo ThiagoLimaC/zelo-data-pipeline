@@ -4,7 +4,8 @@
 # que lê a réplica Postgres pelo leitor do ambiente. O papel de execução lê só os segredos
 # que o ECS injeta pelo bloco `secrets` (hmac-chave e source1-leitor). O papel da tarefa é
 # o único com acesso ao bucket do mapa e escreve só na bruta e em rejeitados/, sem
-# BypassGovernanceRetention, nas pastas dos datasets `dlt` (sintética) e `source1`.
+# BypassGovernanceRetention, nas pastas dos datasets `dlt` (sintética) e `source1`. Fora o estado
+# do dlt, só apaga em rejeitados/source1/.
 #
 # Quem dispara a tarefa sintética é a DAG do PR F, e a da source 1 é disparada por
 # ops/extrair-source1.sh (a DAG dela é outra tarefa). O cluster, a rede e o log vêm do módulo
@@ -166,6 +167,13 @@ resource "aws_iam_role_policy" "tarefa_s3" {
         Resource = "${var.buckets[d.camada].arn}/${d.pasta}/_dlt_*"
       }],
       [
+        # A reextração limpa a partição dos rejeitados antes de gravar, para o registro corrigido sair da conta
+        # do limite. A bruta segue sem exclusão.
+        {
+          Effect   = "Allow"
+          Action   = "s3:DeleteObject"
+          Resource = "${var.buckets["rejeitados"].arn}/source1/*"
+        },
         {
           Effect   = "Allow"
           Action   = "s3:ListBucket"
@@ -317,6 +325,11 @@ output "source1" {
 output "acoes_s3_da_tarefa" {
   description = "Todas as ações S3 que o papel da tarefa recebe, sem repetição."
   value       = distinct(flatten([for s in jsondecode(aws_iam_role_policy.tarefa_s3.policy).Statement : s.Action]))
+}
+
+output "recursos_s3_que_a_tarefa_apaga" {
+  description = "Recursos S3 em que o papel da tarefa tem DeleteObject."
+  value       = [for s in jsondecode(aws_iam_role_policy.tarefa_s3.policy).Statement : s.Resource if contains(flatten([s.Action]), "s3:DeleteObject")]
 }
 
 output "recursos_s3_da_tarefa" {

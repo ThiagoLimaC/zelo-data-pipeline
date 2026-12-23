@@ -333,12 +333,22 @@ run "tarefa_de_extracao_da_source1" {
   }
 
   assert {
+    condition     = toset(module.extracao[0].recursos_s3_que_a_tarefa_apaga) == toset(["${module.bucket_bruta.arn}/dlt/_dlt_*", "${module.bucket_bruta.arn}/source1/_dlt_*", "${module.bucket_rejeitados.arn}/dlt/_dlt_*", "${module.bucket_rejeitados.arn}/source1/_dlt_*", "${module.bucket_rejeitados.arn}/source1/*"])
+    error_message = "Fora o estado do dlt, a tarefa só apaga em rejeitados/source1/: a bruta segue imutável."
+  }
+
+  assert {
+    condition     = output.disparo_do_fluxo.security_group == module.rede.security_group_tarefas_id && output.disparo_do_fluxo.familias == module.fluxo[0].familias && output.disparo_do_fluxo.cluster == module.airflow[0].cluster
+    error_message = "A saída diz onde disparar uma tarefa do fluxo, com o security group das tarefas."
+  }
+
+  assert {
     condition     = output.extracao.familia_source1 == module.extracao[0].source1.familia && output.extracao.cluster == module.airflow[0].cluster && output.extracao.security_group == module.rede.security_group_extracao_id && output.extracao.security_group != module.rede.security_group_tarefas_id
     error_message = "A saída diz onde disparar a tarefa: o cluster do Airflow e o security group da extração, e não o das tarefas."
   }
 }
 
-# Fluxo da T5: as quatro tarefas do ECS, cada uma com a chave do próprio usuário
+# Fluxo: as seis tarefas do ECS, cada uma com a chave do próprio usuário
 # do Snowflake pelo bloco `secrets`, e só o mês fechado com papel de tarefa no S3, sem contorno do
 # modo governança. O Airflow dispara todas pela convenção de nome.
 run "tarefas_do_fluxo_ligadas" {
@@ -349,15 +359,15 @@ run "tarefas_do_fluxo_ligadas" {
     snowflake_conta     = "org-conta"
   }
 
-  # A imagem das tarefas não tem ENTRYPOINT padrão: as cinco task definitions que a usam (extração e as
-  # quatro do fluxo) declaram o próprio. A do Airflow fica de fora: usa a imagem oficial e só define `command`.
+  # A imagem das tarefas não tem ENTRYPOINT padrão: as task definitions que a usam (extração e as
+  # do fluxo) declaram o próprio. A do Airflow fica de fora: usa a imagem oficial e só define `command`.
   assert {
-    condition     = module.extracao[0].entrypoint == ["python", "task_extracao.py"] && length(module.fluxo[0].entrypoints) == 4 && alltrue([for e in values(module.fluxo[0].entrypoints) : length(e) > 0])
+    condition     = module.extracao[0].entrypoint == ["python", "task_extracao.py"] && length(module.fluxo[0].entrypoints) == 6 && alltrue([for e in values(module.fluxo[0].entrypoints) : length(e) > 0])
     error_message = "Toda task definition da imagem das tarefas declara o próprio entryPoint."
   }
 
   assert {
-    condition     = module.fluxo[0].familias == { qualidade = "prod-tarefa-qualidade", dbt = "prod-tarefa-dbt", elimina_hmac = "prod-tarefa-elimina-hmac", mes_fechado = "prod-tarefa-mes-fechado" }
+    condition     = module.fluxo[0].familias == { qualidade = "prod-tarefa-qualidade", qualidade_source1 = "prod-tarefa-qualidade-source1", limite_fechamento = "prod-tarefa-limite-fechamento", dbt = "prod-tarefa-dbt", elimina_hmac = "prod-tarefa-elimina-hmac", mes_fechado = "prod-tarefa-mes-fechado" }
     error_message = "Cada tarefa do fluxo tem a família prod-tarefa-<tarefa>, a mesma convenção que o Airflow usa."
   }
 

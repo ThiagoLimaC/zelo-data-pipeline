@@ -1,8 +1,9 @@
-"""Tarefa de qualidade da T5: mede a bruta com o Soda e leva os reprovados e os rejeitados à quarentena.
+"""Tarefa de qualidade: mede a bruta com o Soda e leva os reprovados e os rejeitados à quarentena.
 
 Liga portas e adaptadores (ADR 0019) e não decide regra. A carga incremental publica os bons e o
-dado fica provisório: aqui nada aborta por limite de rejeitados, que é só do fechamento mensal
-(guidelines, seção 2.3). A data de processamento entra por --data.
+dado fica provisório: o limite de rejeitados aqui só vai ao log, como aviso ou erro, e quem aborta por
+ele é o fechamento mensal (guidelines, seção 2.3). A data de processamento entra por --data, e a source
+por --contrato (o padrão é o sintético).
 
 Variáveis de ambiente (o ECS injeta as duas últimas pelo bloco `secrets`):
   SNOWFLAKE_ACCOUNT, SNOWFLAKE_USER, SNOWFLAKE_WAREHOUSE, SNOWFLAKE_ROLE, SNOWFLAKE_DATABASE,
@@ -21,9 +22,12 @@ from typing import Any
 
 from cryptography.hazmat.primitives import serialization
 
+from zelo_pipeline.adapters.contador_snowflake import ContadorSnowflake
 from zelo_pipeline.adapters.medidor_soda import MedidorSoda, fonte_snowflake_yaml
 from zelo_pipeline.adapters.quarentena_snowflake import QuarentenaSnowflake
 from zelo_pipeline.domain import contrato
+from zelo_pipeline.domain.qualidade import Contagem, Modo, aplicar_limite, regras_do_contrato
+from zelo_pipeline.ports.contador_de_rejeitados import ContadorDeRejeitados
 from zelo_pipeline.ports.medidor_de_qualidade import MedidorDeQualidade
 from zelo_pipeline.ports.quarentena import Quarentena
 
@@ -60,6 +64,7 @@ def executar(
     odcs: dict[str, Any],
     medidor: MedidorDeQualidade,
     quarentena: Quarentena,
+    contador: ContadorDeRejeitados,
 ) -> dict[str, dict[str, int]]:
     """Mede cada tabela do contrato e devolve, por tabela, os registros que entraram na quarentena.
 
@@ -67,10 +72,14 @@ def executar(
     Reexecutar a data refaz a partição da quarentena, sem repetir nem deixar resto (regra 1).
     """
     resumo: dict[str, dict[str, int]] = {}
+    fonte = contrato.source(odcs)
+    regras = regras_do_contrato(odcs)
     for tabela in (t["name"] for t in odcs["schema"]):
         quarentena.atualizar_particao(tabela, data_processamento)
-        reprovadas = [r.regra for r in medidor.medir(tabela, data_processamento) if r.reprovada]
-        entraram = quarentena.substituir_particao(tabela, data_processamento, reprovadas)
+        resultados = medidor.medir(tabela, data_processamento)
+        reprovadas = [r.regra for r in resultados if r.reprovada]
+        medidas = [r.regra for r in resultados]
+        entraram = quarentena.substituir_particao(tabela, data_processamento, reprovadas, medidas)
         log.info(
             "qualidade tabela=%s data=%s regras_reprovadas=%d na_quarentena=%d",
             tabela,
@@ -79,11 +88,16 @@ def executar(
             sum(entraram.values()),
         )
         resumo[tabela] = entraram
+        contagens = [
+            Contagem(fonte, tabela, c.regra, c.rejeitados, c.total) for c in contador.contar(tabela, data_processamento)
+        ]
+        # No incremental o limite só vai ao log, com o nível de cada regra.
+        aplicar_limite(contagens, [r for r in regras if r.tabela == tabela], Modo.INCREMENTAL)
     return resumo
 
 
-def montar_bordas(ambiente: Mapping[str, str], odcs: dict[str, Any]) -> tuple[MedidorDeQualidade, Quarentena, Any]:
-    """Cria o medidor e a quarentena do Snowflake e devolve também a conexão, para fechar no fim.
+def conectar(ambiente: Mapping[str, str]) -> Any:
+    """Abre a conexão do conector com o par de chaves do usuário de qualidade.
 
     Só os nomes das variáveis ausentes vão na mensagem, nunca os valores.
     """
@@ -92,15 +106,22 @@ def montar_bordas(ambiente: Mapping[str, str], odcs: dict[str, Any]) -> tuple[Me
 
     import snowflake.connector
 
-    banco = ambiente["SNOWFLAKE_DATABASE"]
-    conexao = snowflake.connector.connect(
+    return snowflake.connector.connect(
         account=ambiente["SNOWFLAKE_ACCOUNT"],
         user=ambiente["SNOWFLAKE_USER"],
         warehouse=ambiente["SNOWFLAKE_WAREHOUSE"],
         role=ambiente["SNOWFLAKE_ROLE"],
-        database=banco,
+        database=ambiente["SNOWFLAKE_DATABASE"],
         private_key=chave_privada_der(ambiente["QUALIDADE_CHAVE_PEM"], ambiente["QUALIDADE_CHAVE_PASSPHRASE"]),
     )
+
+
+def montar_bordas(
+    ambiente: Mapping[str, str], odcs: dict[str, Any]
+) -> tuple[MedidorDeQualidade, Quarentena, ContadorDeRejeitados, Any]:
+    """Cria o medidor, a quarentena e o contador do Snowflake e devolve também a conexão, para fechar no fim."""
+    conexao = conectar(ambiente)
+    banco = ambiente["SNOWFLAKE_DATABASE"]
     fonte = fonte_snowflake_yaml(
         ambiente["SNOWFLAKE_ACCOUNT"],
         ambiente["SNOWFLAKE_USER"],
@@ -110,20 +131,28 @@ def montar_bordas(ambiente: Mapping[str, str], odcs: dict[str, Any]) -> tuple[Me
         ambiente["SNOWFLAKE_WAREHOUSE"],
         ambiente["SNOWFLAKE_ROLE"],
     )
-    return MedidorSoda(odcs, fonte, banco), QuarentenaSnowflake(conexao, odcs, banco), conexao
+    quarentena = QuarentenaSnowflake(conexao, odcs, banco)
+    return MedidorSoda(odcs, fonte, banco), quarentena, ContadorSnowflake(conexao, odcs, banco), conexao
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Lê a data, monta as bordas a partir do ambiente e executa a tarefa."""
+    """Lê a data e a source, monta as bordas a partir do ambiente e executa a tarefa."""
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     analisador = argparse.ArgumentParser(description=__doc__)
     analisador.add_argument("--data", required=True, type=ler_data, help="data de processamento, AAAA-MM-DD")
+    # O padrão em texto também passa pelo `type`, então `args.contrato` é sempre um caminho.
+    analisador.add_argument(
+        "--contrato",
+        default=contrato.CAMINHO_PADRAO.name.removesuffix(".odcs.yaml"),
+        type=contrato.caminho_do_contrato,
+        help="source do contrato ODCS, por exemplo source1",
+    )
     args = analisador.parse_args(argv)
 
-    odcs = contrato.carregar_contrato(contrato.CAMINHO_PADRAO)
-    medidor, quarentena, conexao = montar_bordas(os.environ, odcs)
+    odcs = contrato.carregar_contrato(args.contrato)
+    medidor, quarentena, contador, conexao = montar_bordas(os.environ, odcs)
     try:
-        executar(args.data, odcs, medidor, quarentena)
+        executar(args.data, odcs, medidor, quarentena, contador)
     finally:
         conexao.close()
     return 0

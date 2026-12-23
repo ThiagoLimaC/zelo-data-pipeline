@@ -112,7 +112,7 @@ run "desligado_por_padrao" {
   }
 
   assert {
-    condition     = output.fluxo == null && output.airflow.ligado == false
+    condition     = output.fluxo == null && output.disparo_do_fluxo == null && output.airflow.ligado == false
     error_message = "Desligado, as saídas do fluxo e do Airflow ficam nulas."
   }
 }
@@ -170,10 +170,10 @@ run "airflow_homologacao_ligado_com_o_prefixo_da_homologacao" {
     snowflake_conta            = "org-conta"
   }
 
-  # A imagem das tarefas não tem ENTRYPOINT padrão: as cinco task definitions que a usam (extração e as
-  # quatro do fluxo) declaram o próprio. A do Airflow fica de fora: usa a imagem oficial e só define `command`.
+  # A imagem das tarefas não tem ENTRYPOINT padrão: as task definitions que a usam (extração e as
+  # do fluxo) declaram o próprio. A do Airflow fica de fora: usa a imagem oficial e só define `command`.
   assert {
-    condition     = module.extracao[0].entrypoint == ["python", "task_extracao.py"] && length(module.fluxo[0].entrypoints) == 4 && alltrue([for e in values(module.fluxo[0].entrypoints) : length(e) > 0])
+    condition     = module.extracao[0].entrypoint == ["python", "task_extracao.py"] && length(module.fluxo[0].entrypoints) == 6 && alltrue([for e in values(module.fluxo[0].entrypoints) : length(e) > 0])
     error_message = "Toda task definition da imagem das tarefas declara o próprio entryPoint."
   }
 
@@ -188,8 +188,8 @@ run "airflow_homologacao_ligado_com_o_prefixo_da_homologacao" {
   }
 
   assert {
-    condition     = length(module.fluxo[0].familias) == 4 && alltrue([for f in values(module.fluxo[0].familias) : startswith(f, "homologacao-tarefa-")])
-    error_message = "As quatro tarefas do fluxo da homologação levam a família homologacao-tarefa-<tarefa>."
+    condition     = length(module.fluxo[0].familias) == 6 && alltrue([for f in values(module.fluxo[0].familias) : startswith(f, "homologacao-tarefa-")])
+    error_message = "As seis tarefas do fluxo da homologação levam a família homologacao-tarefa-<tarefa>."
   }
 
   assert {
@@ -260,7 +260,7 @@ run "snowflake_e_buckets_so_da_homologacao" {
   }
 
   assert {
-    condition     = length(module.fluxo[0].ambiente) == 4 && alltrue([for k, a in module.fluxo[0].ambiente : startswith(a["SNOWFLAKE_USER"], "ZELO_HOMOLOGACAO_") && startswith(a["SNOWFLAKE_ROLE"], "ZELO_HOMOLOGACAO_") && a["SNOWFLAKE_DATABASE"] == "ZELO_HOMOLOGACAO" && a["SNOWFLAKE_WAREHOUSE"] == "ZELO_HOMOLOGACAO_XS"])
+    condition     = length(module.fluxo[0].ambiente) == 6 && alltrue([for k, a in module.fluxo[0].ambiente : startswith(a["SNOWFLAKE_USER"], "ZELO_HOMOLOGACAO_") && startswith(a["SNOWFLAKE_ROLE"], "ZELO_HOMOLOGACAO_") && a["SNOWFLAKE_DATABASE"] == "ZELO_HOMOLOGACAO" && a["SNOWFLAKE_WAREHOUSE"] == "ZELO_HOMOLOGACAO_XS"])
     error_message = "Toda tarefa do fluxo conecta no banco, no warehouse e com o usuário da homologação."
   }
 

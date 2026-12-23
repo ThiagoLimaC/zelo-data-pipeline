@@ -3,8 +3,9 @@
 # (credito e pagamentos) com o leitor do ambiente, passa o lote pela borda (contrato e mascaramento) e grava a bruta
 # (source1/<tabela>/data=AAAA-MM-DD/lote.parquet) e os rejeitados. Passo à parte do ops/ambiente.sh e do
 # ops/semear-source1.sh, de propósito: quando extrair e com qual data é escolha do desenvolvedor, e ainda não há DAG
-# para a source 1. Reexecutar com a mesma data regrava as mesmas partições, com o mesmo conteúdo se a réplica não mudou; partição
-# que a releitura deixa sem registro não é apagada (a tarefa não apaga objeto), e fica a da execução anterior.
+# para a source 1. Reexecutar com a mesma data regrava as mesmas partições, com o mesmo conteúdo se a réplica não mudou.
+# Os rejeitados da data são limpos antes de gravar; uma partição da bruta que a releitura deixa sem registro não é
+# apagada, e fica a da execução anterior. Depois de reextrair, rode de novo a qualidade (ops/qualidade-source1.sh).
 # O desenvolvedor roda este roteiro com as credenciais da AWS; a IA nunca o executa.
 #
 # Uso: ops/extrair-source1.sh --ambiente prod|homologacao --data AAAA-MM-DD [--sim]

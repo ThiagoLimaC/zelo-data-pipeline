@@ -404,6 +404,17 @@ output "fluxo" {
   value       = one(module.fluxo[*].familias)
 }
 
+output "disparo_do_fluxo" {
+  description = "Onde disparar à mão uma tarefa do fluxo: as famílias, o cluster, as sub-redes, o security group das tarefas e o grupo de log. Nulo com o Airflow desligado."
+  value = length(module.fluxo) == 0 ? null : {
+    familias       = module.fluxo[0].familias
+    cluster        = module.airflow[0].cluster
+    subnets        = module.rede.subnet_ids_privadas
+    security_group = module.rede.security_group_tarefas_id
+    grupo_de_log   = module.observabilidade.grupos_de_log["tarefas"]
+  }
+}
+
 output "extracao" {
   description = "Onde disparar a extração: a família da sintética e a da source 1, mais o cluster, as sub-redes, o security group da extração e o grupo de log da source 1. Tudo nulo com o Airflow desligado."
   value = {

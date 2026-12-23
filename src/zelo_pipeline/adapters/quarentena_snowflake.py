@@ -1,8 +1,9 @@
 """Adaptador da porta `Quarentena` sobre o Snowflake (ADR 0012, ti-35).
 
 Reexecutar a data substitui a partição da quarentena: apaga o que ela tinha para a tabela e a data
-e insere de novo, numa só transação. Assim a quarentena acompanha a partição regravada (regra 1),
-inclusive quando um registro deixou de violar a regra. O papel `_QUALIDADE` tem `DELETE` por isso.
+e insere de novo, numa só transação, junto com a medição da partição em `MEDICOES`.
+Assim a quarentena acompanha a partição regravada (regra 1), inclusive quando um registro deixou de violar a
+regra. O papel `_QUALIDADE` tem `DELETE` por isso.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from zelo_pipeline.adapters.checks_soda import (
     ESQUEMA_EXTERNAS,
     ESQUEMA_QUARENTENA,
     REGRA_DOS_REJEITADOS,
+    RELACAO_MEDICOES,
     RegraSql,
     identificador,
     prefixo_da_source,
@@ -79,6 +81,38 @@ def sql_apagar(banco: str, tabela: str, data: date, prefixo: str) -> str:
     return f"DELETE FROM {banco}.{ESQUEMA_QUARENTENA}.{relacao} WHERE {COLUNA_PARTICAO} = {_data(data)}"
 
 
+def _filtro_da_medicao(source: str, tabela: str, data: date) -> str:
+    return (
+        f"source = '{identificador(source)}' AND tabela = '{identificador(tabela)}' "
+        f"AND {COLUNA_PARTICAO} = {_data(data)}"
+    )
+
+
+def sql_apagar_medicao(banco: str, source: str, tabela: str, data: date) -> str:
+    """Apaga a medição anterior da partição, para a nova a substituir."""
+    filtro = _filtro_da_medicao(source, tabela, data)
+    return f"DELETE FROM {banco}.{ESQUEMA_QUARENTENA}.{RELACAO_MEDICOES} WHERE {filtro}"
+
+
+def sql_medir(odcs: dict[str, Any], banco: str, tabela: str, data: date, medidas: list[RegraSql]) -> str:
+    """Registra as regras avaliadas com a versão, o total medido (bruta mais rejeitados) e o instante em UTC."""
+    prefixo = prefixo_da_source(odcs)
+    relacoes = [relacao_bruta(tabela, prefixo)]
+    if tem_rejeitados(odcs, tabela):
+        relacoes.append(relacao_rejeitados(tabela, prefixo))
+    total = " + ".join(
+        f"(SELECT COUNT(*) FROM {banco}.{ESQUEMA_EXTERNAS}.{r} WHERE {COLUNA_PARTICAO} = {_data(data)})"
+        for r in relacoes
+    )
+    regras = ",".join(f"{identificador(r.nome)}:{int(r.versao)}" for r in medidas)
+    return (
+        f"INSERT INTO {banco}.{ESQUEMA_QUARENTENA}.{RELACAO_MEDICOES} "
+        f"(source, tabela, {COLUNA_PARTICAO}, regras, total, medida_em) "
+        f"SELECT '{identificador(contrato.source(odcs))}', '{identificador(tabela)}', {_data(data)}, "
+        f"'{regras}', {total}, SYSDATE()"
+    )
+
+
 class QuarentenaSnowflake(Quarentena):
     """Carrega a quarentena por `INSERT ... SELECT` sobre as tabelas externas, por uma conexão do conector."""
 
@@ -107,16 +141,21 @@ class QuarentenaSnowflake(Quarentena):
         relacao = f"{self._banco}.{ESQUEMA_EXTERNAS}.{relacao_bruta(tabela, self._prefixo)}"
         return {r.nome: r for r in regras_sql(self._odcs, tabela, relacao, data)}
 
-    def substituir_particao(self, tabela: str, data_processamento: date, regras: list[str]) -> dict[str, int]:
-        """Refaz a partição da quarentena numa transação. Regra desconhecida aborta antes de apagar."""
+    def substituir_particao(
+        self, tabela: str, data_processamento: date, reprovadas: list[str], medidas: list[str]
+    ) -> dict[str, int]:
+        """Refaz a partição e a medição numa transação. Regra desconhecida aborta antes de apagar."""
         conhecidas = self._regras(tabela, data_processamento)
-        if desconhecidas := [r for r in regras if r not in conhecidas or r == REGRA_DOS_REJEITADOS]:
+        citadas = dict.fromkeys([*reprovadas, *medidas])
+        if desconhecidas := [r for r in citadas if r not in conhecidas or r == REGRA_DOS_REJEITADOS]:
             raise ValueError(f"regras que a bruta não mede na tabela {tabela}: {', '.join(desconhecidas)}")
+        if nao_medidas := [r for r in reprovadas if r not in medidas]:
+            raise ValueError(f"regras reprovadas sem medição na tabela {tabela}: {', '.join(nao_medidas)}")
         entraram: dict[str, int] = {}
         self._executar("BEGIN")
         try:
             self._executar(sql_apagar(self._banco, tabela, data_processamento, self._prefixo))
-            for nome in regras:
+            for nome in reprovadas:
                 regra = conhecidas[nome]
                 externa = relacao_bruta(tabela, self._prefixo)
                 sql = _inserir(
@@ -130,6 +169,12 @@ class QuarentenaSnowflake(Quarentena):
                 entraram["rejeitados"] = self._executar(sql)
             else:
                 entraram["rejeitados"] = 0
+            source = contrato.source(self._odcs)
+            # O CPF malformado não é do medidor: os rejeitados o medem por inteiro aqui.
+            avaliadas = medidas + ([REGRA_DOS_REJEITADOS] if tem_rejeitados(self._odcs, tabela) else [])
+            self._executar(sql_apagar_medicao(self._banco, source, tabela, data_processamento))
+            regras_avaliadas = [conhecidas[nome] for nome in avaliadas]
+            self._executar(sql_medir(self._odcs, self._banco, tabela, data_processamento, regras_avaliadas))
             self._executar("COMMIT")
         except Exception:
             self._executar("ROLLBACK")
