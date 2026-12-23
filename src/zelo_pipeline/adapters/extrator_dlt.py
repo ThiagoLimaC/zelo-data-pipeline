@@ -7,11 +7,13 @@ versionado isso cria uma versão nova, e a anterior fica retida.
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import tempfile
 from datetime import date
 
 import dlt
+import fsspec
 import polars as pl
 import s3fs
 from dlt.destinations import filesystem
@@ -80,3 +82,13 @@ class GravadorDlt(GravadorDeParticao):
         log.info(
             "partição gravada: dataset=%s tabela=%s data=%s registros=%d", self._dataset, tabela, data, lote.height
         )
+
+    def limpar_particao(self, tabela: str, data_processamento: date) -> None:
+        """Apaga o arquivo da partição. A chave é fixa, então é um só, e não é preciso listar o bucket."""
+        sistema, raiz = fsspec.core.url_to_fs(self._bucket_url, config_kwargs=_config_de_retry_do_botocore())
+        _deixar_so_o_botocore_repetir()
+        chave = LAYOUT.format(table_name=tabela, data=data_processamento.isoformat(), ext="parquet")
+        # No S3, apagar chave que não existe não é erro; na pasta local é.
+        with contextlib.suppress(FileNotFoundError):
+            sistema.rm_file(f"{raiz}/{self._dataset}/{chave}")
+        log.info("partição limpa: dataset=%s tabela=%s data=%s", self._dataset, tabela, data_processamento)
