@@ -5,6 +5,7 @@ Aborta o lote listando todas as violações, sem valor (regras 12 e 17). Não l�
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -15,6 +16,8 @@ import yaml
 from pandera.errors import SchemaErrors
 
 CAMINHO_PADRAO = Path(__file__).resolve().parents[3] / "contracts" / "zelo_sintetico.odcs.yaml"
+
+_NOME_DE_SOURCE = re.compile(r"[a-z][a-z0-9_]*")
 
 # `logicalType` do ODCS para o tipo do Polars. Tipo fora da tabela aborta o carregamento.
 _TIPOS = {
@@ -49,6 +52,14 @@ class ContratoViolado(Exception):
         self.violacoes = violacoes
         detalhe = "; ".join(f"{v.coluna}: {v.verificacao} ({v.ocorrencias})" for v in violacoes)
         super().__init__(f"contrato violado na tabela {tabela}: {detalhe}")
+
+
+def caminho_do_contrato(nome: str) -> Path:
+    """Devolve o caminho do contrato da source `nome`, ou levanta ValueError se o nome não é um identificador."""
+    # O nome vem da linha de comando: só o formato do contrato passa, para não sair da pasta dos contratos.
+    if not _NOME_DE_SOURCE.fullmatch(nome):
+        raise ValueError(f"nome de source fora do padrão: {nome!r}")
+    return CAMINHO_PADRAO.with_name(f"{nome}.odcs.yaml")
 
 
 def carregar_contrato(caminho: Path) -> dict[str, Any]:
