@@ -20,6 +20,7 @@ import polars as pl
 
 from zelo_pipeline.domain import contrato
 from zelo_pipeline.domain.contrato import RegraDeclarada, colunas_chave, colunas_pessoais, dominio
+from zelo_pipeline.ports.contador_de_rejeitados import LoteGravado, Medicao
 
 log = logging.getLogger("qualidade")
 
@@ -174,6 +175,24 @@ class LimiteExcedido(Exception):
 
 class LoteAusente(Exception):
     """O último lote do mês de uma carga em foto não existe, então o mês não fecha."""
+
+
+class FechamentoImpedido(Exception):
+    """Falta lote ou medição para contar os rejeitados do mês, então o limite não pode ser decidido."""
+
+
+def medicao_vale(regras: Sequence[Regra], medicao: Medicao | None, lote: LoteGravado) -> bool:
+    """Diz se a medição prova o lote que a partição guarda agora; sem isso, a falta de rejeitado não prova nada.
+
+    Vale a que avaliou todas as regras da tabela na versão atual, contou o mesmo total e não é anterior à última
+    gravação do lote.
+    """
+    return (
+        medicao is not None
+        and {(r.nome, r.versao) for r in regras} <= medicao.regras
+        and medicao.total == lote.total
+        and (lote.gravado_em is None or lote.gravado_em <= medicao.medida_em)
+    )
 
 
 def lotes_do_fechamento(tipo: TipoDeCarga, mes: date, particoes: Iterable[date]) -> list[date]:
