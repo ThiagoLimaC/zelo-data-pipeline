@@ -196,6 +196,20 @@ run "tabelas_externas_sobre_a_bruta_e_os_rejeitados" {
   }
 }
 
+run "medicoes_da_qualidade" {
+  command = plan
+
+  assert {
+    condition     = module.prod.medicoes.nome == "MEDICOES" && join(",", module.prod.medicoes.colunas) == "SOURCE,TABELA,DATA_PARTICAO,REGRAS,TOTAL,MEDIDA_EM"
+    error_message = "A quarentena tem a tabela das medições, sem coluna de registro."
+  }
+
+  assert {
+    condition     = module.homologacao.medicoes.privilegios == toset(["DELETE", "INSERT", "SELECT"])
+    error_message = "A qualidade grava, refaz e lê a medição, e não a atualiza."
+  }
+}
+
 run "papeis_de_qualidade" {
   command = plan
 
