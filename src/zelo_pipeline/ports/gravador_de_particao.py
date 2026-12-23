@@ -14,3 +14,7 @@ class GravadorDeParticao(ABC):
     @abstractmethod
     def gravar(self, tabela: str, data_processamento: date, lote: pl.DataFrame) -> None:
         """Grava `lote` na partição de `tabela`; gravar de novo a mesma data deixa o mesmo conteúdo."""
+
+    @abstractmethod
+    def limpar_particao(self, tabela: str, data_processamento: date) -> None:
+        """Apaga o que a partição de `tabela` na data guarda; sem nada lá, não faz nada."""
