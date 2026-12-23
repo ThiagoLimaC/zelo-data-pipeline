@@ -407,6 +407,35 @@ resource "snowflake_table" "quarentena" {
   }
 }
 
+# Uma linha por source, tabela e partição que a qualidade mediu, gravada na transação da quarentena. O
+# fechamento só conta o lote que tem medição. Não leva dado de registro.
+locals {
+  colunas_das_medicoes = [
+    { name = "SOURCE", type = "VARCHAR" },
+    { name = "TABELA", type = "VARCHAR" },
+    { name = "DATA_PARTICAO", type = "DATE" },
+    { name = "REGRAS", type = "VARCHAR" },
+    { name = "TOTAL", type = "NUMBER(38,0)" },
+    { name = "MEDIDA_EM", type = "TIMESTAMP_NTZ" },
+  ]
+  privilegios_nas_medicoes = ["INSERT", "DELETE", "SELECT"]
+}
+
+resource "snowflake_table" "medicoes" {
+  database                    = snowflake_database.this.name
+  schema                      = snowflake_schema.this["QUARENTENA"].name
+  name                        = "MEDICOES"
+  data_retention_time_in_days = 0
+
+  dynamic "column" {
+    for_each = local.colunas_das_medicoes
+    content {
+      name = column.value.name
+      type = column.value.type
+    }
+  }
+}
+
 # Qualidade: lê a bruta (tabelas externas na TRATADA) e escreve na quarentena. O REFRESH da tabela
 # externa exige ser dona dela e ter USAGE no stage (documentação do ALTER EXTERNAL TABLE).
 # Reexecutar a data refaz a partição da quarentena: o DELETE com WHERE e o INSERT ... SELECT pedem
@@ -501,6 +530,16 @@ resource "snowflake_grant_privileges_to_account_role" "qualidade_quarentena" {
 
   on_schema_object {
     object_name = snowflake_table.quarentena[each.value.tabela].fully_qualified_name
+    object_type = "TABLE"
+  }
+}
+
+resource "snowflake_grant_privileges_to_account_role" "qualidade_medicoes" {
+  account_role_name = snowflake_account_role.qualidade.name
+  privileges        = local.privilegios_nas_medicoes
+
+  on_schema_object {
+    object_name = snowflake_table.medicoes.fully_qualified_name
     object_type = "TABLE"
   }
 }
@@ -839,6 +878,16 @@ output "papel_qualidade" {
 output "papel_elimina_hmac" {
   description = "Papel que elimina o HMAC da quarentena, usado só no fechamento do mês e no reprocessamento."
   value       = snowflake_account_role.elimina_hmac.name
+}
+
+output "medicoes" {
+  description = "Tabela das medições: nome, colunas e os privilégios do papel de qualidade."
+  type        = object({ nome = string, colunas = list(string), privilegios = set(string) })
+  value = {
+    nome        = snowflake_table.medicoes.name
+    colunas     = [for c in local.colunas_das_medicoes : c.name]
+    privilegios = snowflake_grant_privileges_to_account_role.qualidade_medicoes.privileges
+  }
 }
 
 output "privilegios_na_quarentena" {
