@@ -12,6 +12,7 @@ from zelo_pipeline.domain import contrato
 
 DATA = date(2026, 1, 20)
 BANCO = "ZELO_HOMOLOGACAO"
+REPROVADA = ["saldo_devedor_nao_negativo"]
 
 
 class CursorFalso:
@@ -65,26 +66,24 @@ def test_tabela_sem_coluna_pessoal_nao_tem_rejeitados(odcs):
         "ALTER EXTERNAL TABLE ZELO_HOMOLOGACAO.TRATADA.BRUTA_PARCELAS REFRESH 'data=2026-01-20/'"
     ]
     conexao.comandos.clear()
-    assert quarentena.substituir_particao("parcelas", DATA, []) == {"rejeitados": 0}
+    assert quarentena.substituir_particao("parcelas", DATA, [], []) == {"rejeitados": 0}
     assert not [c for c in conexao.comandos if "REJEITADOS" in c]
 
 
 def test_substituir_apaga_a_particao_e_insere_na_mesma_transacao(odcs):
     conexao = ConexaoFalsa(linhas=2)
-    entraram = QuarentenaSnowflake(conexao, odcs, BANCO).substituir_particao(
-        "contratos", DATA, ["saldo_devedor_nao_negativo"]
-    )
+    entraram = QuarentenaSnowflake(conexao, odcs, BANCO).substituir_particao("contratos", DATA, REPROVADA, REPROVADA)
     assert entraram == {"saldo_devedor_nao_negativo": 2, "rejeitados": 2}
     comandos = conexao.comandos
     assert comandos[0] == "BEGIN"
     assert comandos[1] == "DELETE FROM ZELO_HOMOLOGACAO.QUARENTENA.CONTRATOS WHERE data_particao = '2026-01-20'"
     assert comandos[-1] == "COMMIT"
-    assert len(comandos) == 5
+    assert len(comandos) == 7
 
 
 def test_reprovados_entram_sem_hmac(odcs):
     conexao = ConexaoFalsa()
-    QuarentenaSnowflake(conexao, odcs, BANCO).substituir_particao("contratos", DATA, ["saldo_devedor_nao_negativo"])
+    QuarentenaSnowflake(conexao, odcs, BANCO).substituir_particao("contratos", DATA, REPROVADA, REPROVADA)
     sql = conexao.comandos[2]
     assert sql.startswith("INSERT INTO ZELO_HOMOLOGACAO.QUARENTENA.CONTRATOS (")
     assert "NULL, data_particao, 'saldo_devedor_nao_negativo', 1 FROM ZELO_HOMOLOGACAO.TRATADA.BRUTA_CONTRATOS b" in sql
@@ -93,7 +92,7 @@ def test_reprovados_entram_sem_hmac(odcs):
 
 def test_rejeitados_trazem_o_hmac_da_tabela_externa(odcs):
     conexao = ConexaoFalsa()
-    QuarentenaSnowflake(conexao, odcs, BANCO).substituir_particao("contratos", DATA, [])
+    QuarentenaSnowflake(conexao, odcs, BANCO).substituir_particao("contratos", DATA, [], [])
     sql = conexao.comandos[2]
     assert (
         "cpf_hmac, data_particao, 'cpf_formato_valido', 1 FROM ZELO_HOMOLOGACAO.TRATADA.REJEITADOS_CONTRATOS b" in sql
@@ -105,20 +104,68 @@ def test_rejeitados_trazem_o_hmac_da_tabela_externa(odcs):
 def test_regra_que_a_bruta_nao_mede_aborta_sem_apagar(odcs, regra):
     conexao = ConexaoFalsa()
     with pytest.raises(ValueError, match="não mede"):
-        QuarentenaSnowflake(conexao, odcs, BANCO).substituir_particao("contratos", DATA, [regra])
+        QuarentenaSnowflake(conexao, odcs, BANCO).substituir_particao("contratos", DATA, [regra], [regra])
     assert conexao.comandos == []
 
 
 def test_falha_no_insert_desfaz_a_transacao(odcs):
     conexao = ConexaoFalsa(falha_em="INSERT")
     with pytest.raises(RuntimeError):
-        QuarentenaSnowflake(conexao, odcs, BANCO).substituir_particao("contratos", DATA, ["cpf_presente"])
+        QuarentenaSnowflake(conexao, odcs, BANCO).substituir_particao(
+            "contratos", DATA, ["cpf_presente"], ["cpf_presente"]
+        )
     assert conexao.comandos[-1] == "ROLLBACK"
     assert "COMMIT" not in conexao.comandos
 
 
 def test_log_so_traz_contagens(odcs, caplog):
     with caplog.at_level(logging.DEBUG):
-        QuarentenaSnowflake(ConexaoFalsa(), odcs, BANCO).substituir_particao("contratos", DATA, ["cpf_presente"])
+        QuarentenaSnowflake(ConexaoFalsa(), odcs, BANCO).substituir_particao(
+            "contratos", DATA, ["cpf_presente"], ["cpf_presente"]
+        )
     assert "'cpf_presente': 3" in caplog.text
     assert achar_dado_pessoal(caplog.text) == []
+
+
+def test_a_medicao_entra_na_mesma_transacao_com_as_regras_o_total_e_o_instante(odcs):
+    conexao = ConexaoFalsa()
+    medidas = ["saldo_devedor_nao_negativo", "cpf_presente"]
+    QuarentenaSnowflake(conexao, odcs, BANCO).substituir_particao("contratos", DATA, [], medidas)
+    *_, apaga, mede, fim = conexao.comandos
+    assert fim == "COMMIT"
+    assert apaga == (
+        "DELETE FROM ZELO_HOMOLOGACAO.QUARENTENA.MEDICOES "
+        "WHERE source = 'zelo_sintetico' AND tabela = 'contratos' AND data_particao = '2026-01-20'"
+    )
+    assert mede == (
+        "INSERT INTO ZELO_HOMOLOGACAO.QUARENTENA.MEDICOES (source, tabela, data_particao, regras, total, medida_em) "
+        "SELECT 'zelo_sintetico', 'contratos', '2026-01-20', "
+        "'saldo_devedor_nao_negativo:1,cpf_presente:1,cpf_formato_valido:1', "
+        "(SELECT COUNT(*) FROM ZELO_HOMOLOGACAO.TRATADA.BRUTA_CONTRATOS WHERE data_particao = '2026-01-20') + "
+        "(SELECT COUNT(*) FROM ZELO_HOMOLOGACAO.TRATADA.REJEITADOS_CONTRATOS WHERE data_particao = '2026-01-20'), "
+        "SYSDATE()"
+    )
+
+
+def test_tabela_sem_coluna_pessoal_mede_so_a_bruta(odcs):
+    conexao = ConexaoFalsa()
+    medidas = ["situacao_no_dominio"]
+    QuarentenaSnowflake(conexao, odcs, BANCO).substituir_particao("parcelas", DATA, [], medidas)
+    mede = conexao.comandos[-2]
+    assert "'situacao_no_dominio:1', (SELECT COUNT(*) FROM ZELO_HOMOLOGACAO.TRATADA.BRUTA_PARCELAS " in mede
+    assert "REJEITADOS" not in mede and "cpf_formato_valido" not in mede
+
+
+def test_reprovada_fora_das_medidas_aborta_sem_apagar(odcs):
+    conexao = ConexaoFalsa()
+    with pytest.raises(ValueError, match="sem medição"):
+        QuarentenaSnowflake(conexao, odcs, BANCO).substituir_particao("contratos", DATA, REPROVADA, [])
+    assert conexao.comandos == []
+
+
+def test_falha_ao_registrar_a_medicao_desfaz_a_quarentena(odcs):
+    conexao = ConexaoFalsa(falha_em=f"INSERT INTO {BANCO}.QUARENTENA.MEDICOES")
+    with pytest.raises(RuntimeError):
+        QuarentenaSnowflake(conexao, odcs, BANCO).substituir_particao("contratos", DATA, REPROVADA, REPROVADA)
+    assert conexao.comandos[-1] == "ROLLBACK"
+    assert "COMMIT" not in conexao.comandos
