@@ -178,7 +178,16 @@ class LoteAusente(Exception):
 
 
 class FechamentoImpedido(Exception):
-    """Falta lote ou medição para contar os rejeitados do mês, então o limite não pode ser decidido."""
+    """Falta lote ou medição para contar o mês; a mensagem cita também as regras que já passaram do limite."""
+
+
+@dataclass(frozen=True)
+class Impedimento:
+    """Tabela que não pôde ser contada por inteiro no fechamento, e o motivo."""
+
+    contrato: str
+    tabela: str
+    motivo: str
 
 
 def medicao_vale(regras: Sequence[Regra], medicao: Medicao | None, lote: LoteGravado) -> bool:
@@ -456,11 +465,11 @@ def _avaliar_regra(lote: pl.DataFrame, regra: Regra, tabela: str) -> tuple[pl.Se
     return violados, resultado
 
 
-def _registrar(regra: Regra, r: ResultadoRegra) -> None:
+def _registrar(regra: Regra, r: ResultadoRegra, parcial: bool = False) -> None:
     nivel = logging.ERROR if r.erro else logging.WARNING if r.aviso else logging.INFO
     log.log(
         nivel,
-        "qualidade contrato=%s tabela=%s regra=%s versao=%d rejeitados=%d total=%d limite_aviso=%s limite_erro=%s",
+        "qualidade contrato=%s tabela=%s regra=%s versao=%d rejeitados=%d total=%d limite_aviso=%s limite_erro=%s%s",
         r.contrato,
         r.tabela,
         r.regra,
@@ -469,6 +478,7 @@ def _registrar(regra: Regra, r: ResultadoRegra) -> None:
         r.total,
         regra.limite_aviso,
         regra.limite_erro,
+        " contagem parcial" if parcial else "",
     )
 
 
@@ -511,17 +521,9 @@ def avaliar(lote: pl.DataFrame, tabela: str, regras: list[Regra], modo: Modo, pe
     return Resultado(bons, quarentena, resultados, duplicatas)
 
 
-def aplicar_limite(contagens: Sequence[Contagem], regras: Sequence[Regra], modo: Modo) -> list[ResultadoRegra]:
-    """Decide o limite de rejeitados sobre as contagens de todas as regras de todos os contratos.
-
-    No fechamento mensal aborta ao fim, listando todas as regras que passaram do limite de erro de todos os
-    contratos. Regra sem contagem aborta em vez de passar: não medir não prova que está limpa. É lógica pura.
-
-    Raises:
-        LimiteExcedido: só no fechamento mensal, se alguma regra passar do limite de erro.
-        ValueError: contagem de regra desconhecida ou repetida, ou regra sem contagem.
-    """
-    por_regra = {(r.contrato, r.tabela, r.nome): r for r in regras}
+def _conferir_contagens(
+    contagens: Sequence[Contagem], por_regra: dict[tuple[str, str, str], Regra], impedidas: set[tuple[str, str]]
+) -> dict[tuple[str, str, str], Contagem]:
     medidas: dict[tuple[str, str, str], Contagem] = {}
     for c in contagens:
         chave = (c.contrato, c.tabela, c.regra)
@@ -530,12 +532,44 @@ def aplicar_limite(contagens: Sequence[Contagem], regras: Sequence[Regra], modo:
         if chave in medidas:
             raise ValueError(f"contagem repetida da regra {'.'.join(chave)}")
         medidas[chave] = c
-    if faltam := [".".join(chave) for chave in por_regra if chave not in medidas]:
+    # Só a tabela impedida pode ficar sem contagem: nas demais, não medir não prova que está limpa.
+    if faltam := [".".join(k) for k in por_regra if k not in medidas and k[:2] not in impedidas]:
         raise ValueError(f"regras sem contagem: {', '.join(faltam)}")
+    return medidas
+
+
+def _detalhar(estouradas: Sequence[ResultadoRegra], impedidas: set[tuple[str, str]]) -> str:
+    return "; ".join(
+        f"{r.contrato}.{r.tabela}.{r.regra} (rejeitados={r.rejeitados}, total={r.total}"
+        f"{', contagem parcial' if (r.contrato, r.tabela) in impedidas else ''})"
+        for r in estouradas
+    )
+
+
+def aplicar_limite(
+    contagens: Sequence[Contagem], regras: Sequence[Regra], modo: Modo, impedimentos: Sequence[Impedimento] = ()
+) -> list[ResultadoRegra]:
+    """Decide o limite de rejeitados sobre as contagens de todas as regras de todos os contratos.
+
+    No fechamento mensal aborta ao fim, listando todos os impedimentos e todas as regras que passaram do limite
+    de erro, de todos os contratos. Só a tabela impedida dispensa contagem; o que dela foi contado é avaliado e
+    marcado como parcial. Nas demais, regra sem contagem aborta em vez de passar. É lógica pura.
+
+    Raises:
+        FechamentoImpedido: há impedimento; cita também as regras estouradas.
+        LimiteExcedido: só no fechamento mensal, sem impedimento, se alguma regra passar do limite de erro.
+        ValueError: contagem de regra desconhecida ou repetida, regra sem contagem ou impedimento no incremental.
+    """
+    if impedimentos and modo is not Modo.FECHAMENTO_MENSAL:
+        raise ValueError("impedimento só existe no fechamento mensal")
+    por_regra = {(r.contrato, r.tabela, r.nome): r for r in regras}
+    impedidas = {(i.contrato, i.tabela) for i in impedimentos}
+    medidas = _conferir_contagens(contagens, por_regra, impedidas)
 
     resultados = []
     for chave, regra in por_regra.items():
-        c = medidas[chave]
+        if (c := medidas.get(chave)) is None:
+            continue
         resultado = ResultadoRegra(
             regra.nome,
             regra.versao,
@@ -546,11 +580,15 @@ def aplicar_limite(contagens: Sequence[Contagem], regras: Sequence[Regra], modo:
             regra.contrato,
             regra.tabela,
         )
-        _registrar(regra, resultado)
+        _registrar(regra, resultado, parcial=chave[:2] in impedidas)
         resultados.append(resultado)
-    if modo is Modo.FECHAMENTO_MENSAL and (estouradas := [r for r in resultados if r.erro]):
-        detalhe = "; ".join(
-            f"{r.contrato}.{r.tabela}.{r.regra} (rejeitados={r.rejeitados}, total={r.total})" for r in estouradas
-        )
-        raise LimiteExcedido(f"fechamento mensal aborta: {detalhe}")
+
+    estouradas = [r for r in resultados if r.erro]
+    if impedimentos:
+        falhas = [f"{i.contrato}.{i.tabela}: {i.motivo}" for i in impedimentos]
+        if estouradas:
+            falhas.append(f"regras acima do limite: {_detalhar(estouradas, impedidas)}")
+        raise FechamentoImpedido(f"fechamento mensal aborta: {'; '.join(falhas)}")
+    if modo is Modo.FECHAMENTO_MENSAL and estouradas:
+        raise LimiteExcedido(f"fechamento mensal aborta: {_detalhar(estouradas, impedidas)}")
     return resultados

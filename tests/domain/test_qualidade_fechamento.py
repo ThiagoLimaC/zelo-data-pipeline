@@ -7,7 +7,17 @@ import polars as pl
 import pytest
 
 from zelo_pipeline.domain import contrato, qualidade
-from zelo_pipeline.domain.qualidade import Contagem, Limite, LimiteExcedido, LoteAusente, Modo, Regra, TipoDeCarga
+from zelo_pipeline.domain.qualidade import (
+    Contagem,
+    FechamentoImpedido,
+    Impedimento,
+    Limite,
+    LimiteExcedido,
+    LoteAusente,
+    Modo,
+    Regra,
+    TipoDeCarga,
+)
 
 CAMINHO_SOURCE1 = contrato.CAMINHO_PADRAO.with_name("source1.odcs.yaml")
 JANEIRO = date(2026, 1, 1)
@@ -220,6 +230,62 @@ class AplicarLimiteTest:
     def test_contagem_repetida_da_mesma_regra_aborta(self):
         with pytest.raises(ValueError, match="repetida"):
             qualidade.aplicar_limite([contagem("r", 0), contagem("r", 0)], [regra("r")], Modo.INCREMENTAL)
+
+
+class ImpedimentoNoFechamentoTest:
+    def test_lote_ausente_numa_source_e_estouro_em_outra_saem_na_mesma_mensagem(self):
+        regras = [regra("r", "source1", "pagamentos"), regra("cpf_presente", "zelo_sintetico", "contratos")]
+        contagens = [contagem("cpf_presente", 2, 60, "zelo_sintetico", "contratos")]
+        impedimentos = [Impedimento("source1", "pagamentos", "lote ausente")]
+        with pytest.raises(FechamentoImpedido) as erro:
+            qualidade.aplicar_limite(contagens, regras, Modo.FECHAMENTO_MENSAL, impedimentos)
+        assert str(erro.value) == (
+            "fechamento mensal aborta: source1.pagamentos: lote ausente; "
+            "regras acima do limite: zelo_sintetico.contratos.cpf_presente (rejeitados=2, total=60)"
+        )
+
+    def test_impedimento_sem_estouro_cita_todos_os_impedimentos_e_nenhuma_regra(self):
+        regras = [regra("r", tabela="t"), regra("r", tabela="u"), regra("r", tabela="v")]
+        impedimentos = [Impedimento("a", "t", "lote ausente"), Impedimento("a", "u", "sem medição")]
+        with pytest.raises(FechamentoImpedido) as erro:
+            qualidade.aplicar_limite([contagem("r", 0, tabela="v")], regras, Modo.FECHAMENTO_MENSAL, impedimentos)
+        assert str(erro.value) == "fechamento mensal aborta: a.t: lote ausente; a.u: sem medição"
+
+    def test_estouro_de_tabela_impedida_sai_marcado_como_contagem_parcial_e_o_das_outras_nao(self):
+        regras = [regra("r", tabela="t"), regra("r", tabela="u")]
+        contagens = [contagem("r", 1, tabela="t"), contagem("r", 2, tabela="u")]
+        impedimentos = [Impedimento("a", "t", "lote ausente")]
+        with pytest.raises(FechamentoImpedido) as erro:
+            qualidade.aplicar_limite(contagens, regras, Modo.FECHAMENTO_MENSAL, impedimentos)
+        assert str(erro.value) == (
+            "fechamento mensal aborta: a.t: lote ausente; regras acima do limite: "
+            "a.t.r (rejeitados=1, total=100, contagem parcial); a.u.r (rejeitados=2, total=100)"
+        )
+
+    def test_o_log_da_regra_avaliada_diz_que_a_contagem_e_parcial_antes_do_aborto(self, caplog):
+        impedimentos = [Impedimento("a", "t", "lote ausente")]
+        with caplog.at_level(logging.INFO, logger="qualidade"), pytest.raises(FechamentoImpedido):
+            qualidade.aplicar_limite([contagem("r", 1)], [regra("r")], Modo.FECHAMENTO_MENSAL, impedimentos)
+        (linha,) = caplog.messages
+        assert "tabela=t regra=r" in linha
+        assert linha.endswith("contagem parcial")
+
+    def test_regra_sem_contagem_em_tabela_nao_impedida_continua_abortando(self):
+        regras = [regra("r", tabela="t"), regra("r", tabela="u")]
+        impedimentos = [Impedimento("a", "t", "lote ausente")]
+        with pytest.raises(ValueError, match=r"sem contagem: a\.u\.r$"):
+            qualidade.aplicar_limite([], regras, Modo.FECHAMENTO_MENSAL, impedimentos)
+
+    def test_impedimento_de_um_contrato_nao_dispensa_a_mesma_tabela_de_outro(self):
+        regras = [regra("r", "a"), regra("r", "b")]
+        impedimentos = [Impedimento("a", "t", "lote ausente")]
+        with pytest.raises(ValueError, match=r"sem contagem: b\.t\.r$"):
+            qualidade.aplicar_limite([], regras, Modo.FECHAMENTO_MENSAL, impedimentos)
+
+    def test_impedimento_na_carga_incremental_e_recusado(self):
+        impedimentos = [Impedimento("a", "t", "lote ausente")]
+        with pytest.raises(ValueError, match="fechamento mensal"):
+            qualidade.aplicar_limite([], [regra("r")], Modo.INCREMENTAL, impedimentos)
 
 
 def zeradas(regras: list[Regra], total: int) -> list[Contagem]:

@@ -1,7 +1,7 @@
 # Épico T2: Extração da source 1 para a camada bruta
 
 Etapa: 01. Tarefa: T2. Issue-mãe: [#298](https://github.com/ThiagoLimaC/zelo-data-pipeline/issues/298). Data de abertura: 2026-12-19.
-Estado: em andamento. PR A (adaptador de leitura e regra de coluna nula) aberto, em revisão; PR B (tarefa, roteiro, Terraform) implementado com o gate local verde, commits e PR por fazer; a prova na homologação (extração real, releitura do Parquet, pico de memória do `ti-16`) é do desenvolvedor e segue pendente. A issue #328 (gravar o lote vazio) está implementada em 2026-12-23, com o gate local verde; commits e PR por fazer, e a prova na homologação é do desenvolvedor.
+Estado: em andamento. PR A (adaptador de leitura e regra de coluna nula) aberto, em revisão; PR B (tarefa, roteiro, Terraform) implementado com o gate local verde, commits e PR por fazer; a prova na homologação (extração real, releitura do Parquet, pico de memória do `ti-16`) é do desenvolvedor e segue pendente. A issue #328 (gravar o lote vazio) está em `main` e foi provada na homologação em 2026-12-23.
 
 ## Desvios
 - 2026-12-20 (PR B): `uri_do_banco` ganhou o parâmetro opcional `sslmode`, e a tarefa passa `require` (padrão de `SOURCE1_SSLMODE`, como o semeio). Motivo: o RDS for PostgreSQL 18 exige SSL e o URI do PR A não o fixava. Não cifra com verificação de certificado.
@@ -68,10 +68,11 @@ Estado: em andamento. PR A (adaptador de leitura e regra de coluna nula) aberto,
   - Baixo tratado: o teste do gravador esvaziava o lote depois da borda, e a produção passa a leitura vazia por ela.
   - Baixos não tratados: auxiliares de teste sem tipos (seguem o arquivo); o teste do contador fixa o texto do SQL, porque não há Snowflake local (critérios 5, 7 e 13 da checklist), e o teste da partição de arquivo vazio não prova o motor; sem teste de propriedade (critério 15): os estados são vazio e cheio, cobertos por exemplos nas duas ordens.
 - **Pontos em aberto:**
-  - Não provado que o Snowflake registra e lê o Parquet de zero linhas. O SQL novo da listagem rodou na homologação só sobre um lote com linhas (`contratos`, 2026-11-30). A prova na homologação, depois do merge e do deploy, é do desenvolvedor, com a qualidade rodada de novo antes do limite.
+  - Resolvido na prova de 2026-12-23: o Snowflake registra e lê o Parquet de zero linhas (abaixo).
   - Um mês com `contratos` vazio pode fechar, e uma leitura vazia por falha da source substitui um lote bom com só o `WARNING`: falta decidir a faixa `rowCount`, depois de medir o volume.
   - Partição antiga sem arquivo segue ausente até a data ser reextraída.
   - Só na sintética (anterior a esta issue): os rejeitados não são limpos na reextração, e a bruta que esvazia não apaga as linhas já levadas pelo `delete+insert` do dbt.
   - A combinação "lote ausente mais estouro" do aborto que lista todas as falhas fica provada só por teste.
+- **Prova na homologação (2026-12-23):** em 2026-11-30, `pagamentos` tem o lote vazio registrado na tabela externa e contagem zero, e o limite de 2026-11 abortou sem lote ausente, com quatro regras acima do limite e 2 rejeitados em cada. Em 2026-05-31, `valor_pago_positivo` reprovou 2 de 53.
 - **Para a issue filha `update_docs` da T3:** `lld/sources/cargas.md` (leitura da réplica e layout: a bruta é sempre escrita, e a releitura sem registro grava a partição vazia) e `infrastructure-design/ambientes-operacao-e-recuperacao.md` (mesma frase no parágrafo do roteiro da source 1).
 - **Decisões que viraram ADR ou correção:** nenhuma.
