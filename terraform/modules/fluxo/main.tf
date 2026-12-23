@@ -1,12 +1,13 @@
-# Tarefas do fluxo da T5 que rodam no ECS Fargate (ADR 0008): qualidade (Soda), transformação (dbt),
-# eliminação do HMAC e mês fechado. Cada uma é uma task definition da imagem das tarefas, com o
+# Tarefas do fluxo que rodam no ECS Fargate (ADR 0008): qualidade (Soda), transformação (dbt),
+# eliminação do HMAC, mês fechado, a qualidade da source 1 e o limite de rejeitados do fechamento. Cada uma é uma task definition da imagem das tarefas, com o
 # entryPoint próprio e o papel de execução que lê só o segredo dela. Cada usuário do Snowflake tem o
 # seu par de chaves, então uma tarefa nunca lê a chave de outra.
 # Só a tarefa do mês fechado tem papel de tarefa (S3), e ninguém recebe o contorno do modo
 # governança do Object Lock (ADR 0011).
 #
-# A extração tem módulo próprio (extracao). Quem dispara as tarefas é a DAG fluxo_sintetico; os
-# nomes das famílias vêm da convenção `<nome>-tarefa-<tarefa>`, que o módulo airflow também usa.
+# A extração tem módulo próprio (extracao). A DAG fluxo_sintetico dispara as do sintético; a qualidade da
+# source 1 e o limite são disparados pelos roteiros de ops/. Os nomes das famílias vêm da convenção
+# `<nome>-tarefa-<tarefa>`, que o módulo airflow também usa.
 
 variable "nome" {
   description = "Prefixo do ambiente (prod)."
@@ -85,6 +86,23 @@ locals {
   tarefas = {
     qualidade = {
       entrypoint    = ["python", "task_qualidade.py"]
+      segredo       = "qualidade-chave"
+      prefixo_chave = "QUALIDADE_CHAVE"
+      snowflake     = "${local.prefixo_snowflake}_QUALIDADE"
+      extras        = []
+    }
+    # A source vai no entryPoint, e a data no `command` de quem dispara.
+    qualidade_source1 = {
+      entrypoint    = ["python", "task_qualidade.py", "--contrato", "source1"]
+      segredo       = "qualidade-chave"
+      prefixo_chave = "QUALIDADE_CHAVE"
+      snowflake     = "${local.prefixo_snowflake}_QUALIDADE"
+      extras        = []
+    }
+    # Usa o usuário de qualidade porque atualiza as tabelas externas, o que exige ser o dono delas. O mês e as
+    # sources vão no `command` de quem dispara.
+    limite_fechamento = {
+      entrypoint    = ["python", "task_limite_fechamento.py"]
       segredo       = "qualidade-chave"
       prefixo_chave = "QUALIDADE_CHAVE"
       snowflake     = "${local.prefixo_snowflake}_QUALIDADE"
