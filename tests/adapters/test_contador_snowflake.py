@@ -1,12 +1,12 @@
 """Testes do contador de rejeitados: cursor falso com as linhas de cada consulta, sem Snowflake."""
 
-from datetime import date
+from datetime import date, datetime
 
 import pytest
 
 from zelo_pipeline.adapters.contador_snowflake import ContadorSnowflake
 from zelo_pipeline.domain import contrato
-from zelo_pipeline.ports.contador_de_rejeitados import RejeitadosDaRegra
+from zelo_pipeline.ports.contador_de_rejeitados import LoteGravado, Medicao, RejeitadosDaRegra
 
 DATA = date(2026, 1, 31)
 BANCO = "ZELO_HOMOLOGACAO"
@@ -102,3 +102,99 @@ def test_regra_da_quarentena_que_o_contrato_nao_tem_aborta():
 
     with pytest.raises(ValueError, match="regra_antiga"):
         ContadorSnowflake(conexao, _odcs("source1.odcs.yaml"), BANCO).contar("parcelas", DATA)
+
+
+def test_atualizar_pede_o_refresh_das_externas_inteiras():
+    bruta = f"ALTER EXTERNAL TABLE {BANCO}.TRATADA.BRUTA_SOURCE1_CONTRATOS REFRESH"
+    rejeitados = f"ALTER EXTERNAL TABLE {BANCO}.TRATADA.REJEITADOS_SOURCE1_CONTRATOS REFRESH"
+    conexao = ConexaoFalsa({bruta: [], rejeitados: []})
+
+    ContadorSnowflake(conexao, _odcs("source1.odcs.yaml"), BANCO).atualizar("contratos")
+
+    assert conexao.comandos == [bruta, rejeitados]
+    assert conexao.fechados == 2
+
+
+def _sql_das_datas(relacao: str) -> str:
+    return (
+        f"SELECT DISTINCT data_particao FROM {BANCO}.TRATADA.{relacao} "
+        "WHERE data_particao BETWEEN '2026-02-01' AND '2026-02-28'"
+    )
+
+
+def test_particoes_juntam_a_bruta_e_os_rejeitados_sem_repetir():
+    # O lote do dia 15 foi todo rejeitado: sem os rejeitados ele sumiria da conta de uma carga em delta.
+    conexao = ConexaoFalsa(
+        {
+            _sql_das_datas("BRUTA_SOURCE1_CONTRATOS"): [(date(2026, 2, 28),)],
+            _sql_das_datas("REJEITADOS_SOURCE1_CONTRATOS"): [(date(2026, 2, 28),), (date(2026, 2, 15),)],
+        }
+    )
+
+    datas = ContadorSnowflake(conexao, _odcs("source1.odcs.yaml"), BANCO).particoes("contratos", date(2026, 2, 10))
+
+    assert datas == [date(2026, 2, 15), date(2026, 2, 28)]
+
+
+SQL_DA_MEDICAO = (
+    f"SELECT regras, total, medida_em FROM {BANCO}.QUARENTENA.MEDICOES "
+    "WHERE source = 'source1' AND tabela = 'parcelas' AND data_particao = '2026-01-31'"
+)
+MEDIDA_EM = datetime(2026, 2, 1, 9, 0)
+
+
+def test_medicao_le_as_regras_com_a_versao_o_total_e_o_instante():
+    conexao = ConexaoFalsa({SQL_DA_MEDICAO: [("a:1,b:2", 7, MEDIDA_EM)]})
+
+    medicao = ContadorSnowflake(conexao, _odcs("source1.odcs.yaml"), BANCO).medicao("parcelas", DATA)
+
+    assert medicao == Medicao(frozenset({("a", 1), ("b", 2)}), 7, MEDIDA_EM)
+
+
+def test_particao_sem_medicao_devolve_none():
+    conexao = ConexaoFalsa({SQL_DA_MEDICAO: []})
+
+    assert ContadorSnowflake(conexao, _odcs("source1.odcs.yaml"), BANCO).medicao("parcelas", DATA) is None
+
+
+def _sql_da_gravacao(relacao: str) -> str:
+    return (
+        "SELECT CONVERT_TIMEZONE('UTC', MAX(last_modified))::TIMESTAMP_NTZ "
+        f"FROM TABLE({BANCO}.INFORMATION_SCHEMA.EXTERNAL_TABLE_FILES(TABLE_NAME => '{BANCO}.TRATADA.{relacao}')) "
+        "WHERE CONTAINS(file_name, 'data=2026-01-31/')"
+    )
+
+
+@pytest.mark.parametrize(
+    ("da_bruta", "dos_rejeitados", "esperado"),
+    [
+        (datetime(2026, 1, 31, 8), datetime(2026, 1, 31, 9), datetime(2026, 1, 31, 9)),
+        (datetime(2026, 1, 31, 8), None, datetime(2026, 1, 31, 8)),
+        (None, None, None),
+    ],
+)
+def test_lote_traz_o_total_e_o_arquivo_mais_novo_entre_a_bruta_e_os_rejeitados(da_bruta, dos_rejeitados, esperado):
+    conexao = ConexaoFalsa(
+        {
+            _sql_da_gravacao("BRUTA_SOURCE1_CONTRATOS"): [(da_bruta,)],
+            _sql_da_gravacao("REJEITADOS_SOURCE1_CONTRATOS"): [(dos_rejeitados,)],
+            f"SELECT COUNT(*) FROM {BANCO}.TRATADA.BRUTA_SOURCE1_CONTRATOS {FILTRO}": [(8,)],
+            f"SELECT COUNT(*) FROM {BANCO}.TRATADA.REJEITADOS_SOURCE1_CONTRATOS {FILTRO}": [(2,)],
+        }
+    )
+
+    lote = ContadorSnowflake(conexao, _odcs("source1.odcs.yaml"), BANCO).lote("contratos", DATA)
+
+    assert lote == LoteGravado(10, esperado)
+
+
+def test_particoes_de_mes_de_31_dias_vao_ate_o_dia_31():
+    sql = (
+        f"SELECT DISTINCT data_particao FROM {BANCO}.TRATADA.BRUTA_SOURCE1_PARCELAS "
+        "WHERE data_particao BETWEEN '2026-01-01' AND '2026-01-31'"
+    )
+    conexao = ConexaoFalsa({sql: [(DATA,)]})
+
+    datas = ContadorSnowflake(conexao, _odcs("source1.odcs.yaml"), BANCO).particoes("parcelas", date(2026, 1, 1))
+
+    assert datas == [DATA]
