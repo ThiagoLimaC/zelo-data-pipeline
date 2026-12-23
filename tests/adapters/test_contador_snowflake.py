@@ -115,10 +115,11 @@ def test_atualizar_pede_o_refresh_das_externas_inteiras():
     assert conexao.fechados == 2
 
 
-def _sql_das_datas(relacao: str) -> str:
+def _sql_das_datas(relacao: str, primeiro: str = "2026-02-01", ultimo: str = "2026-02-28") -> str:
     return (
-        f"SELECT DISTINCT data_particao FROM {BANCO}.TRATADA.{relacao} "
-        "WHERE data_particao BETWEEN '2026-02-01' AND '2026-02-28'"
+        "SELECT DISTINCT TO_DATE(SPLIT_PART(SPLIT_PART(file_name, 'data=', 2), '/', 1)) AS data_particao "
+        f"FROM TABLE({BANCO}.INFORMATION_SCHEMA.EXTERNAL_TABLE_FILES(TABLE_NAME => '{BANCO}.TRATADA.{relacao}')) "
+        f"WHERE data_particao BETWEEN '{primeiro}' AND '{ultimo}'"
     )
 
 
@@ -189,12 +190,25 @@ def test_lote_traz_o_total_e_o_arquivo_mais_novo_entre_a_bruta_e_os_rejeitados(d
 
 
 def test_particoes_de_mes_de_31_dias_vao_ate_o_dia_31():
-    sql = (
-        f"SELECT DISTINCT data_particao FROM {BANCO}.TRATADA.BRUTA_SOURCE1_PARCELAS "
-        "WHERE data_particao BETWEEN '2026-01-01' AND '2026-01-31'"
-    )
+    sql = _sql_das_datas("BRUTA_SOURCE1_PARCELAS", "2026-01-01", "2026-01-31")
     conexao = ConexaoFalsa({sql: [(DATA,)]})
 
     datas = ContadorSnowflake(conexao, _odcs("source1.odcs.yaml"), BANCO).particoes("parcelas", date(2026, 1, 1))
 
     assert datas == [DATA]
+
+
+def test_particao_de_arquivo_sem_linhas_e_listada_e_conta_zero():
+    # O arquivo vazio está nos metadados e não devolve linha na externa: a data tem de sair dos arquivos.
+    externa = f"{BANCO}.TRATADA.BRUTA_SOURCE1_PARCELAS"
+    conexao = ConexaoFalsa(
+        {
+            _sql_das_datas("BRUTA_SOURCE1_PARCELAS", "2026-01-01", "2026-01-31"): [(DATA,)],
+            _sql_da_gravacao("BRUTA_SOURCE1_PARCELAS"): [(MEDIDA_EM,)],
+            f"SELECT COUNT(*) FROM {externa} {FILTRO}": [(0,)],
+        }
+    )
+    contador = ContadorSnowflake(conexao, _odcs("source1.odcs.yaml"), BANCO)
+
+    assert contador.particoes("parcelas", date(2026, 1, 1)) == [DATA]
+    assert contador.lote("parcelas", DATA) == LoteGravado(0, MEDIDA_EM)
