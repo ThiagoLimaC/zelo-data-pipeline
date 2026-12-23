@@ -55,19 +55,25 @@ class ContadorSnowflake(ContadorDeRejeitados):
             relacoes.append(relacao_rejeitados(tabela, self._prefixo))
         return [f"{self._banco}.{ESQUEMA_EXTERNAS}.{r}" for r in relacoes]
 
+    def _arquivos(self, externa: str) -> str:
+        """Cláusula FROM dos metadados de arquivo da externa, que listam também o arquivo sem linhas."""
+        return f"FROM TABLE({self._banco}.INFORMATION_SCHEMA.EXTERNAL_TABLE_FILES(TABLE_NAME => '{externa}'))"
+
     def atualizar(self, tabela: str) -> None:
         """Atualiza os metadados das externas inteiras: arquivo novo entra e arquivo apagado sai."""
         for externa in self._externas(tabela):
             self._executar(f"ALTER EXTERNAL TABLE {externa} REFRESH")
 
     def particoes(self, tabela: str, mes: date) -> list[date]:
-        """Lista as datas do mês com lote na bruta ou nos rejeitados (o lote todo rejeitado só está neles)."""
+        """Lista as datas do mês com arquivo na bruta ou nos rejeitados, mesmo sem linhas."""
         primeiro = mes.replace(day=1)
         ultimo = mes.replace(day=calendar.monthrange(mes.year, mes.month)[1])
         datas: set[date] = set()
         for externa in self._externas(tabela):
+            # A data sai do caminho do arquivo, com a mesma expressão da coluna de partição no Terraform.
             linhas = self._executar(
-                f"SELECT DISTINCT {COLUNA_PARTICAO} FROM {externa} "
+                "SELECT DISTINCT TO_DATE(SPLIT_PART(SPLIT_PART(file_name, 'data=', 2), '/', 1)) "
+                f"AS {COLUNA_PARTICAO} {self._arquivos(externa)} "
                 f"WHERE {COLUNA_PARTICAO} BETWEEN '{primeiro.isoformat()}' AND '{ultimo.isoformat()}'"
             )
             datas.update(linha[0] for linha in linhas)
@@ -94,7 +100,7 @@ class ContadorSnowflake(ContadorDeRejeitados):
         """Instante, em UTC, do arquivo mais novo da partição nos metadados da externa."""
         sql = (
             "SELECT CONVERT_TIMEZONE('UTC', MAX(last_modified))::TIMESTAMP_NTZ "
-            f"FROM TABLE({self._banco}.INFORMATION_SCHEMA.EXTERNAL_TABLE_FILES(TABLE_NAME => '{externa}')) "
+            f"{self._arquivos(externa)} "
             f"WHERE CONTAINS(file_name, 'data={data_processamento.isoformat()}/')"
         )
         return self._executar(sql)[0][0]

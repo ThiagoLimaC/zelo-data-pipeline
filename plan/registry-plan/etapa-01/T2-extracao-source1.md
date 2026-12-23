@@ -1,7 +1,7 @@
 # Épico T2: Extração da source 1 para a camada bruta
 
 Etapa: 01. Tarefa: T2. Issue-mãe: [#298](https://github.com/ThiagoLimaC/zelo-data-pipeline/issues/298). Data de abertura: 2026-12-19.
-Estado: em andamento. PR A (adaptador de leitura e regra de coluna nula) aberto, em revisão; PR B (tarefa, roteiro, Terraform) implementado com o gate local verde, commits e PR por fazer; a prova na homologação (extração real, releitura do Parquet, pico de memória do `ti-16`) é do desenvolvedor e segue pendente.
+Estado: em andamento. PR A (adaptador de leitura e regra de coluna nula) aberto, em revisão; PR B (tarefa, roteiro, Terraform) implementado com o gate local verde, commits e PR por fazer; a prova na homologação (extração real, releitura do Parquet, pico de memória do `ti-16`) é do desenvolvedor e segue pendente. A issue #328 (gravar o lote vazio) está implementada em 2026-12-23, com o gate local verde; commits e PR por fazer, e a prova na homologação é do desenvolvedor.
 
 ## Desvios
 - 2026-12-20 (PR B): `uri_do_banco` ganhou o parâmetro opcional `sslmode`, e a tarefa passa `require` (padrão de `SOURCE1_SSLMODE`, como o semeio). Motivo: o RDS for PostgreSQL 18 exige SSL e o URI do PR A não o fixava. Não cifra com verificação de certificado.
@@ -9,6 +9,8 @@ Estado: em andamento. PR A (adaptador de leitura e regra de coluna nula) aberto,
 - 2026-12-20 (PR B): os papéis IAM de execução e da tarefa são os mesmos da extração sintética, com a pasta `source1/` acrescentada nos buckets bruta e rejeitados e o segredo do leitor no papel de execução. Motivo: as duas tarefas rodam a mesma imagem e o mesmo código de borda, e papéis separados dariam mais quatro recursos sem isolamento real. O limite passa a ser o que cada task definition declara em `secrets`.
 - 2026-12-20: o adaptador lê só as colunas que o contrato declara (menos `banco`), e não todas as do dicionário. Motivo: o `estado` que o contrato exige ainda não está no dicionário (a issue filha `update_docs` da T1 o acrescenta), e ler o contato do titular só para a borda descartá-lo põe dado pessoal em memória sem necessidade (regra 6).
 - 2026-12-20: o NUMERIC do Postgres chega pelo ADBC como extensão Arrow opaca de texto, que o Polars não converte, então o adaptador a desembrulha e a converte em Float64 (tipo `number` do contrato), em vez de aplicar `schema_overrides` direto no `pl.from_arrow`. O inteiro de 32 bits se alarga para Int64. Qualquer outro tipo divergente segue como veio, para a validação de borda abortar o lote.
+
+- 2026-12-23 (issue #328): a premissa de que o dlt não grava lote vazio, usada no PR B (achado M1) e nos comentários das duas tarefas, era falsa: com o dlt 1.32.0, um `DataFrame` do Polars sem linhas vira `lote.parquet` com zero linhas e todas as colunas. Quem impedia a gravação era o `if` das tarefas. Motivo da mudança: na prova da T3, a data sem pagamentos ficou sem partição e o fechamento abortou por lote ausente.
 
 ## Issue #298: feat: T2 extração da source 1 para a camada bruta
 
@@ -50,3 +52,26 @@ Estado: em andamento. PR A (adaptador de leitura e regra de coluna nula) aberto,
   - Checklist da seção 4.7: 1, 2, 4, 6, 12 e 13 sim; 3, 5, 7 a 11 e 14 sim com ressalva (acima); 15 não, pela mesma justificativa.
 - **Não rodado:** nada na nuvem. Ninguém provou ainda que o driver ADBC carrega na imagem `python:3.13.5-slim`, a extração real contra a réplica, a reexecução com conteúdo idêntico no S3, o pico de memória (`ti-16`) nem a atualização de `ti-15` e `ti-16` na ADR 0013.
 - **Para a issue filha `update_docs` (além do que o PR A listou):** item 10 da seção 8.1 do security design (leitor do segredo `source1-leitor`), o roteiro `ops/extrair-source1.sh` em `ambientes-operacao-e-recuperacao.md`, o layout `source1/` da bruta e dos rejeitados, e a medição de `ti-15` e `ti-16` depois da prova.
+
+## Issue #328: fix: gravar lote vazio na extração quando a janela não traz linhas
+
+- **Plano aprovado:** plano aceito em plan mode em 2026-12-23 (Effort High, decisões D1 a D3), num PR só (`fix/328-lote-vazio-extracao`, de `main`). D1: o fechamento lista as partições pelos arquivos da externa (`EXTERNAL_TABLE_FILES`). D2: toda tabela grava a bruta, mesmo vazia, com `WARNING` quando a source não entrega linha; os rejeitados só são gravados quando há registro. D3: a IA cria a branch no próprio checkout.
+- **O que fez:** 10 arquivos com este diário, sem tocar Terraform, contratos, `docs/`, hooks nem skills.
+  - `tasks/task_extracao_source1.py` e `tasks/task_extracao.py`: gravam a bruta sempre e avisam (tabela e data) quando o lote lido da source tem zero linhas.
+  - `adapters/contador_snowflake.py`: `particoes` tira a data do caminho dos arquivos, com a mesma expressão da coluna `DATA_PARTICAO` no Terraform; `_arquivos` passa a servir também a `_gravado_em`.
+  - `ops/extrair-source1.sh`: só o cabeçalho.
+  - Testes: comportamento do gravador com lote vazio nas três tabelas da source 1, as duas tarefas, o SQL novo do contador e a medição de total zero.
+- **O que mudou no plano:** nenhuma decisão. No teste do gravador, o lote vazio passa pela borda a partir de uma leitura vazia (achado da revisão).
+- **Gate local:** `uv run pytest` com Docker (2158 passaram, 26 puladas, todas de `tests/ambiente_real/`), `lint-imports` (2 contratos), `ruff check` e `ruff format --check`, `shellcheck` e `bash -n` no roteiro, `gate_citacoes.py`, `lychee` nos links; `gitleaks dir` só com o falso positivo conhecido em `.pytest_cache`. Seis mutações vistas caindo: o `if` de volta em cada tarefa, o aviso condicionado à bruta em cada tarefa, o `SELECT DISTINCT` na externa e a listagem sem os rejeitados.
+- **Evidência da revisão por subagente (contexto novo; pedido, código e documentação, política e checklist de 15 critérios):** nenhum achado alto, um médio e o resto baixo. O revisor conferiu à parte que a leitura vazia passa pela borda e pelo `GravadorDlt` nas três tabelas com o mesmo esquema Parquet do lote cheio; não refez o gate nem as mutações.
+  - Médio (para a `update_docs`): `ambientes-operacao-e-recuperacao.md` ainda diz que a partição que a releitura deixa sem registro fica como estava.
+  - Baixo tratado: o teste do gravador esvaziava o lote depois da borda, e a produção passa a leitura vazia por ela.
+  - Baixos não tratados: auxiliares de teste sem tipos (seguem o arquivo); o teste do contador fixa o texto do SQL, porque não há Snowflake local (critérios 5, 7 e 13 da checklist), e o teste da partição de arquivo vazio não prova o motor; sem teste de propriedade (critério 15): os estados são vazio e cheio, cobertos por exemplos nas duas ordens.
+- **Pontos em aberto:**
+  - Não provado que o Snowflake registra e lê o Parquet de zero linhas. O SQL novo da listagem rodou na homologação só sobre um lote com linhas (`contratos`, 2026-11-30). A prova na homologação, depois do merge e do deploy, é do desenvolvedor, com a qualidade rodada de novo antes do limite.
+  - Um mês com `contratos` vazio pode fechar, e uma leitura vazia por falha da source substitui um lote bom com só o `WARNING`: falta decidir a faixa `rowCount`, depois de medir o volume.
+  - Partição antiga sem arquivo segue ausente até a data ser reextraída.
+  - Só na sintética (anterior a esta issue): os rejeitados não são limpos na reextração, e a bruta que esvazia não apaga as linhas já levadas pelo `delete+insert` do dbt.
+  - A combinação "lote ausente mais estouro" do aborto que lista todas as falhas fica provada só por teste.
+- **Para a issue filha `update_docs` da T3:** `lld/sources/cargas.md` (leitura da réplica e layout: a bruta é sempre escrita, e a releitura sem registro grava a partição vazia) e `infrastructure-design/ambientes-operacao-e-recuperacao.md` (mesma frase no parágrafo do roteiro da source 1).
+- **Decisões que viraram ADR ou correção:** nenhuma.

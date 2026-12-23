@@ -33,6 +33,11 @@ def test_total_diferente_do_medido_nao_vale(total):
     assert not medicao_vale(REGRAS, MEDICAO, LoteGravado(total, ANTES))
 
 
+def test_medicao_de_total_zero_vale_para_o_lote_vazio_gravado_antes_dela():
+    vazia = Medicao(MEDICAO.regras, 0, MEDIDA_EM)
+    assert medicao_vale(REGRAS, vazia, LoteGravado(0, ANTES))
+
+
 def test_medicao_de_lote_vazio_nao_vale_quando_o_lote_chega_depois():
     vazia = Medicao(MEDICAO.regras, 0, MEDIDA_EM)
     assert not medicao_vale(REGRAS, vazia, LoteGravado(3, DEPOIS))

@@ -67,6 +67,10 @@ def rodar(odcs, leitor, mapa=None):
     return bruta, rejeitados, resultado
 
 
+def avisos(caplog) -> list[str]:
+    return [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+
+
 def tudo_em_texto(gravador: GravadorEmMemoria) -> str:
     return " ".join(str(c) for lote in gravador.particoes.values() for linha in lote.rows() for c in linha)
 
@@ -119,12 +123,42 @@ class ExecutarTest:
             task_extracao.executar(DATA, leitor, odcs, MapaEmMemoria(), CHAVE, bruta, rejeitados)
         assert bruta.particoes == {} and rejeitados.particoes == {}
 
-    def test_particao_vazia_nao_e_gravada(self, odcs):
+    def test_rejeitados_sem_registro_nao_sao_gravados(self, odcs):
         bruta, rejeitados, resultado = rodar(
             odcs, LeitorFixo({"contratos": lote_contratos([CPF_A]), "parcelas": lote_parcelas()})
         )
         assert ("contratos", DATA) in bruta.particoes and rejeitados.particoes == {}
         assert resultado["contratos"] == (1, 0)
+
+    @pytest.mark.parametrize("tabela", ["contratos", "parcelas"])
+    def test_tabela_sem_registro_grava_a_particao_vazia_com_as_colunas_publicadas_e_avisa(self, odcs, caplog, tabela):
+        lotes = {"contratos": lote_contratos([CPF_A]), "parcelas": lote_parcelas()}
+        lotes[tabela] = lotes[tabela].clear()
+        with caplog.at_level(logging.INFO):
+            bruta, rejeitados, resultado = rodar(odcs, LeitorFixo(lotes))
+        assert bruta.particoes[(tabela, DATA)].height == 0
+        assert bruta.particoes[(tabela, DATA)].columns == mascaramento.colunas_publicadas(odcs, tabela)
+        assert resultado[tabela] == (0, 0) and rejeitados.particoes == {}
+        assert avisos(caplog) == [f"source sem linhas tabela={tabela} data=2026-01-20"]
+
+    def test_lote_todo_rejeitado_grava_a_bruta_vazia_e_nao_avisa(self, odcs, caplog):
+        leitor = LeitorFixo({"contratos": lote_contratos([CPF_MALFORMADO_CANARIO]), "parcelas": lote_parcelas()})
+        with caplog.at_level(logging.INFO):
+            bruta, rejeitados, resultado = rodar(odcs, leitor)
+        assert bruta.particoes[("contratos", DATA)].height == 0 and ("contratos", DATA) in rejeitados.particoes
+        assert resultado["contratos"] == (0, 1)
+        assert avisos(caplog) == []
+
+    def test_reextrair_com_linhas_substitui_a_particao_vazia_e_o_inverso(self, odcs):
+        bruta, rejeitados = GravadorEmMemoria(), GravadorEmMemoria()
+        cheio = {"contratos": lote_contratos([CPF_A]), "parcelas": lote_parcelas()}
+        vazio = {**cheio, "contratos": cheio["contratos"].clear()}
+
+        def extrair(lotes):
+            task_extracao.executar(DATA, LeitorFixo(lotes), odcs, MapaEmMemoria(), CHAVE, bruta, rejeitados)
+            return bruta.particoes[("contratos", DATA)].height
+
+        assert [extrair(vazio), extrair(cheio), extrair(vazio)] == [0, 1, 0]
 
 
 class CanarioTest:

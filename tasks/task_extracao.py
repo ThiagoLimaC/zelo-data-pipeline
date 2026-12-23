@@ -63,7 +63,8 @@ def executar(
     """Extrai as tabelas do contrato e devolve, por tabela, (registros na bruta, nos rejeitados).
 
     Valida e mascara todas as tabelas antes de gravar qualquer uma, para a violação de contrato
-    abortar o lote inteiro sem deixar um lado do par gravado.
+    abortar o lote inteiro sem deixar um lado do par gravado. A partição da bruta é escrita mesmo
+    vazia, porque o fechamento precisa do lote da data sem movimento.
     """
     tabelas = [t["name"] for t in odcs["schema"]]
     # Contrato de todas as tabelas antes de mascarar: lote abortado não deixa CPF novo no mapa.
@@ -71,9 +72,9 @@ def executar(
     preparadas = {t: separar(mascaramento.mascarar(validados[t], odcs, t, mapa, chave_hmac)) for t in tabelas}
 
     for tabela, (para_bruta, para_rejeitados) in preparadas.items():
-        # O dlt não grava lote vazio, então a partição só é escrita quando há registro.
-        if para_bruta.height:
-            bruta.gravar(tabela, data_processamento, para_bruta)
+        if not validados[tabela].height:
+            log.warning("source sem linhas tabela=%s data=%s", tabela, data_processamento)
+        bruta.gravar(tabela, data_processamento, para_bruta)
         if para_rejeitados.height:
             rejeitados.gravar(tabela, data_processamento, para_rejeitados)
         log.info(

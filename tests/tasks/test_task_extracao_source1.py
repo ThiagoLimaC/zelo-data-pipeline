@@ -74,6 +74,10 @@ def rodar(odcs, lotes, mapa=None):
     return bruta, rejeitados, resultado
 
 
+def avisos(caplog) -> list[str]:
+    return [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+
+
 def tudo_em_texto(gravador: GravadorEmMemoria) -> str:
     return " ".join(str(c) for lote in gravador.particoes.values() for linha in lote.rows() for c in linha)
 
@@ -136,11 +140,13 @@ class ExecutarTest:
             rodar(odcs, lotes_do_gerador(pagamentos=pagamentos), mapa)
         assert mapa.chamadas == 0
 
-    def test_contratos_todo_rejeitado_grava_so_os_rejeitados_dessa_tabela(self, odcs):
+    def test_contratos_todo_rejeitado_grava_a_bruta_vazia_e_nao_avisa(self, odcs, caplog):
         contratos = lotes_do_gerador()["contratos"].with_columns(pl.lit("123").alias("cpf_cliente"))
-        bruta, rejeitados, resultado = rodar(odcs, lotes_do_gerador(contratos=contratos))
+        with caplog.at_level(logging.INFO):
+            bruta, rejeitados, resultado = rodar(odcs, lotes_do_gerador(contratos=contratos))
         assert resultado["contratos"] == (0, contratos.height)
-        assert ("contratos", DATA) not in bruta.particoes and ("contratos", DATA) in rejeitados.particoes
+        assert bruta.particoes[("contratos", DATA)].height == 0 and ("contratos", DATA) in rejeitados.particoes
+        assert avisos(caplog) == []
 
     def test_reextrair_sem_rejeitado_apaga_os_rejeitados_da_execucao_anterior(self, odcs):
         bruta, rejeitados = GravadorEmMemoria(), GravadorEmMemoria()
@@ -181,13 +187,28 @@ class ExecutarTest:
             )
         assert ("contratos", DATA) in rejeitados.particoes
 
-    def test_tabela_sem_registro_nao_grava_particao(self, odcs):
-        lotes = lotes_do_gerador()
-        vazia = lotes["pagamentos"].clear()
-        bruta, rejeitados, resultado = rodar(odcs, lotes_do_gerador(pagamentos=vazia))
-        assert ("pagamentos", DATA) not in bruta.particoes
-        assert resultado["pagamentos"] == (0, 0)
-        assert {("contratos", DATA), ("parcelas", DATA)} <= set(bruta.particoes)
+    @pytest.mark.parametrize("tabela", TABELAS)
+    def test_tabela_sem_registro_grava_a_particao_vazia_com_as_colunas_publicadas_e_avisa(self, odcs, caplog, tabela):
+        vazia = lotes_do_gerador()[tabela].clear()
+        with caplog.at_level(logging.INFO):
+            bruta, rejeitados, resultado = rodar(odcs, lotes_do_gerador(**{tabela: vazia}))
+        assert bruta.particoes[(tabela, DATA)].height == 0
+        assert bruta.particoes[(tabela, DATA)].columns == mascaramento.colunas_publicadas(odcs, tabela)
+        assert resultado[tabela] == (0, 0) and (tabela, DATA) not in rejeitados.particoes
+        assert avisos(caplog) == [f"source sem linhas tabela={tabela} data=2026-05-20"]
+
+    def test_reextrair_com_linhas_substitui_a_particao_vazia_e_o_inverso(self, odcs):
+        bruta, rejeitados = GravadorEmMemoria(), GravadorEmMemoria()
+        cheios = lotes_do_gerador()
+        vazios = lotes_do_gerador(contratos=cheios["contratos"].clear())
+
+        def extrair(lotes):
+            task_extracao_source1.executar(DATA, lotes, odcs, MapaEmMemoria(), CHAVE, bruta, rejeitados)
+            return bruta.particoes[("contratos", DATA)].height, ("contratos", DATA) in rejeitados.particoes
+
+        assert extrair(vazios) == (0, False)
+        assert extrair(cheios) == (cheios["contratos"].height - 2, True)
+        assert extrair(vazios) == (0, False)
 
 
 class LerLotesTest:
