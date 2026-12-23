@@ -24,6 +24,7 @@ from zelo_pipeline.domain import contrato
 from zelo_pipeline.domain.qualidade import (
     Contagem,
     FechamentoImpedido,
+    Impedimento,
     LimiteExcedido,
     LoteAusente,
     Modo,
@@ -54,34 +55,34 @@ def _contar_tabela(
     tabela: str,
     regras: Sequence[Regra],
     contador: ContadorDeRejeitados,
-) -> tuple[list[Contagem], list[str]]:
+) -> tuple[list[Contagem], list[Impedimento]]:
     """Conta os lotes que valem no fechamento de uma tabela e devolve também o que impede a contagem."""
     fonte = contrato.source(odcs)
-    onde = f"{fonte}.{tabela}"
     contador.atualizar(tabela)
     try:
         lotes = lotes_do_fechamento(TipoDeCarga.do_contrato(odcs), mes, contador.particoes(tabela, mes))
     except LoteAusente as erro:
-        return [], [f"{onde}: {erro}"]
+        return [], [Impedimento(fonte, tabela, str(erro))]
     # Sem lote não há o que provar, então o mês vazio de uma carga em `delta` não fecha.
     if not lotes:
-        return [], [f"{onde}: nenhum lote no mês {mes:%Y-%m}"]
+        return [], [Impedimento(fonte, tabela, f"nenhum lote no mês {mes:%Y-%m}")]
 
     contagens: list[Contagem] = []
-    impedimentos: list[str] = []
+    impedimentos: list[Impedimento] = []
     for lote in lotes:
         if not medicao_vale(regras, contador.medicao(tabela, lote), contador.lote(tabela, lote)):
-            impedimentos.append(
-                f"{onde}: lote {lote.isoformat()} sem medição de qualidade atual de todas as regras "
+            motivo = (
+                f"lote {lote.isoformat()} sem medição de qualidade atual de todas as regras "
                 "(rode a qualidade da data de novo)"
             )
+            impedimentos.append(Impedimento(fonte, tabela, motivo))
             continue
         try:
             contagens += [
                 Contagem(fonte, tabela, c.regra, c.rejeitados, c.total) for c in contador.contar(tabela, lote)
             ]
         except ValueError as erro:
-            impedimentos.append(f"{onde}: lote {lote.isoformat()}: {erro}")
+            impedimentos.append(Impedimento(fonte, tabela, f"lote {lote.isoformat()}: {erro}"))
     return contagens, impedimentos
 
 
@@ -89,12 +90,12 @@ def executar(mes: date, contratos: Sequence[tuple[dict[str, Any], ContadorDeReje
     """Decide o limite do mês sobre todos os contratos e devolve o resultado de cada regra.
 
     Raises:
-        FechamentoImpedido: falta lote ou medição em algum contrato; lista todos os casos.
-        LimiteExcedido: alguma regra passou do limite de erro; lista todas, de todos os contratos.
+        FechamentoImpedido: falta lote ou medição; lista todos os casos e as regras já acima do limite.
+        LimiteExcedido: nada impede a contagem e alguma regra passou do limite de erro; lista todas.
     """
     contagens: list[Contagem] = []
     regras: list[Regra] = []
-    impedimentos: list[str] = []
+    impedimentos: list[Impedimento] = []
     for odcs, contador in contratos:
         do_contrato = regras_do_contrato(odcs)
         regras += do_contrato
@@ -103,9 +104,7 @@ def executar(mes: date, contratos: Sequence[tuple[dict[str, Any], ContadorDeReje
             contadas, faltas = _contar_tabela(mes, odcs, tabela, da_tabela, contador)
             contagens += contadas
             impedimentos += faltas
-    if impedimentos:
-        raise FechamentoImpedido(f"o mês {mes:%Y-%m} não fecha: {'; '.join(impedimentos)}")
-    resultados = aplicar_limite(somar_contagens(contagens), regras, Modo.FECHAMENTO_MENSAL)
+    resultados = aplicar_limite(somar_contagens(contagens), regras, Modo.FECHAMENTO_MENSAL, impedimentos)
     log.info("fechamento mes=%s regras=%d dentro do limite", f"{mes:%Y-%m}", len(resultados))
     return resultados
 
@@ -144,7 +143,7 @@ def main(argv: list[str] | None = None, ambiente: Mapping[str, str] | None = Non
             conexao.close()
     except (FechamentoImpedido, LimiteExcedido, ValueError) as erro:
         # Estas mensagens só trazem nomes de variável, de contrato, de tabela e de regra, datas e contagens.
-        log.error("fechamento abortado: %s", erro)
+        log.error("fechamento abortado mes=%s: %s", f"{args.mes:%Y-%m}", erro)
         return 1
     except Exception as erro:
         # A mensagem do conector pode trazer a conexão ou a consulta: só o tipo do erro vai ao log.
