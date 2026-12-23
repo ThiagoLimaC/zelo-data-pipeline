@@ -30,6 +30,8 @@ from zelo_pipeline.domain.qualidade import (
 COLUNA_PARTICAO = "data_particao"
 ESQUEMA_EXTERNAS = "TRATADA"
 ESQUEMA_QUARENTENA = "QUARENTENA"
+# Uma linha por source, tabela e partição que a qualidade mediu, gravada com a quarentena.
+RELACAO_MEDICOES = "MEDICOES"
 
 # Regra que o Soda não mede: o CPF malformado nunca chega à bruta, vai direto para `rejeitados/`.
 REGRA_DOS_REJEITADOS = "cpf_formato_valido"
