@@ -95,14 +95,15 @@ def _chave_unica(colunas: list[str]) -> dict[str, Any]:
     return {"chave_unica": {"arguments": {"colunas": colunas}}}
 
 
-def relacao_chaves(tabela: str) -> str:
+def relacao_chaves(tabela: str, prefixo: str = "") -> str:
     """Devolve o nome da visão da quarentena com só a chave e a partição, sem esquema."""
-    return f"{PREFIXO_CHAVES}{checks_soda.relacao_quarentena(tabela)}"
+    return f"{PREFIXO_CHAVES}{checks_soda.relacao_quarentena(tabela, prefixo)}"
 
 
 def fontes(odcs: dict[str, Any]) -> list[dict[str, Any]]:
     """Declara a bruta (tabelas externas) e a quarentena como fontes do dbt."""
     nomes = [t["name"] for t in odcs["schema"]]
+    prefixo = checks_soda.prefixo_da_source(odcs)
     bruta = {
         "name": FONTE_BRUTA,
         "schema": checks_soda.ESQUEMA_EXTERNAS,
@@ -110,7 +111,7 @@ def fontes(odcs: dict[str, Any]) -> list[dict[str, Any]]:
         "tables": [
             {
                 "name": t,
-                "identifier": checks_soda.relacao_bruta(t),
+                "identifier": checks_soda.relacao_bruta(t, prefixo),
                 "description": f"Tabela externa sobre a bruta de {t}, com todas as partições.",
                 "columns": [
                     {"name": c, "description": _coluna_do_contrato(odcs, t, c, False)["description"]}
@@ -129,7 +130,7 @@ def fontes(odcs: dict[str, Any]) -> list[dict[str, Any]]:
         "tables": [
             {
                 "name": t,
-                "identifier": relacao_chaves(t),
+                "identifier": relacao_chaves(t, prefixo),
                 "description": f"Chave dos registros de {t} rejeitados, sem as outras colunas da quarentena.",
                 "columns": [
                     {"name": c, "description": _coluna_do_contrato(odcs, t, c, False)["description"]}

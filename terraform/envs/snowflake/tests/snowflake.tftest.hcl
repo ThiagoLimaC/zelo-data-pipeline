@@ -139,8 +139,8 @@ run "quarentena_tem_uma_tabela_por_tabela_do_contrato" {
   command = plan
 
   assert {
-    condition     = join(",", module.prod.tabelas_quarentena) == "contratos,parcelas"
-    error_message = "A quarentena tem uma tabela por tabela do contrato."
+    condition     = join(",", module.prod.tabelas_quarentena) == "contratos,parcelas,source1_contratos,source1_pagamentos,source1_parcelas"
+    error_message = "A quarentena tem uma tabela por tabela de cada contrato, com o prefixo da source."
   }
 
   assert {
@@ -186,7 +186,7 @@ run "tabelas_externas_sobre_a_bruta_e_os_rejeitados" {
   }
 
   assert {
-    condition     = join(",", module.prod.tabelas_externas) == "BRUTA_CONTRATOS,BRUTA_PARCELAS,REJEITADOS_CONTRATOS"
+    condition     = join(",", module.prod.tabelas_externas) == "BRUTA_CONTRATOS,BRUTA_PARCELAS,BRUTA_SOURCE1_CONTRATOS,BRUTA_SOURCE1_PAGAMENTOS,BRUTA_SOURCE1_PARCELAS,REJEITADOS_CONTRATOS,REJEITADOS_SOURCE1_CONTRATOS"
     error_message = "A bruta tem uma tabela externa por tabela, e os rejeitados só a tabela com CPF."
   }
 
@@ -220,6 +220,79 @@ run "papeis_de_qualidade" {
   }
 }
 
+run "stages_por_bucket_e_pasta_da_source" {
+  command = plan
+
+  variables {
+    conta_aws = "123456789012"
+  }
+
+  assert {
+    condition = module.prod.stages == tomap({
+      STG_BRUTA              = "s3://zelo-prod-bruta-123456789012/dlt/"
+      STG_REJEITADOS         = "s3://zelo-prod-rejeitados-123456789012/dlt/"
+      STG_BRUTA_SOURCE1      = "s3://zelo-prod-bruta-123456789012/source1/"
+      STG_REJEITADOS_SOURCE1 = "s3://zelo-prod-rejeitados-123456789012/source1/"
+    })
+    error_message = "Há um stage por bucket e pasta: o sintético segue em dlt/ e a source 1 lê source1/."
+  }
+
+  assert {
+    condition     = module.prod.locais_das_externas["BRUTA_CONTRATOS"] == "@ZELO_PROD.TRATADA.STG_BRUTA/contratos/" && module.prod.locais_das_externas["BRUTA_SOURCE1_CONTRATOS"] == "@ZELO_PROD.TRATADA.STG_BRUTA_SOURCE1/contratos/" && module.prod.locais_das_externas["REJEITADOS_SOURCE1_CONTRATOS"] == "@ZELO_PROD.TRATADA.STG_REJEITADOS_SOURCE1/contratos/"
+    error_message = "Cada tabela externa lê a pasta da tabela no stage da própria source."
+  }
+}
+
+# Sem COPY, a troca de dono falha na externa nova, que o grant futuro do agente já alcança. No sintético o
+# atributo fica nulo para a concessão aplicada não ser recriada.
+run "troca_de_dono_copia_as_concessoes_na_source1" {
+  command = plan
+
+  variables {
+    conta_aws = "123456789012"
+  }
+
+  assert {
+    condition     = module.prod.concessoes_na_troca_de_dono["BRUTA_SOURCE1_PARCELAS"] == "COPY" && module.prod.concessoes_na_troca_de_dono["REJEITADOS_SOURCE1_CONTRATOS"] == "COPY"
+    error_message = "A troca de dono das externas da source 1 leva as concessões junto."
+  }
+
+  assert {
+    condition     = module.prod.concessoes_na_troca_de_dono["BRUTA_CONTRATOS"] == null && module.prod.concessoes_na_troca_de_dono["REJEITADOS_CONTRATOS"] == null
+    error_message = "A troca de dono do sintético não muda, para não ser recriada."
+  }
+}
+
+# A source 1 tem o banco de origem na chave, e o prefixo entra no nome da tabela e das visões.
+run "quarentena_da_source1_com_o_prefixo" {
+  command = plan
+
+  assert {
+    condition     = join(",", module.prod.colunas_quarentena["source1_parcelas"]) == "banco,id_parcela,id_contrato,situacao,data_vencimento,valor_devido,updated_at,data_particao,regra,versao_regra"
+    error_message = "A quarentena da source 1 leva as colunas do contrato dela e as de controle."
+  }
+
+  assert {
+    condition     = join(",", module.prod.colunas_quarentena["source1_contratos"]) == "banco,id_contrato,status,produto,id_parceiro,condicoes_renegociadas,quantidade_parcelas,data_origem,estado,saldo_devedor,valor_atualizado,receita_juros_mes,updated_at,id_substituto,cpf_motivo,cpf_hmac,data_particao,regra,versao_regra"
+    error_message = "O CPF não chega à quarentena: entram o substituto, o motivo e o HMAC."
+  }
+
+  assert {
+    condition     = join(",", module.prod.colunas_visao_de_chaves["source1_contratos"]) == "banco,id_contrato,data_particao"
+    error_message = "A visão de chaves da source 1 leva a chave composta e a partição."
+  }
+
+  assert {
+    condition     = module.prod.nomes_na_quarentena.tabelas["source1_contratos"] == "SOURCE1_CONTRATOS" && module.prod.nomes_na_quarentena.chaves["source1_contratos"] == "CHAVES_SOURCE1_CONTRATOS" && module.prod.nomes_na_quarentena.mes_fechado["source1_contratos"] == "MES_FECHADO_SOURCE1_CONTRATOS"
+    error_message = "Os nomes da quarentena da source 1 levam o prefixo SOURCE1_."
+  }
+
+  assert {
+    condition     = module.prod.nomes_na_quarentena.tabelas["contratos"] == "CONTRATOS" && module.prod.nomes_na_quarentena.chaves["contratos"] == "CHAVES_CONTRATOS" && module.prod.nomes_na_quarentena.mes_fechado["contratos"] == "MES_FECHADO_CONTRATOS"
+    error_message = "O sintético mantém os nomes, sem prefixo."
+  }
+}
+
 # O dbt lê a bruta e a quarentena sem escrever nelas (stg e int).
 run "dbt_le_a_bruta_e_a_quarentena" {
   command = plan
@@ -234,12 +307,12 @@ run "dbt_le_a_bruta_e_a_quarentena" {
   }
 
   assert {
-    condition     = join(",", module.prod.leituras_do_dbt.externas) == "BRUTA_CONTRATOS,BRUTA_PARCELAS,REJEITADOS_CONTRATOS"
+    condition     = join(",", module.prod.leituras_do_dbt.externas) == "BRUTA_CONTRATOS,BRUTA_PARCELAS,BRUTA_SOURCE1_CONTRATOS,BRUTA_SOURCE1_PAGAMENTOS,BRUTA_SOURCE1_PARCELAS,REJEITADOS_CONTRATOS,REJEITADOS_SOURCE1_CONTRATOS"
     error_message = "O dbt lê as tabelas externas da bruta e dos rejeitados."
   }
 
   assert {
-    condition     = join(",", module.prod.leituras_do_dbt.quarentena) == "contratos,parcelas"
+    condition     = join(",", module.prod.leituras_do_dbt.quarentena) == "contratos,parcelas,source1_contratos,source1_pagamentos,source1_parcelas"
     error_message = "O dbt lê só as visões de chave da quarentena, sem o HMAC, para tirar o registro rejeitado do int."
   }
 

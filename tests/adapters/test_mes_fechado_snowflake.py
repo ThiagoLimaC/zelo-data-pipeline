@@ -142,6 +142,22 @@ def test_falha_no_update_desfaz_a_transacao(odcs):
     assert conexao.comandos[-1] == "ROLLBACK"
 
 
+def test_eliminacao_da_source1_alcanca_a_quarentena_com_o_prefixo():
+    odcs = contrato.carregar_contrato(contrato.CAMINHO_PADRAO.with_name("source1.odcs.yaml"))
+    conexao = ConexaoFalsa(respostas=[[(0,)]])
+    eliminador = EliminadorSnowflake(conexao, odcs, BANCO)
+
+    eliminador.restantes(PERIODO)
+    eliminador.eliminar(PERIODO)
+
+    assert conexao.comandos == [
+        f"SELECT COUNT(*) FROM {BANCO}.QUARENTENA.SOURCE1_CONTRATOS WHERE cpf_hmac IS NOT NULL AND {FILTRO}",
+        "BEGIN",
+        f"UPDATE {BANCO}.QUARENTENA.SOURCE1_CONTRATOS SET cpf_hmac = NULL WHERE cpf_hmac IS NOT NULL AND {FILTRO}",
+        "COMMIT",
+    ]
+
+
 HASH_DA_LINHA = "TO_NUMBER(SUBSTR(SHA2(TO_JSON(OBJECT_CONSTRUCT(*)), 256), 1, 16), 'XXXXXXXXXXXXXXXX', 38, 0)"
 
 

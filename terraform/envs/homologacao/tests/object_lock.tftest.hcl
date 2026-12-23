@@ -109,19 +109,29 @@ run "nat_ligado_cria_o_nat_da_homologacao" {
   }
 }
 
-# Leitura do Snowflake (ti-32): um usuário IAM com chave de acesso, que lê só a pasta dlt/ da bruta e dos
+# Leitura do Snowflake (ti-32): um usuário IAM com chave de acesso, que lê só as pastas dlt/ e source1/ da bruta e dos
 # rejeitados, e só lê (sem escrita nem exclusão).
-run "usuario_de_leitura_do_snowflake_le_so_a_pasta_dlt" {
+run "usuario_de_leitura_do_snowflake_le_so_as_pastas_dos_datasets" {
   command = apply
 
   assert {
-    condition     = module.leitura_snowflake.pasta_lida == "dlt/"
-    error_message = "O Snowflake lê só a pasta dlt/ de cada bucket."
+    condition     = join(",", module.leitura_snowflake.pastas_lidas) == "dlt/,source1/"
+    error_message = "O Snowflake lê só as pastas dlt/ e source1/ de cada bucket."
   }
 
   assert {
-    condition     = length(module.leitura_snowflake.buckets_lidos) == 2
-    error_message = "O Snowflake lê a bruta e os rejeitados, e mais nenhum bucket."
+    condition = toset(module.leitura_snowflake.buckets_lidos) == toset([
+      "${module.bucket_bruta.arn}/dlt/*",
+      "${module.bucket_bruta.arn}/source1/*",
+      "${module.bucket_rejeitados.arn}/dlt/*",
+      "${module.bucket_rejeitados.arn}/source1/*",
+    ])
+    error_message = "O Snowflake lê só dlt/ e source1/ da bruta e dos rejeitados, e mais nada."
+  }
+
+  assert {
+    condition     = join(",", module.leitura_snowflake.prefixos_listados) == "dlt/*,source1/*"
+    error_message = "A listagem do Snowflake fica nos prefixos dlt/ e source1/."
   }
 
   assert {

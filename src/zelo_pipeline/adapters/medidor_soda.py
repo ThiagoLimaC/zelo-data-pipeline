@@ -18,6 +18,7 @@ from soda_core.contracts.contract_verification import ContractVerificationSessio
 from zelo_pipeline.adapters.checks_soda import (
     ESQUEMA_EXTERNAS,
     contrato_soda,
+    prefixo_da_source,
     regras_sql,
     relacao_bruta,
 )
@@ -72,7 +73,7 @@ class MedidorSoda(MedidorDeQualidade):
 
     def medir(self, tabela: str, data_processamento: date) -> list[ResultadoCheck]:
         """Roda o contrato do Soda da tabela; um resultado por regra medida."""
-        relacao = relacao_bruta(tabela)
+        relacao = relacao_bruta(tabela, prefixo_da_source(self._odcs))
         qualificada = f"{self._banco}.{ESQUEMA_EXTERNAS}.{relacao}"
         regras = regras_sql(self._odcs, tabela, qualificada, data_processamento)
         contrato = contrato_soda(

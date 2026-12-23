@@ -12,7 +12,13 @@ import re
 from datetime import date
 from typing import Any
 
-from zelo_pipeline.adapters.checks_soda import COLUNA_PARTICAO, ESQUEMA_QUARENTENA, identificador, relacao_quarentena
+from zelo_pipeline.adapters.checks_soda import (
+    COLUNA_PARTICAO,
+    ESQUEMA_QUARENTENA,
+    identificador,
+    prefixo_da_source,
+    relacao_quarentena,
+)
 from zelo_pipeline.domain import contrato
 from zelo_pipeline.domain.mes_fechado import COLUNAS_FORA_DO_IGUAL
 from zelo_pipeline.ports.mes_fechado import ArquivoDescarregado, EliminadorDeHmac, OrigemDoMesFechado, Periodo
@@ -143,8 +149,9 @@ class EliminadorSnowflake(EliminadorDeHmac):
 
     def __init__(self, conexao: Any, odcs: dict[str, Any], banco: str) -> None:
         self._conexao = conexao
+        prefixo = prefixo_da_source(odcs)
         self._relacoes = [
-            f"{banco}.{ESQUEMA_QUARENTENA}.{relacao_quarentena(t['name'])}"
+            f"{banco}.{ESQUEMA_QUARENTENA}.{relacao_quarentena(t['name'], prefixo)}"
             for t in odcs["schema"]
             if contrato.colunas_pessoais(odcs, t["name"])
         ]
