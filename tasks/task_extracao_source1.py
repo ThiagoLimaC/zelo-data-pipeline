@@ -84,7 +84,8 @@ def executar(
     """Passa os lotes pela borda e devolve, por tabela, (registros na bruta, nos rejeitados).
 
     Valida e mascara todas as tabelas antes de gravar qualquer uma, para a violação de contrato abortar o lote
-    inteiro sem deixar uma tabela do par gravada.
+    inteiro sem deixar uma tabela do par gravada. A partição dos rejeitados das tabelas com dado pessoal é limpa
+    antes: sem isso, o CPF corrigido na source seguiria contando no limite pelo arquivo da execução anterior.
     """
     # As tabelas sem dado pessoal vão primeiro: a violação de contrato nelas aborta antes de o mapa receber um CPF.
     ordem = sorted(lotes, key=lambda tabela: bool(contrato.colunas_pessoais(odcs, tabela)))
@@ -95,6 +96,8 @@ def executar(
 
     for tabela in lotes:
         para_bruta, para_rejeitados = preparadas[tabela]
+        if contrato.colunas_pessoais(odcs, tabela):
+            rejeitados.limpar_particao(tabela, data)
         # O dlt não grava lote vazio, então a partição só é escrita quando há registro.
         if para_bruta.height:
             bruta.gravar(tabela, data, para_bruta)
