@@ -95,6 +95,31 @@ def test_homologacao_segue_ate_o_semeador(conexoes, chamadas):
     assert nome == "homologacao"
 
 
+@pytest.mark.parametrize("nome", ["prod", "homologacao"])
+def test_sem_defeitos_grava_o_estado_limpo_do_gerador_nos_dois_ambientes(conexoes, chamadas, nome):
+    argumentos = ["--data", "2026-05-20", "--sem-defeitos"]
+    assert task_semear_source1.main(argumentos, {**AMBIENTE, "SOURCE1_AMBIENTE": nome}) == 0
+    ((_, estado, _, _),) = chamadas
+    limpo = gerador_source1.estado_em(42, DATA, com_defeitos=False)
+    assert [k for k in limpo if not estado[k].equals(limpo[k])] == []
+    sujo = gerador_source1.estado_em(42, DATA, com_defeitos=True)
+    assert [k for k in sujo if estado[k].equals(sujo[k])] == []
+
+
+def test_sem_a_opcao_o_semeio_segue_plantando_os_defeitos(conexoes, chamadas):
+    assert task_semear_source1.main(["--data", "2026-05-20"], AMBIENTE) == 0
+    ((_, estado, _, _),) = chamadas
+    sujo = gerador_source1.estado_em(42, DATA, com_defeitos=True)
+    assert [k for k in sujo if not estado[k].equals(sujo[k])] == []
+
+
+@pytest.mark.parametrize(("opcao", "modo"), [([], "com defeitos"), (["--sem-defeitos"], "sem defeitos")])
+def test_o_log_do_semeio_diz_a_data_e_o_modo(conexoes, chamadas, caplog, opcao, modo):
+    with caplog.at_level(logging.INFO):
+        assert task_semear_source1.main(["--data", "2026-05-20", *opcao], AMBIENTE) == 0
+    assert f"semeio data=2026-05-20 modo={modo}" in caplog.messages
+
+
 @pytest.mark.parametrize("ausente", ["SOURCE1_MESTRE_SENHA", "SOURCE1_AMBIENTE", "SOURCE1_LEITOR_SENHA"])
 def test_variavel_ausente_falha_com_so_o_nome_no_log(conexoes, chamadas, caplog, ausente):
     ambiente = {k: v for k, v in AMBIENTE.items() if k != ausente}
@@ -150,6 +175,8 @@ def test_executar_passa_o_estado_do_gerador_ao_semeador(chamadas):
     ((_, estado, ambiente, senha),) = chamadas
     assert (ambiente, senha) == ("prod", "a")
     assert isinstance(estado[("credito", "contratos")], pl.DataFrame)
+    sujo = gerador_source1.estado_em(7, DATA, com_defeitos=True)
+    assert [k for k in sujo if not estado[k].equals(sujo[k])] == []
 
 
 def test_porta_invalida_falha_sem_o_valor_no_log(conexoes, chamadas, monkeypatch, caplog):
