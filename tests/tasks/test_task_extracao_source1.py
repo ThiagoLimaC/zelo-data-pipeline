@@ -142,6 +142,45 @@ class ExecutarTest:
         assert resultado["contratos"] == (0, contratos.height)
         assert ("contratos", DATA) not in bruta.particoes and ("contratos", DATA) in rejeitados.particoes
 
+    def test_reextrair_sem_rejeitado_apaga_os_rejeitados_da_execucao_anterior(self, odcs):
+        bruta, rejeitados = GravadorEmMemoria(), GravadorEmMemoria()
+        corrigidos = lotes_do_gerador()["contratos"].with_columns(pl.lit(None, dtype=pl.String).alias("cpf_cliente"))
+        for lotes in (lotes_do_gerador(), lotes_do_gerador(contratos=corrigidos)):
+            task_extracao_source1.executar(DATA, lotes, odcs, MapaEmMemoria(), CHAVE, bruta, rejeitados)
+        assert rejeitados.particoes == {}
+        assert bruta.particoes[("contratos", DATA)].height == corrigidos.height
+
+    def test_so_limpa_os_rejeitados_da_tabela_com_dado_pessoal_e_antes_de_gravar(self, odcs):
+        eventos = []
+
+        class Espiao(GravadorEmMemoria):
+            def __init__(self, nome):
+                super().__init__()
+                self._nome = nome
+
+            def gravar(self, tabela, data, lote):
+                eventos.append((self._nome, "gravar", tabela))
+
+            def limpar_particao(self, tabela, data):
+                eventos.append((self._nome, "limpar", tabela, data))
+
+        task_extracao_source1.executar(
+            DATA, lotes_do_gerador(), odcs, MapaEmMemoria(), CHAVE, Espiao("bruta"), Espiao("rejeitados")
+        )
+        assert [e for e in eventos if e[1] == "limpar"] == [("rejeitados", "limpar", "contratos", DATA)]
+        assert eventos.index(("rejeitados", "limpar", "contratos", DATA)) < eventos.index(
+            ("rejeitados", "gravar", "contratos")
+        )
+
+    def test_violacao_de_contrato_nao_apaga_os_rejeitados_que_ja_existiam(self, odcs):
+        bruta, rejeitados, _ = rodar(odcs, lotes_do_gerador())
+        parcelas = lotes_do_gerador()["parcelas"].with_columns(pl.lit(None, dtype=pl.String).alias("id_contrato"))
+        with pytest.raises(contrato.ContratoViolado):
+            task_extracao_source1.executar(
+                DATA, lotes_do_gerador(parcelas=parcelas), odcs, MapaEmMemoria(), CHAVE, bruta, rejeitados
+            )
+        assert ("contratos", DATA) in rejeitados.particoes
+
     def test_tabela_sem_registro_nao_grava_particao(self, odcs):
         lotes = lotes_do_gerador()
         vazia = lotes["pagamentos"].clear()
