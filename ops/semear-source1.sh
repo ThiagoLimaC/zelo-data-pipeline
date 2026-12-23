@@ -3,11 +3,14 @@
 # esquema dos dois bancos, carrega o estado do gerador na data e cria o leitor do ambiente ou renova a senha dele.
 # É um passo à parte do ops/ambiente.sh, de propósito: ligar a infraestrutura não obriga a semear, e
 # quando semear, com qual data e quantas vezes é escolha do desenvolvedor (o jeito de gerar o dado sintético
-# pode mudar entre uma execução e outra). Reexecutar com a mesma data dá o mesmo banco (TRUNCATE mais carga).
+# pode mudar entre uma execução e outra). Reexecutar com a mesma data e a mesma opção dá o mesmo banco
+# (TRUNCATE mais carga).
 # O desenvolvedor roda este roteiro com as credenciais da AWS; a IA nunca o executa.
 #
-# Uso: ops/semear-source1.sh --ambiente prod|homologacao --data AAAA-MM-DD [--sim]
-#   --sim  pula só a pergunta antes de disparar a tarefa.
+# Uso: ops/semear-source1.sh --ambiente prod|homologacao --data AAAA-MM-DD [--sem-defeitos] [--sim]
+#   --sem-defeitos  grava a réplica sem os defeitos de qualidade plantados (o padrão é com eles). A imagem da
+#                   tarefa no ambiente precisa ter a opção; uma imagem anterior a ela recusa o comando.
+#   --sim           pula só a pergunta antes de disparar a tarefa.
 #
 # A tarefa roda na sub-rede privada do ambiente e sai pelo NAT dele, então o pré-voo confere que o RDS da
 # réplica do ambiente existe e está disponível, que o NAT do ambiente está ligado (ops/ambiente.sh ligar) e
@@ -25,17 +28,24 @@ raiz="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${raiz}"
 
 uso() {
-  echo "Uso: ops/semear-source1.sh --ambiente prod|homologacao --data AAAA-MM-DD [--sim]" >&2
+  echo "Uso: ops/semear-source1.sh --ambiente prod|homologacao --data AAAA-MM-DD [--sem-defeitos] [--sim]" >&2
   exit 2
 }
 
 sim=0
+sem_defeitos=0
+modo="com os defeitos plantados"
 data=""
 ambiente=""
 while (($# > 0)); do
   case "${1}" in
     --sim)
       sim=1
+      shift
+      ;;
+    --sem-defeitos)
+      sem_defeitos=1
+      modo="sem defeitos"
       shift
       ;;
     --ambiente)
@@ -166,8 +176,8 @@ semear() {
   grupo_de_log="$(jq -r '.grupo_de_log' <<<"${saida}")"
 
   echo
-  echo "== Semear a réplica da source 1 de ${ambiente} com a data ${data} =="
-  echo "Recria o esquema da réplica, carrega o estado de ${data} e cria o leitor de ${ambiente} ou renova a senha dele. Reexecutar com a mesma data dá o mesmo banco."
+  echo "== Semear a réplica da source 1 de ${ambiente} com a data ${data}, ${modo} =="
+  echo "Recria o esquema da réplica, carrega o estado de ${data} e cria o leitor de ${ambiente} ou renova a senha dele. Reexecutar com a mesma data e a mesma opção dá o mesmo banco."
   if ((!sim)); then
     read -r -p "Semear? [s/N] " resposta || true
     if [[ "${resposta}" != "s" && "${resposta}" != "S" ]]; then
@@ -177,7 +187,8 @@ semear() {
   fi
 
   rede="awsvpcConfiguration={subnets=[${subnets}],securityGroups=[${grupo_seguranca}],assignPublicIp=DISABLED}"
-  sobrescritas="$(jq -nc --arg d "${data}" '{containerOverrides: [{name: "semeio", command: ["--data", $d]}]}')"
+  sobrescritas="$(jq -nc --arg d "${data}" --argjson sem "${sem_defeitos}" \
+    '{containerOverrides: [{name: "semeio", command: (["--data", $d] + if $sem == 1 then ["--sem-defeitos"] else [] end)}]}')"
   retorno="$(aws ecs run-task --cluster "${cluster}" --task-definition "${familia}" --launch-type FARGATE \
     --network-configuration "${rede}" --overrides "${sobrescritas}" --output json)"
   arn="$(jq -r '.tasks[0].taskArn // empty' <<<"${retorno}")"
@@ -204,7 +215,7 @@ semear() {
     echo "  A réplica ficou com dado parcial e cobrando: semeie de novo ou rode ops/ambiente.sh desligar ${ambiente}." >&2
     exit 1
   fi
-  echo "  Semeio concluído para ${data}."
+  echo "  Semeio concluído para ${data}, ${modo}."
 }
 
 pre_voo
