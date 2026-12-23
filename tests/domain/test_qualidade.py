@@ -19,7 +19,7 @@ def odcs() -> dict:
 
 @pytest.fixture(scope="module")
 def regras(odcs) -> list[Regra]:
-    return qualidade.regras_padrao(odcs)
+    return qualidade.regras_do_contrato(odcs)
 
 
 def contratos(*linhas: dict) -> pl.DataFrame:

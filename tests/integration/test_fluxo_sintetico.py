@@ -48,7 +48,7 @@ def executar_fluxo(odcs, lote, tabela="contratos", modo=qualidade.Modo.INCREMENT
     validado = contrato.validar_lote(lote, odcs, tabela)
     mascarado = mascaramento.mascarar(validado, odcs, tabela, mapa or MapaEmMemoria(), CHAVE)
     pessoais = tuple(contrato.colunas_pessoais(odcs, tabela))
-    return qualidade.avaliar(mascarado, tabela, qualidade.regras_padrao(odcs), modo, pessoais)
+    return qualidade.avaliar(mascarado, tabela, qualidade.regras_do_contrato(odcs), modo, pessoais)
 
 
 class FluxoSinteticoTest:
