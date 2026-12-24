@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.3
-Atualizado em: 2026-12-10
+Versão: 1.4
+Atualizado em: 2026-12-23
 ---
 
 # 0020. Acessar o S3 a partir do Snowflake por chave de acesso de usuário IAM
@@ -39,7 +39,7 @@ A mensagem de erro não cita SCP nem RCP (é uma negação implícita), e a cont
 Opção escolhida: "Opção 1", porque é a única das que funcionam hoje no ambiente real, com o escopo da credencial fechado por política de usuário. O desenvolvedor aceitou o risco da chave de longa duração.
 
 - **Um usuário por função e por ambiente.** `zelo-<ambiente>-snowflake-leitura` e `zelo-<ambiente>-snowflake-escrita`, criados pelos módulos `leitura-snowflake` e `escrita-snowflake` do Terraform, cada um com política própria e uma chave de acesso.
-- **Leitura só da pasta `dlt/`.** O usuário de leitura lê os buckets da bruta e dos rejeitados, só no prefixo `dlt/` (o dataset do dlt, o mesmo prefixo do stage e da tabela externa). Recebe `s3:GetObject` e `s3:GetObjectVersion`, porque os buckets são versionados e a documentação do Snowflake lista as duas ações para esse caso, `s3:ListBucket` com condição de prefixo e `s3:GetBucketLocation` sem a condição, que a negaria.
+- <a name="pastas-de-leitura"></a>**Leitura só das pastas dos datasets.** O usuário de leitura lê os buckets da bruta e dos rejeitados, só nos prefixos `dlt/` (o sintético) e `source1/`, que são os mesmos dos stages e das tabelas externas. A lista é fixa no módulo `leitura-snowflake`, e uma source nova acrescenta a pasta nele. Declarar o dataset no contrato ODCS, para a lista derivar dos contratos, fica em aberto 🧭. O usuário recebe `s3:GetObject` e `s3:GetObjectVersion`, porque os buckets são versionados e a documentação do Snowflake lista as duas ações para esse caso, `s3:ListBucket` com condição de prefixo e `s3:GetBucketLocation` sem a condição, que a negaria.
 - **Escrita só no bucket do mês fechado.** O usuário de escrita recebe `s3:PutObject` e `s3:DeleteObject` no bucket do mês fechado, mais `s3:ListBucket` e `s3:GetBucketLocation`. Uma negação explícita barra a gravação e a exclusão em `metadados/*`: os metadados são do pipeline, e uma versão nova sem trava esconderia o arquivo travado. Sem `s3:DeleteObjectVersion` e sem as permissões de retenção, ele não apaga versão alguma, e num bucket versionado o `DeleteObject` só põe uma marca de exclusão.
 - **Onde a chave vive.** A chave fica no estado do Terraform, num bucket privado e criptografado, fora do repositório. As raízes `prod` e `homologacao` da AWS a expõem no output sensível `chaves_snowflake`, e a raiz do Snowflake a lê do estado por `terraform_remote_state` e a entrega ao stage. O provedor do Snowflake não lê a chave de volta: trocar a chave exige mudar a variável. A ordem do `apply` é as raízes da AWS, que criam usuários e chaves, e depois a do Snowflake.
 
@@ -48,7 +48,7 @@ Opção escolhida: "Opção 1", porque é a única das que funcionam hoje no amb
 ### Positivas
 
 - O stage externo funciona nos dois ambientes, e o teste real em produção passou nas cinco tarefas depois da troca.
-- O escopo de cada chave é o mínimo da função: a leitura não vê além de `dlt/`, e a escrita não alcança `metadados/` nem apaga versão.
+- O escopo de cada chave é o mínimo da função: a leitura não vê além de `dlt/` e `source1/`, e a escrita não alcança `metadados/` nem apaga versão.
 - Voltar à integração de storage, quando ela funcionar, troca o stage e os dois módulos de infraestrutura, sem tocar na regra de negócio ([ADR 0019](./0019-organizar-o-codigo-em-dominio-portas-e-adaptadores.md)).
 
 ### Negativas
@@ -59,5 +59,6 @@ Opção escolhida: "Opção 1", porque é a única das que funcionam hoje no amb
 
 ## Mais informações
 
-- Fontes: o desvio de 2026-11-25 do [registro do plano do fluxo sintético](../../plan/registry-plan/etapa-00/T5-fluxo-sintetico.md), que traz as quatro verificações e o resultado do teste real, e os módulos `infra/modules/leitura-snowflake` e `infra/modules/escrita-snowflake`. A forma usual do stage por integração de storage vem da documentação do Snowflake, que não foi relida ao escrever esta ADR 🧭.
+- Fontes: o desvio de 2026-11-25 do [registro do plano do fluxo sintético](../../plan/registry-plan/etapa-00/T5-fluxo-sintetico.md), que traz as quatro verificações e o resultado do teste real, e os módulos `terraform/modules/leitura-snowflake` e `terraform/modules/escrita-snowflake`. A forma usual do stage por integração de storage vem da documentação do Snowflake, que não foi relida ao escrever esta ADR 🧭.
 - Gatilhos de revisão: a causa do `AssumeRole` negado ser isolada e removida (por mudança do plano da AWS, por conta nova ou por correção do lado do Snowflake), caso em que a integração volta e uma ADR nova deprecia esta; a Controladoria ou Compliance exigirem credencial de vida curta; e o vazamento de uma das chaves, que obriga a trocá-la e reabre o escopo.
+- Revisão de 2026-12-23 (versão 1.4): o usuário de leitura passa a ler também `source1/`, e o caminho dos módulos é corrigido. A decisão sobre a credencial não mudou.
