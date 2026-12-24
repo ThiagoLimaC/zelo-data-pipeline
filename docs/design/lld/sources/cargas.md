@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.12
-Atualizado em: 2026-12-20
+Versão: 1.13
+Atualizado em: 2026-12-23
 ---
 
 # Low-level design (LLD) de cargas e defeitos por source
@@ -13,7 +13,7 @@ Atualizado em: 2026-12-20
 
 **Entra neste documento:**
 
-- a forma da ficha de cada source e as regras comuns de carga: critério de "igual", mudança de esquema e dado tardio ([seção 2](#regras-comuns));
+- a forma da ficha de cada source e as regras comuns de carga: critério de "igual", mudança de esquema, dado tardio e tipo de carga ([seção 2](#regras-comuns));
 - a ficha das seis sources do v1 ([seção 3](#fichas));
 - a matriz que liga cada defeito a um mecanismo ([seção 4](#matriz-de-defeitos)).
 
@@ -89,6 +89,18 @@ O atraso de cada source segue a regra da sua ficha: as sources 1, 3 e 4 pela jan
 
 A marca `tardio` por registro não é calculada no v1 🧭 ([seção 5](#pontos-em-aberto)).
 
+<a name="tipo-de-carga"></a>
+### 2.5 Tipo de carga
+
+Cada contrato declara em `tipo_de_carga` como a source entrega o mês, e o [limite de rejeitados do fechamento](../consistencia-mes-fechado.md#disparo-e-limite-de-rejeitados) usa o valor para escolher os lotes que contam. Um lote é a partição de uma data de processamento. A pergunta que decide o tipo é: o mesmo registro pode aparecer em mais de um lote?
+
+| `tipo_de_carga` | O mesmo registro reaparece? | O que conta no fechamento do mês |
+| --- | --- | --- |
+| `foto` | sim | só o lote do último dia do mês; sem ele, o mês não fecha |
+| `delta` | não | todos os lotes do mês, com as contagens somadas por regra; sem nenhum lote, o mês não fecha |
+
+O contrato sem a declaração vale `delta`, como o do fluxo sintético. A source 1 é `foto` nas três tabelas, porque cada noite repete os contratos, as parcelas em aberto e os pagamentos da janela, e o lote do último dia do mês traz os pagamentos do mês inteiro. As demais sources ainda não têm contrato em `contracts/`.
+
 <a name="fichas"></a>
 ## 3. Fichas das sources
 
@@ -131,9 +143,9 @@ A source 1 tem **dois bancos PostgreSQL**: crédito (contratos e parcelas) e pag
 
 A extração da source 1 é uma tarefa só, que lê as três tabelas, passa cada lote pela borda e só então grava. O adaptador de leitura abre uma conexão por banco, em `REPEATABLE READ` (as tabelas do mesmo banco saem da mesma foto), seleciona só as colunas que o contrato declara e ordena cada tabela pela chave em ordem de byte (`COLLATE "C"`), para a mesma entrada dar o mesmo lote. A data de processamento é parâmetro da consulta. Não há retry na leitura: repeti-la depois de uma queda tiraria outra foto do banco. O leitor fecha, e a transação com ele, antes de a borda e a gravação começarem.
 
-- **Layout.** A bruta e os rejeitados guardam `source1/<tabela>/data=AAAA-MM-DD/lote.parquet`, uma partição por tabela e por data. A partição só é escrita quando a tabela tem registro, porque o dlt não grava lote vazio.
+- **Layout.** A bruta e os rejeitados guardam `source1/<tabela>/data=AAAA-MM-DD/lote.parquet`, uma partição por tabela e por data. A da bruta é escrita em toda extração, mesmo sem registro (o arquivo leva as colunas do contrato e zero linhas), e a tarefa registra um aviso quando a source não entrega linha. A dos rejeitados só é escrita quando há registro.
 - **Tudo-ou-nada na validação.** A tarefa valida e mascara as três tabelas antes de gravar qualquer uma, e a violação de contrato em uma delas aborta o lote inteiro. Uma falha no meio da gravação no S3 pode deixar só parte das tabelas, e rodar de novo com a mesma data converge.
-- **Reexecução.** A mesma data regrava as mesmas partições, com o mesmo conteúdo se a réplica não mudou. A partição que a releitura deixa sem registro não é apagada, e fica a da execução anterior, porque a tarefa não apaga objeto.
+- **Reexecução.** A mesma data regrava as mesmas partições, com o mesmo conteúdo se a réplica não mudou. A releitura sem registro grava a bruta vazia, que substitui a anterior. Antes de gravar, a tarefa apaga a partição de rejeitados das tabelas com dado pessoal (na source 1, `contratos`), para o CPF corrigido na source não seguir contando no limite. Depois de reextrair, a [qualidade roda de novo](../consistencia-mes-fechado.md#disparo-e-limite-de-rejeitados) na data.
 - **Limite conhecido: não há transação comum entre `credito` e `pagamentos`.** São dois bancos, e cada um tem a própria foto, fixada no primeiro comando da transação que o leitor abre na primeira leitura dele. Contratos e parcelas coincidem no instante, mas um pagamento pode refletir um instante um pouco diferente do das parcelas que ele quita. A ligação entre eles é feita no `int`, e não na carga.
 
 O roteiro que dispara a extração está em [infraestrutura, extração da source 1](../../infrastructure-design/ambientes-operacao-e-recuperacao.md#extracao-da-source-1).
