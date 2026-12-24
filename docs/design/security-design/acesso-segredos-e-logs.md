@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.19
-Atualizado em: 2026-12-20
+Versão: 1.20
+Atualizado em: 2026-12-23
 ---
 
 # Security design doc: acesso por papel, segredos e logs
@@ -46,9 +46,11 @@ O N2 é o N3 com finalidade fixa, a exclusão. O engenheiro de dados o executa, 
 - `ZELO_<ambiente>_DBT` escreve nos esquemas `TRATADA`, `INT`, `MART_N0` e `MART_N1`, e nunca na `QUARENTENA` ([quem não escreve](../lld/modelo-dimensional/camadas-e-modelo-temporal.md#camadas)). Lê as tabelas externas da bruta e, na `QUARENTENA`, só as visões `CHAVES_<TABELA>`, que trazem a chave e a partição e omitem o HMAC, porque o Snowflake não concede `SELECT` por coluna e a tabela guarda o HMAC;
 - `ZELO_<ambiente>_LEITOR_N0` lê só o `MART_N0`;
 - `ZELO_<ambiente>_LEITOR_N1` lê só o `MART_N1`;
-- `ZELO_<ambiente>_QUALIDADE` lê a camada bruta pelas tabelas externas e tem `INSERT`, `DELETE` e `SELECT` nas tabelas da `QUARENTENA`, porque reexecutar a data refaz a partição;
-- `ZELO_<ambiente>_ELIMINA_HMAC` tem `UPDATE` e `SELECT` nas tabelas da `QUARENTENA`. O `UPDATE` vale para a tabela inteira, porque o Snowflake não tem `UPDATE` por coluna, e restringir o que ele altera ao HMAC fica com a tarefa que usa o papel;
+- `ZELO_<ambiente>_QUALIDADE` lê a camada bruta e os rejeitados pelas tabelas externas, das quais é dono para atualizar os metadados, e tem `INSERT`, `DELETE` e `SELECT` nas tabelas da `QUARENTENA`, inclusive em `MEDICOES`, porque reexecutar a data refaz a partição. O limite do fechamento mensal roda com o mesmo papel e não grava dado;
+- `ZELO_<ambiente>_ELIMINA_HMAC` tem `UPDATE` e `SELECT` nas tabelas de registro da `QUARENTENA`, e nada em `MEDICOES`. O `UPDATE` vale para a tabela inteira, porque o Snowflake não tem `UPDATE` por coluna, e restringir o que ele altera ao HMAC fica com a tarefa que usa o papel;
 - `ZELO_<ambiente>_MES_FECHADO` lê o `MART_N0`, o par do `INT` e, na `QUARENTENA`, só as visões que omitem a coluna do HMAC, e grava a cópia no stage do bucket final. Não lê a camada bruta nem o mapa ([consistência do mês fechado](../lld/consistencia-mes-fechado.md)).
+
+Na AWS, o papel da tarefa de extração tem `s3:DeleteObject` só em dois lugares: nos arquivos de controle do `dlt` (`_dlt_*`), dentro dos datasets da bruta e dos rejeitados, e em `source1/` dos rejeitados, para limpar a partição antes de regravá-la ([reexecução da leitura da réplica](../lld/sources/cargas.md#leitura-da-replica-source-1)). O bucket dos rejeitados não tem versionamento, então esse objeto sai de vez. Na bruta de produção, versionada, o `DeleteObject` em `_dlt_*` só põe uma marca de exclusão.
 
 O usuário de serviço do dbt tem o mesmo nome do papel dele, `ZELO_<ambiente>_DBT`, e autentica só por par de chaves (item 9 da [seção 8.1](#81-segredos-e-credenciais)). Os nomes dos esquemas estão nos [nomes dos esquemas](../lld/modelo-dimensional/camadas-e-modelo-temporal.md#nomes-dos-esquemas), e os do banco e do warehouse, nos [nomes do banco e do warehouse](../infrastructure-design/ambientes-operacao-e-recuperacao.md#nomes-do-banco-e-do-warehouse).
 
