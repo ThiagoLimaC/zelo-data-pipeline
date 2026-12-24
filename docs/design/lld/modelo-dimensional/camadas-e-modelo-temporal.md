@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.14
-Atualizado em: 2026-12-16
+Versão: 1.15
+Atualizado em: 2026-12-23
 ---
 
 # Low-level design (LLD) de dados do pipeline v1
@@ -51,6 +51,8 @@ O dado passa por seis camadas, da entrada ao consumo, mais o mês fechado. A **c
 | Mês fechado | cópia em Parquet, por versão, a partir da camada tratada: N1, N0, o par contrato e parcelas do `int` e a quarentena do mês ([consistência e mês fechado](../consistencia-mes-fechado.md#copia-do-mes-fechado)) | não: uma versão nova nasce de correção, nunca de sobrescrita | mês de referência e número da versão | o das tabelas publicadas do mês | `COPY INTO <location>` | [ADR 0011](../../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md) |
 
 **O `int` guarda o fato atômico.** O saldo diário, o pagamento, a parcela, a consulta e o registro de cobrança ficam no `int` no grão em que acontecem. O N1 é um resumo por mês e se reconstrói a partir deles, de modo que uma pergunta nova ou uma revisão de regra nunca depende de dado que o N1 já descartou.
+
+**Medições.** A `QUARENTENA` guarda também a tabela `MEDICOES`, com uma linha por partição que a qualidade mediu: `SOURCE`, `TABELA`, `DATA_PARTICAO`, `REGRAS`, `TOTAL` e `MEDIDA_EM`, sem dado de registro. O papel de qualidade a grava na mesma transação da quarentena, também quando nenhum registro é reprovado, e o fechamento mensal a exige ([medição exigida](../consistencia-mes-fechado.md#medicao-exigida)).
 
 **Quem não escreve.** O dbt não escreve na bruta, na quarentena nem no mês fechado. Ele lê as tabelas externas da bruta e, da quarentena, só as visões de chave, sem o HMAC, para o `int` tirar o registro rejeitado. O Soda Core não escreve em `stg`, `int` nem nos marts. A fronteira de cada escritor segue a regra de que a regra de negócio é lógica pura, com leitura e escrita nas bordas ([engineering guidelines, regra 2](../../engineering-guidelines.md#regra-transformacao-separada-de-es)).
 
