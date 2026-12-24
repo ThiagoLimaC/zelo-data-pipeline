@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.26
-Atualizado em: 2026-12-19
+Versão: 1.27
+Atualizado em: 2026-12-23
 ---
 
 # Glossário do projeto
@@ -44,6 +44,7 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | Teste de código | verificação da lógica com entrada controlada, executada na CI | teste de software |
 | Nível de aviso, nível de erro | severidade de uma regra de qualidade: o aviso alerta o time, o erro bloqueia o fechamento mensal | warning, error |
 | Carga incremental | carga recorrente dentro do mês, cujo dado publicado é provisório até o fechamento mensal | carga delta |
+| Tipo de carga | como uma source entrega o mês, declarado no `tipo_de_carga` do contrato: `foto`, em que o mesmo registro reaparece em mais de um lote, ou `delta`, em que cada registro vem uma vez ([LLD](./design/lld/sources/cargas.md#tipo-de-carga)). O valor `delta` não é a carga incremental, e o valor `foto` não é a "foto do banco", a visão que uma transação de leitura tem dele | modo de carga, carga delta e carga foto (em prosa) |
 | Dado tardio | dado cuja data do evento é anterior à data de processamento da partição em que ele chegou; entra na partição do dia, e a junção temporal escolhe a versão pela data do evento ([LLD](./design/lld/sources/cargas.md#dado-tardio)) | dado atrasado, late arriving |
 | Canário | valor falso que um teste põe num campo pessoal para ver se ele aparece em log; a lista `CANARIOS` do plugin de log sem dado pessoal o define ([engineering guidelines](./design/engineering-guidelines.md#politica-cobertura-canario)) | token de teste, dado de teste |
 | Fixture | dado sintético fixo, gerado com semente fixa, que alimenta um teste | massa de teste |
