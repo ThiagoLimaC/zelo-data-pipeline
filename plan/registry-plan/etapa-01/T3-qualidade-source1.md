@@ -1,7 +1,7 @@
 # Épico T3: Qualidade e quarentena da source 1
 
 Etapa: 01. Tarefa: T3. Issue-mãe: [#299](https://github.com/ThiagoLimaC/zelo-data-pipeline/issues/299). Data de abertura: 2026-12-21.
-Estado: em andamento. PR A (regras do contrato, tipo de carga, limite e conversor do Soda), PR B (Snowflake e Terraform) e PR C (tarefas, medição, limpeza dos rejeitados e roteiros) em `main`. A issue #329 (listar todas as falhas no aborto do fechamento) está implementada em 2026-12-23, com o gate local verde; commits, PR e a prova na homologação por fazer.
+Estado: em andamento. PR A (regras do contrato, tipo de carga, limite e conversor do Soda), PR B (Snowflake e Terraform) e PR C (tarefas, medição, limpeza dos rejeitados e roteiros) em `main`. A issue #329 (listar todas as falhas no aborto do fechamento) entrou em `main` pelo PR #331 e foi provada na homologação em 2026-12-23. A qualidade e o fechamento foram registrados no design pela issue #332.
 
 ## Desvios
 - 2026-12-21 (PR A): a faixa de valor das regras (`>= 0`, `> 0`) ficou em `arguments` da métrica `invalidValues`, com os nomes `minimum`, `exclusiveMinimum`, `maximum` e `exclusiveMaximum` (os do `logicalTypeOptions` do ODCS), e o `mustBeBetween` ficou para a `rowCount`. Motivo: o handoff cita `mustBeBetween` ao lado de `invalidValues`, mas no ODCS ele é operador do resultado da métrica (e é exclusivo), não faixa de valor; `invalidValues` só tem `validValues` e `pattern` na especificação. Os quatro argumentos são extensão do projeto, e argumento fora da lista aborta o carregamento.
@@ -75,3 +75,7 @@ Estado: em andamento. PR A (regras do contrato, tipo de carga, limite e converso
 - **Não rodado:** nada na nuvem. A prova na homologação (critérios 4 e 6) é do desenvolvedor, depois do merge e do deploy da imagem.
 - **Pontos em aberto:** (1) a combinação "impedimento mais estouro" fica provada só por teste; (2) com uma imagem sem a opção, o roteiro diz que a réplica ficou com dado parcial, embora a tarefa recuse o argumento antes de conectar; (3) seguem a faixa `rowCount` de `contratos` e a lista de `--contratos` (T5).
 - **Para a issue filha `update_docs`:** LLD de consistência 4.2 (o aborto lista impedimentos e estouros, com a contagem parcial em `delta`) e `ambientes-operacao-e-recuperacao.md` (a opção `--sem-defeitos`, e a reexecução dá o mesmo banco com a mesma data e a mesma opção).
+- **Prova na homologação (2026-12-23, depois do merge):**
+  - O limite de 2026-11 aborta uma vez, com quatro regras e 2 rejeitados em cada.
+  - Com o semeio `--sem-defeitos`, a quarentena fica vazia (medições com totais 60, 61 e 0) e o limite passa com 12 regras.
+  - Reexecutar a qualidade de 2026-05-31 dá contagem e `HASH_AGG(*)` idênticos (6, 2 e 2).
