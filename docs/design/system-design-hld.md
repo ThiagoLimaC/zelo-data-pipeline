@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.20
-Atualizado em: 2026-12-16
+Versão: 1.21
+Atualizado em: 2026-12-23
 ---
 
 # System design doc (HLD) do pipeline v1
@@ -94,7 +94,7 @@ A tabela dá, por elemento do diagrama, a responsabilidade, a ADR que o justific
 | Mapa de identificadores | guarda a correspondência entre o CPF e o identificador substituto, no bucket `mapa` do S3, sem Object Lock e sem expiração, que só o papel da tarefa de extração grava ([security design, seção 4.1](./security-design/classificacao-e-mascaramento.md#identificador-substituto-e-mapeamento)) | [0006](../decisions/0006-ingerir-por-snapshot-de-replica-com-dlt-atras-de-porta.md) | time 🧭 |
 | Camada bruta | Parquet já mascarado, particionado pela data de processamento, nunca reescrito, guardado por pelo menos 5 anos ([security design, camada bruta](./security-design/retencao-e-exclusao.md#retencao-camada-bruta)), lido pelo Snowflake por tabelas externas diretamente sobre o S3, sem catálogo no Glue 🧭 | [0005](../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md) | gerenciado (S3) |
 | Verificação de qualidade (Soda Core) | mede volume, frescor, validade e reconciliação atrás da porta "medir a qualidade", com o Great Expectations como segundo adaptador | [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | time (regras e versão) [6] |
-| Quarentena | tabela própria, que acompanha a partição regravada na reexecução (`INSERT`, `DELETE` e `SELECT` do papel de qualidade), com o registro mascarado, a regra violada e a versão da regra | [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | time (esquema e regras) |
+| Quarentena | tabela própria, que acompanha a partição regravada na reexecução (`INSERT`, `DELETE` e `SELECT` do papel de qualidade), com o registro mascarado, a regra violada e a versão da regra; a tabela `QUARENTENA.MEDICOES` registra, na mesma transação, cada partição medida, e o fechamento a exige ([LLD](./lld/consistencia-mes-fechado.md#medicao-exigida)) | [0012](../decisions/0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) | time (esquema e regras) |
 | Transformação (dbt Core) | transforma em SQL, com versão fixada, em tarefa em contêiner: histórico SCD Type 2 derivado dos snapshots diários da bruta ([LLD](./lld/modelo-dimensional/camadas-e-modelo-temporal.md#scd2-derivado)), marts e testes de estrutura | [0009](../decisions/0009-transformar-com-dbt-core.md) | time (projeto e versão fixada) [5] |
 | Snowflake | camada tratada em tabelas nativas, com SCD Type 2 para contratos e parcelas, e os marts: um esquema por nível de acesso, N0 agregado e N1 por contrato com identificador substituto | [0005](../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md), [0017](../decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md) | gerenciado, fora da AWS |
 | Página da carteira | tarefa do DAG que lê o `MART_N0` pelo papel de leitura do N0 e grava uma página HTML estática no S3; só o N0, e o N1 fica fora do consumo em arquivo 🧭 | [0021](../decisions/0021-consumir-a-carteira-em-pagina-html-estatica.md), [documento de infraestrutura](./infrastructure-design/rede-e-chegada-dos-arquivos.md#endpoint-publico-do-snowflake) | time (a tarefa e o código da página); gerenciado (o S3) |
@@ -173,7 +173,7 @@ sequenceDiagram
   EX->>S3: grava Parquet já mascarado (CPF malformado e HMAC só em rejeitados/)
   AF->>QA: inicia a verificação de qualidade
   QA->>SF: lê o lote e os rejeitados pela tabela externa 🧭
-  QA->>SF: registros reprovados e rejeitados vão para a quarentena
+  QA->>SF: registros reprovados, rejeitados e a medição da partição vão para a quarentena
   AF->>DBT: inicia a transformação
   DBT->>SF: histórico SCD Type 2 e marts N0 e N1
   AF->>PG: inicia a geração da página
