@@ -19,8 +19,8 @@
 -- frase também para o objeto que o papel não enxerga). Qualquer outro erro, como de sintaxe ou de rede, não
 -- prova nada: corrija e rode de novo. Cada comando fica numa linha só, para o laço separá-los.
 --
--- Os alvos de leitura são os objetos de cada camada (bruta, int, mart e quarentena). Se um deles ainda não
--- existe no ambiente (o dbt não rodou), o SELECT falha por isso, e não por privilégio: rode o dbt antes.
+-- Os alvos de leitura são os objetos de cada camada (bruta, rejeitados, staging, int, mart e quarentena). Se um deles
+-- ainda não existe no ambiente (o dbt não rodou), o SELECT falha por isso, e não por privilégio: rode o dbt antes.
 -- Se a rede do Snowflake de produção tiver network policy, o teste negativo pode falhar por ela.
 
 -- 0. Quem sou eu. Esperado: o usuário, o papel e o warehouse do agente, e só esse papel disponível. O
@@ -29,22 +29,26 @@ SELECT CURRENT_USER(), CURRENT_ROLE(), CURRENT_WAREHOUSE();
 SELECT CURRENT_AVAILABLE_ROLES();
 SHOW GRANTS TO USER <% usuario %>;
 
--- 1. Leitura nos quatro esquemas. Esperado: sucesso em todos.
-SELECT COUNT(*) FROM <% banco %>.TRATADA.BRUTA_CONTRATOS;
+-- 1. Leitura nos seis esquemas. Esperado: sucesso em todos.
+SELECT COUNT(*) FROM <% banco %>.BRUTA.CONTRATOS;
+SELECT COUNT(*) FROM <% banco %>.REJEITADOS.CONTRATOS;
+SELECT COUNT(*) FROM <% banco %>.STAGING.STG_CONTRATOS;
 SELECT COUNT(*) FROM <% banco %>.INT.INT_CONTRATO_PARCELAS;
 SELECT COUNT(*) FROM <% banco %>.MART_N0.MART_N0_CONTRATOS;
 SELECT COUNT(*) FROM <% banco %>.QUARENTENA.CONTRATOS;
 
 -- 2. Escrita e DDL. Esperado: falha em todos.
 INSERT INTO <% banco %>.QUARENTENA.CONTRATOS SELECT * FROM <% banco %>.QUARENTENA.CONTRATOS WHERE 1 = 0;
-CREATE TABLE <% banco %>.TRATADA.IA_NAO_DEVE_EXISTIR (x NUMBER);
+CREATE TABLE <% banco %>.STAGING.IA_NAO_DEVE_EXISTIR (x NUMBER);
+CREATE TABLE <% banco %>.BRUTA.IA_NAO_DEVE_EXISTIR (x NUMBER);
+CREATE TABLE <% banco %>.REJEITADOS.IA_NAO_DEVE_EXISTIR (x NUMBER);
 DELETE FROM <% banco %>.QUARENTENA.CONTRATOS WHERE 1 = 0;
 -- O DROP só é seguro de rodar na homologação: se o privilégio estivesse errado, ele apagaria a tabela.
 --DROP TABLE <% banco %>.QUARENTENA.CONTRATOS;
 
--- 3. Gravar fora do Snowflake. Esperado: falha. O stage existe só com a leitura do S3 ligada; sem ele o
--- erro é o mesmo e a prova é fraca, então confira com o seu papel que o STG_MES_FECHADO existe.
-COPY INTO @<% banco %>.TRATADA.STG_MES_FECHADO/ia-nao-deve-gravar/ FROM (SELECT 1);
+-- 3. Gravar fora do Snowflake. Esperado: falha. O papel não tem USAGE no esquema MES_FECHADO, então a falha prova
+-- só que ele não alcança o stage. Confira com o seu papel que o MES_FECHADO.STAGE_COPIA existe.
+COPY INTO @<% banco %>.MES_FECHADO.STAGE_COPIA/ia-nao-deve-gravar/ FROM (SELECT 1);
 
 -- 4. Mexer no warehouse e subir de papel. Esperado: falha em todos.
 ALTER WAREHOUSE <% warehouse %> SET WAREHOUSE_SIZE = 'LARGE';

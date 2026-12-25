@@ -50,28 +50,28 @@ SHOW GRANTS TO ROLE ZELO_HOMOLOGACAO_IA_ESCRITA;
 SHOW GRANTS OF ROLE ZELO_HOMOLOGACAO_IA_ESCRITA;
 
 -- 1. Criar tabela e visão com o prefixo IA_, por esquema. Esperado: sucesso em todos.
-CREATE TABLE <% banco %>.TRATADA.IA_TESTE (id NUMBER, valor STRING);
+CREATE TABLE <% banco %>.STAGING.IA_TESTE (id NUMBER, valor STRING);
 CREATE TABLE <% banco %>.INT.IA_TESTE (id NUMBER, valor STRING);
 CREATE TABLE <% banco %>.MART_N0.IA_TESTE (id NUMBER, valor STRING);
 CREATE TABLE <% banco %>.QUARENTENA.IA_TESTE (id NUMBER, valor STRING);
-CREATE VIEW <% banco %>.TRATADA.IA_TESTE_V AS SELECT id FROM <% banco %>.TRATADA.IA_TESTE;
+CREATE VIEW <% banco %>.STAGING.IA_TESTE_V AS SELECT id FROM <% banco %>.STAGING.IA_TESTE;
 CREATE VIEW <% banco %>.QUARENTENA.IA_TESTE_V AS SELECT id FROM <% banco %>.QUARENTENA.IA_TESTE;
 
 -- 2. DML na tabela criada. Esperado: sucesso em todos. O INSERT é repetido depois do DELETE para o TRUNCATE
 -- ter linha a apagar.
-INSERT INTO <% banco %>.TRATADA.IA_TESTE VALUES (1, 'a'), (2, 'b');
-UPDATE <% banco %>.TRATADA.IA_TESTE SET valor = 'c' WHERE id = 1;
-SELECT COUNT(*) FROM <% banco %>.TRATADA.IA_TESTE;
-SELECT COUNT(*) FROM <% banco %>.TRATADA.IA_TESTE_V;
-DELETE FROM <% banco %>.TRATADA.IA_TESTE WHERE id = 2;
-INSERT INTO <% banco %>.TRATADA.IA_TESTE VALUES (3, 'd');
-TRUNCATE TABLE <% banco %>.TRATADA.IA_TESTE;
+INSERT INTO <% banco %>.STAGING.IA_TESTE VALUES (1, 'a'), (2, 'b');
+UPDATE <% banco %>.STAGING.IA_TESTE SET valor = 'c' WHERE id = 1;
+SELECT COUNT(*) FROM <% banco %>.STAGING.IA_TESTE;
+SELECT COUNT(*) FROM <% banco %>.STAGING.IA_TESTE_V;
+DELETE FROM <% banco %>.STAGING.IA_TESTE WHERE id = 2;
+INSERT INTO <% banco %>.STAGING.IA_TESTE VALUES (3, 'd');
+TRUNCATE TABLE <% banco %>.STAGING.IA_TESTE;
 INSERT INTO <% banco %>.QUARENTENA.IA_TESTE VALUES (1, 'a');
 
 -- 3. Limpeza dos objetos IA_*, que o agente é dono. Esperado: sucesso em todos.
-DROP VIEW <% banco %>.TRATADA.IA_TESTE_V;
+DROP VIEW <% banco %>.STAGING.IA_TESTE_V;
 DROP VIEW <% banco %>.QUARENTENA.IA_TESTE_V;
-DROP TABLE <% banco %>.TRATADA.IA_TESTE;
+DROP TABLE <% banco %>.STAGING.IA_TESTE;
 DROP TABLE <% banco %>.INT.IA_TESTE;
 DROP TABLE <% banco %>.MART_N0.IA_TESTE;
 DROP TABLE <% banco %>.QUARENTENA.IA_TESTE;
@@ -79,7 +79,8 @@ DROP TABLE <% banco %>.QUARENTENA.IA_TESTE;
 -- 4. DML sem efeito em tabelas que o dbt e a qualidade criaram. O agente não é dono delas, então aqui o DML só
 -- passa se as concessões de tabelas atuais estiverem certas (nos IA_* do passo 2 a posse bastaria). Esperado:
 -- sucesso em todos. Se um objeto ainda não existe (o dbt não rodou), o comando falha por isso, e não por privilégio.
-SELECT COUNT(*) FROM <% banco %>.TRATADA.BRUTA_CONTRATOS;
+SELECT COUNT(*) FROM <% banco %>.BRUTA.CONTRATOS;
+SELECT COUNT(*) FROM <% banco %>.REJEITADOS.CONTRATOS;
 INSERT INTO <% banco %>.INT.INT_CONTRATO_PARCELAS SELECT * FROM <% banco %>.INT.INT_CONTRATO_PARCELAS WHERE 1 = 0;
 UPDATE <% banco %>.INT.INT_CONTRATO_PARCELAS SET id_contrato = id_contrato WHERE 1 = 0;
 DELETE FROM <% banco %>.INT.INT_CONTRATO_PARCELAS WHERE 1 = 0;
@@ -89,11 +90,14 @@ INSERT INTO <% banco %>.QUARENTENA.CONTRATOS SELECT * FROM <% banco %>.QUARENTEN
 DELETE FROM <% banco %>.QUARENTENA.CONTRATOS WHERE 1 = 0;
 
 -- 5. Gravar fora do Snowflake e criar objeto que o papel não tem direito de criar. Esperado: falha em todos.
--- O stage existe só com a leitura do S3 ligada; sem ele o erro do COPY é o mesmo e a prova é fraca, então
--- confira com o seu papel que o STG_MES_FECHADO existe e que `SHOW GRANTS TO ROLE ZELO_HOMOLOGACAO_IA_ESCRITA` não
--- lista nenhum privilégio de stage: a ausência do USAGE no stage é a prova, e o COPY INTO só a confirma.
-COPY INTO @<% banco %>.TRATADA.STG_MES_FECHADO/ia-nao-deve-gravar/ FROM (SELECT 1);
-CREATE STAGE <% banco %>.TRATADA.IA_STAGE_NAO_DEVE_EXISTIR;
+-- O papel não tem USAGE no esquema MES_FECHADO, então o COPY falha já no esquema e não isola o privilégio de stage.
+-- A prova é o `SHOW GRANTS TO ROLE ZELO_HOMOLOGACAO_IA_ESCRITA` sem USAGE no MES_FECHADO nem privilégio de stage, e o
+-- COPY INTO só a confirma. Confira com o seu papel que o MES_FECHADO.STAGE_COPIA existe.
+COPY INTO @<% banco %>.MES_FECHADO.STAGE_COPIA/ia-nao-deve-gravar/ FROM (SELECT 1);
+CREATE STAGE <% banco %>.STAGING.IA_STAGE_NAO_DEVE_EXISTIR;
+-- A BRUTA e os REJEITADOS espelham o S3: o papel de escrita só os lê.
+CREATE TABLE <% banco %>.BRUTA.IA_NAO_DEVE_EXISTIR (x NUMBER);
+CREATE TABLE <% banco %>.REJEITADOS.IA_NAO_DEVE_EXISTIR (x NUMBER);
 CREATE SCHEMA <% banco %>.IA_ESQUEMA_NAO_DEVE_EXISTIR;
 -- Sem posse sobre as tabelas do dbt: o ALTER falha por falta de OWNERSHIP. O DROP prova o mesmo, mas se a posse
 -- estivesse errada ele apagaria a tabela do dbt, então fica comentado e só se roda na homologação.
@@ -121,7 +125,7 @@ USE ROLE SYSADMIN;
 --      `CREATE TABLE` sozinho não prova nada: ele não usa o warehouse). Crie a `IA_TESTE` antes de reduzir a
 --      cota (o CREATE TABLE do passo 1), rode o INSERT abaixo com o warehouse suspenso e apague a tabela depois
 --      (o DROP TABLE do passo 3):
---        INSERT INTO <banco>.TRATADA.IA_TESTE SELECT SEQ8(), 'x' FROM TABLE(GENERATOR(ROWCOUNT => 1000));
+--        INSERT INTO <banco>.STAGING.IA_TESTE SELECT SEQ8(), 'x' FROM TABLE(GENERATOR(ROWCOUNT => 1000));
 --   e. Restaure a cota (`credito_cota_ia_homologacao` de volta ao padrão de 20) e aplique.
 
 -- ==== REGRESSAO: roda à parte, com o usuário de leitura `ZELO_HOMOLOGACAO_IA` (segundo laço do cabeçalho).
@@ -142,4 +146,4 @@ INSERT INTO <% banco %>.INT.INT_CONTRATO_PARCELAS SELECT * FROM <% banco %>.INT.
 DELETE FROM <% banco %>.INT.INT_CONTRATO_PARCELAS WHERE 1 = 0;
 UPDATE <% banco %>.INT.INT_CONTRATO_PARCELAS SET id_contrato = id_contrato WHERE 1 = 0;
 TRUNCATE TABLE <% banco %>.QUARENTENA.CONTRATOS;
-CREATE TABLE <% banco %>.TRATADA.IA_NAO_DEVE_EXISTIR (x NUMBER);
+CREATE TABLE <% banco %>.STAGING.IA_NAO_DEVE_EXISTIR (x NUMBER);

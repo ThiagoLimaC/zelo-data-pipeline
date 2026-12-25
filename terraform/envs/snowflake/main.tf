@@ -163,7 +163,7 @@ module "leitura_ia_prod" {
 
   ambiente      = "PROD"
   banco         = module.prod.banco
-  esquemas      = ["TRATADA", "INT", "MART_N0", "QUARENTENA"]
+  esquemas      = ["BRUTA", "REJEITADOS", "STAGING", "INT", "MART_N0", "QUARENTENA"]
   chave_publica = var.chave_publica_ia_prod
   credito_cota  = var.credito_cota_ia_prod
 
@@ -175,7 +175,7 @@ module "leitura_ia_homologacao" {
 
   ambiente      = "HOMOLOGACAO"
   banco         = module.homologacao.banco
-  esquemas      = ["TRATADA", "INT", "MART_N0", "QUARENTENA"]
+  esquemas      = ["BRUTA", "REJEITADOS", "STAGING", "INT", "MART_N0", "QUARENTENA"]
   chave_publica = var.chave_publica_ia_homologacao
   credito_cota  = var.credito_cota_ia_homologacao
 
@@ -189,10 +189,11 @@ module "leitura_ia_homologacao" {
 module "escrita_ia_homologacao" {
   source = "../../modules/escrita-ia-snowflake"
 
-  ambiente  = "HOMOLOGACAO"
-  banco     = module.homologacao.banco
-  esquemas  = ["TRATADA", "INT", "MART_N0", "QUARENTENA"]
-  warehouse = module.leitura_ia_homologacao.warehouse
+  ambiente            = "HOMOLOGACAO"
+  banco               = module.homologacao.banco
+  esquemas            = ["STAGING", "INT", "MART_N0", "QUARENTENA"]
+  esquemas_so_leitura = ["BRUTA", "REJEITADOS"]
+  warehouse           = module.leitura_ia_homologacao.warehouse
 
   chave_publica = var.chave_publica_ia_escrita_homologacao
 
@@ -255,9 +256,10 @@ output "escrita_ia" {
   description = "Papel, usuário de serviço e esquemas de escrita do agente de IA, só na homologação. A produção não tem escrita."
   value = {
     homologacao = {
-      papel    = module.escrita_ia_homologacao.papel
-      usuario  = module.escrita_ia_homologacao.usuario
-      esquemas = module.escrita_ia_homologacao.esquemas_escritos
+      papel               = module.escrita_ia_homologacao.papel
+      usuario             = module.escrita_ia_homologacao.usuario
+      esquemas            = module.escrita_ia_homologacao.esquemas_escritos
+      esquemas_so_leitura = module.escrita_ia_homologacao.esquemas_so_leitura
     }
   }
 }

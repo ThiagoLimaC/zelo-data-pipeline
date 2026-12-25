@@ -37,7 +37,7 @@ variable "banco" {
 }
 
 variable "esquemas" {
-  description = "Esquemas do banco que o agente lê: TRATADA, INT, MART_N0 e QUARENTENA."
+  description = "Esquemas do banco que o agente lê: BRUTA, REJEITADOS, STAGING, INT, MART_N0 e QUARENTENA."
   type        = set(string)
 
   validation {
@@ -82,8 +82,7 @@ variable "tempo_limite_consulta_segundos" {
 locals {
   nome = "ZELO_${var.ambiente}_IA"
 
-  # Tabelas externas à parte: a TRATADA guarda as BRUTA_* e REJEITADOS_* como tabela externa, que o SELECT em
-  # TABLES não alcança.
+  # Tabelas externas à parte: a BRUTA e os REJEITADOS só têm tabela externa, que o SELECT em TABLES não alcança.
   tipos_lidos = ["TABLES", "VIEWS", "EXTERNAL TABLES"]
 
   leituras = {

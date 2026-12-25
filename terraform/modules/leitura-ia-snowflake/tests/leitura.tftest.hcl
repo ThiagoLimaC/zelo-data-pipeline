@@ -18,7 +18,7 @@ override_resource {
 variables {
   ambiente     = "PROD"
   banco        = "ZELO_PROD"
-  esquemas     = ["TRATADA", "INT", "MART_N0", "QUARENTENA"]
+  esquemas     = ["BRUTA", "REJEITADOS", "STAGING", "INT", "MART_N0", "QUARENTENA"]
   credito_cota = 20
 }
 
@@ -72,8 +72,8 @@ run "usage_no_banco_nos_esquemas_e_no_warehouse" {
   }
 
   assert {
-    condition     = join(",", sort(keys(snowflake_grant_privileges_to_account_role.esquema))) == "INT,MART_N0,QUARENTENA,TRATADA"
-    error_message = "O agente tem USAGE nos quatro esquemas: TRATADA, INT, MART_N0 e QUARENTENA."
+    condition     = join(",", sort(keys(snowflake_grant_privileges_to_account_role.esquema))) == "BRUTA,INT,MART_N0,QUARENTENA,REJEITADOS,STAGING"
+    error_message = "O agente tem USAGE nos seis esquemas: BRUTA, REJEITADOS, STAGING, INT, MART_N0 e QUARENTENA."
   }
 }
 
@@ -81,13 +81,16 @@ run "select_em_tabelas_visoes_e_externas_atuais_e_futuras" {
   command = plan
 
   assert {
-    condition     = length(snowflake_grant_privileges_to_account_role.leitura_atuais) == 12 && length(snowflake_grant_privileges_to_account_role.leitura_futuras) == 12
+    condition     = length(snowflake_grant_privileges_to_account_role.leitura_atuais) == 18 && length(snowflake_grant_privileges_to_account_role.leitura_futuras) == 18
     error_message = "Há uma concessão de SELECT por esquema e por tipo (tabelas, visões e tabelas externas), nos objetos atuais e nos futuros."
   }
 
   assert {
-    condition     = contains(keys(snowflake_grant_privileges_to_account_role.leitura_atuais), "TRATADA-EXTERNAL TABLES") && contains(keys(snowflake_grant_privileges_to_account_role.leitura_futuras), "TRATADA-EXTERNAL TABLES")
-    error_message = "A TRATADA guarda a bruta e os rejeitados como tabela externa, que o SELECT em tabelas não alcança."
+    condition = alltrue([
+      for chave in ["BRUTA-EXTERNAL TABLES", "REJEITADOS-EXTERNAL TABLES"] :
+      contains(keys(snowflake_grant_privileges_to_account_role.leitura_atuais), chave) && contains(keys(snowflake_grant_privileges_to_account_role.leitura_futuras), chave)
+    ])
+    error_message = "A bruta e os rejeitados são tabelas externas, que o SELECT em tabelas não alcança."
   }
 
   assert {

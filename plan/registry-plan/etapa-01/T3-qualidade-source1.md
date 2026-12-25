@@ -1,7 +1,7 @@
 # Épico T3: Qualidade e quarentena da source 1
 
 Etapa: 01. Tarefa: T3. Issue-mãe: [#299](https://github.com/ThiagoLimaC/zelo-data-pipeline/issues/299). Data de abertura: 2026-12-21.
-Estado: em andamento. PR A (regras do contrato, tipo de carga, limite e conversor do Soda), PR B (Snowflake e Terraform) e PR C (tarefas, medição, limpeza dos rejeitados e roteiros) em `main`. A issue #329 (listar todas as falhas no aborto do fechamento) entrou em `main` pelo PR #331 e foi provada na homologação em 2026-12-23. A qualidade e o fechamento foram registrados no design pela issue #332.
+Estado: em andamento. PR A (regras do contrato, tipo de carga, limite e conversor do Soda), PR B (Snowflake e Terraform) e PR C (tarefas, medição, limpeza dos rejeitados e roteiros) em `main`. A issue #329 (listar todas as falhas no aborto do fechamento) entrou em `main` pelo PR #331 e foi provada na homologação em 2026-12-23. A qualidade e o fechamento foram registrados no design pela issue #332. A separação dos esquemas por camada (issue #323) está em andamento, com o PR A (Terraform e roteiros da IA) antes do commit.
 
 ## Desvios
 - 2026-12-21 (PR A): a faixa de valor das regras (`>= 0`, `> 0`) ficou em `arguments` da métrica `invalidValues`, com os nomes `minimum`, `exclusiveMinimum`, `maximum` e `exclusiveMaximum` (os do `logicalTypeOptions` do ODCS), e o `mustBeBetween` ficou para a `rowCount`. Motivo: o handoff cita `mustBeBetween` ao lado de `invalidValues`, mas no ODCS ele é operador do resultado da métrica (e é exclusivo), não faixa de valor; `invalidValues` só tem `validValues` e `pattern` na especificação. Os quatro argumentos são extensão do projeto, e argumento fora da lista aborta o carregamento.
@@ -79,3 +79,21 @@ Estado: em andamento. PR A (regras do contrato, tipo de carga, limite e converso
   - O limite de 2026-11 aborta uma vez, com quatro regras e 2 rejeitados em cada.
   - Com o semeio `--sem-defeitos`, a quarentena fica vazia (medições com totais 60, 61 e 0) e o limite passa com 12 regras.
   - Reexecutar a qualidade de 2026-05-31 dá contagem e `HASH_AGG(*)` idênticos (6, 2 e 2).
+
+## Issue #323: refactor: separar os esquemas do Snowflake por camada
+
+- **Plano aprovado:** plano aceito em plan mode em 2026-12-24 (decisões D1 a D7, na pasta não rastreada `issue-323-esquemas-por-camada/`), em três PRs empilhados: A (Terraform e roteiros da IA), B (Python da qualidade) e C (dbt e mês fechado). Só o C gera a imagem. O `apply` e a prova na homologação vêm depois do merge da pilha e são do desenvolvedor.
+- **O que fez (PR A):** `refactor/323-esquemas-terraform`, de `main`, 10 arquivos com este diário, sem tocar `src/`, `dbt/` nem `docs/`.
+  - `terraform/modules/snowflake`: a `TRATADA` sai e entram `BRUTA`, `REJEITADOS`, `STAGING` e `MES_FECHADO`; tabelas externas e stages com a chave `ESQUEMA.NOME`; o dbt tem só `USAGE` e `SELECT` na `BRUTA` e nada nos `REJEITADOS`; `COPY` na troca de dono de todas as externas; stage do mês fechado em `MES_FECHADO.STAGE_COPIA`. Nenhum endereço de recurso da `QUARENTENA`, do `INT` ou dos marts mudou.
+  - IA: a leitura alcança os seis esquemas; a escrita ganhou `esquemas_so_leitura` (`BRUTA` e `REJEITADOS`, só `USAGE` e `SELECT` nas externas), com recusa de esquema nas duas listas.
+  - `ops/testar-leitura-ia.sql` e `ops/testar-escrita-ia.sql`: nomes novos e o teste negativo de `CREATE TABLE` na `BRUTA` e nos `REJEITADOS`.
+- **O que mudou no plano:** outputs a mais para o `terraform test` provar os privilégios; `stage_mes_fechado` passou a sair como `ESQUEMA.NOME`; `escrita.tftest.hcl` foi formatado (já estava fora do `fmt` antes deste PR).
+- **TDD:** não houve; as asserções foram escritas junto com o código.
+- **Evidência da revisão por subagente (contexto novo; pedido, código, política e checklist de 15 critérios):** nenhum achado alto; um médio e quatro baixos.
+  - Médio tratado: os testes conferiam a chave do `for_each`, e uma externa, um stage ou o `USAGE` do dbt no esquema errado passariam. Os outputs das externas e dos stages saem do esquema do recurso, e o esquema em que o dbt só usa sai do `schema_name` concedido.
+  - Baixos tratados: `type` nos outputs novos; comentário do `COPY INTO` nos roteiros (sem `USAGE` no `MES_FECHADO`, o comando não isola o privilégio de stage, e a prova é o `SHOW GRANTS`); runs divididos por comportamento.
+  - Não tratado: os grants que já existiam (`dbt_esquema`, `qualidade_esquema` e o da quarentena) seguem conferidos pela chave, porque `schema_name` é desconhecido no plano e mudar a expressão arriscaria recriar concessão no `INT` e na `QUARENTENA`.
+  - As correções não passaram por nova revisão.
+- **Gate local:** `uv run pytest` (2184 passaram, 26 puladas), `lint-imports` (2 contratos), `ruff check`, `gate_citacoes.py`, `gitleaks dir` nos arquivos alterados, `terraform fmt -check` e `validate`, `terraform test` com provedor simulado (raiz do Snowflake 30, escrita da IA 16, leitura da IA 11).
+- **Não rodado:** `terraform plan`, `apply` e nada no Snowflake. As mutações da revisão foram avaliadas por leitura, sem execução.
+- **Decisões que viraram ADR ou correção:** nenhuma. A issue filha `update_docs` dos nomes dos esquemas está rascunhada e aguarda aval.
