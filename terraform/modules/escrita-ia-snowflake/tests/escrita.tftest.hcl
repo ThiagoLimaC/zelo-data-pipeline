@@ -7,10 +7,11 @@
 mock_provider "snowflake" {}
 
 variables {
-  ambiente  = "HOMOLOGACAO"
-  banco     = "ZELO_HOMOLOGACAO"
-  esquemas  = ["TRATADA", "INT", "MART_N0", "QUARENTENA"]
-  warehouse = "ZELO_HOMOLOGACAO_IA_XS"
+  ambiente            = "HOMOLOGACAO"
+  banco               = "ZELO_HOMOLOGACAO"
+  esquemas            = ["STAGING", "INT", "MART_N0", "QUARENTENA"]
+  esquemas_so_leitura = ["BRUTA", "REJEITADOS"]
+  warehouse           = "ZELO_HOMOLOGACAO_IA_XS"
 }
 
 run "papel_leva_o_nome_do_ambiente_e_nao_o_da_leitura" {
@@ -35,6 +36,9 @@ run "so_os_privilegios_da_lista_fechada" {
         [for g in snowflake_grant_privileges_to_account_role.esquema : g.privileges],
         [for g in snowflake_grant_privileges_to_account_role.objetos_atuais : g.privileges],
         [for g in snowflake_grant_privileges_to_account_role.objetos_futuros : g.privileges],
+        [for g in snowflake_grant_privileges_to_account_role.esquema_so_leitura : g.privileges],
+        [for g in snowflake_grant_privileges_to_account_role.externas_atuais : g.privileges],
+        [for g in snowflake_grant_privileges_to_account_role.externas_futuras : g.privileges],
       ))),
       toset(["USAGE", "CREATE TABLE", "CREATE VIEW", "SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE"])
     )) == 0
@@ -49,6 +53,9 @@ run "so_os_privilegios_da_lista_fechada" {
         values(snowflake_grant_privileges_to_account_role.esquema),
         values(snowflake_grant_privileges_to_account_role.objetos_atuais),
         values(snowflake_grant_privileges_to_account_role.objetos_futuros),
+        values(snowflake_grant_privileges_to_account_role.esquema_so_leitura),
+        values(snowflake_grant_privileges_to_account_role.externas_atuais),
+        values(snowflake_grant_privileges_to_account_role.externas_futuras),
       ) : g.account_role_name == "ZELO_HOMOLOGACAO_IA_ESCRITA" && g.all_privileges != true && g.with_grant_option != true
     ])
     error_message = "Toda concessão é do papel de escrita, sem ALL PRIVILEGES e sem WITH GRANT OPTION."
@@ -78,8 +85,8 @@ run "esquemas_com_usage_e_criacao_de_tabela_e_visao" {
   command = plan
 
   assert {
-    condition     = join(",", sort(keys(snowflake_grant_privileges_to_account_role.esquema))) == "INT,MART_N0,QUARENTENA,TRATADA"
-    error_message = "O agente tem uma concessão nos quatro esquemas: TRATADA, INT, MART_N0 e QUARENTENA."
+    condition     = join(",", sort(keys(snowflake_grant_privileges_to_account_role.esquema))) == "INT,MART_N0,QUARENTENA,STAGING"
+    error_message = "O agente cria objetos em quatro esquemas: STAGING, INT, MART_N0 e QUARENTENA, e não na BRUTA nem nos REJEITADOS."
   }
 
   assert {
@@ -88,7 +95,7 @@ run "esquemas_com_usage_e_criacao_de_tabela_e_visao" {
   }
 
   assert {
-    condition     = one(snowflake_grant_privileges_to_account_role.esquema["TRATADA"].on_schema).schema_name == "\"ZELO_HOMOLOGACAO\".\"TRATADA\""
+    condition     = one(snowflake_grant_privileges_to_account_role.esquema["STAGING"].on_schema).schema_name == "\"ZELO_HOMOLOGACAO\".\"STAGING\""
     error_message = "O esquema é o nome qualificado, com o banco da entrada."
   }
 }
@@ -98,7 +105,7 @@ run "dml_em_tabelas_atuais_e_futuras" {
 
   assert {
     condition = alltrue(flatten([
-      for esquema in ["TRATADA", "INT", "MART_N0", "QUARENTENA"] : [
+      for esquema in ["STAGING", "INT", "MART_N0", "QUARENTENA"] : [
         snowflake_grant_privileges_to_account_role.objetos_atuais["${esquema}-TABLES"].privileges == toset(["SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE"]),
         snowflake_grant_privileges_to_account_role.objetos_futuros["${esquema}-TABLES"].privileges == toset(["SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE"]),
       ]
@@ -118,7 +125,7 @@ run "so_select_em_visoes_e_tabelas_externas" {
   assert {
     condition = alltrue(flatten([
       for tipo in ["VIEWS", "EXTERNAL TABLES"] : [
-        for esquema in ["TRATADA", "INT", "MART_N0", "QUARENTENA"] : [
+        for esquema in ["STAGING", "INT", "MART_N0", "QUARENTENA"] : [
           snowflake_grant_privileges_to_account_role.objetos_atuais["${esquema}-${tipo}"].privileges == toset(["SELECT"]),
           snowflake_grant_privileges_to_account_role.objetos_futuros["${esquema}-${tipo}"].privileges == toset(["SELECT"]),
         ]
@@ -133,6 +140,49 @@ run "so_select_em_visoes_e_tabelas_externas" {
   }
 }
 
+run "nos_esquemas_do_s3_so_usage_e_select_em_tabelas_externas" {
+  command = plan
+
+  assert {
+    condition     = join(",", sort(keys(snowflake_grant_privileges_to_account_role.esquema_so_leitura))) == "BRUTA,REJEITADOS"
+    error_message = "Os esquemas só de leitura são a BRUTA e os REJEITADOS."
+  }
+
+  assert {
+    condition     = alltrue([for g in snowflake_grant_privileges_to_account_role.esquema_so_leitura : g.privileges == toset(["USAGE"])])
+    error_message = "Na BRUTA e nos REJEITADOS o papel tem só USAGE, sem CREATE TABLE nem CREATE VIEW."
+  }
+
+  assert {
+    condition     = one(snowflake_grant_privileges_to_account_role.esquema_so_leitura["REJEITADOS"].on_schema).schema_name == "\"ZELO_HOMOLOGACAO\".\"REJEITADOS\""
+    error_message = "O esquema é o nome qualificado, com o banco da entrada."
+  }
+
+  assert {
+    condition = alltrue(flatten([
+      for esquema in ["BRUTA", "REJEITADOS"] : [
+        snowflake_grant_privileges_to_account_role.externas_atuais[esquema].privileges == toset(["SELECT"]),
+        snowflake_grant_privileges_to_account_role.externas_futuras[esquema].privileges == toset(["SELECT"]),
+        one(one(snowflake_grant_privileges_to_account_role.externas_atuais[esquema].on_schema_object).all).object_type_plural == "EXTERNAL TABLES",
+        one(one(snowflake_grant_privileges_to_account_role.externas_futuras[esquema].on_schema_object).future).object_type_plural == "EXTERNAL TABLES",
+        one(one(snowflake_grant_privileges_to_account_role.externas_atuais[esquema].on_schema_object).all).in_schema == "\"ZELO_HOMOLOGACAO\".\"${esquema}\"",
+        one(one(snowflake_grant_privileges_to_account_role.externas_futuras[esquema].on_schema_object).future).in_schema == "\"ZELO_HOMOLOGACAO\".\"${esquema}\"",
+      ]
+    ]))
+    error_message = "Na BRUTA e nos REJEITADOS o papel só tem SELECT nas tabelas externas, atuais e futuras."
+  }
+}
+
+run "esquema_nas_duas_listas_e_recusado" {
+  command = plan
+
+  variables {
+    esquemas_so_leitura = ["BRUTA", "STAGING"]
+  }
+
+  expect_failures = [var.esquemas_so_leitura]
+}
+
 # Stage não entra: o COPY INTO no stage do mês fechado precisa de privilégio de stage, que o papel não tem.
 # Aqui só se confere que as concessões deste módulo alcançam tabelas, visões e tabelas externas. Que não
 # existe outra concessão (de stage, por exemplo) é conferido na revisão do módulo e no `SHOW GRANTS TO ROLE`
@@ -144,7 +194,7 @@ run "nenhuma_concessao_de_stage_nem_de_outro_tipo" {
     condition = length(setsubtract(
       toset([for g in values(snowflake_grant_privileges_to_account_role.objetos_atuais) : one(one(g.on_schema_object).all).object_type_plural]),
       toset(["TABLES", "VIEWS", "EXTERNAL TABLES"])
-    )) == 0 && length(setsubtract(
+      )) == 0 && length(setsubtract(
       toset([for g in values(snowflake_grant_privileges_to_account_role.objetos_futuros) : one(one(g.on_schema_object).future).object_type_plural]),
       toset(["TABLES", "VIEWS", "EXTERNAL TABLES"])
     )) == 0
