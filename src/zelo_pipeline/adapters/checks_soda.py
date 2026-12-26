@@ -30,7 +30,6 @@ from zelo_pipeline.domain.qualidade import (
 COLUNA_PARTICAO = "data_particao"
 ESQUEMA_BRUTA = "BRUTA"
 ESQUEMA_REJEITADOS = "REJEITADOS"
-ESQUEMA_EXTERNAS = "TRATADA"
 ESQUEMA_QUARENTENA = "QUARENTENA"
 # Uma linha por source, tabela e partição que a qualidade mediu, gravada com a quarentena.
 RELACAO_MEDICOES = "MEDICOES"
@@ -63,30 +62,16 @@ def prefixo_da_source(odcs: dict[str, Any]) -> str:
     return f"{identificador(nome).upper()}_"
 
 
-def _prefixado(base: str, tabela: str, prefixo: str) -> str:
-    if not _PREFIXO.match(prefixo):
-        raise ValueError(f"prefixo fora do padrão: {prefixo!r}")
-    return f"{base}{prefixo}{identificador(tabela).upper()}"
-
-
 def relacao(tabela: str, prefixo: str = "") -> str:
     """Devolve o nome da relação sem esquema, o mesmo em todas as camadas."""
-    return _prefixado("", tabela, prefixo)
+    if not _PREFIXO.match(prefixo):
+        raise ValueError(f"prefixo fora do padrão: {prefixo!r}")
+    return f"{prefixo}{identificador(tabela).upper()}"
 
 
 def qualificada(banco: str, esquema: str, tabela: str, prefixo: str = "") -> str:
     """Devolve `banco.esquema.nome` da relação; o esquema é o que diz a camada."""
     return f"{banco}.{esquema}.{relacao(tabela, prefixo)}"
-
-
-def relacao_bruta(tabela: str, prefixo: str = "") -> str:
-    """Devolve o nome da tabela externa sobre a camada bruta, sem esquema."""
-    return _prefixado("BRUTA_", tabela, prefixo)
-
-
-def relacao_quarentena(tabela: str, prefixo: str = "") -> str:
-    """Devolve o nome da tabela da quarentena, sem esquema."""
-    return _prefixado("", tabela, prefixo)
 
 
 def identificador(nome: str) -> str:
