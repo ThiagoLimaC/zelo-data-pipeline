@@ -84,11 +84,6 @@ def relacao_bruta(tabela: str, prefixo: str = "") -> str:
     return _prefixado("BRUTA_", tabela, prefixo)
 
 
-def relacao_rejeitados(tabela: str, prefixo: str = "") -> str:
-    """Devolve o nome da tabela externa sobre `rejeitados/`, sem esquema."""
-    return _prefixado("REJEITADOS_", tabela, prefixo)
-
-
 def relacao_quarentena(tabela: str, prefixo: str = "") -> str:
     """Devolve o nome da tabela da quarentena, sem esquema."""
     return _prefixado("", tabela, prefixo)
