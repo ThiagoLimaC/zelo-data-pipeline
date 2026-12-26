@@ -50,16 +50,23 @@ def test_schema_versionado_e_o_gerado_do_contrato(odcs, odcs_mart):
 def test_fontes_da_source1_apontam_para_as_relacoes_com_o_prefixo():
     odcs = contrato.carregar_contrato(contrato.CAMINHO_PADRAO.with_name("source1.odcs.yaml"))
     bruta, quarentena = contrato_dbt.fontes(odcs)
+    assert (bruta["schema"], quarentena["schema"]) == ("BRUTA", "QUARENTENA")
     assert [t["identifier"] for t in bruta["tables"]] == [
-        "BRUTA_SOURCE1_CONTRATOS",
-        "BRUTA_SOURCE1_PARCELAS",
-        "BRUTA_SOURCE1_PAGAMENTOS",
+        "SOURCE1_CONTRATOS",
+        "SOURCE1_PARCELAS",
+        "SOURCE1_PAGAMENTOS",
     ]
     assert [t["identifier"] for t in quarentena["tables"]] == [
         "CHAVES_SOURCE1_CONTRATOS",
         "CHAVES_SOURCE1_PARCELAS",
         "CHAVES_SOURCE1_PAGAMENTOS",
     ]
+
+
+def test_fontes_do_sintetico_apontam_para_as_relacoes_sem_prefixo(odcs):
+    bruta, quarentena = contrato_dbt.fontes(odcs)
+    assert [t["identifier"] for t in bruta["tables"]] == ["CONTRATOS", "PARCELAS"]
+    assert [t["identifier"] for t in quarentena["tables"]] == ["CHAVES_CONTRATOS", "CHAVES_PARCELAS"]
 
 
 def test_todo_modelo_e_toda_coluna_tem_descricao_e_tipo(documento):
@@ -195,11 +202,22 @@ def test_teste_de_orfas_so_avisa(manifesto):
 def test_cada_camada_vai_para_o_proprio_esquema(manifesto):
     esquemas = {n["name"]: n["schema"] for n in manifesto["nodes"].values() if n["resource_type"] == "model"}
     assert esquemas == {
-        "stg_contratos": "TRATADA",
-        "stg_parcelas": "TRATADA",
+        "stg_contratos": "STAGING",
+        "stg_parcelas": "STAGING",
         "int_contrato_parcelas": "INT",
         "mart_n0_contratos": "MART_N0",
     }
+
+
+def test_dbt_le_a_bruta_e_a_quarentena_e_nao_os_rejeitados(manifesto):
+    # Os rejeitados guardam o HMAC, e o papel do dbt não os alcança.
+    esquemas = {s["schema"] for s in manifesto["sources"].values()}
+    assert esquemas == {"BRUTA", "QUARENTENA"}
+
+
+def test_esquema_padrao_do_perfil_e_o_do_staging():
+    perfil = yaml.safe_load((RAIZ_DBT / "profiles.yml").read_text(encoding="utf-8"))
+    assert perfil["zelo"]["outputs"]["padrao"]["schema"] == "STAGING"
 
 
 def test_int_e_mart_sobrescrevem_a_particao(manifesto):
