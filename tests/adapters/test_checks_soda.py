@@ -85,7 +85,7 @@ def test_dominio_com_aspas_e_escapado(odcs):
 @pytest.mark.parametrize("nome", ["contratos; DROP TABLE x", "Contratos", "1tabela", ""])
 def test_identificador_fora_do_padrao_do_contrato_aborta(nome):
     with pytest.raises(ValueError, match="identificador"):
-        checks_soda.relacao_bruta(nome)
+        checks_soda.relacao(nome)
 
 
 def test_regra_de_metrica_sem_traducao_aborta(odcs):
@@ -303,27 +303,22 @@ class RegrasDaSource1Test:
 
 
 class PrefixoDaSourceTest:
-    def test_source1_leva_o_prefixo_no_nome_da_bruta_dos_rejeitados_e_da_quarentena(self, odcs_source1):
+    def test_source1_leva_o_prefixo_no_nome_da_relacao(self, odcs_source1):
         prefixo = checks_soda.prefixo_da_source(odcs_source1)
         assert prefixo == "SOURCE1_"
-        assert checks_soda.relacao_bruta("contratos", prefixo) == "BRUTA_SOURCE1_CONTRATOS"
-        assert checks_soda.relacao_rejeitados("pagamentos", prefixo) == "REJEITADOS_SOURCE1_PAGAMENTOS"
-        assert checks_soda.relacao_quarentena("parcelas", prefixo) == "SOURCE1_PARCELAS"
+        assert checks_soda.relacao("contratos", prefixo) == "SOURCE1_CONTRATOS"
 
-    def test_sintetico_fica_sem_prefixo_e_com_os_nomes_da_etapa_zero(self, odcs):
+    def test_sintetico_fica_sem_prefixo(self, odcs):
         prefixo = checks_soda.prefixo_da_source(odcs)
         assert prefixo == ""
-        assert checks_soda.relacao_bruta("contratos", prefixo) == "BRUTA_CONTRATOS"
-        assert checks_soda.relacao_rejeitados("contratos", prefixo) == "REJEITADOS_CONTRATOS"
-        assert checks_soda.relacao_quarentena("contratos", prefixo) == "CONTRATOS"
+        assert checks_soda.relacao("contratos", prefixo) == "CONTRATOS"
 
-    def test_sem_prefixo_informado_os_nomes_sao_os_da_etapa_zero(self):
-        assert checks_soda.relacao_bruta("parcelas") == "BRUTA_PARCELAS"
-        assert checks_soda.relacao_quarentena("parcelas") == "PARCELAS"
+    def test_sem_prefixo_informado_o_nome_e_o_da_tabela(self):
+        assert checks_soda.relacao("parcelas") == "PARCELAS"
 
     def test_source_com_sublinhado_no_nome_gera_relacao_valida(self):
         prefixo = checks_soda.prefixo_da_source({"name": "source_3", "schema": []})
-        assert checks_soda.relacao_bruta("contratos", prefixo) == "BRUTA_SOURCE_3_CONTRATOS"
+        assert checks_soda.relacao("contratos", prefixo) == "SOURCE_3_CONTRATOS"
 
     def test_source_nova_fora_do_mapa_usa_o_proprio_nome_como_prefixo(self):
         assert checks_soda.prefixo_da_source({"name": "source3", "schema": []}) == "SOURCE3_"
@@ -336,7 +331,7 @@ class PrefixoDaSourceTest:
     @pytest.mark.parametrize("prefixo", ["source1_", "SOURCE1", "1_", "A B_", "X; DROP_"])
     def test_prefixo_fora_do_padrao_aborta(self, prefixo):
         with pytest.raises(ValueError, match="prefixo"):
-            checks_soda.relacao_bruta("contratos", prefixo)
+            checks_soda.relacao("contratos", prefixo)
 
 
 class NomeQualificadoTest:
