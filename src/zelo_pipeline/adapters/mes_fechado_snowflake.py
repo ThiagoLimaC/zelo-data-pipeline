@@ -12,12 +12,13 @@ import re
 from datetime import date
 from typing import Any
 
+from zelo_pipeline.adapters import checks_soda
 from zelo_pipeline.adapters.checks_soda import (
     COLUNA_PARTICAO,
     ESQUEMA_QUARENTENA,
     identificador,
     prefixo_da_source,
-    relacao_quarentena,
+    qualificada,
 )
 from zelo_pipeline.domain import contrato
 from zelo_pipeline.domain.mes_fechado import COLUNAS_FORA_DO_IGUAL
@@ -25,7 +26,7 @@ from zelo_pipeline.ports.mes_fechado import ArquivoDescarregado, EliminadorDeHma
 
 log = logging.getLogger("mes_fechado_snowflake")
 
-STAGE = "TRATADA.STG_MES_FECHADO"
+STAGE = "MES_FECHADO.STAGE_COPIA"
 MART = ("mart_n0_contratos", "MART_N0.MART_N0_CONTRATOS")
 PAR = ("int_contrato_parcelas", "INT.INT_CONTRATO_PARCELAS")
 COLUNA_HMAC = "cpf_hmac"
@@ -37,7 +38,7 @@ _COLUNA = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 def relacao_mes_fechado(tabela: str) -> str:
     """Devolve o nome da visão da quarentena sem o HMAC que o mês fechado lê, sem esquema."""
-    return f"MES_FECHADO_{relacao_quarentena(tabela)}"
+    return f"MES_FECHADO_{checks_soda.relacao(tabela)}"
 
 
 _PREFIXO = re.compile(r"^[a-z0-9_=/-]+/$")
@@ -151,7 +152,7 @@ class EliminadorSnowflake(EliminadorDeHmac):
         self._conexao = conexao
         prefixo = prefixo_da_source(odcs)
         self._relacoes = [
-            f"{banco}.{ESQUEMA_QUARENTENA}.{relacao_quarentena(t['name'], prefixo)}"
+            qualificada(banco, ESQUEMA_QUARENTENA, t["name"], prefixo)
             for t in odcs["schema"]
             if contrato.colunas_pessoais(odcs, t["name"])
         ]

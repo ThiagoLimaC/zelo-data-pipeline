@@ -1,4 +1,4 @@
-{# Nome do esquema = o da camada, sem prefixo do alvo (o Terraform criou TRATADA, INT e MART_N0). #}
+{# Nome do esquema = o da camada, sem prefixo do alvo (o Terraform criou STAGING, INT e MART_N0). #}
 {% macro generate_schema_name(custom_schema_name, node) -%}
     {%- if custom_schema_name is none -%}
         {{ target.schema | trim }}

@@ -3,11 +3,11 @@
 version: 2
 sources:
 - name: bruta
-  schema: TRATADA
-  description: Tabelas externas da TRATADA sobre a camada bruta no S3, já mascarada.
+  schema: BRUTA
+  description: Tabelas externas sobre a camada bruta no S3, já mascarada.
   tables:
   - name: contratos
-    identifier: BRUTA_CONTRATOS
+    identifier: CONTRATOS
     description: Tabela externa sobre a bruta de contratos, com todas as partições.
     columns:
     - name: id_contrato
@@ -27,7 +27,7 @@ sources:
     - name: data_particao
       description: Data de processamento da partição bruta de que a linha nasce.
   - name: parcelas
-    identifier: BRUTA_PARCELAS
+    identifier: PARCELAS
     description: Tabela externa sobre a bruta de parcelas, com todas as partições.
     columns:
     - name: id_parcela

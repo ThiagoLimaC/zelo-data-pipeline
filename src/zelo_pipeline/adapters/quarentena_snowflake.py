@@ -14,17 +14,16 @@ from typing import Any
 
 from zelo_pipeline.adapters.checks_soda import (
     COLUNA_PARTICAO,
-    ESQUEMA_EXTERNAS,
+    ESQUEMA_BRUTA,
     ESQUEMA_QUARENTENA,
+    ESQUEMA_REJEITADOS,
     REGRA_DOS_REJEITADOS,
     RELACAO_MEDICOES,
     RegraSql,
     identificador,
     prefixo_da_source,
+    qualificada,
     regras_sql,
-    relacao_bruta,
-    relacao_quarentena,
-    relacao_rejeitados,
 )
 from zelo_pipeline.domain import contrato, mascaramento
 from zelo_pipeline.ports.quarentena import Quarentena
@@ -47,27 +46,29 @@ def tem_rejeitados(odcs: dict[str, Any], tabela: str) -> bool:
     return bool(contrato.colunas_pessoais(odcs, tabela))
 
 
-def sql_atualizar(banco: str, relacao: str, data: date) -> str:
+def sql_atualizar(banco: str, esquema: str, tabela: str, data: date, prefixo: str) -> str:
     """Pede à tabela externa que enxergue os arquivos da partição (exige ser a dona dela)."""
-    return f"ALTER EXTERNAL TABLE {banco}.{ESQUEMA_EXTERNAS}.{relacao} REFRESH 'data={data.isoformat()}/'"
+    externa = qualificada(banco, esquema, tabela, prefixo)
+    return f"ALTER EXTERNAL TABLE {externa} REFRESH 'data={data.isoformat()}/'"
 
 
 def _inserir(
     odcs: dict[str, Any],
     banco: str,
     tabela: str,
-    origem: str,
+    esquema_origem: str,
     regra: RegraSql,
     data: date,
     filtro: str,
     com_hmac: bool,
 ) -> str:
-    """Monta o INSERT de uma regra: lê da tabela externa `origem` e leva os registros de `filtro`."""
+    """Monta o INSERT de uma regra: lê da externa em `esquema_origem` e leva os registros de `filtro`."""
     colunas = colunas_quarentena(odcs, tabela)
     # Só os rejeitados trazem o HMAC; os reprovados do Soda entram com ele nulo (a bruta não o tem).
     selecao = [c if com_hmac or c != "cpf_hmac" else "NULL" for c in colunas]
-    destino = f"{banco}.{ESQUEMA_QUARENTENA}.{relacao_quarentena(tabela, prefixo_da_source(odcs))}"
-    externa = f"{banco}.{ESQUEMA_EXTERNAS}.{origem}"
+    prefixo = prefixo_da_source(odcs)
+    destino = qualificada(banco, ESQUEMA_QUARENTENA, tabela, prefixo)
+    externa = qualificada(banco, esquema_origem, tabela, prefixo)
     return (
         f"INSERT INTO {destino} ({', '.join(colunas)}, {COLUNA_PARTICAO}, regra, versao_regra) "
         f"SELECT DISTINCT {', '.join(selecao)}, {COLUNA_PARTICAO}, '{regra.nome}', {regra.versao} "
@@ -77,8 +78,8 @@ def _inserir(
 
 def sql_apagar(banco: str, tabela: str, data: date, prefixo: str) -> str:
     """Apaga da quarentena os registros da tabela na partição, para a carga a refazer."""
-    relacao = relacao_quarentena(tabela, prefixo)
-    return f"DELETE FROM {banco}.{ESQUEMA_QUARENTENA}.{relacao} WHERE {COLUNA_PARTICAO} = {_data(data)}"
+    destino = qualificada(banco, ESQUEMA_QUARENTENA, tabela, prefixo)
+    return f"DELETE FROM {destino} WHERE {COLUNA_PARTICAO} = {_data(data)}"
 
 
 def _filtro_da_medicao(source: str, tabela: str, data: date) -> str:
@@ -97,12 +98,12 @@ def sql_apagar_medicao(banco: str, source: str, tabela: str, data: date) -> str:
 def sql_medir(odcs: dict[str, Any], banco: str, tabela: str, data: date, medidas: list[RegraSql]) -> str:
     """Registra as regras avaliadas com a versão, o total medido (bruta mais rejeitados) e o instante em UTC."""
     prefixo = prefixo_da_source(odcs)
-    relacoes = [relacao_bruta(tabela, prefixo)]
+    esquemas = [ESQUEMA_BRUTA]
     if tem_rejeitados(odcs, tabela):
-        relacoes.append(relacao_rejeitados(tabela, prefixo))
+        esquemas.append(ESQUEMA_REJEITADOS)
     total = " + ".join(
-        f"(SELECT COUNT(*) FROM {banco}.{ESQUEMA_EXTERNAS}.{r} WHERE {COLUNA_PARTICAO} = {_data(data)})"
-        for r in relacoes
+        f"(SELECT COUNT(*) FROM {qualificada(banco, e, tabela, prefixo)} WHERE {COLUNA_PARTICAO} = {_data(data)})"
+        for e in esquemas
     )
     regras = ",".join(f"{identificador(r.nome)}:{int(r.versao)}" for r in medidas)
     return (
@@ -132,14 +133,15 @@ class QuarentenaSnowflake(Quarentena):
 
     def atualizar_particao(self, tabela: str, data_processamento: date) -> None:
         """Atualiza a tabela externa da bruta e, se a tabela tem rejeitados, a deles."""
-        self._executar(sql_atualizar(self._banco, relacao_bruta(tabela, self._prefixo), data_processamento))
+        esquemas = [ESQUEMA_BRUTA]
         if tem_rejeitados(self._odcs, tabela):
-            relacao = relacao_rejeitados(tabela, self._prefixo)
-            self._executar(sql_atualizar(self._banco, relacao, data_processamento))
+            esquemas.append(ESQUEMA_REJEITADOS)
+        for esquema in esquemas:
+            self._executar(sql_atualizar(self._banco, esquema, tabela, data_processamento, self._prefixo))
 
     def _regras(self, tabela: str, data: date) -> dict[str, RegraSql]:
-        relacao = f"{self._banco}.{ESQUEMA_EXTERNAS}.{relacao_bruta(tabela, self._prefixo)}"
-        return {r.nome: r for r in regras_sql(self._odcs, tabela, relacao, data)}
+        bruta = qualificada(self._banco, ESQUEMA_BRUTA, tabela, self._prefixo)
+        return {r.nome: r for r in regras_sql(self._odcs, tabela, bruta, data)}
 
     def substituir_particao(
         self, tabela: str, data_processamento: date, reprovadas: list[str], medidas: list[str]
@@ -157,15 +159,15 @@ class QuarentenaSnowflake(Quarentena):
             self._executar(sql_apagar(self._banco, tabela, data_processamento, self._prefixo))
             for nome in reprovadas:
                 regra = conhecidas[nome]
-                externa = relacao_bruta(tabela, self._prefixo)
                 sql = _inserir(
-                    self._odcs, self._banco, tabela, externa, regra, data_processamento, regra.expressao, False
+                    self._odcs, self._banco, tabela, ESQUEMA_BRUTA, regra, data_processamento, regra.expressao, False
                 )
                 entraram[nome] = self._executar(sql)
             if tem_rejeitados(self._odcs, tabela):
                 regra = conhecidas[REGRA_DOS_REJEITADOS]
-                externa = relacao_rejeitados(tabela, self._prefixo)
-                sql = _inserir(self._odcs, self._banco, tabela, externa, regra, data_processamento, "TRUE", True)
+                sql = _inserir(
+                    self._odcs, self._banco, tabela, ESQUEMA_REJEITADOS, regra, data_processamento, "TRUE", True
+                )
                 entraram["rejeitados"] = self._executar(sql)
             else:
                 entraram["rejeitados"] = 0

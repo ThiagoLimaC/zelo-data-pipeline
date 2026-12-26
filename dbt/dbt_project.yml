@@ -15,7 +15,7 @@ models:
   zelo:
     # Um esquema por camada (camadas e modelo temporal); o nome sai de `generate_schema_name`.
     staging:
-      +schema: TRATADA
+      +schema: STAGING
       +materialized: view
     # `delete+insert` por `unique_key` sobrescreve a partição (ADR 0009). O `contract` exige
     # `on_schema_change` em `fail` ou `append_new_columns`, e `fail` não deixa o esquema mudar calado.

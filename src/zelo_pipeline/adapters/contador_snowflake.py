@@ -12,14 +12,13 @@ from typing import Any
 
 from zelo_pipeline.adapters.checks_soda import (
     COLUNA_PARTICAO,
-    ESQUEMA_EXTERNAS,
+    ESQUEMA_BRUTA,
     ESQUEMA_QUARENTENA,
+    ESQUEMA_REJEITADOS,
     RELACAO_MEDICOES,
     identificador,
     prefixo_da_source,
-    relacao_bruta,
-    relacao_quarentena,
-    relacao_rejeitados,
+    qualificada,
 )
 from zelo_pipeline.domain import contrato
 from zelo_pipeline.domain.qualidade import regras_do_contrato
@@ -50,10 +49,10 @@ class ContadorSnowflake(ContadorDeRejeitados):
 
     def _externas(self, tabela: str) -> list[str]:
         """Nomes qualificados das externas da tabela: a bruta e, na tabela pessoal, os rejeitados."""
-        relacoes = [relacao_bruta(tabela, self._prefixo)]
+        esquemas = [ESQUEMA_BRUTA]
         if contrato.colunas_pessoais(self._odcs, tabela):
-            relacoes.append(relacao_rejeitados(tabela, self._prefixo))
-        return [f"{self._banco}.{ESQUEMA_EXTERNAS}.{r}" for r in relacoes]
+            esquemas.append(ESQUEMA_REJEITADOS)
+        return [qualificada(self._banco, e, tabela, self._prefixo) for e in esquemas]
 
     def _arquivos(self, externa: str) -> str:
         """Cláusula FROM dos metadados de arquivo da externa, que listam também o arquivo sem linhas."""
@@ -119,7 +118,7 @@ class ContadorSnowflake(ContadorDeRejeitados):
         """
         regras = [r.nome for r in regras_do_contrato(self._odcs) if r.tabela == tabela]
         filtro = f"WHERE {COLUNA_PARTICAO} = '{data_processamento.isoformat()}'"
-        quarentena = f"{self._banco}.{ESQUEMA_QUARENTENA}.{relacao_quarentena(tabela, self._prefixo)}"
+        quarentena = qualificada(self._banco, ESQUEMA_QUARENTENA, tabela, self._prefixo)
         por_regra = dict(self._executar(f"SELECT regra, COUNT(*) FROM {quarentena} {filtro} GROUP BY regra"))
         if desconhecidas := sorted(set(por_regra) - set(regras)):
             raise ValueError(f"quarentena da tabela {tabela} com regra fora do contrato: {', '.join(desconhecidas)}")
