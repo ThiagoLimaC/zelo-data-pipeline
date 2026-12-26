@@ -71,7 +71,7 @@ def test_descarregar_copia_o_mes_em_parquet_com_contagem_por_arquivo(odcs):
         ("data_q_0_0_1.snappy.parquet", 5),
     ]
     assert conexao.comandos == [
-        f"COPY INTO @{BANCO}.TRATADA.STG_MES_FECHADO/int_contrato_parcelas/mes=2026-01/v1/ "
+        f"COPY INTO @{BANCO}.MES_FECHADO.STAGE_COPIA/int_contrato_parcelas/mes=2026-01/v1/ "
         f"FROM (SELECT * FROM {BANCO}.INT.INT_CONTRATO_PARCELAS WHERE {FILTRO}) "
         "FILE_FORMAT = (TYPE = PARQUET) HEADER = TRUE INCLUDE_QUERY_ID = TRUE DETAILED_OUTPUT = TRUE"
     ]
