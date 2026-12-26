@@ -78,9 +78,15 @@ run "esquemas_por_nivel" {
     error_message = "O N0 e o N1 têm um esquema cada."
   }
 
+  # A lista é fechada: nenhum esquema mistura camadas.
   assert {
-    condition     = contains(module.prod.esquemas, "TRATADA") && contains(module.prod.esquemas, "QUARENTENA")
-    error_message = "Faltam os esquemas TRATADA ou QUARENTENA."
+    condition     = join(",", sort(module.prod.esquemas)) == "BRUTA,INT,MART_N0,MART_N1,MES_FECHADO,QUARENTENA,REJEITADOS,STAGING"
+    error_message = "Há um esquema por camada na produção."
+  }
+
+  assert {
+    condition     = !contains(module.homologacao.esquemas, "TRATADA")
+    error_message = "A homologação não tem esquema TRATADA."
   }
 }
 
@@ -121,8 +127,27 @@ run "dbt_nao_escreve_na_quarentena" {
   }
 
   assert {
-    condition     = contains(module.prod.esquemas_do_dbt, "TRATADA") && contains(module.prod.esquemas_do_dbt, "INT") && contains(module.prod.esquemas_do_dbt, "MART_N0") && contains(module.prod.esquemas_do_dbt, "MART_N1")
-    error_message = "O dbt escreve na TRATADA, no INT e nos marts."
+    condition     = join(",", module.prod.esquemas_do_dbt) == "INT,MART_N0,MART_N1,STAGING"
+    error_message = "O dbt cria objetos no STAGING, no INT e nos marts."
+  }
+}
+
+run "dbt_so_usa_a_bruta_e_nao_alcanca_os_rejeitados" {
+  command = plan
+
+  assert {
+    condition     = join(",", module.prod.esquemas_com_usage_do_dbt) == "BRUTA,INT,MART_N0,MART_N1,QUARENTENA,STAGING"
+    error_message = "O dbt não tem USAGE nos REJEITADOS nem no MES_FECHADO."
+  }
+
+  assert {
+    condition     = join(",", keys(module.prod.privilegios_so_de_uso_do_dbt)) == "\"ZELO_PROD\".\"BRUTA\""
+    error_message = "O esquema em que o dbt só usa é a BRUTA."
+  }
+
+  assert {
+    condition     = alltrue([for p in values(module.prod.privilegios_so_de_uso_do_dbt) : p == toset(["USAGE"])])
+    error_message = "Na BRUTA o dbt tem só USAGE no esquema, sem CREATE."
   }
 }
 
@@ -186,7 +211,7 @@ run "tabelas_externas_sobre_a_bruta_e_os_rejeitados" {
   }
 
   assert {
-    condition     = join(",", module.prod.tabelas_externas) == "BRUTA_CONTRATOS,BRUTA_PARCELAS,BRUTA_SOURCE1_CONTRATOS,BRUTA_SOURCE1_PAGAMENTOS,BRUTA_SOURCE1_PARCELAS,REJEITADOS_CONTRATOS,REJEITADOS_SOURCE1_CONTRATOS"
+    condition     = join(",", module.prod.tabelas_externas) == "BRUTA.CONTRATOS,BRUTA.PARCELAS,BRUTA.SOURCE1_CONTRATOS,BRUTA.SOURCE1_PAGAMENTOS,BRUTA.SOURCE1_PARCELAS,REJEITADOS.CONTRATOS,REJEITADOS.SOURCE1_CONTRATOS"
     error_message = "A bruta tem uma tabela externa por tabela, e os rejeitados só a tabela com CPF."
   }
 
@@ -243,23 +268,22 @@ run "stages_por_bucket_e_pasta_da_source" {
 
   assert {
     condition = module.prod.stages == tomap({
-      STG_BRUTA              = "s3://zelo-prod-bruta-123456789012/dlt/"
-      STG_REJEITADOS         = "s3://zelo-prod-rejeitados-123456789012/dlt/"
-      STG_BRUTA_SOURCE1      = "s3://zelo-prod-bruta-123456789012/source1/"
-      STG_REJEITADOS_SOURCE1 = "s3://zelo-prod-rejeitados-123456789012/source1/"
+      "BRUTA.STAGE_SINTETICO"      = "s3://zelo-prod-bruta-123456789012/dlt/"
+      "REJEITADOS.STAGE_SINTETICO" = "s3://zelo-prod-rejeitados-123456789012/dlt/"
+      "BRUTA.STAGE_SOURCE1"        = "s3://zelo-prod-bruta-123456789012/source1/"
+      "REJEITADOS.STAGE_SOURCE1"   = "s3://zelo-prod-rejeitados-123456789012/source1/"
     })
     error_message = "Há um stage por bucket e pasta: o sintético segue em dlt/ e a source 1 lê source1/."
   }
 
   assert {
-    condition     = module.prod.locais_das_externas["BRUTA_CONTRATOS"] == "@ZELO_PROD.TRATADA.STG_BRUTA/contratos/" && module.prod.locais_das_externas["BRUTA_SOURCE1_CONTRATOS"] == "@ZELO_PROD.TRATADA.STG_BRUTA_SOURCE1/contratos/" && module.prod.locais_das_externas["REJEITADOS_SOURCE1_CONTRATOS"] == "@ZELO_PROD.TRATADA.STG_REJEITADOS_SOURCE1/contratos/"
-    error_message = "Cada tabela externa lê a pasta da tabela no stage da própria source."
+    condition     = module.prod.locais_das_externas["BRUTA.CONTRATOS"] == "@ZELO_PROD.BRUTA.STAGE_SINTETICO/contratos/" && module.prod.locais_das_externas["BRUTA.SOURCE1_CONTRATOS"] == "@ZELO_PROD.BRUTA.STAGE_SOURCE1/contratos/" && module.prod.locais_das_externas["REJEITADOS.SOURCE1_CONTRATOS"] == "@ZELO_PROD.REJEITADOS.STAGE_SOURCE1/contratos/"
+    error_message = "Cada tabela externa lê a pasta da tabela no stage da própria source e camada."
   }
 }
 
-# Sem COPY, a troca de dono falha na externa nova, que o grant futuro do agente já alcança. No sintético o
-# atributo fica nulo para a concessão aplicada não ser recriada.
-run "troca_de_dono_copia_as_concessoes_na_source1" {
+# Sem COPY, a troca de dono falha na externa nova, que o grant futuro do agente já alcança.
+run "troca_de_dono_copia_as_concessoes_em_todas_as_externas" {
   command = plan
 
   variables {
@@ -267,13 +291,8 @@ run "troca_de_dono_copia_as_concessoes_na_source1" {
   }
 
   assert {
-    condition     = module.prod.concessoes_na_troca_de_dono["BRUTA_SOURCE1_PARCELAS"] == "COPY" && module.prod.concessoes_na_troca_de_dono["REJEITADOS_SOURCE1_CONTRATOS"] == "COPY"
-    error_message = "A troca de dono das externas da source 1 leva as concessões junto."
-  }
-
-  assert {
-    condition     = module.prod.concessoes_na_troca_de_dono["BRUTA_CONTRATOS"] == null && module.prod.concessoes_na_troca_de_dono["REJEITADOS_CONTRATOS"] == null
-    error_message = "A troca de dono do sintético não muda, para não ser recriada."
+    condition     = length(module.prod.concessoes_na_troca_de_dono) == 7 && alltrue([for n, v in module.prod.concessoes_na_troca_de_dono : v == "COPY"])
+    error_message = "A troca de dono das sete externas leva as concessões junto."
   }
 }
 
@@ -317,12 +336,12 @@ run "dbt_le_a_bruta_e_a_quarentena" {
 
   assert {
     condition     = contains(module.prod.esquemas, "INT")
-    error_message = "O dbt tem um esquema INT para o int, à parte da TRATADA."
+    error_message = "O dbt tem um esquema INT para o int, à parte do STAGING."
   }
 
   assert {
-    condition     = join(",", module.prod.leituras_do_dbt.externas) == "BRUTA_CONTRATOS,BRUTA_PARCELAS,BRUTA_SOURCE1_CONTRATOS,BRUTA_SOURCE1_PAGAMENTOS,BRUTA_SOURCE1_PARCELAS,REJEITADOS_CONTRATOS,REJEITADOS_SOURCE1_CONTRATOS"
-    error_message = "O dbt lê as tabelas externas da bruta e dos rejeitados."
+    condition     = join(",", module.prod.leituras_do_dbt.externas) == "BRUTA.CONTRATOS,BRUTA.PARCELAS,BRUTA.SOURCE1_CONTRATOS,BRUTA.SOURCE1_PAGAMENTOS,BRUTA.SOURCE1_PARCELAS"
+    error_message = "O dbt lê só as tabelas externas da bruta: os rejeitados guardam o HMAC."
   }
 
   assert {
@@ -372,6 +391,15 @@ run "papel_e_usuarios_do_fluxo" {
   }
 }
 
+run "papeis_do_fluxo_nos_esquemas_da_camada" {
+  command = plan
+
+  assert {
+    condition     = join(",", module.prod.esquemas_do_fluxo) == "elimina_hmac-QUARENTENA,mes_fechado-INT,mes_fechado-MART_N0,mes_fechado-MES_FECHADO,mes_fechado-QUARENTENA,qualidade-BRUTA,qualidade-QUARENTENA,qualidade-REJEITADOS"
+    error_message = "A qualidade enxerga a BRUTA, os REJEITADOS e a quarentena, e o mês fechado enxerga o MES_FECHADO."
+  }
+}
+
 run "escrita_do_s3_desligada_sem_a_conta" {
   command = plan
 
@@ -389,7 +417,7 @@ run "stage_do_mes_fechado_com_a_conta" {
   }
 
   assert {
-    condition     = module.prod.stage_mes_fechado == "STG_MES_FECHADO" && module.homologacao.stage_mes_fechado == "STG_MES_FECHADO"
+    condition     = module.prod.stage_mes_fechado == "MES_FECHADO.STAGE_COPIA" && module.homologacao.stage_mes_fechado == "MES_FECHADO.STAGE_COPIA"
     error_message = "Com a conta, o stage externo do bucket do mês fechado existe nos dois ambientes."
   }
 }
@@ -437,12 +465,17 @@ run "agente_de_ia_cota_vem_da_variavel" {
   }
 }
 
-run "agente_de_ia_le_os_quatro_esquemas" {
+run "agente_de_ia_le_os_seis_esquemas" {
   command = plan
 
   assert {
-    condition     = join(",", module.leitura_ia_prod.esquemas_lidos) == "INT,MART_N0,QUARENTENA,TRATADA"
-    error_message = "O agente lê a TRATADA, o INT, o MART_N0 e a QUARENTENA, e não o MART_N1."
+    condition     = join(",", module.leitura_ia_prod.esquemas_lidos) == "BRUTA,INT,MART_N0,QUARENTENA,REJEITADOS,STAGING"
+    error_message = "Na produção o agente lê a BRUTA, os REJEITADOS, o STAGING, o INT, o MART_N0 e a QUARENTENA, e não o MART_N1 nem o MES_FECHADO."
+  }
+
+  assert {
+    condition     = join(",", module.leitura_ia_homologacao.esquemas_lidos) == "BRUTA,INT,MART_N0,QUARENTENA,REJEITADOS,STAGING"
+    error_message = "Na homologação o agente lê os mesmos seis esquemas."
   }
 }
 
@@ -457,8 +490,13 @@ run "escrita_do_agente_so_na_homologacao_com_usuario_proprio" {
   }
 
   assert {
-    condition     = join(",", module.escrita_ia_homologacao.esquemas_escritos) == "INT,MART_N0,QUARENTENA,TRATADA"
-    error_message = "O agente escreve na TRATADA, no INT, no MART_N0 e na QUARENTENA, e não no MART_N1."
+    condition     = join(",", module.escrita_ia_homologacao.esquemas_escritos) == "INT,MART_N0,QUARENTENA,STAGING"
+    error_message = "O agente escreve no STAGING, no INT, no MART_N0 e na QUARENTENA, e não no MART_N1 nem no MES_FECHADO."
+  }
+
+  assert {
+    condition     = join(",", module.escrita_ia_homologacao.esquemas_so_leitura) == "BRUTA,REJEITADOS"
+    error_message = "Na BRUTA e nos REJEITADOS o agente de escrita só lê."
   }
 }
 

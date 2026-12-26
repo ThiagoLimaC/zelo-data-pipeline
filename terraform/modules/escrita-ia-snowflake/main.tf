@@ -2,8 +2,9 @@
 # usuário de serviço só dele, com par de chaves e sem senha. O usuário de leitura (módulo `leitura-ia-snowflake`)
 # não recebe o papel de escrita: um usuário só com os dois papéis herdaria o DML na sessão de leitura pelos
 # papéis secundários, e por isso o usuário de escrita desliga os papéis secundários (`NONE`). O papel tem USAGE
-# no banco, no warehouse e nos esquemas, CREATE TABLE e CREATE VIEW por esquema, DML (SELECT, INSERT, UPDATE,
-# DELETE e TRUNCATE) nas tabelas atuais e futuras e SELECT nas visões e nas tabelas externas atuais e futuras.
+# no banco, no warehouse e nos esquemas, CREATE TABLE e CREATE VIEW por esquema de escrita, DML (SELECT, INSERT,
+# UPDATE, DELETE e TRUNCATE) nas tabelas atuais e futuras e SELECT nas visões e nas tabelas externas atuais e
+# futuras. Nos esquemas só de leitura, que espelham o S3, tem só USAGE e SELECT nas tabelas externas.
 # Não recebe papel nenhum, não é concedido a papel pai, não tem stage, OWNERSHIP, ALL PRIVILEGES nem WITH GRANT
 # OPTION e não entra na hierarquia do SYSADMIN. O warehouse e o resource monitor são os do módulo de leitura, e
 # a cota deles é o teto de consumo do agente. O banco, os esquemas e o warehouse vêm de fora: este módulo só
@@ -46,12 +47,23 @@ variable "banco" {
 }
 
 variable "esquemas" {
-  description = "Esquemas do banco em que o agente escreve: TRATADA, INT, MART_N0 e QUARENTENA."
+  description = "Esquemas do banco em que o agente escreve: STAGING, INT, MART_N0 e QUARENTENA."
   type        = set(string)
 
   validation {
     condition     = length(var.esquemas) > 0
     error_message = "Sem esquema para escrever o papel não faria nada: informe ao menos um."
+  }
+}
+
+variable "esquemas_so_leitura" {
+  description = "Esquemas do banco em que o agente só lê as tabelas externas: BRUTA e REJEITADOS, que espelham o S3."
+  type        = set(string)
+  default     = []
+
+  validation {
+    condition     = length(setintersection(var.esquemas_so_leitura, var.esquemas)) == 0
+    error_message = "Um esquema está nas duas listas: ou o agente escreve nele, ou só lê."
   }
 }
 
@@ -69,8 +81,7 @@ variable "chave_publica" {
 locals {
   nome = "ZELO_${var.ambiente}_IA_ESCRITA"
 
-  # DML só em tabelas. Visões e tabelas externas só leem: a TRATADA guarda as BRUTA_* e REJEITADOS_* como
-  # tabela externa, que o SELECT em TABLES não alcança.
+  # DML só em tabelas. Visões e tabelas externas só leem.
   privilegios_por_tipo = {
     "TABLES"          = ["SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE"]
     "VIEWS"           = ["SELECT"]
@@ -152,6 +163,46 @@ resource "snowflake_grant_privileges_to_account_role" "objetos_futuros" {
   }
 }
 
+# Esquemas que espelham o S3: sem CREATE nem DML, e o SELECT em TABLES não alcança a tabela externa.
+resource "snowflake_grant_privileges_to_account_role" "esquema_so_leitura" {
+  for_each = var.esquemas_so_leitura
+
+  account_role_name = snowflake_account_role.escrita.name
+  privileges        = ["USAGE"]
+
+  on_schema {
+    schema_name = "\"${var.banco}\".\"${each.key}\""
+  }
+}
+
+resource "snowflake_grant_privileges_to_account_role" "externas_atuais" {
+  for_each = var.esquemas_so_leitura
+
+  account_role_name = snowflake_account_role.escrita.name
+  privileges        = ["SELECT"]
+
+  on_schema_object {
+    all {
+      object_type_plural = "EXTERNAL TABLES"
+      in_schema          = "\"${var.banco}\".\"${each.key}\""
+    }
+  }
+}
+
+resource "snowflake_grant_privileges_to_account_role" "externas_futuras" {
+  for_each = var.esquemas_so_leitura
+
+  account_role_name = snowflake_account_role.escrita.name
+  privileges        = ["SELECT"]
+
+  on_schema_object {
+    future {
+      object_type_plural = "EXTERNAL TABLES"
+      in_schema          = "\"${var.banco}\".\"${each.key}\""
+    }
+  }
+}
+
 # Usuário de serviço só com par de chaves, sem senha. Sem papéis secundários: a sessão tem só o papel de
 # escrita. A chave pública entra por variável; a privada fica com o desenvolvedor, fora do repositório.
 resource "snowflake_service_user" "this" {
@@ -180,6 +231,12 @@ output "usuario" {
 output "esquemas_escritos" {
   description = "Esquemas em que o agente cria tabelas e visões, em ordem alfabética."
   value       = sort(tolist(var.esquemas))
+}
+
+output "esquemas_so_leitura" {
+  description = "Esquemas em que o agente só lê as tabelas externas, em ordem alfabética."
+  type        = list(string)
+  value       = sort(tolist(var.esquemas_so_leitura))
 }
 
 output "chave_publica" {

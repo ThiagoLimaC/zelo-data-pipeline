@@ -1,5 +1,6 @@
-# Um ambiente do Snowflake (ADR 0017): banco, warehouse XS, esquemas por nível (TRATADA, INT,
-# marts e quarentena), papéis por esquema e o usuário de serviço do dbt com par de chaves (ADR 0009).
+# Um ambiente do Snowflake (ADR 0017): banco, warehouse XS, um esquema por camada (BRUTA, REJEITADOS,
+# STAGING, INT, marts, quarentena e mês fechado), papéis por esquema e o usuário de serviço do dbt com par
+# de chaves (ADR 0009).
 # Nenhum dado pessoal entra em nome de objeto nem em comentário (ADR 0017, residência).
 # Fonte dos recursos: provedor snowflakedb/snowflake 2.23.0 (páginas de
 # warehouse, schema, service_user, grant_privileges_to_account_role,
@@ -78,18 +79,20 @@ variable "chaves_publicas" {
 locals {
   nome = "ZELO_${var.ambiente}"
 
-  # Um esquema por nível de acesso (security design, seção 7.1). A quarentena é
-  # TRANSIENT, sem Fail-safe, e com Time Travel 0 para a eliminação do titular não
-  # deixar o dado no histórico (retencao-e-exclusao, seção 6). O dbt não escreve na
-  # quarentena (camadas-e-modelo-temporal, "Quem não escreve"): `dbt` diz onde ele
-  # ganha privilégio. O `INT` é um esquema à parte da TRATADA (o dbt ganha um esquema por camada,
-  # `generate_schema_name`); o LLD ainda diz que a TRATADA guarda o stg e o int juntos.
+  # Um esquema por camada. BRUTA e REJEITADOS guardam as tabelas externas e os stages sobre o S3, e os
+  # rejeitados ficam à parte porque levam o HMAC. MES_FECHADO guarda só o stage de escrita, longe dos marts.
+  # A quarentena é TRANSIENT, sem Fail-safe, e com Time Travel 0 para a eliminação do titular não deixar o
+  # dado no histórico (retencao-e-exclusao, seção 6). `dbt` diz onde o dbt cria objeto: ele não escreve na
+  # bruta, na quarentena nem no mês fechado (camadas-e-modelo-temporal, "Quem não escreve").
   esquemas = {
-    TRATADA    = { transiente = false, dbt = true }
-    INT        = { transiente = false, dbt = true }
-    MART_N0    = { transiente = false, dbt = true }
-    MART_N1    = { transiente = false, dbt = true }
-    QUARENTENA = { transiente = true, dbt = false }
+    BRUTA       = { transiente = false, dbt = false }
+    REJEITADOS  = { transiente = false, dbt = false }
+    STAGING     = { transiente = false, dbt = true }
+    INT         = { transiente = false, dbt = true }
+    MART_N0     = { transiente = false, dbt = true }
+    MART_N1     = { transiente = false, dbt = true }
+    QUARENTENA  = { transiente = true, dbt = false }
+    MES_FECHADO = { transiente = false, dbt = false }
   }
 }
 
@@ -245,23 +248,20 @@ resource "snowflake_grant_account_role" "dbt_ao_usuario" {
 
 # Leitura da bruta e dos rejeitados pelo Snowflake (ADR 0005, ti-32) e quarentena (ADR 0012, ti-35).
 # As colunas saem dos contratos ODCS, a mesma fonte do conversor do Soda em
-# src/zelo_pipeline/adapters/checks_soda.py: os nomes BRUTA_<PREFIXO><TABELA>, REJEITADOS_<PREFIXO><TABELA>
+# src/zelo_pipeline/adapters/checks_soda.py: os nomes BRUTA.<PREFIXO><TABELA>, REJEITADOS.<PREFIXO><TABELA>
 # e QUARENTENA.<PREFIXO><TABELA> e as colunas de mascaramento valem nos dois lados. Neste módulo, uma source
 # nova entra com o contrato e uma linha em `contratos`; `dataset` é a pasta que o dlt cria no bucket.
 locals {
   # `nonsensitive` só do teste de nulo: a chave em si segue sensível, mas `count` não aceita condição sensível.
   leitura_s3 = var.bucket_bruta != null && var.bucket_rejeitados != null && nonsensitive(var.chave_aws_leitura != null)
 
-  # O sintético da etapa 0 não tem prefixo: os objetos dele mantêm os nomes.
+  # O sintético da etapa 0 não tem prefixo nas tabelas.
   contratos = {
     sintetico = { arquivo = "zelo_sintetico.odcs.yaml", dataset = "dlt", prefixo = "" }
     source1   = { arquivo = "source1.odcs.yaml", dataset = "source1", prefixo = "SOURCE1_" }
   }
 
   odcs = { for k, c in local.contratos : k => yamldecode(file("${path.module}/../../../contracts/${c.arquivo}")) }
-
-  # STG_BRUTA no sintético, STG_BRUTA_SOURCE1 na source 1.
-  sufixos = { for k, c in local.contratos : k => c.prefixo == "" ? "" : "_${trimsuffix(c.prefixo, "_")}" }
 
   # `number` vira FLOAT: a bruta guarda o valor sem arredondar, e o dbt converte no stg.
   tipos = { string = "VARCHAR", date = "DATE", number = "FLOAT", integer = "NUMBER(38,0)", timestamp = "TIMESTAMP_NTZ" }
@@ -308,25 +308,30 @@ locals {
     )
   }
 
-  # Um stage por bucket e dataset do dlt; a tabela externa lê só `<dataset>/<tabela>/`.
+  # Um stage por bucket e dataset do dlt, no esquema da camada; a tabela externa lê só `<dataset>/<tabela>/`.
+  # A chave leva o esquema porque a bruta e os rejeitados têm nomes iguais.
   stages = local.leitura_s3 ? merge([
     for k, c in local.contratos : {
-      "STG_BRUTA${local.sufixos[k]}"      = "s3://${var.bucket_bruta}/${c.dataset}/"
-      "STG_REJEITADOS${local.sufixos[k]}" = "s3://${var.bucket_rejeitados}/${c.dataset}/"
+      "BRUTA.STAGE_${upper(k)}" = {
+        esquema = "BRUTA", nome = "STAGE_${upper(k)}", url = "s3://${var.bucket_bruta}/${c.dataset}/"
+      }
+      "REJEITADOS.STAGE_${upper(k)}" = {
+        esquema = "REJEITADOS", nome = "STAGE_${upper(k)}", url = "s3://${var.bucket_rejeitados}/${c.dataset}/"
+      }
     }
   ]...) : {}
 
   externas = local.leitura_s3 ? merge(
     {
-      for n, c in local.colunas_bruta : "BRUTA_${upper(n)}" => {
-        contrato = local.tabelas[n].contrato, tabela = local.tabelas[n].tabela,
-        stage    = "STG_BRUTA${local.sufixos[local.tabelas[n].contrato]}", colunas = c
+      for n, c in local.colunas_bruta : "BRUTA.${upper(n)}" => {
+        esquema = "BRUTA", nome = upper(n), tabela = local.tabelas[n].tabela,
+        stage   = "STAGE_${upper(local.tabelas[n].contrato)}", colunas = c
       }
     },
     {
-      for n, c in local.colunas_rejeitados : "REJEITADOS_${upper(n)}" => {
-        contrato = local.tabelas[n].contrato, tabela = local.tabelas[n].tabela,
-        stage    = "STG_REJEITADOS${local.sufixos[local.tabelas[n].contrato]}", colunas = c
+      for n, c in local.colunas_rejeitados : "REJEITADOS.${upper(n)}" => {
+        esquema = "REJEITADOS", nome = upper(n), tabela = local.tabelas[n].tabela,
+        stage   = "STAGE_${upper(local.tabelas[n].contrato)}", colunas = c
       }
     }
   ) : {}
@@ -340,9 +345,9 @@ resource "snowflake_stage_external_s3" "this" {
   for_each = local.stages
 
   database = snowflake_database.this.name
-  schema   = snowflake_schema.this["TRATADA"].name
-  name     = each.key
-  url      = each.value
+  schema   = snowflake_schema.this[each.value.esquema].name
+  name     = each.value.nome
+  url      = each.value.url
 
   credentials {
     aws_key_id     = var.chave_aws_leitura.id
@@ -356,10 +361,10 @@ resource "snowflake_external_table" "this" {
   for_each = local.externas
 
   database          = snowflake_database.this.name
-  schema            = snowflake_schema.this["TRATADA"].name
-  name              = each.key
+  schema            = snowflake_schema.this[each.value.esquema].name
+  name              = each.value.nome
   file_format       = "TYPE = PARQUET"
-  location          = "@${snowflake_database.this.name}.TRATADA.${each.value.stage}/${each.value.tabela}/"
+  location          = "@${snowflake_database.this.name}.${each.value.esquema}.${each.value.stage}/${each.value.tabela}/"
   auto_refresh      = false
   refresh_on_create = false
   partition_by      = ["DATA_PARTICAO"]
@@ -436,7 +441,7 @@ resource "snowflake_table" "medicoes" {
   }
 }
 
-# Qualidade: lê a bruta (tabelas externas na TRATADA) e escreve na quarentena. O REFRESH da tabela
+# Qualidade: lê a bruta e os rejeitados (tabelas externas na BRUTA e em REJEITADOS) e escreve na quarentena. O REFRESH da tabela
 # externa exige ser dona dela e ter USAGE no stage (documentação do ALTER EXTERNAL TABLE).
 # Reexecutar a data refaz a partição da quarentena: o DELETE com WHERE e o INSERT ... SELECT pedem
 # SELECT (ti-35, pergunta sobre o privilégio).
@@ -466,10 +471,11 @@ locals {
   # Esquemas de que cada papel precisa enxergar.
   uso_de_esquema = {
     for par in [
-      { papel = "qualidade", esquema = "TRATADA" },
+      { papel = "qualidade", esquema = "BRUTA" },
+      { papel = "qualidade", esquema = "REJEITADOS" },
       { papel = "qualidade", esquema = "QUARENTENA" },
       { papel = "elimina_hmac", esquema = "QUARENTENA" },
-      { papel = "mes_fechado", esquema = "TRATADA" },
+      { papel = "mes_fechado", esquema = "MES_FECHADO" },
       { papel = "mes_fechado", esquema = "INT" },
       { papel = "mes_fechado", esquema = "MART_N0" },
       { papel = "mes_fechado", esquema = "QUARENTENA" },
@@ -562,8 +568,8 @@ resource "snowflake_grant_ownership" "externa_para_qualidade" {
   account_role_name = snowflake_account_role.qualidade.name
 
   # O grant futuro do agente de IA já alcança a tabela externa na criação, e o Snowflake recusa a troca de dono de
-  # objeto com concessão sem COPY ou REVOKE. No sintético fica nulo: o atributo recriaria a troca já aplicada.
-  outbound_privileges = local.contratos[local.externas[each.key].contrato].prefixo == "" ? null : "COPY"
+  # objeto com concessão sem COPY ou REVOKE.
+  outbound_privileges = "COPY"
 
   on {
     object_type = "EXTERNAL TABLE"
@@ -572,10 +578,23 @@ resource "snowflake_grant_ownership" "externa_para_qualidade" {
 }
 
 # Leitura do dbt sobre o que ele não escreve: as tabelas externas da bruta (stg) e a quarentena, de
-# onde o int tira o registro rejeitado. Só SELECT: o dbt segue sem escrever na quarentena. A posse
-# das externas é do papel de qualidade e a transferência revoga as concessões, então o SELECT entra depois.
+# onde o int tira o registro rejeitado. Os rejeitados ficam de fora, porque guardam o HMAC. Na BRUTA o dbt
+# tem só USAGE e SELECT, sem CREATE.
+resource "snowflake_grant_privileges_to_account_role" "dbt_so_uso" {
+  for_each = { BRUTA = snowflake_schema.this["BRUTA"] }
+
+  account_role_name = snowflake_account_role.dbt.name
+  privileges        = ["USAGE"]
+
+  # Montado dos nomes, que o plano conhece, para o teste conferir o esquema concedido.
+  on_schema {
+    schema_name = "\"${snowflake_database.this.name}\".\"${each.value.name}\""
+  }
+}
+
+# A posse das externas é do papel de qualidade, e o SELECT do dbt entra depois da troca de dono.
 resource "snowflake_grant_privileges_to_account_role" "dbt_externas" {
-  for_each = snowflake_external_table.this
+  for_each = { for k, t in snowflake_external_table.this : k => t if local.externas[k].esquema == "BRUTA" }
 
   account_role_name = snowflake_account_role.dbt.name
   privileges        = ["SELECT"]
@@ -688,8 +707,8 @@ output "leitura_s3" {
 }
 
 output "tabelas_externas" {
-  description = "Tabelas externas da TRATADA sobre a bruta e os rejeitados, em ordem alfabética."
-  value       = sort(keys(snowflake_external_table.this))
+  description = "Tabelas externas sobre a bruta e os rejeitados, como ESQUEMA.NOME, em ordem alfabética."
+  value       = sort([for t in snowflake_external_table.this : "${t.schema}.${t.name}"])
 }
 
 output "tabelas_quarentena" {
@@ -698,21 +717,21 @@ output "tabelas_quarentena" {
 }
 
 output "concessoes_na_troca_de_dono" {
-  description = "O que a troca de dono faz com as concessões de cada tabela externa: COPY, ou nulo no sintético."
+  description = "O que a troca de dono faz com as concessões de cada tabela externa, por ESQUEMA.NOME."
   type        = map(string)
   value       = { for n, g in snowflake_grant_ownership.externa_para_qualidade : n => g.outbound_privileges }
 }
 
 output "stages" {
-  description = "URL de cada stage de leitura, por nome."
+  description = "URL de cada stage de leitura, por ESQUEMA.NOME."
   type        = map(string)
-  value       = { for n, s in snowflake_stage_external_s3.this : n => s.url }
+  value       = { for s in snowflake_stage_external_s3.this : "${s.schema}.${s.name}" => s.url }
 }
 
 output "locais_das_externas" {
-  description = "Stage e pasta que cada tabela externa lê, por nome."
+  description = "Stage e pasta que cada tabela externa lê, por ESQUEMA.NOME."
   type        = map(string)
-  value       = { for n, t in snowflake_external_table.this : n => t.location }
+  value       = { for t in snowflake_external_table.this : "${t.schema}.${t.name}" => t.location }
 }
 
 output "nomes_na_quarentena" {
@@ -745,8 +764,8 @@ resource "snowflake_stage_external_s3" "mes_fechado" {
   count = local.escrita_s3 ? 1 : 0
 
   database = snowflake_database.this.name
-  schema   = snowflake_schema.this["TRATADA"].name
-  name     = "STG_MES_FECHADO"
+  schema   = snowflake_schema.this["MES_FECHADO"].name
+  name     = "STAGE_COPIA"
   url      = "s3://${var.bucket_mes_fechado}/"
 
   credentials {
@@ -856,8 +875,8 @@ resource "snowflake_grant_account_role" "fluxo_ao_usuario" {
 }
 
 output "stage_mes_fechado" {
-  description = "Nome do stage externo do bucket do mês fechado, ou nulo sem a chave de escrita."
-  value       = local.escrita_s3 ? snowflake_stage_external_s3.mes_fechado[0].name : null
+  description = "Stage externo do bucket do mês fechado, como ESQUEMA.NOME, ou nulo sem a chave de escrita."
+  value       = local.escrita_s3 ? "${snowflake_stage_external_s3.mes_fechado[0].schema}.${snowflake_stage_external_s3.mes_fechado[0].name}" : null
 }
 
 output "papel_mes_fechado" {
@@ -893,6 +912,28 @@ output "medicoes" {
 output "privilegios_na_quarentena" {
   description = "Privilégios de cada papel de qualidade nas tabelas da quarentena."
   value       = local.privilegios_na_quarentena
+}
+
+output "esquemas_com_usage_do_dbt" {
+  description = "Esquemas em que o dbt tem USAGE, com ou sem privilégio de criação."
+  type        = list(string)
+  value = sort(concat(
+    keys(snowflake_grant_privileges_to_account_role.dbt_esquema),
+    keys(snowflake_grant_privileges_to_account_role.dbt_so_uso),
+    [snowflake_schema.this["QUARENTENA"].name],
+  ))
+}
+
+output "privilegios_so_de_uso_do_dbt" {
+  description = "Privilégios do dbt nos esquemas em que ele não cria nada, fora a quarentena, pelo nome qualificado."
+  type        = map(set(string))
+  value       = { for g in snowflake_grant_privileges_to_account_role.dbt_so_uso : one(g.on_schema).schema_name => g.privileges }
+}
+
+output "esquemas_do_fluxo" {
+  description = "Esquemas que cada papel do fluxo (qualidade, eliminação do HMAC e mês fechado) enxerga, como papel-ESQUEMA."
+  type        = list(string)
+  value       = sort(keys(snowflake_grant_privileges_to_account_role.qualidade_esquema))
 }
 
 output "leituras_do_dbt" {
