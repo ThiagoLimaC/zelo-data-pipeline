@@ -3,7 +3,7 @@
 Parte das regras de `qualidade.regras_do_contrato`, a única lista de regras, e traduz cada uma pela métrica
 (não pelo nome) para uma expressão do Snowflake. A mesma expressão alimenta o check `failed_rows` do Soda e o
 `INSERT` da quarentena, então medir e quarentenar não divergem. A faixa de linhas (`rowCount`) vira check de
-aviso. Os nomes das relações levam o prefixo da source, menos os do sintético. Sem E/S.
+aviso. O esquema diz a camada, e o nome leva o prefixo da source, menos o do sintético. Sem E/S.
 """
 
 from __future__ import annotations
@@ -28,6 +28,8 @@ from zelo_pipeline.domain.qualidade import (
 )
 
 COLUNA_PARTICAO = "data_particao"
+ESQUEMA_BRUTA = "BRUTA"
+ESQUEMA_REJEITADOS = "REJEITADOS"
 ESQUEMA_EXTERNAS = "TRATADA"
 ESQUEMA_QUARENTENA = "QUARENTENA"
 # Uma linha por source, tabela e partição que a qualidade mediu, gravada com a quarentena.
@@ -65,6 +67,16 @@ def _prefixado(base: str, tabela: str, prefixo: str) -> str:
     if not _PREFIXO.match(prefixo):
         raise ValueError(f"prefixo fora do padrão: {prefixo!r}")
     return f"{base}{prefixo}{identificador(tabela).upper()}"
+
+
+def relacao(tabela: str, prefixo: str = "") -> str:
+    """Devolve o nome da relação sem esquema, o mesmo em todas as camadas."""
+    return _prefixado("", tabela, prefixo)
+
+
+def qualificada(banco: str, esquema: str, tabela: str, prefixo: str = "") -> str:
+    """Devolve `banco.esquema.nome` da relação; o esquema é o que diz a camada."""
+    return f"{banco}.{esquema}.{relacao(tabela, prefixo)}"
 
 
 def relacao_bruta(tabela: str, prefixo: str = "") -> str:
