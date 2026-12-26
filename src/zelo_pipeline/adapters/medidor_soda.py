@@ -16,11 +16,12 @@ from soda_core.common.yaml import ContractYamlSource, DataSourceYamlSource
 from soda_core.contracts.contract_verification import ContractVerificationSession
 
 from zelo_pipeline.adapters.checks_soda import (
-    ESQUEMA_EXTERNAS,
+    ESQUEMA_BRUTA,
     contrato_soda,
     prefixo_da_source,
+    qualificada,
     regras_sql,
-    relacao_bruta,
+    relacao,
 )
 from zelo_pipeline.domain.qualidade import avisos_de_lote
 from zelo_pipeline.ports.medidor_de_qualidade import MedidorDeQualidade, ResultadoCheck
@@ -73,12 +74,11 @@ class MedidorSoda(MedidorDeQualidade):
 
     def medir(self, tabela: str, data_processamento: date) -> list[ResultadoCheck]:
         """Roda o contrato do Soda da tabela; um resultado por regra medida."""
-        relacao = relacao_bruta(tabela, prefixo_da_source(self._odcs))
-        qualificada = f"{self._banco}.{ESQUEMA_EXTERNAS}.{relacao}"
-        regras = regras_sql(self._odcs, tabela, qualificada, data_processamento)
-        contrato = contrato_soda(
-            self._odcs, tabela, regras, f"{NOME_FONTE}/{self._banco}/{ESQUEMA_EXTERNAS}/{relacao}", data_processamento
-        )
+        prefixo = prefixo_da_source(self._odcs)
+        bruta = qualificada(self._banco, ESQUEMA_BRUTA, tabela, prefixo)
+        regras = regras_sql(self._odcs, tabela, bruta, data_processamento)
+        dataset = f"{NOME_FONTE}/{self._banco}/{ESQUEMA_BRUTA}/{relacao(tabela, prefixo)}"
+        contrato = contrato_soda(self._odcs, tabela, regras, dataset, data_processamento)
         sessao = self._executar(
             contract_yaml_sources=[ContractYamlSource.from_str(contrato)],
             data_source_yaml_sources=[DataSourceYamlSource.from_str(self._fonte_yaml)],
