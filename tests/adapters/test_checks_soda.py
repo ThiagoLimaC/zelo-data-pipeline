@@ -36,7 +36,7 @@ def test_toda_regra_do_contrato_tem_traducao_para_o_snowflake(caminho):
     # Uma regra nova em `regras_do_contrato` sem tradução aborta aqui, antes de medir ou quarentenar.
     odcs = contrato.carregar_contrato(caminho)
     for tabela in (t["name"] for t in odcs["schema"]):
-        traduzidas = checks_soda.regras_sql(odcs, tabela, "BANCO.TRATADA.BRUTA", DATA)
+        traduzidas = checks_soda.regras_sql(odcs, tabela, "BANCO.BRUTA.CONTRATOS", DATA)
         esperadas = [r.nome for r in regras_do_contrato(odcs) if r.tabela == tabela]
         assert [r.nome for r in traduzidas] == esperadas
 
@@ -110,9 +110,9 @@ def test_soda_nao_mede_a_regra_dos_rejeitados(odcs):
 @pytest.mark.parametrize("tabela", ["contratos", "parcelas"])
 def test_o_soda_aceita_o_contrato_gerado(odcs, tabela):
     # Só valida o YAML contra o analisador do Soda (ti-12); não conecta ao Snowflake.
-    relacao = checks_soda.relacao_bruta(tabela)
-    regras = checks_soda.regras_sql(odcs, tabela, f"ZELO_HOMOLOGACAO.TRATADA.{relacao}", DATA)
-    texto = checks_soda.contrato_soda(odcs, tabela, regras, f"zelo/ZELO_HOMOLOGACAO/TRATADA/{relacao}", DATA)
+    relacao = checks_soda.relacao(tabela)
+    regras = checks_soda.regras_sql(odcs, tabela, f"ZELO_HOMOLOGACAO.BRUTA.{relacao}", DATA)
+    texto = checks_soda.contrato_soda(odcs, tabela, regras, f"zelo/ZELO_HOMOLOGACAO/BRUTA/{relacao}", DATA)
     fonte = fonte_snowflake_yaml(
         "conta", "usuario", CHAVE_PEM_FALSA, "senha", "ZELO_HOMOLOGACAO", "ZELO_HOMOLOGACAO_XS", "PAPEL"
     )
@@ -166,9 +166,9 @@ def test_medidor_mede_a_tabela_externa_da_source1(odcs_source1):
         return _sessao_falsa()
 
     MedidorSoda(odcs_source1, "name: zelo\n", "ZELO_HOMOLOGACAO", executar).medir("contratos", DATA)
-    assert contratos[0]["dataset"] == "zelo/ZELO_HOMOLOGACAO/TRATADA/BRUTA_SOURCE1_CONTRATOS"
+    assert contratos[0]["dataset"] == "zelo/ZELO_HOMOLOGACAO/BRUTA/SOURCE1_CONTRATOS"
     chave = next(c["failed_rows"] for c in contratos[0]["checks"] if "chave" in c["failed_rows"]["name"])
-    assert "FROM ZELO_HOMOLOGACAO.TRATADA.BRUTA_SOURCE1_CONTRATOS WHERE" in chave["expression"]
+    assert "FROM ZELO_HOMOLOGACAO.BRUTA.SOURCE1_CONTRATOS WHERE" in chave["expression"]
 
 
 def test_erro_do_soda_aborta_sem_vazar_a_mensagem(odcs):
@@ -293,11 +293,9 @@ class RegrasDaSource1Test:
     @pytest.mark.parametrize("tabela", ["contratos", "parcelas", "pagamentos"])
     def test_o_soda_aceita_o_contrato_gerado_da_source1(self, odcs_source1, tabela):
         prefixo = checks_soda.prefixo_da_source(odcs_source1)
-        relacao = checks_soda.relacao_bruta(tabela, prefixo)
-        regras = checks_soda.regras_sql(odcs_source1, tabela, f"ZELO_HOMOLOGACAO.TRATADA.{relacao}", DATA)
-        texto = checks_soda.contrato_soda(
-            odcs_source1, tabela, regras, f"zelo/ZELO_HOMOLOGACAO/TRATADA/{relacao}", DATA
-        )
+        relacao = checks_soda.relacao(tabela, prefixo)
+        regras = checks_soda.regras_sql(odcs_source1, tabela, f"ZELO_HOMOLOGACAO.BRUTA.{relacao}", DATA)
+        texto = checks_soda.contrato_soda(odcs_source1, tabela, regras, f"zelo/ZELO_HOMOLOGACAO/BRUTA/{relacao}", DATA)
         sessao = _validar_no_soda(texto)
         assert sessao.is_ok, sessao.get_errors_str()
         nomes = [c["failed_rows"]["name"] for c in yaml.safe_load(texto)["checks"]]
@@ -341,6 +339,27 @@ class PrefixoDaSourceTest:
             checks_soda.relacao_bruta("contratos", prefixo)
 
 
+class NomeQualificadoTest:
+    @pytest.mark.parametrize(
+        ("esquema", "esperado"),
+        [
+            (checks_soda.ESQUEMA_BRUTA, "ZELO_HOMOLOGACAO.BRUTA.SOURCE1_CONTRATOS"),
+            (checks_soda.ESQUEMA_REJEITADOS, "ZELO_HOMOLOGACAO.REJEITADOS.SOURCE1_CONTRATOS"),
+            (checks_soda.ESQUEMA_QUARENTENA, "ZELO_HOMOLOGACAO.QUARENTENA.SOURCE1_CONTRATOS"),
+        ],
+    )
+    def test_o_esquema_diz_a_camada_e_o_nome_e_o_mesmo(self, esquema, esperado):
+        assert checks_soda.qualificada("ZELO_HOMOLOGACAO", esquema, "contratos", "SOURCE1_") == esperado
+
+    def test_tabela_fora_do_padrao_do_contrato_nao_entra_no_nome(self):
+        with pytest.raises(ValueError, match="identificador"):
+            checks_soda.qualificada("B", checks_soda.ESQUEMA_BRUTA, "contratos; DROP TABLE x")
+
+    def test_prefixo_fora_do_padrao_nao_entra_no_nome(self):
+        with pytest.raises(ValueError, match="prefixo"):
+            checks_soda.qualificada("B", checks_soda.ESQUEMA_BRUTA, "contratos", "X; DROP_")
+
+
 def _validar_no_soda(texto: str):
     fonte = fonte_snowflake_yaml(
         "conta", "usuario", CHAVE_PEM_FALSA, "senha", "ZELO_HOMOLOGACAO", "ZELO_HOMOLOGACAO_XS", "PAPEL"
@@ -380,9 +399,9 @@ class FaixaDeLinhasTest:
 
     def test_o_soda_aceita_o_contrato_com_a_faixa_de_aviso(self):
         odcs = self.contrato_com_faixa()
-        relacao = checks_soda.relacao_bruta("contratos")
-        regras = checks_soda.regras_sql(odcs, "contratos", f"ZELO_HOMOLOGACAO.TRATADA.{relacao}", DATA)
-        texto = checks_soda.contrato_soda(odcs, "contratos", regras, f"zelo/ZELO_HOMOLOGACAO/TRATADA/{relacao}", DATA)
+        relacao = checks_soda.relacao("contratos")
+        regras = checks_soda.regras_sql(odcs, "contratos", f"ZELO_HOMOLOGACAO.BRUTA.{relacao}", DATA)
+        texto = checks_soda.contrato_soda(odcs, "contratos", regras, f"zelo/ZELO_HOMOLOGACAO/BRUTA/{relacao}", DATA)
         sessao = _validar_no_soda(texto)
         assert sessao.is_ok, sessao.get_errors_str()
 
