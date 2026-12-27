@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.7
-Atualizado em: 2026-12-06
+Versão: 1.8
+Atualizado em: 2026-12-27
 ---
 
 # 0009. Transformar com dbt Core
@@ -38,7 +38,7 @@ Opção escolhida: "Opção 1", porque entrega o que a [restrição 5](../intent
 - **Autenticação:** o dbt entra no Snowflake como um usuário de serviço próprio, com par de chaves (chave privada PKCS#8), porque a documentação do dbt avisa que a autenticação só por senha está sendo descontinuada. O Soda e o Great Expectations da [ADR 0012](./0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md) reaproveitam o desenho, cada um com o seu usuário de serviço. A passagem do segredo está no [`ti-36`](#ti-36-segredo-do-par-de-chaves).
 - **Troca barata:** o SQL e o grafo ficam no projeto dbt, e a regra de negócio não importa o adaptador. Mudar de motor é trocar de adaptador do dbt e rever o dialeto, e não reescrever o modelo.
 - **Contrato de dados:** os modelos publicados usam `contract: enforced` do dbt, e o formato do contrato é decidido na ADR de qualidade ([ADR 0012](./0012-garantir-qualidade-com-contrato-odcs-testes-de-dados-e-observabilidade-em-cloudwatch.md)). O contrato do `stg` e do `int` sai do ODCS da borda. O do mart sintético do fluxo de teste fica em ODCS próprio, fora do da borda, para o Terraform, o Soda e o Pandera não o tratarem como tabela de borda. Esse mart agrega por mês de origem e status e não é o N0 do LLD, que sai do N1.
-- **Um esquema por camada:** a macro `generate_schema_name` dá a cada modelo o esquema da camada dele (`TRATADA` para o `stg`, `INT` e um esquema por nível de mart), sem prefixo do alvo, porque o Terraform cria esses esquemas e o papel do dbt só escreve neles ([nomes dos esquemas](../design/lld/modelo-dimensional/camadas-e-modelo-temporal.md#nomes-dos-esquemas)).
+- **Um esquema por camada:** a macro `generate_schema_name` dá a cada modelo o esquema da camada dele (`STAGING` para o `stg`, `INT` e um esquema por nível de mart), sem prefixo do alvo, porque o Terraform cria esses esquemas e o papel do dbt só escreve neles ([nomes dos esquemas](../design/lld/modelo-dimensional/camadas-e-modelo-temporal.md#nomes-dos-esquemas)).
 - **Registro rejeitado fora do `int`:** a carga incremental publica os registros bons ([guidelines, seção 2.3](../design/engineering-guidelines.md#limite-rejeitados-e-fechamento-mensal)), e a bruta guarda também os rejeitados. O `int` tira o registro que a quarentena rejeitou por um anti-join (`NOT EXISTS`) sobre as visões de chave dela, sem o HMAC. Isso fixa uma ordem: o Soda roda antes do dbt, porque sem a quarentena atualizada o dbt publica o dado ruim sem erro ([LLD, reexecução](../design/lld/consistencia-mes-fechado.md#reexecucao-e-backfill)).
 
 ## Consequências
@@ -77,3 +77,4 @@ Sem licença: o dbt Core é de código aberto. A computação da tarefa de trans
 - Revisão de 2026-11-12 (migração para o Snowflake): o adaptador passa de `dbt-redshift` a `dbt-snowflake`, o mecanismo do par e a sobrescrita por partição seguem o Snowflake, e entra a autenticação por par de chaves. O arquivo foi renomeado para tirar o motor do nome. Está no histórico do git.
 - Revisão de 2026-11-25 (dbt do fluxo sintético): entram o esquema por camada (`generate_schema_name`), o contrato do mart sintético em ODCS próprio, o anti-join do `int` com a quarentena e a ordem Soda antes do dbt, e o limite do `delete+insert` com a partição que esvazia. Está no histórico do git.
 - Revisão de 2026-12-06 (versão 1.7): o `ti-36` ganha o resultado da etapa 0 (guarda, entrega e autenticação verificadas; rotação em aberto). A decisão sobre o dbt não mudou.
+- Revisão de 2026-12-27 (versão 1.8): o `stg` passa do esquema `TRATADA` para o `STAGING`, com a separação dos esquemas por camada. A decisão sobre o dbt não mudou.
