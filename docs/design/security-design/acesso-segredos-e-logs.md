@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.20
-Atualizado em: 2026-12-23
+Versão: 1.21
+Atualizado em: 2026-12-27
 ---
 
 # Security design doc: acesso por papel, segredos e logs
@@ -43,12 +43,12 @@ O N2 é o N3 com finalidade fixa, a exclusão. O engenheiro de dados o executa, 
 <a name="papeis-e-usuario-do-snowflake"></a>
 **Papéis e usuário do dbt no Snowflake.** Em cada ambiente, `<ambiente>` é `PROD` ou `HOMOLOGACAO`, e o Terraform cria seis papéis ([ADR 0016](../../decisions/0016-adotar-terraform-como-iac-minima-da-v1.md)):
 
-- `ZELO_<ambiente>_DBT` escreve nos esquemas `TRATADA`, `INT`, `MART_N0` e `MART_N1`, e nunca na `QUARENTENA` ([quem não escreve](../lld/modelo-dimensional/camadas-e-modelo-temporal.md#camadas)). Lê as tabelas externas da bruta e, na `QUARENTENA`, só as visões `CHAVES_<TABELA>`, que trazem a chave e a partição e omitem o HMAC, porque o Snowflake não concede `SELECT` por coluna e a tabela guarda o HMAC;
+- `ZELO_<ambiente>_DBT` escreve nos esquemas `STAGING`, `INT`, `MART_N0` e `MART_N1`, e nunca na `BRUTA`, na `QUARENTENA` nem no `MES_FECHADO` ([quem não escreve](../lld/modelo-dimensional/camadas-e-modelo-temporal.md#camadas)). Não alcança o `REJEITADOS`, que guarda o HMAC. Lê as tabelas externas da `BRUTA` e, na `QUARENTENA`, só as visões `CHAVES_<TABELA>`, que trazem a chave e a partição e omitem o HMAC, porque o Snowflake não concede `SELECT` por coluna e a tabela guarda o HMAC;
 - `ZELO_<ambiente>_LEITOR_N0` lê só o `MART_N0`;
 - `ZELO_<ambiente>_LEITOR_N1` lê só o `MART_N1`;
-- `ZELO_<ambiente>_QUALIDADE` lê a camada bruta e os rejeitados pelas tabelas externas, das quais é dono para atualizar os metadados, e tem `INSERT`, `DELETE` e `SELECT` nas tabelas da `QUARENTENA`, inclusive em `MEDICOES`, porque reexecutar a data refaz a partição. O limite do fechamento mensal roda com o mesmo papel e não grava dado;
+- `ZELO_<ambiente>_QUALIDADE` lê a camada bruta e os rejeitados pelas tabelas externas dos esquemas `BRUTA` e `REJEITADOS`, das quais é dono para atualizar os metadados, e tem `INSERT`, `DELETE` e `SELECT` nas tabelas da `QUARENTENA`, inclusive em `MEDICOES`, porque reexecutar a data refaz a partição. O limite do fechamento mensal roda com o mesmo papel e não grava dado;
 - `ZELO_<ambiente>_ELIMINA_HMAC` tem `UPDATE` e `SELECT` nas tabelas de registro da `QUARENTENA`, e nada em `MEDICOES`. O `UPDATE` vale para a tabela inteira, porque o Snowflake não tem `UPDATE` por coluna, e restringir o que ele altera ao HMAC fica com a tarefa que usa o papel;
-- `ZELO_<ambiente>_MES_FECHADO` lê o `MART_N0`, o par do `INT` e, na `QUARENTENA`, só as visões que omitem a coluna do HMAC, e grava a cópia no stage do bucket final. Não lê a camada bruta nem o mapa ([consistência do mês fechado](../lld/consistencia-mes-fechado.md)).
+- `ZELO_<ambiente>_MES_FECHADO` tem `SELECT` em todas as tabelas, atuais e futuras, do `INT` e do `MART_N0`, lê na `QUARENTENA` só as visões que omitem a coluna do HMAC, e grava a cópia no stage `MES_FECHADO.STAGE_COPIA`, do bucket final. Não lê a camada bruta, os rejeitados, o `MART_N1` ([pontos em aberto](../lld/modelo-dimensional/camadas-e-modelo-temporal.md#pontos-em-aberto)) nem o mapa ([consistência do mês fechado](../lld/consistencia-mes-fechado.md)).
 
 Na AWS, o papel da tarefa de extração tem `s3:DeleteObject` só em dois lugares: nos arquivos de controle do `dlt` (`_dlt_*`), dentro dos datasets da bruta e dos rejeitados, e em `source1/` dos rejeitados, para limpar a partição antes de regravá-la ([reexecução da leitura da réplica](../lld/sources/cargas.md#leitura-da-replica-source-1)). O bucket dos rejeitados não tem versionamento, então esse objeto sai de vez. Na bruta de produção, versionada, o `DeleteObject` em `_dlt_*` só põe uma marca de exclusão.
 
@@ -62,6 +62,8 @@ O usuário de serviço do dbt tem o mesmo nome do papel dele, `ZELO_<ambiente>_D
 | Snowflake | papel `ZELO_<ambiente>_IA_LEITURA`, no usuário de serviço `ZELO_<ambiente>_IA`, só de `SELECT` e sem `ALTER` no warehouse | papel e usuário de serviço `ZELO_HOMOLOGACAO_IA_ESCRITA`, com `default_secondary_roles_option = "NONE"` e par de chaves próprio |
 | AWS | usuário IAM `zelo-<ambiente>-ia-leitura`, com política de leitura e `Deny` de `GetSecretValue` | usuário IAM `zelo-homologacao-ia-escrita`, com lista fechada de ações nos buckets de entrada, bruta e rejeitados |
 | Postgres das réplicas | roteiro SQL de leitura, ainda não aplicado, porque as réplicas não existem 🧭 | roteiro SQL de escrita, ainda não aplicado 🧭 |
+
+No Snowflake, a leitura alcança os esquemas `BRUTA`, `REJEITADOS`, `STAGING`, `INT`, `MART_N0` e `QUARENTENA`, e não o `MART_N1` nem o `MES_FECHADO`. A escrita cria tabelas e visões e altera os dados em `STAGING`, `INT`, `MART_N0` e `QUARENTENA`. Na `BRUTA` e no `REJEITADOS`, que espelham o S3, ela só lê as tabelas externas.
 
 A escrita da IA não existe em produção: o módulo da AWS recusa por `validation` qualquer ambiente que não seja a homologação, e a raiz do Snowflake só instancia o papel de escrita na homologação. O usuário de escrita do Snowflake é próprio porque, com papéis secundários ligados, o papel de escrita dado ao usuário de leitura deixava a sessão de leitura executar `INSERT`. Por isso a escrita tem usuário e chave separados e `NONE` nos papéis secundários, e a chave só de leitura não escreve. Os segredos, o mapa e o mês fechado seguem fora do alcance da escrita.
 
