@@ -1,7 +1,7 @@
 # Épico T3: Qualidade e quarentena da source 1
 
 Etapa: 01. Tarefa: T3. Issue-mãe: [#299](https://github.com/ThiagoLimaC/zelo-data-pipeline/issues/299). Data de abertura: 2026-12-21.
-Estado: em andamento. PR A (regras do contrato, tipo de carga, limite e conversor do Soda), PR B (Snowflake e Terraform) e PR C (tarefas, medição, limpeza dos rejeitados e roteiros) em `main`. A issue #329 (listar todas as falhas no aborto do fechamento) entrou em `main` pelo PR #331 e foi provada na homologação em 2026-12-23. A qualidade e o fechamento foram registrados no design pela issue #332. A separação dos esquemas por camada (issue #323) está em andamento, com o PR A (Terraform e roteiros da IA, PR #334) e o PR B (Python da qualidade, PR #335) abertos e o PR C (dbt e mês fechado) antes do commit. O `apply` e a prova na homologação ainda não foram feitos.
+Estado: em andamento. PR A (regras do contrato, tipo de carga, limite e conversor do Soda), PR B (Snowflake e Terraform) e PR C (tarefas, medição, limpeza dos rejeitados e roteiros) em `main`. A issue #329 (listar todas as falhas no aborto do fechamento) entrou em `main` pelo PR #331 e foi provada na homologação em 2026-12-23. A qualidade e o fechamento foram registrados no design pela issue #332. A separação dos esquemas por camada (issue #323) está em `main` pelos PRs #334 (Terraform e roteiros da IA) e #337 (Python da qualidade, dbt e mês fechado), com o `apply` nos dois ambientes e a prova na homologação em 2026-12-26. O design foi atualizado pela issue #338. O `dbt build` nos esquemas novos fica para a T4.
 
 ## Desvios
 - 2026-12-21 (PR A): a faixa de valor das regras (`>= 0`, `> 0`) ficou em `arguments` da métrica `invalidValues`, com os nomes `minimum`, `exclusiveMinimum`, `maximum` e `exclusiveMaximum` (os do `logicalTypeOptions` do ODCS), e o `mustBeBetween` ficou para a `rowCount`. Motivo: o handoff cita `mustBeBetween` ao lado de `invalidValues`, mas no ODCS ele é operador do resultado da métrica (e é exclusivo), não faixa de valor; `invalidValues` só tem `validValues` e `pattern` na especificação. Os quatro argumentos são extensão do projeto, e argumento fora da lista aborta o carregamento.
@@ -117,3 +117,14 @@ Estado: em andamento. PR A (regras do contrato, tipo de carga, limite e converso
   - Checklist: 1 a 13 sim (o item 3 com a exceção tratada); 14 não antes da correção; 15 não se aplica. A correção não passou por nova revisão.
 - **Gate local (PR C):** `uv run pytest` (2192 passaram, 26 puladas), `lint-imports` (2 contratos), `ruff check`, `ruff format --check`, `contrato_dbt --verificar`, `dbt parse`, `gitleaks` nas mudanças. A busca por `TRATADA` em `src`, `dbt`, `terraform`, `ops` e `tests` só acha a asserção do `terraform test` que prova a ausência.
 - **Não rodado (PR C):** nada na nuvem, nem `dbt build` ou `run` (ficam para a T4). A gravação do mês fechado pelo stage novo só se prova no próximo fechamento.
+- **Merge da pilha (2026-12-26):** o PR #335 (PR B) foi mergeado na branch do PR A depois do squash do PR #334, e os PRs B e C entraram em `main` juntos pelo PR #337.
+- **Prova na homologação (2026-12-26, depois do merge):**
+  - `apply` com 131 criações, 0 alterações e 91 remoções, todas da `TRATADA`; o `plan` seguinte saiu sem mudanças.
+  - A qualidade de 2026-05-31 mediu 60, 61 e 53 linhas, com 6, 2 e 2 na quarentena. A de 2026-11-30 mediu 60, 61 e 0, com a quarentena vazia.
+  - O limite de 2026-05 abortou uma vez, com cinco regras e 2 rejeitados em cada. O de 2026-11 passou, com 12 regras dentro do limite.
+  - Reexecutar a qualidade de 2026-05-31 deu os mesmos totais, a mesma quarentena e linhas e `HASH_AGG(*)` idênticos. Nas medições, só o `medida_em` de maio mudou.
+  - Concessões lidas no Snowflake: o dbt tem `USAGE` na `BRUTA` e `SELECT` nas cinco externas dela, nada nos `REJEITADOS`, e `USAGE` e `CREATE` em `STAGING`, `INT` e `MART_N0`; o dono das externas é o `_QUALIDADE`; a escrita da IA tem só `USAGE` na `BRUTA` e nos `REJEITADOS`, sem `CREATE`; `INT`, `MART_N0` e `QUARENTENA` não foram recriados.
+  - Em 2026-12-26 o `SHOW GRANTS` do stage `MES_FECHADO.STAGE_COPIA` da homologação mostrou `OWNERSHIP` do `ACCOUNTADMIN` e `USAGE` do papel `ZELO_HOMOLOGACAO_MES_FECHADO`, e nenhum outro papel.
+  - O `USAGE` do mês fechado no esquema `MES_FECHADO` não foi lido no Snowflake: quem o cobre é o `terraform test` e o `plan` sem mudanças.
+  - O desenvolvedor informou que a homologação foi desligada.
+- **Não verificado:** o custo e os horários da prova, os roteiros SQL da IA (não rodados), o `dbt build` nos esquemas novos (fica para a T4) e a gravação do mês fechado pelo stage novo.
