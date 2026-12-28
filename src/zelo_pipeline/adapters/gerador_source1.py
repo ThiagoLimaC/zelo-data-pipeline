@@ -6,6 +6,7 @@ estado por extenso que a borda trata. A entidade nasce da semente e a data só d
 
 from __future__ import annotations
 
+import calendar
 import random
 from datetime import date, datetime, time, timedelta
 from typing import Any
@@ -20,6 +21,7 @@ BANCO_PAGAMENTOS = "pagamentos"
 BANCO_DA_TABELA = {"contratos": BANCO_CREDITO, "parcelas": BANCO_CREDITO, "pagamentos": BANCO_PAGAMENTOS}
 PARCELAS_POR_CONTRATO = 3
 CONTRATOS_POR_DIA = 2
+CONTRATOS_PADRAO = 360  # seis safras, de janeiro a junho de 2026
 DIAS_DE_RENEGOCIACAO = 45
 ADIAMENTO_DA_RENEGOCIACAO = 60
 ENCARGOS_DO_ATRASO = 1.02
@@ -28,7 +30,7 @@ DIAS_PARA_BAIXA = 90
 DIAS_PARA_ESTORNO = 10
 DIAS_PARA_BAIXA_DUPLICADA = 3
 
-# Quantos registros carregam cada defeito plantado. Valem com os 60 contratos do padrão e com ao menos dois
+# Quantos registros carregam cada defeito plantado. Valem com os contratos do padrão e com ao menos dois
 # pagamentos no mês (os de pagamento exigem data posterior a 2026-03); posição que o lote não alcança é ignorada.
 CONTAGEM_DE_DEFEITOS = {
     "cpf_ausente": 2,
@@ -191,6 +193,28 @@ def _status(situacoes: list[str], parcelas: list[dict[str, Any]], data: date) ->
     return "em_atraso" if vencidas else "ativo"
 
 
+def _saldo(parcelas: list[dict[str, Any]], situacoes: list[str]) -> float:
+    return round(sum(p["valor"] for p, s in zip(parcelas, situacoes) if s != "paga"), 2)
+
+
+def _receita_do_mes(
+    parcelas: list[dict[str, Any]], renegocia_em: date | None, origem: date, taxa: float, data: date
+) -> float:
+    """Acumula, do começo do mês (ou da concessão) até a data, um dia de juro sobre o saldo de cada dia.
+
+    Cada dia usa o saldo conhecido naquele dia: o estorno não reescreve os dias anteriores, e a receita não cai
+    dentro do mês. Arredonda só no fim, para o erro de centavos não se somar dia a dia.
+    """
+    primeiro = max(origem, data.replace(day=1))
+    dias_do_mes = calendar.monthrange(data.year, data.month)[1]
+    acumulado = 0.0
+    for n in range((data - primeiro).days + 1):
+        dia = primeiro + timedelta(days=n)
+        situacoes = [_situacao_da_parcela(p, renegocia_em, dia) for p in parcelas]
+        acumulado += _saldo(parcelas, situacoes) * taxa / 100 / dias_do_mes
+    return round(acumulado, 2)
+
+
 def _plantar(linhas: list[dict[str, Any]], posicoes: tuple[int, ...], coluna: str, valor: Any) -> None:
     """Põe o defeito nas posições pedidas; posição que o lote não alcança é ignorada."""
     for posicao in posicoes:
@@ -204,6 +228,7 @@ def _linha_do_contrato(
     principal: float,
     parcelas: list[dict[str, Any]],
     situacoes: list[str],
+    renegocia_em: date | None,
     data: date,
 ) -> dict[str, Any]:
     """Monta a linha de `contratos` com a situação derivada das parcelas na data."""
@@ -211,7 +236,7 @@ def _linha_do_contrato(
     taxa = round(sorteio.uniform(1.5, 4.5), 2)
     cidade, estado, cep_base = LOCAL_POR_UF[sorteio.choice(sorted(LOCAL_POR_UF))]
     status = _status(situacoes, parcelas, data)
-    saldo = round(sum(p["valor"] for p, s in zip(parcelas, situacoes) if s != "paga"), 2)
+    saldo = _saldo(parcelas, situacoes)
     return {
         "id_contrato": f"C{i:04d}",
         "cpf_cliente": _cpf(sorteio),
@@ -225,7 +250,7 @@ def _linha_do_contrato(
         "taxa_juros_mensal": taxa,
         "saldo_devedor": saldo,
         "valor_atualizado": round(saldo * ENCARGOS_DO_ATRASO, 2) if status in ("em_atraso", "baixado") else None,
-        "receita_juros_mes": round(saldo * taxa / 100, 2),
+        "receita_juros_mes": _receita_do_mes(parcelas, renegocia_em, origem, taxa, data),
         "updated_at": None if i % 5 == 0 else _momento(origem),
         "telefone": f"119{sorteio.randint(10_000_000, 99_999_999)}",
         "email": f"cliente{i}@exemplo.test",
@@ -274,7 +299,7 @@ def _linhas_da_parcela(
 
 
 def estado_em(
-    semente: int, data: date, contratos: int = 60, com_defeitos: bool = True
+    semente: int, data: date, contratos: int = CONTRATOS_PADRAO, com_defeitos: bool = True
 ) -> dict[tuple[str, str], pl.DataFrame]:
     """Devolve o estado da source 1 na data, por (banco, tabela), na forma do dicionário."""
     linhas_c: list[dict[str, Any]] = []
@@ -291,7 +316,7 @@ def estado_em(
         renegocia_em = origem + timedelta(days=DIAS_DE_RENEGOCIACAO) if i % 10 == 3 else None
         parcelas = _parcelas_do_contrato(semente, id_contrato, origem, principal, renegocia_em)
         situacoes = [_situacao_da_parcela(p, renegocia_em, data) for p in parcelas]
-        linhas_c.append(_linha_do_contrato(sorteio, i, principal, parcelas, situacoes, data))
+        linhas_c.append(_linha_do_contrato(sorteio, i, principal, parcelas, situacoes, renegocia_em, data))
         for p, situacao in zip(parcelas, situacoes):
             da_parcela, do_pagamento = _linhas_da_parcela(p, situacao, i, data, janela)
             linhas_p += da_parcela
@@ -323,7 +348,7 @@ def _plantar_defeitos(
 class GeradorSource1(LeitorDeLote):
     """Adaptador em memória da porta `LeitorDeLote` para a source 1, com semente fixa."""
 
-    def __init__(self, semente: int, contratos: int = 60, com_defeitos: bool = True) -> None:
+    def __init__(self, semente: int, contratos: int = CONTRATOS_PADRAO, com_defeitos: bool = True) -> None:
         self._semente = semente
         self._contratos = contratos
         self._com_defeitos = com_defeitos
