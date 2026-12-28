@@ -1,7 +1,7 @@
-"""Conversor do contrato ODCS para o `schema.yml` do dbt (fontes, `stg`, `int` e mart com `contract: enforced`).
+"""Conversor do contrato ODCS para os YAML do dbt (fontes e modelos com `contract: enforced`).
 
-Evita uma terceira cópia do contrato (decisão 1 do design). `python -m zelo_pipeline.adapters.contrato_dbt`
-grava o arquivo, e `--verificar` só confere se o versionado é igual ao gerado.
+Gera `schema.yml` (sintético) e `source1.yml` (só o `stg`: o resto da source 1 tem colunas fora da borda).
+`python -m zelo_pipeline.adapters.contrato_dbt` grava os dois, e `--verificar` só compara com o versionado.
 """
 
 from __future__ import annotations
@@ -18,6 +18,8 @@ from zelo_pipeline.domain import contrato, mascaramento
 RAIZ = Path(__file__).resolve().parents[3]
 CAMINHO_MART = RAIZ / "contracts" / "mart_n0_contratos.odcs.yaml"
 CAMINHO_SAIDA = RAIZ / "dbt" / "models" / "schema.yml"
+CAMINHO_SOURCE1 = RAIZ / "contracts" / "source1.odcs.yaml"
+CAMINHO_SAIDA_SOURCE1 = RAIZ / "dbt" / "models" / "source1.yml"
 
 CABECALHO = (
     "# Gerado por zelo_pipeline.adapters.contrato_dbt a partir de contracts/*.odcs.yaml.\n"
@@ -100,12 +102,18 @@ def relacao_chaves(tabela: str, prefixo: str = "") -> str:
     return f"{PREFIXO_CHAVES}{checks_soda.relacao(tabela, prefixo)}"
 
 
+def _nome_no_dbt(odcs: dict[str, Any], antes: str, depois: str = "") -> str:
+    """Põe a source no meio do nome; o sintético, sem prefixo nas relações, fica sem ela."""
+    da_source = checks_soda.prefixo_da_source(odcs).rstrip("_").lower()
+    return "_".join(parte for parte in (antes, da_source, depois) if parte)
+
+
 def fontes(odcs: dict[str, Any]) -> list[dict[str, Any]]:
     """Declara a bruta (tabelas externas) e a quarentena como fontes do dbt."""
     nomes = [t["name"] for t in odcs["schema"]]
     prefixo = checks_soda.prefixo_da_source(odcs)
     bruta = {
-        "name": FONTE_BRUTA,
+        "name": _nome_no_dbt(odcs, FONTE_BRUTA),
         "schema": checks_soda.ESQUEMA_BRUTA,
         "description": "Tabelas externas sobre a camada bruta no S3, já mascarada.",
         "tables": [
@@ -122,7 +130,7 @@ def fontes(odcs: dict[str, Any]) -> list[dict[str, Any]]:
         ],
     }
     quarentena = {
-        "name": FONTE_QUARENTENA,
+        "name": _nome_no_dbt(odcs, FONTE_QUARENTENA),
         "schema": checks_soda.ESQUEMA_QUARENTENA,
         "description": (
             "Chaves dos registros rejeitados pela qualidade, em visões da quarentena sem o HMAC. O dbt só lê."
@@ -144,10 +152,10 @@ def fontes(odcs: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def modelo_stg(odcs: dict[str, Any], tabela: str) -> dict[str, Any]:
-    """Gera o modelo `stg_<tabela>`: visão 1:1 sobre a bruta, só com tipos e nomes."""
+    """Gera o modelo `stg_[<source>_]<tabela>`: visão 1:1 sobre a bruta, só com tipos e nomes."""
     colunas = [*mascaramento.colunas_publicadas(odcs, tabela), "data_particao"]
     return {
-        "name": f"stg_{tabela}",
+        "name": _nome_no_dbt(odcs, "stg", tabela),
         "description": f"Visão 1:1 sobre a tabela externa da bruta de {tabela}, só com tipos e nomes.",
         "config": {"contract": {"enforced": True}},
         "columns": [_coluna_do_contrato(odcs, tabela, c, False) for c in colunas],
@@ -198,27 +206,41 @@ def modelo_mart(odcs_mart: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def gerar(odcs_borda: dict[str, Any], odcs_mart: dict[str, Any]) -> str:
-    """Gera o texto de `schema.yml`, com cabeçalho."""
-    nomes = [t["name"] for t in odcs_borda["schema"]]
-    documento = {
-        "version": 2,
-        "sources": fontes(odcs_borda),
-        "models": [*[modelo_stg(odcs_borda, t) for t in nomes], modelo_int(odcs_borda), modelo_mart(odcs_mart)],
-    }
+def _texto(odcs: dict[str, Any], modelos: list[dict[str, Any]]) -> str:
+    documento = {"version": 2, "sources": fontes(odcs), "models": modelos}
     return CABECALHO + yaml.safe_dump(documento, sort_keys=False, allow_unicode=True, width=110)
 
 
+def _modelos_stg(odcs: dict[str, Any]) -> list[dict[str, Any]]:
+    return [modelo_stg(odcs, t["name"]) for t in odcs["schema"]]
+
+
+def gerar(odcs_borda: dict[str, Any], odcs_mart: dict[str, Any]) -> str:
+    """Gera o texto de `schema.yml`, o do sintético, com cabeçalho."""
+    return _texto(odcs_borda, [*_modelos_stg(odcs_borda), modelo_int(odcs_borda), modelo_mart(odcs_mart)])
+
+
+def gerar_source1(odcs: dict[str, Any]) -> str:
+    """Gera o texto de `source1.yml`: as fontes e os `stg` da source 1, com cabeçalho."""
+    return _texto(odcs, _modelos_stg(odcs))
+
+
 def main(argv: list[str]) -> int:
-    """Grava `schema.yml`, ou com `--verificar` só confere se o versionado é igual ao gerado."""
-    texto = gerar(contrato.carregar_contrato(contrato.CAMINHO_PADRAO), contrato.carregar_contrato(CAMINHO_MART))
+    """Grava os YAML, ou com `--verificar` só confere se os versionados são iguais aos gerados."""
+    saidas = {
+        CAMINHO_SAIDA: gerar(
+            contrato.carregar_contrato(contrato.CAMINHO_PADRAO), contrato.carregar_contrato(CAMINHO_MART)
+        ),
+        CAMINHO_SAIDA_SOURCE1: gerar_source1(contrato.carregar_contrato(CAMINHO_SOURCE1)),
+    }
     if "--verificar" in argv:
-        if not CAMINHO_SAIDA.exists() or CAMINHO_SAIDA.read_text(encoding="utf-8") != texto:
-            print(f"{CAMINHO_SAIDA} difere do gerado a partir do contrato", file=sys.stderr)
-            return 1
-        return 0
-    CAMINHO_SAIDA.parent.mkdir(parents=True, exist_ok=True)
-    CAMINHO_SAIDA.write_text(texto, encoding="utf-8")
+        diferentes = [c for c, texto in saidas.items() if not c.exists() or c.read_text(encoding="utf-8") != texto]
+        for caminho in diferentes:
+            print(f"{caminho} difere do gerado a partir do contrato", file=sys.stderr)
+        return 1 if diferentes else 0
+    for caminho, texto in saidas.items():
+        caminho.parent.mkdir(parents=True, exist_ok=True)
+        caminho.write_text(texto, encoding="utf-8")
     return 0
 
 

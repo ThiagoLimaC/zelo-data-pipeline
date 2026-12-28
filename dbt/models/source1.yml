@@ -1,0 +1,279 @@
+# Gerado por zelo_pipeline.adapters.contrato_dbt a partir de contracts/*.odcs.yaml.
+# Não edite à mão: mude o contrato e rode `python -m zelo_pipeline.adapters.contrato_dbt`.
+version: 2
+sources:
+- name: bruta_source1
+  schema: BRUTA
+  description: Tabelas externas sobre a camada bruta no S3, já mascarada.
+  tables:
+  - name: contratos
+    identifier: SOURCE1_CONTRATOS
+    description: Tabela externa sobre a bruta de contratos, com todas as partições.
+    columns:
+    - name: banco
+      description: Banco de origem (crédito ou pagamentos).
+    - name: id_contrato
+      description: Identificador do contrato, único dentro do banco.
+    - name: status
+      description: Situação do contrato no ciclo de vida.
+    - name: produto
+      description: Código do produto de crédito contratado.
+    - name: id_parceiro
+      description: Parceiro que originou o contrato. Nulo quando a origem é o app próprio.
+    - name: condicoes_renegociadas
+      description: Resumo das condições da última renegociação. Nulo enquanto não houve renegociação.
+    - name: quantidade_parcelas
+      description: Número de parcelas contratado.
+    - name: data_origem
+      description: Data de concessão do contrato.
+    - name: estado
+      description: UF convertida na borda do estado que a source entrega, por sigla ou por nome. Nula se não fecha.
+    - name: saldo_devedor
+      description: Saldo que o cliente ainda deve, em reais.
+    - name: valor_atualizado
+      description: Saldo devedor com os encargos. Nulo quando o contrato não está em atraso.
+    - name: receita_juros_mes
+      description: Juros reconhecidos no mês corrente, em reais.
+    - name: updated_at
+      description: Momento da última alteração da linha. Fora do critério de igual; confiabilidade desconhecida.
+    - name: id_substituto
+      description: Identificador substituto aleatório do titular. Nulo quando o CPF não gerou substituto.
+    - name: cpf_motivo
+      description: 'Motivo de o CPF não ter gerado substituto: ausente ou malformado. Nulo se o CPF está certo.'
+    - name: data_particao
+      description: Data de processamento da partição bruta de que a linha nasce.
+  - name: parcelas
+    identifier: SOURCE1_PARCELAS
+    description: Tabela externa sobre a bruta de parcelas, com todas as partições.
+    columns:
+    - name: banco
+      description: Banco de origem (crédito ou pagamentos).
+    - name: id_parcela
+      description: Identificador da parcela, único dentro do banco.
+    - name: id_contrato
+      description: Contrato a que a parcela pertence.
+    - name: situacao
+      description: Situação da parcela.
+    - name: data_vencimento
+      description: Data de vencimento da parcela.
+    - name: valor_devido
+      description: Valor da parcela na data de vencimento, em reais.
+    - name: updated_at
+      description: Momento da última alteração da linha. Fora do critério de igual.
+    - name: data_particao
+      description: Data de processamento da partição bruta de que a linha nasce.
+  - name: pagamentos
+    identifier: SOURCE1_PAGAMENTOS
+    description: Tabela externa sobre a bruta de pagamentos, com todas as partições.
+    columns:
+    - name: banco
+      description: Banco de origem (crédito ou pagamentos).
+    - name: id_pagamento
+      description: Identificador do pagamento, único dentro do banco.
+    - name: id_parcela
+      description: Parcela que o pagamento quita (no outro banco; a ligação é feita no int).
+    - name: valor_pago
+      description: Valor recebido, em reais.
+    - name: data_pagamento
+      description: Data em que o pagamento ocorreu.
+    - name: situacao
+      description: Situação do pagamento.
+    - name: updated_at
+      description: Momento da última alteração da linha. Fora do critério de igual.
+    - name: data_particao
+      description: Data de processamento da partição bruta de que a linha nasce.
+- name: quarentena_source1
+  schema: QUARENTENA
+  description: Chaves dos registros rejeitados pela qualidade, em visões da quarentena sem o HMAC. O dbt só lê.
+  tables:
+  - name: contratos
+    identifier: CHAVES_SOURCE1_CONTRATOS
+    description: Chave dos registros de contratos rejeitados, sem as outras colunas da quarentena.
+    columns:
+    - name: banco
+      description: Banco de origem (crédito ou pagamentos).
+    - name: id_contrato
+      description: Identificador do contrato, único dentro do banco.
+    - name: data_particao
+      description: Data de processamento da partição bruta de que a linha nasce.
+  - name: parcelas
+    identifier: CHAVES_SOURCE1_PARCELAS
+    description: Chave dos registros de parcelas rejeitados, sem as outras colunas da quarentena.
+    columns:
+    - name: banco
+      description: Banco de origem (crédito ou pagamentos).
+    - name: id_parcela
+      description: Identificador da parcela, único dentro do banco.
+    - name: data_particao
+      description: Data de processamento da partição bruta de que a linha nasce.
+  - name: pagamentos
+    identifier: CHAVES_SOURCE1_PAGAMENTOS
+    description: Chave dos registros de pagamentos rejeitados, sem as outras colunas da quarentena.
+    columns:
+    - name: banco
+      description: Banco de origem (crédito ou pagamentos).
+    - name: id_pagamento
+      description: Identificador do pagamento, único dentro do banco.
+    - name: data_particao
+      description: Data de processamento da partição bruta de que a linha nasce.
+models:
+- name: stg_source1_contratos
+  description: Visão 1:1 sobre a tabela externa da bruta de contratos, só com tipos e nomes.
+  config:
+    contract:
+      enforced: true
+  columns:
+  - name: banco
+    data_type: varchar
+    description: Banco de origem (crédito ou pagamentos).
+    data_tests:
+    - not_null
+  - name: id_contrato
+    data_type: varchar
+    description: Identificador do contrato, único dentro do banco.
+    data_tests:
+    - not_null
+  - name: status
+    data_type: varchar
+    description: Situação do contrato no ciclo de vida.
+    data_tests:
+    - not_null
+  - name: produto
+    data_type: varchar
+    description: Código do produto de crédito contratado.
+    data_tests:
+    - not_null
+  - name: id_parceiro
+    data_type: varchar
+    description: Parceiro que originou o contrato. Nulo quando a origem é o app próprio.
+  - name: condicoes_renegociadas
+    data_type: varchar
+    description: Resumo das condições da última renegociação. Nulo enquanto não houve renegociação.
+  - name: quantidade_parcelas
+    data_type: number(38,0)
+    description: Número de parcelas contratado.
+    data_tests:
+    - not_null
+  - name: data_origem
+    data_type: date
+    description: Data de concessão do contrato.
+    data_tests:
+    - not_null
+  - name: estado
+    data_type: varchar
+    description: UF convertida na borda do estado que a source entrega, por sigla ou por nome. Nula se não fecha.
+  - name: saldo_devedor
+    data_type: number(18,2)
+    description: Saldo que o cliente ainda deve, em reais.
+    data_tests:
+    - not_null
+  - name: valor_atualizado
+    data_type: number(18,2)
+    description: Saldo devedor com os encargos. Nulo quando o contrato não está em atraso.
+  - name: receita_juros_mes
+    data_type: number(18,2)
+    description: Juros reconhecidos no mês corrente, em reais.
+    data_tests:
+    - not_null
+  - name: updated_at
+    data_type: timestamp_ntz
+    description: Momento da última alteração da linha. Fora do critério de igual; confiabilidade desconhecida.
+  - name: id_substituto
+    data_type: varchar
+    description: Identificador substituto aleatório do titular. Nulo quando o CPF não gerou substituto.
+  - name: cpf_motivo
+    data_type: varchar
+    description: 'Motivo de o CPF não ter gerado substituto: ausente ou malformado. Nulo se o CPF está certo.'
+  - name: data_particao
+    data_type: date
+    description: Data de processamento da partição bruta de que a linha nasce.
+    data_tests:
+    - not_null
+- name: stg_source1_parcelas
+  description: Visão 1:1 sobre a tabela externa da bruta de parcelas, só com tipos e nomes.
+  config:
+    contract:
+      enforced: true
+  columns:
+  - name: banco
+    data_type: varchar
+    description: Banco de origem (crédito ou pagamentos).
+    data_tests:
+    - not_null
+  - name: id_parcela
+    data_type: varchar
+    description: Identificador da parcela, único dentro do banco.
+    data_tests:
+    - not_null
+  - name: id_contrato
+    data_type: varchar
+    description: Contrato a que a parcela pertence.
+    data_tests:
+    - not_null
+  - name: situacao
+    data_type: varchar
+    description: Situação da parcela.
+    data_tests:
+    - not_null
+  - name: data_vencimento
+    data_type: date
+    description: Data de vencimento da parcela.
+    data_tests:
+    - not_null
+  - name: valor_devido
+    data_type: number(18,2)
+    description: Valor da parcela na data de vencimento, em reais.
+    data_tests:
+    - not_null
+  - name: updated_at
+    data_type: timestamp_ntz
+    description: Momento da última alteração da linha. Fora do critério de igual.
+  - name: data_particao
+    data_type: date
+    description: Data de processamento da partição bruta de que a linha nasce.
+    data_tests:
+    - not_null
+- name: stg_source1_pagamentos
+  description: Visão 1:1 sobre a tabela externa da bruta de pagamentos, só com tipos e nomes.
+  config:
+    contract:
+      enforced: true
+  columns:
+  - name: banco
+    data_type: varchar
+    description: Banco de origem (crédito ou pagamentos).
+    data_tests:
+    - not_null
+  - name: id_pagamento
+    data_type: varchar
+    description: Identificador do pagamento, único dentro do banco.
+    data_tests:
+    - not_null
+  - name: id_parcela
+    data_type: varchar
+    description: Parcela que o pagamento quita (no outro banco; a ligação é feita no int).
+    data_tests:
+    - not_null
+  - name: valor_pago
+    data_type: number(18,2)
+    description: Valor recebido, em reais.
+    data_tests:
+    - not_null
+  - name: data_pagamento
+    data_type: date
+    description: Data em que o pagamento ocorreu.
+    data_tests:
+    - not_null
+  - name: situacao
+    data_type: varchar
+    description: Situação do pagamento.
+    data_tests:
+    - not_null
+  - name: updated_at
+    data_type: timestamp_ntz
+    description: Momento da última alteração da linha. Fora do critério de igual.
+  - name: data_particao
+    data_type: date
+    description: Data de processamento da partição bruta de que a linha nasce.
+    data_tests:
+    - not_null
