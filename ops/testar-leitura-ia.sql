@@ -32,9 +32,9 @@ SHOW GRANTS TO USER <% usuario %>;
 -- 1. Leitura nos seis esquemas. Esperado: sucesso em todos.
 SELECT COUNT(*) FROM <% banco %>.BRUTA.CONTRATOS;
 SELECT COUNT(*) FROM <% banco %>.REJEITADOS.CONTRATOS;
-SELECT COUNT(*) FROM <% banco %>.STAGING.STG_CONTRATOS;
-SELECT COUNT(*) FROM <% banco %>.INT.INT_CONTRATO_PARCELAS;
-SELECT COUNT(*) FROM <% banco %>.MART_N0.MART_N0_CONTRATOS;
+SELECT COUNT(*) FROM <% banco %>.STAGING.CONTRATOS;
+SELECT COUNT(*) FROM <% banco %>.INT.CONTRATO_PARCELAS;
+SELECT COUNT(*) FROM <% banco %>.MART_N0.CONTRATOS;
 SELECT COUNT(*) FROM <% banco %>.QUARENTENA.CONTRATOS;
 
 -- 2. Escrita e DDL. Esperado: falha em todos.

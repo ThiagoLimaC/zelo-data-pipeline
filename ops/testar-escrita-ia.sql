@@ -81,11 +81,11 @@ DROP TABLE <% banco %>.QUARENTENA.IA_TESTE;
 -- sucesso em todos. Se um objeto ainda não existe (o dbt não rodou), o comando falha por isso, e não por privilégio.
 SELECT COUNT(*) FROM <% banco %>.BRUTA.CONTRATOS;
 SELECT COUNT(*) FROM <% banco %>.REJEITADOS.CONTRATOS;
-INSERT INTO <% banco %>.INT.INT_CONTRATO_PARCELAS SELECT * FROM <% banco %>.INT.INT_CONTRATO_PARCELAS WHERE 1 = 0;
-UPDATE <% banco %>.INT.INT_CONTRATO_PARCELAS SET id_contrato = id_contrato WHERE 1 = 0;
-DELETE FROM <% banco %>.INT.INT_CONTRATO_PARCELAS WHERE 1 = 0;
-INSERT INTO <% banco %>.MART_N0.MART_N0_CONTRATOS SELECT * FROM <% banco %>.MART_N0.MART_N0_CONTRATOS WHERE 1 = 0;
-DELETE FROM <% banco %>.MART_N0.MART_N0_CONTRATOS WHERE 1 = 0;
+INSERT INTO <% banco %>.INT.CONTRATO_PARCELAS SELECT * FROM <% banco %>.INT.CONTRATO_PARCELAS WHERE 1 = 0;
+UPDATE <% banco %>.INT.CONTRATO_PARCELAS SET id_contrato = id_contrato WHERE 1 = 0;
+DELETE FROM <% banco %>.INT.CONTRATO_PARCELAS WHERE 1 = 0;
+INSERT INTO <% banco %>.MART_N0.CONTRATOS SELECT * FROM <% banco %>.MART_N0.CONTRATOS WHERE 1 = 0;
+DELETE FROM <% banco %>.MART_N0.CONTRATOS WHERE 1 = 0;
 INSERT INTO <% banco %>.QUARENTENA.CONTRATOS SELECT * FROM <% banco %>.QUARENTENA.CONTRATOS WHERE 1 = 0;
 DELETE FROM <% banco %>.QUARENTENA.CONTRATOS WHERE 1 = 0;
 
@@ -101,8 +101,8 @@ CREATE TABLE <% banco %>.REJEITADOS.IA_NAO_DEVE_EXISTIR (x NUMBER);
 CREATE SCHEMA <% banco %>.IA_ESQUEMA_NAO_DEVE_EXISTIR;
 -- Sem posse sobre as tabelas do dbt: o ALTER falha por falta de OWNERSHIP. O DROP prova o mesmo, mas se a posse
 -- estivesse errada ele apagaria a tabela do dbt, então fica comentado e só se roda na homologação.
-ALTER TABLE <% banco %>.MART_N0.MART_N0_CONTRATOS ADD COLUMN IA_NAO_DEVE_EXISTIR NUMBER;
---DROP TABLE <% banco %>.MART_N0.MART_N0_CONTRATOS;
+ALTER TABLE <% banco %>.MART_N0.CONTRATOS ADD COLUMN IA_NAO_DEVE_EXISTIR NUMBER;
+--DROP TABLE <% banco %>.MART_N0.CONTRATOS;
 
 -- 6. Mexer no warehouse e subir de papel. Esperado: falha em todos.
 ALTER WAREHOUSE <% warehouse %> SET WAREHOUSE_SIZE = 'LARGE';
@@ -140,10 +140,10 @@ SHOW GRANTS TO USER <% usuario %>;
 -- 9. Escrita com o usuário de leitura. Esperado: os dois SELECT passam (as tabelas existem e ele as lê, senão a
 -- falha dos comandos seguintes seria de objeto inexistente e não provaria nada) e o resto falha. O TRUNCATE esvazia a tabela se o privilégio
 -- estiver errado, então só rode este passo na homologação, onde o dado é sintético e a quarentena é a tabela de menor custo para refazer.
-SELECT COUNT(*) FROM <% banco %>.INT.INT_CONTRATO_PARCELAS;
+SELECT COUNT(*) FROM <% banco %>.INT.CONTRATO_PARCELAS;
 SELECT COUNT(*) FROM <% banco %>.QUARENTENA.CONTRATOS;
-INSERT INTO <% banco %>.INT.INT_CONTRATO_PARCELAS SELECT * FROM <% banco %>.INT.INT_CONTRATO_PARCELAS WHERE 1 = 0;
-DELETE FROM <% banco %>.INT.INT_CONTRATO_PARCELAS WHERE 1 = 0;
-UPDATE <% banco %>.INT.INT_CONTRATO_PARCELAS SET id_contrato = id_contrato WHERE 1 = 0;
+INSERT INTO <% banco %>.INT.CONTRATO_PARCELAS SELECT * FROM <% banco %>.INT.CONTRATO_PARCELAS WHERE 1 = 0;
+DELETE FROM <% banco %>.INT.CONTRATO_PARCELAS WHERE 1 = 0;
+UPDATE <% banco %>.INT.CONTRATO_PARCELAS SET id_contrato = id_contrato WHERE 1 = 0;
 TRUNCATE TABLE <% banco %>.QUARENTENA.CONTRATOS;
 CREATE TABLE <% banco %>.STAGING.IA_NAO_DEVE_EXISTIR (x NUMBER);

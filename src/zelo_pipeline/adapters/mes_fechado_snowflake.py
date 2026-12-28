@@ -27,8 +27,8 @@ from zelo_pipeline.ports.mes_fechado import ArquivoDescarregado, EliminadorDeHma
 log = logging.getLogger("mes_fechado_snowflake")
 
 STAGE = "MES_FECHADO.STAGE_COPIA"
-MART = ("mart_n0_contratos", "MART_N0.MART_N0_CONTRATOS")
-PAR = ("int_contrato_parcelas", "INT.INT_CONTRATO_PARCELAS")
+MART = ("mart_n0_contratos", "MART_N0.CONTRATOS")
+PAR = ("int_contrato_parcelas", "INT.CONTRATO_PARCELAS")
 COLUNA_HMAC = "cpf_hmac"
 
 # Os 16 primeiros caracteres hexadecimais do SHA2 (64 bits), lidos como inteiro sem sinal.
