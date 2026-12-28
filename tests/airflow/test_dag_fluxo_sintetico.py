@@ -88,6 +88,19 @@ def test_a_extracao_recebe_a_semente_do_parametro(arvore):
     assert ast.literal_eval(extracao.args[2]) == ["--data", "{{ params.data }}", "--semente", "{{ params.semente }}"]
 
 
+def test_o_dbt_constroi_so_os_modelos_do_sintetico(arvore):
+    dbt = next(
+        n
+        for n in ast.walk(arvore)
+        if isinstance(n, ast.Call)
+        and getattr(n.func, "id", "") == "_tarefa"
+        and n.args[0].value == "transformar_no_dbt"
+    )
+    assert ast.literal_eval(dbt.args[2]) == [
+        "build", "--select", "tag:sintetico", "--vars", '{"data_processamento": "{{ params.data }}"}',
+    ]  # fmt: skip
+
+
 def test_o_porteiro_vem_do_provedor_standard_e_pula_o_resto_pelo_padrao(arvore):
     importacoes = [n for n in ast.walk(arvore) if isinstance(n, ast.ImportFrom)]
     assert any(

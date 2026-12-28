@@ -103,6 +103,12 @@ def test_os_dias_vem_da_fase_copiar_e_a_reexecucao_e_uma_tarefa_por_dia(arvore):
     assert "copiar.output" in CAMINHO.read_text(encoding="utf-8")
 
 
+def test_a_reexecucao_do_dbt_constroi_so_os_modelos_do_sintetico(arvore):
+    funcao = next(f for f in ast.walk(arvore) if isinstance(f, ast.FunctionDef) and f.name == "sobrescritas_do_dbt")
+    comando = next(n for n in ast.walk(funcao) if isinstance(n, ast.List))
+    assert [ast.literal_eval(e) for e in comando.elts[:4]] == ["build", "--select", "tag:sintetico", "--vars"]
+
+
 def test_a_reexecucao_roda_um_dia_por_vez(arvore):
     assert "max_active_tis_per_dag=1" in CAMINHO.read_text(encoding="utf-8")
 
