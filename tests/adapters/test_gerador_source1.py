@@ -1,7 +1,8 @@
 """Testes do gerador da source 1: determinismo, estado por data e perfil conferível da ficha."""
 
+import hashlib
 import logging
-from datetime import date
+from datetime import date, timedelta
 
 import polars as pl
 import pytest
@@ -32,6 +33,23 @@ UF_DA_CIDADE = {
 
 def tabela(semente: int, data: date, chave: tuple[str, str], com_defeitos: bool = False) -> pl.DataFrame:
     return estado_em(semente, data, com_defeitos=com_defeitos)[chave]
+
+
+def receita(semente: int, data: date, id_contrato: str) -> float:
+    contratos = tabela(semente, data, CONTRATOS)
+    return contratos.filter(pl.col("id_contrato") == id_contrato)["receita_juros_mes"].item()
+
+
+def resumo_dos_60_primeiros(semente: int, data: date) -> dict[str, str]:
+    """Resume cada tabela dos contratos C0000 a C0059, sem a receita de juros."""
+    resumo = {}
+    for (_, nome), lote in estado_em(semente, data).items():
+        coluna = "id_parcela" if nome == "pagamentos" else "id_contrato"
+        dos_60 = lote.filter(pl.col(coluna) < "C0060")
+        if nome == "contratos":
+            dos_60 = dos_60.drop("receita_juros_mes")
+        resumo[nome] = hashlib.sha256(dos_60.write_csv().encode()).hexdigest()[:16]
+    return resumo
 
 
 class DeterminismoTest:
@@ -106,7 +124,7 @@ class EstadoPorDataTest:
         assert no_dia["status"] == "baixado"
         assert no_dia["saldo_devedor"] == 6066.66  # 2 x 3033,33
         assert no_dia["valor_atualizado"] == 6187.99  # 6066,66 com 2% de encargos
-        assert no_dia["receita_juros_mes"] == 169.87  # 6066,66 a 2,8% ao mês
+        assert no_dia["receita_juros_mes"] == 5.48  # 6066,66 a 2,8% ao mês, um dia dos 31 de maio
 
     def test_o_dia_seguinte_traz_dois_contratos_novos(self):
         antes = tabela(7, date(2026, 1, 2), CONTRATOS)["id_contrato"].to_list()
@@ -158,6 +176,81 @@ class EstadoPorDataTest:
             assert not tabela(7, date(2026, 3, 20), chave).equals(tabela(7, date(2026, 3, 21), chave)), chave
 
 
+class ReceitaDeJurosTest:
+    """`receita_juros_mes` é o acumulado do mês: um dia de juro sobre o saldo de cada dia."""
+
+    def test_soma_o_juro_de_cada_dia_sobre_o_saldo_daquele_dia_e_arredonda_no_fim(self):
+        # C0001, 2,8% ao mês: deve 9099,99 de 1 a 5 de abril e, com a parcela paga no dia 6, 6066,66 até o dia 30.
+        # (9099,99 x 5 + 6066,66 x 25) x 0,028 / 30 = 184,022. Arredondando dia a dia daria 183,95.
+        assert receita(7, date(2026, 4, 30), "C0001") == 184.02
+
+    def test_recomeca_na_virada_do_mes(self):
+        # 1 de maio: 6066,66 x 0,028 / 31.
+        assert receita(7, date(2026, 5, 1), "C0001") == 5.48
+
+    def test_conta_so_os_dias_desde_a_concessao(self):
+        # C0007 nasce em 4 de janeiro com 6300,00 a 1,56% ao mês: 28 dos 31 dias.
+        assert receita(7, date(2026, 1, 31), "C0007") == 88.77
+
+    def test_contrato_quitado_no_mes_mantem_o_juro_dos_dias_em_que_devia(self):
+        # C0000, 4,01% ao mês: deve 2633,33 nos dias 1 e 2 de abril e quita no dia 3.
+        assert receita(7, date(2026, 4, 30), "C0000") == 7.04
+
+    def test_estorno_so_pesa_a_partir_do_dia_em_que_acontece(self):
+        # C0052, 2,69% ao mês: deve 700,00 de 1 a 10 de maio e 1400,00 a partir do estorno, no dia 11.
+        # (700 x 10 + 1400 x 21) x 0,0269 / 31 = 31,59. Retroagir o estorno ao dia 1 daria 37,66.
+        assert receita(7, date(2026, 5, 31), "C0052") == 31.59
+
+    @pytest.mark.parametrize("semente", [7, 42])
+    def test_nunca_cai_dentro_do_mes(self, semente):
+        # A faixa cobre concessão, pagamento, estorno, renegociação e baixa.
+        dias = [date(2026, 1, 1) + timedelta(days=n) for n in range(181)]
+        historico = pl.concat(
+            estado_em(semente, dia, 60, False)[CONTRATOS].with_columns(dia=pl.lit(dia)) for dia in dias
+        )
+        variacao = historico.with_columns(
+            variacao=pl.col("receita_juros_mes").diff().over("id_contrato", pl.col("dia").dt.truncate("1mo"))
+        )
+        assert variacao.filter(pl.col("variacao") < 0).select("id_contrato", "dia", "variacao").to_dicts() == []
+
+
+class PadraoDeContratosTest:
+    def test_o_padrao_sao_360_contratos_em_seis_safras(self):
+        origens = tabela(7, date(2026, 12, 31), CONTRATOS)["data_origem"]
+        assert origens.len() == 360
+        assert origens.dt.month().unique().sort().to_list() == [1, 2, 3, 4, 5, 6]
+        assert origens.max() == date(2026, 6, 29)
+
+    # Resumos tirados do gerador de 60 contratos, antes da ampliação: os primeiros 60 não podem mudar.
+    @pytest.mark.parametrize(
+        ("semente", "data", "esperado"),
+        [
+            (
+                7,
+                date(2026, 3, 7),
+                {"contratos": "9e6685aea6402784", "parcelas": "22d08efeccffae31", "pagamentos": "df56d1ea65ad6d53"},
+            ),
+            (
+                7,
+                date(2026, 5, 31),
+                {"contratos": "1a54f3f79516a832", "parcelas": "8029aed2398be06d", "pagamentos": "a2a1a0ea5627b282"},
+            ),
+            (
+                42,
+                date(2026, 3, 7),
+                {"contratos": "ef24ae6838cafc72", "parcelas": "b6ba0270795a1f29", "pagamentos": "9ef157878021e2f4"},
+            ),
+            (
+                42,
+                date(2026, 5, 31),
+                {"contratos": "d7bdb54c705a1f0d", "parcelas": "f4c9a9844ab4f0cd", "pagamentos": "52fe45e6e34916ed"},
+            ),
+        ],
+    )
+    def test_os_60_primeiros_contratos_seguem_iguais_fora_da_receita(self, semente, data, esperado):
+        assert resumo_dos_60_primeiros(semente, data) == esperado
+
+
 class FormaDoDicionarioTest:
     def test_contratos_trazem_a_familia_pessoal_e_nao_trazem_banco(self):
         colunas = tabela(7, DATA, CONTRATOS).columns
@@ -190,7 +283,7 @@ class PerfilConferivelTest:
 
     def test_sem_defeito_plantado_o_lote_nasce_limpo(self):
         contratos = tabela(7, DATA, CONTRATOS)
-        assert contratos.height == 60
+        assert contratos.height == 240
         assert contratos["cpf_cliente"].null_count() == 0
         assert contratos["cpf_cliente"].str.len_chars().eq(11).all()
         assert set(contratos["status"]) <= DOMINIO_STATUS
@@ -251,17 +344,17 @@ class PassaPelaBordaTest:
             borda.aplicar_borda(lote, odcs, "contratos", "credito", MapaEmMemoria(), b"chave-de-teste")
         pessoais = [str(v) for coluna in [*FAMILIA_PESSOAL, "renda_mensal"] for v in lote[coluna].drop_nulls()]
         assert not [v for v in pessoais if v in caplog.text]
-        assert "60 registros, 2 sem estado" in caplog.text
+        assert "240 registros, 2 sem estado" in caplog.text
 
     def test_o_lote_com_defeitos_passa_o_contrato_e_so_o_cpf_e_o_estado_ruins_viram_marca(self):
         odcs = contrato.carregar_contrato(CAMINHO_CONTRATO)
         lote = tabela(7, DATA, CONTRATOS, True)
         resultado = borda.aplicar_borda(lote, odcs, "contratos", "credito", MapaEmMemoria(), b"chave-de-teste")
-        assert resultado.height == 60
+        assert resultado.height == 240
         assert resultado["estado"].null_count() == 2
         assert set(resultado["estado"].drop_nulls()) <= set(UF_DA_CIDADE.values())
         assert resultado["cpf_motivo"].value_counts().sort("cpf_motivo").to_dicts() == [
-            {"cpf_motivo": None, "count": 56},
+            {"cpf_motivo": None, "count": 236},
             {"cpf_motivo": "ausente", "count": 2},
             {"cpf_motivo": "malformado", "count": 2},
         ]
@@ -282,7 +375,7 @@ class PassaPelaBordaTest:
         for coluna in [*FAMILIA_PESSOAL, "renda_mensal", "valor_principal", "taxa_juros_mensal"]:
             assert coluna not in resultado.columns
 
-    @pytest.mark.parametrize("data", [date(2026, 11, 30), date(2026, 5, 31)])
+    @pytest.mark.parametrize("data", [date(2026, 12, 31), date(2026, 5, 31)])
     @pytest.mark.parametrize(
         ("chave", "nome", "banco"),
         [
@@ -305,12 +398,12 @@ class PassaPelaBordaTest:
         assert resultado.quarentena.height == 0
         assert resultado.bons.height == lote.height
 
-    def test_em_30_de_novembro_nao_ha_pagamento_no_mes_nem_no_anterior(self):
-        assert tabela(42, date(2026, 11, 30), PAGAMENTOS).height == 0
+    def test_em_31_de_dezembro_nao_ha_pagamento_no_mes_nem_no_anterior(self):
+        assert tabela(42, date(2026, 12, 31), PAGAMENTOS).height == 0
 
     def test_em_31_de_maio_ha_pagamentos_para_o_lote_limpo_nao_passar_vazio(self):
-        # 53 é a contagem medida na réplica de homologação nesta data, com a semente 42.
-        assert tabela(42, date(2026, 5, 31), PAGAMENTOS).height == 53
+        # 292 é o que o gerador entrega nesta data com a semente 42 e o padrão de 360 contratos.
+        assert tabela(42, date(2026, 5, 31), PAGAMENTOS).height == 292
 
     def test_parcelas_e_pagamentos_com_defeito_tambem_passam_o_contrato(self):
         odcs = contrato.carregar_contrato(CAMINHO_CONTRATO)
