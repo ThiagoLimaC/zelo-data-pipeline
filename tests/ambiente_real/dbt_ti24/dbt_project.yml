@@ -1,0 +1,31 @@
+# Mini-projeto do ti-24: o histórico derivado dos snapshots diários contra o snapshot `check` do dbt, sobre uma
+# fixture dos seis casos do roteiro (LLD de camadas). Não faz parte do pipeline: só `test_check_cols.py` o roda.
+# A macro do histórico vem de `dbt/macros`, sem cópia; o que está em `macros` daqui só troca o instante do snapshot.
+name: ti24
+version: "1.0.0"
+config-version: 2
+profile: ti24
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+snapshot-paths: ["snapshots"]
+macro-paths: ["macros", "../../../dbt/macros"]
+
+flags:
+  send_anonymous_usage_stats: false
+
+seeds:
+  ti24:
+    bruta_ti24:
+      +column_types:
+        data_particao: date
+        banco: varchar
+        id_contrato: varchar
+        status: varchar
+        produto: varchar
+        id_parceiro: varchar
+        condicoes_renegociadas: varchar
+        quantidade_parcelas: number(38, 0)
+        data_origem: date
+        saldo_devedor: number(18, 2)
+        data_vigencia: date
