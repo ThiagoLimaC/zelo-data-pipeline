@@ -7,6 +7,11 @@
 coalesce(to_number(left(sha2({{ colunas | join(" || '|' || ") }}, 256), 15), 'XXXXXXXXXXXXXXX'), 0)
 {%- endmacro %}
 
+{# Chave do mês de uma data, a de `dim_safra` e `dim_mes_referencia`. #}
+{% macro chave_do_mes(data) -%}
+{{ chave_inteira(["to_char(date_trunc('month', " ~ data ~ "), 'YYYY-MM-DD')"]) }}
+{%- endmacro %}
+
 {# Corte efetivo: o maior entre a data informada e o último dia do saldo diário. É subconsulta, e não consulta em
    tempo de compilação, que o teste unitário não aceita. Reexecutar um dia antigo não faz o resultado andar para trás. #}
 {% macro corte_efetivo(saldo, data) -%}

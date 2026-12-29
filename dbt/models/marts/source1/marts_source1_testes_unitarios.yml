@@ -1,0 +1,310 @@
+# Testes unitários dos marts da source 1. Entradas e saídas escritas à mão, sobre dado sintético.
+# As chaves de mês são os 60 primeiros bits do SHA-256 da data (`2026-04-01`, `2026-05-01`), calculados fora do
+# Snowflake.
+version: 2
+
+unit_tests:
+- name: n1_divide_a_exposicao_pelos_dias_do_mes_e_no_corrente_pelos_dias_ate_o_corte
+  description: >-
+    Abril completo soma 9000 em 30 dias. Maio é o mês corrente: a data é o dia 9 e o saldo já vai até o dia 10,
+    o corte, e os 4000 se dividem por 10. Os valores são os do último dia do mês com linha.
+  model: n1_contrato_mes
+  overrides:
+    macros: {is_incremental: false}
+    vars: {data_processamento: '2026-05-09'}
+  given:
+  - input: ref('int_fato_saldo_diario')
+    rows:
+    - {banco: credito, id_contrato: C1, data_referencia: '2026-04-29', saldo_devedor: 3000, receita_juros_mes: 80}
+    - {banco: credito, id_contrato: C1, data_referencia: '2026-04-30', saldo_devedor: 6000, receita_juros_mes: 90, valor_atualizado: 6100}
+    - {banco: credito, id_contrato: C1, data_referencia: '2026-05-09', saldo_devedor: 1500, receita_juros_mes: 20, valor_atualizado: 1600}
+    - {banco: credito, id_contrato: C1, data_referencia: '2026-05-10', saldo_devedor: 2500, receita_juros_mes: 25}
+  - input: ref('int_hist_contrato')
+    rows:
+    - {chave_de_versao: 1, banco: credito, id_contrato: C1, status: ativo, data_origem: '2026-04-29', chave_cliente: 11, chave_produto: 12, chave_parceiro: 13, valid_from: '2026-04-29', valid_to: '9999-12-31'}
+  - input: ref('int_hist_parcela')
+    rows: []
+  expect:
+    rows:
+    - {chave_mes: 469373942585720197, chave_safra: 469373942585720197, exposicao_media: 300, saldo_devedor: 6000, valor_atualizado: 6100, receita_juros_mes: 90, contratos_originados_no_mes: 1, data_corte: '2026-05-10', versao_publicacao: previa}
+    - {chave_mes: 484165612676489721, chave_safra: 469373942585720197, exposicao_media: 400, saldo_devedor: 2500, valor_atualizado: null, receita_juros_mes: 25, contratos_originados_no_mes: 0, data_corte: '2026-05-10', versao_publicacao: previa}
+
+- name: n1_mantem_o_contrato_no_mes_do_encerramento_e_tira_o_encerrado_antes
+  description: >-
+    Maio: C1 é quitado no dia 15 e entra como quitado. C2 foi quitado em abril e C3 é baixado no dia 1: nenhuma
+    versão não encerrada deles toca maio. C4 some da source no dia 2 e entra com o último estado conhecido.
+  model: n1_contrato_mes
+  overrides:
+    macros: {is_incremental: false}
+    vars: {data_processamento: '2026-05-31'}
+  given:
+  - input: ref('int_fato_saldo_diario')
+    rows:
+    - {banco: credito, id_contrato: C1, data_referencia: '2026-05-14', saldo_devedor: 310}
+    - {banco: credito, id_contrato: C1, data_referencia: '2026-05-31', saldo_devedor: 0}
+  - input: ref('int_hist_contrato')
+    rows:
+    - {banco: credito, id_contrato: C1, status: ativo, data_origem: '2026-01-01', valid_from: '2026-04-01', valid_to: '2026-05-15'}
+    - {banco: credito, id_contrato: C1, status: quitado, data_origem: '2026-01-01', valid_from: '2026-05-15', valid_to: '9999-12-31'}
+    - {banco: credito, id_contrato: C2, status: ativo, data_origem: '2026-01-01', valid_from: '2026-04-01', valid_to: '2026-04-20'}
+    - {banco: credito, id_contrato: C2, status: quitado, data_origem: '2026-01-01', valid_from: '2026-04-20', valid_to: '9999-12-31'}
+    - {banco: credito, id_contrato: C3, status: ativo, data_origem: '2026-01-01', valid_from: '2026-04-01', valid_to: '2026-05-01'}
+    - {banco: credito, id_contrato: C3, status: baixado, data_origem: '2026-01-01', valid_from: '2026-05-01', valid_to: '9999-12-31'}
+    - {banco: credito, id_contrato: C4, status: em_atraso, data_origem: '2026-01-01', valid_from: '2026-04-01', valid_to: '2026-05-02'}
+  - input: ref('int_hist_parcela')
+    rows: []
+  expect:
+    rows:
+    - {id_contrato: C1, status: quitado, exposicao_media: 10, saldo_devedor: 0, contratos_na_populacao: 1}
+    - {id_contrato: C4, status: em_atraso, exposicao_media: 0, saldo_devedor: null, contratos_na_populacao: 1}
+
+- name: n1_devolve_a_carteira_o_contrato_com_a_quitacao_estornada
+  description: >-
+    Quitado de 15/03 a 12/05, quando o estorno o devolve a `ativo`: fica fora de abril e volta em maio.
+  model: n1_contrato_mes
+  overrides:
+    macros: {is_incremental: false}
+    vars: {data_processamento: '2026-05-31'}
+  given:
+  - input: ref('int_fato_saldo_diario')
+    rows:
+    - {banco: credito, id_contrato: C1, data_referencia: '2026-04-30', saldo_devedor: 0}
+    - {banco: credito, id_contrato: C1, data_referencia: '2026-05-31', saldo_devedor: 500}
+  - input: ref('int_hist_contrato')
+    rows:
+    - {banco: credito, id_contrato: C1, status: ativo, data_origem: '2026-01-01', valid_from: '2026-03-01', valid_to: '2026-03-15'}
+    - {banco: credito, id_contrato: C1, status: quitado, data_origem: '2026-01-01', valid_from: '2026-03-15', valid_to: '2026-05-12'}
+    - {banco: credito, id_contrato: C1, status: ativo, data_origem: '2026-01-01', valid_from: '2026-05-12', valid_to: '9999-12-31'}
+  - input: ref('int_hist_parcela')
+    rows: []
+  expect:
+    rows:
+    - {chave_mes: 484165612676489721, status: ativo, saldo_devedor: 500}
+
+- name: n1_incremental_refaz_do_mes_da_data_em_diante
+  description: >-
+    Reexecução de 09/05 com o saldo já em 01/06: saem maio e junho, e abril, anterior à data, não é refeito.
+    Maio entra inteiro, com o dia 1, anterior à data: 200 e 800 somam 1000 em 31 dias.
+  model: n1_contrato_mes
+  overrides:
+    macros: {is_incremental: true}
+    vars: {data_processamento: '2026-05-09'}
+  given:
+  - input: ref('int_fato_saldo_diario')
+    rows:
+    - {banco: credito, id_contrato: C1, data_referencia: '2026-04-30', saldo_devedor: 900}
+    - {banco: credito, id_contrato: C1, data_referencia: '2026-05-01', saldo_devedor: 200}
+    - {banco: credito, id_contrato: C1, data_referencia: '2026-05-09', saldo_devedor: 800}
+    - {banco: credito, id_contrato: C1, data_referencia: '2026-06-01', saldo_devedor: 700}
+  - input: ref('int_hist_contrato')
+    rows:
+    - {banco: credito, id_contrato: C1, status: ativo, data_origem: '2026-01-01', valid_from: '2026-04-30', valid_to: '9999-12-31'}
+  - input: ref('int_hist_parcela')
+    rows: []
+  - input: this
+    format: sql
+    rows: select 1 as nao_lido where false
+  expect:
+    rows:
+    - {saldo_devedor: 800, exposicao_media: 32.26, data_corte: '2026-06-01'}
+    - {saldo_devedor: 700, exposicao_media: 700, data_corte: '2026-06-01'}
+
+- name: n1_usa_em_cada_mes_a_versao_vigente_no_fim_dele
+  description: >-
+    Em 12/05 o contrato sai do atraso e muda de produto: abril fica com a versão antiga, e maio com a nova.
+  model: n1_contrato_mes
+  overrides:
+    macros: {is_incremental: false}
+    vars: {data_processamento: '2026-05-31'}
+  given:
+  - input: ref('int_fato_saldo_diario')
+    rows:
+    - {banco: credito, id_contrato: C1, data_referencia: '2026-04-30', saldo_devedor: 900}
+    - {banco: credito, id_contrato: C1, data_referencia: '2026-05-31', saldo_devedor: 500}
+  - input: ref('int_hist_contrato')
+    rows:
+    - {chave_de_versao: 1, banco: credito, id_contrato: C1, status: em_atraso, data_origem: '2026-01-01', chave_cliente: 11, chave_produto: 12, chave_parceiro: 13, valid_from: '2026-04-01', valid_to: '2026-05-12'}
+    - {chave_de_versao: 2, banco: credito, id_contrato: C1, status: ativo, data_origem: '2026-01-01', chave_cliente: 11, chave_produto: 14, chave_parceiro: 13, valid_from: '2026-05-12', valid_to: '9999-12-31'}
+  - input: ref('int_hist_parcela')
+    rows: []
+  expect:
+    rows:
+    - {chave_mes: 469373942585720197, status: em_atraso, chave_de_versao_contrato: 1, chave_cliente: 11, chave_produto: 12, chave_parceiro: 13}
+    - {chave_mes: 484165612676489721, status: ativo, chave_de_versao_contrato: 2, chave_cliente: 11, chave_produto: 14, chave_parceiro: 13}
+
+- name: n0_soma_o_n1_com_o_app_proprio_no_parceiro_zero
+  description: Dois contratos do app próprio (parceiro 0) somam numa linha, separada da do parceiro 13.
+  model: n0_mes_safra_produto_parceiro
+  overrides:
+    macros: {is_incremental: false}
+    vars: {data_processamento: '2026-05-31'}
+  given:
+  - input: ref('dim_mes_referencia')
+    rows:
+    - {chave_mes: 5, mes_referencia: '2026-05-01'}
+  - input: ref('dim_produto')
+    rows: []
+  - input: ref('dim_parceiro')
+    rows: []
+  - input: ref('dim_safra')
+    rows: []
+  - input: ref('dim_cliente')
+    rows: []
+  - input: ref('n1_contrato_mes')
+    rows:
+    - {chave_mes: 5, chave_safra: 1, chave_produto: 12, chave_parceiro: 0, versao_publicacao: previa, saldo_devedor: 100, valor_atualizado: 110, exposicao_media: 50, receita_juros_mes: 2, contratos_na_populacao: 1, contratos_originados_no_mes: 1, data_corte: '2026-05-31'}
+    - {chave_mes: 5, chave_safra: 1, chave_produto: 12, chave_parceiro: 0, versao_publicacao: previa, saldo_devedor: 200, valor_atualizado: null, exposicao_media: 70, receita_juros_mes: 3, contratos_na_populacao: 1, contratos_originados_no_mes: 0, data_corte: '2026-05-31'}
+    - {chave_mes: 5, chave_safra: 1, chave_produto: 12, chave_parceiro: 13, versao_publicacao: previa, saldo_devedor: 400, valor_atualizado: null, exposicao_media: 90, receita_juros_mes: 4, contratos_na_populacao: 1, contratos_originados_no_mes: 0, data_corte: '2026-05-31'}
+  expect:
+    rows:
+    - {chave_parceiro: 0, saldo_devedor: 300, valor_atualizado: 110, exposicao_media: 120, receita_juros_mes: 5, contratos_na_populacao: 2, contratos_originados_no_mes: 1}
+    - {chave_parceiro: 13, saldo_devedor: 400, valor_atualizado: null, exposicao_media: 90, receita_juros_mes: 4, contratos_na_populacao: 1, contratos_originados_no_mes: 0}
+
+- name: n0_incremental_refaz_do_mes_da_data_em_diante
+  description: Reexecução de 09/05, com abril e maio no N1. Só maio é refeito.
+  model: n0_mes_safra_produto_parceiro
+  overrides:
+    macros: {is_incremental: true}
+    vars: {data_processamento: '2026-05-09'}
+  given:
+  - input: ref('dim_mes_referencia')
+    rows:
+    - {chave_mes: 4, mes_referencia: '2026-04-01'}
+    - {chave_mes: 5, mes_referencia: '2026-05-01'}
+  - input: ref('dim_produto')
+    rows: []
+  - input: ref('dim_parceiro')
+    rows: []
+  - input: ref('dim_safra')
+    rows: []
+  - input: ref('dim_cliente')
+    rows: []
+  - input: ref('n1_contrato_mes')
+    rows:
+    - {chave_mes: 4, chave_safra: 1, chave_produto: 12, chave_parceiro: 0, versao_publicacao: previa, saldo_devedor: 100}
+    - {chave_mes: 5, chave_safra: 1, chave_produto: 12, chave_parceiro: 0, versao_publicacao: previa, saldo_devedor: 200}
+  - input: this
+    format: sql
+    rows: select 1 as nao_lido where false
+  expect:
+    rows:
+    - {chave_mes: 5, saldo_devedor: 200}
+
+- name: dim_cliente_guarda_o_estado_mais_recente_so_do_contrato_publicado
+  description: >-
+    O estado do dia 28 sobrescreve o do 27 (Tipo 1). A linha do dia 29 não está no saldo diário (quarentena) e não
+    conta. O membro 0 é o "não informado".
+  model: dim_cliente
+  overrides:
+    macros: {is_incremental: false}
+    vars: {data_processamento: '2026-05-29'}
+  given:
+  - input: ref('int_fato_saldo_diario')
+    rows:
+    - {banco: credito, id_contrato: C1, data_referencia: '2026-05-27'}
+    - {banco: credito, id_contrato: C1, data_referencia: '2026-05-28'}
+  - input: ref('stg_source1_contratos')
+    rows:
+    - {banco: credito, id_contrato: C1, id_substituto: sub-1, estado: SP, data_particao: '2026-05-27'}
+    - {banco: credito, id_contrato: C1, id_substituto: sub-1, estado: RJ, data_particao: '2026-05-28'}
+    - {banco: credito, id_contrato: C1, id_substituto: sub-1, estado: MG, data_particao: '2026-05-29'}
+  expect:
+    rows:
+    - {chave_cliente: 47294564227313332, id_cliente: sub-1, estado: RJ}
+    - {chave_cliente: 0, id_cliente: null, estado: null}
+
+- name: dim_cliente_incremental_le_da_data_em_diante
+  description: >-
+    Reexecução de 28/05: entra o cliente que aparece dali em diante. O que só aparece no dia 27 não é relido, e a
+    linha dele, já gravada, fica.
+  model: dim_cliente
+  overrides:
+    macros: {is_incremental: true}
+    vars: {data_processamento: '2026-05-28'}
+  given:
+  - input: ref('int_fato_saldo_diario')
+    rows:
+    - {banco: credito, id_contrato: C1, data_referencia: '2026-05-28'}
+    - {banco: credito, id_contrato: C2, data_referencia: '2026-05-27'}
+  - input: ref('stg_source1_contratos')
+    rows:
+    - {banco: credito, id_contrato: C1, id_substituto: sub-1, estado: SP, data_particao: '2026-05-28'}
+    - {banco: credito, id_contrato: C2, id_substituto: sub-2, estado: RJ, data_particao: '2026-05-27'}
+  - input: this
+    format: sql
+    rows: select 1 as nao_lido where false
+  expect:
+    rows:
+    - {chave_cliente: 47294564227313332, id_cliente: sub-1, estado: SP}
+    - {chave_cliente: 0, id_cliente: null, estado: null}
+
+- name: dim_produto_tem_um_codigo_por_linha_so_do_contrato_publicado
+  description: >-
+    C1 e C2 têm o mesmo produto, e C3 não está no saldo diário (quarentena). O membro 0 é o "não informado".
+  model: dim_produto
+  overrides:
+    macros: {is_incremental: false}
+    vars: {data_processamento: '2026-05-27'}
+  given:
+  - input: ref('int_fato_saldo_diario')
+    rows:
+    - {banco: credito, id_contrato: C1, data_referencia: '2026-05-27'}
+    - {banco: credito, id_contrato: C2, data_referencia: '2026-05-27'}
+  - input: ref('stg_source1_contratos')
+    rows:
+    - {banco: credito, id_contrato: C1, produto: pessoal, data_particao: '2026-05-27'}
+    - {banco: credito, id_contrato: C2, produto: pessoal, data_particao: '2026-05-27'}
+    - {banco: credito, id_contrato: C3, produto: consignado, data_particao: '2026-05-27'}
+  expect:
+    rows:
+    - {chave_produto: 828845422286639783, codigo_produto: pessoal}
+    - {chave_produto: 0, codigo_produto: null}
+
+- name: dim_parceiro_leva_o_app_proprio_ao_membro_zero
+  description: O contrato sem parceiro, o do app próprio, não vira linha; a chave dele é a do membro 0.
+  model: dim_parceiro
+  overrides:
+    macros: {is_incremental: false}
+    vars: {data_processamento: '2026-05-27'}
+  given:
+  - input: ref('int_fato_saldo_diario')
+    rows:
+    - {banco: credito, id_contrato: C1, data_referencia: '2026-05-27'}
+    - {banco: credito, id_contrato: C2, data_referencia: '2026-05-27'}
+  - input: ref('stg_source1_contratos')
+    rows:
+    - {banco: credito, id_contrato: C1, id_parceiro: P1, data_particao: '2026-05-27'}
+    - {banco: credito, id_contrato: C2, data_particao: '2026-05-27'}
+  expect:
+    rows:
+    - {chave_parceiro: 1134536004152490857, id_parceiro: P1}
+    - {chave_parceiro: 0, id_parceiro: null}
+
+- name: dim_safra_tem_um_mes_de_origem_por_linha
+  description: Duas concessões em janeiro dão uma safra. O membro 0 é o "não informado".
+  model: dim_safra
+  given:
+  - input: ref('int_hist_contrato')
+    rows:
+    - {data_origem: '2026-01-15'}
+    - {data_origem: '2026-01-30'}
+    - {data_origem: '2026-05-01'}
+  expect:
+    rows:
+    - {chave_safra: 768208602509086866, mes_origem: '2026-01-01', ano: 2026, mes: 1}
+    - {chave_safra: 484165612676489721, mes_origem: '2026-05-01', ano: 2026, mes: 5}
+    - {chave_safra: 0, mes_origem: null, ano: null, mes: null}
+
+- name: dim_mes_referencia_tem_um_mes_com_dia_processado_por_linha
+  description: Três dias processados em dois meses. Não há membro 0.
+  model: dim_mes_referencia
+  given:
+  - input: ref('int_fato_saldo_diario')
+    rows:
+    - {data_referencia: '2026-04-30'}
+    - {data_referencia: '2026-05-01'}
+    - {data_referencia: '2026-05-02'}
+  expect:
+    rows:
+    - {chave_mes: 469373942585720197, mes_referencia: '2026-04-01', ano: 2026, mes: 4}
+    - {chave_mes: 484165612676489721, mes_referencia: '2026-05-01', ano: 2026, mes: 5}
