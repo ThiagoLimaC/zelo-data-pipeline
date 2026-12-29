@@ -298,17 +298,32 @@ SEVERIDADE_SOURCE1 = {
     "receita_sem_queda_no_mes": "error",
     "id_contrato_unico_entre_bancos": "error",
     "pagamento_sem_parcela": "warn",
+    "soma_n0_igual_n1": "error",
     "duplicatas_exatas_source1": "warn",
 }
 
 
+DIMENSOES = ("dim_produto", "dim_parceiro", "dim_safra", "dim_mes_referencia")
+
+# Esquema e nome de tabela de cada mart, do LLD do modelo dimensional dos marts.
+RELACOES_MARTS_SOURCE1 = {
+    **{nome: ("MART_N0", nome) for nome in DIMENSOES},
+    **{f"n1_{nome}": ("MART_N1", nome) for nome in DIMENSOES},
+    "dim_cliente": ("MART_N1", "dim_cliente"),
+    "n1_contrato_mes": ("MART_N1", "contrato_mes"),
+    "n0_mes_safra_produto_parceiro": ("MART_N0", "mes_safra_produto_parceiro"),
+}
+
+MARTS_SOURCE1_COM_REGRA = (*DIMENSOES, "dim_cliente", "n1_contrato_mes", "n0_mes_safra_produto_parceiro")
+
+
 def test_dbt_parse_acha_os_modelos_com_contrato_valido(manifesto):
     modelos = {n["name"]: n for n in manifesto["nodes"].values() if n["resource_type"] == "model"}
-    assert sorted(modelos) == [
+    assert sorted(modelos) == sorted([
         "int_contrato_parcelas", "int_fato_pagamento", "int_fato_parcela", "int_fato_saldo_diario",
         "int_hist_contrato", "int_hist_parcela", "mart_n0_contratos", "stg_contratos", "stg_parcelas",
-        "stg_source1_contratos", "stg_source1_pagamentos", "stg_source1_parcelas",
-    ]  # fmt: skip
+        "stg_source1_contratos", "stg_source1_pagamentos", "stg_source1_parcelas", *RELACOES_MARTS_SOURCE1,
+    ])  # fmt: skip
 
 
 def test_teste_de_orfas_so_avisa(manifesto):
@@ -329,6 +344,7 @@ def test_cada_camada_vai_para_o_proprio_esquema(manifesto):
         "stg_source1_parcelas": "STAGING",
         "stg_source1_pagamentos": "STAGING",
         **{nome: "INT" for nome in SOBRESCRITA_INT_SOURCE1},
+        **{nome: esquema for nome, (esquema, _) in RELACOES_MARTS_SOURCE1.items()},
     }
 
 
@@ -347,6 +363,7 @@ def test_a_tabela_nao_repete_o_nome_da_camada(manifesto):
         "int_hist_parcela": "hist_parcela",
         "int_fato_parcela": "fato_parcela",
         "int_fato_pagamento": "fato_pagamento",
+        **{nome: tabela for nome, (_, tabela) in RELACOES_MARTS_SOURCE1.items()},
     }
 
 
@@ -394,7 +411,7 @@ def test_a_tag_source1_leva_so_o_que_e_da_source1(tmp_path):
     nomes = _selecionados("source1", tmp_path)
     assert {"stg_source1_contratos", "stg_source1_parcelas", "stg_source1_pagamentos"} <= nomes
     # Os testes de dado não têm tag própria: entram pela seleção indireta dos modelos que leem.
-    assert {*SOBRESCRITA_INT_SOURCE1, *SEVERIDADE_SOURCE1} <= nomes
+    assert {*SOBRESCRITA_INT_SOURCE1, *SEVERIDADE_SOURCE1, *RELACOES_MARTS_SOURCE1} <= nomes
     assert not nomes & _selecionados("sintetico", tmp_path)
 
 
@@ -468,7 +485,8 @@ def _argumentos_por_modelo(manifesto: dict, teste: str, argumento: str) -> dict[
     return {
         no["attached_node"].split(".")[-1]: no["test_metadata"]["kwargs"][argumento]
         for no in manifesto["nodes"].values()
-        if no.get("test_metadata", {}).get("name") == teste and "source1" in no["original_file_path"]
+        if no.get("test_metadata", {}).get("name") == teste
+        and no["original_file_path"].startswith("models/intermediate/source1")
     }
 
 
@@ -490,11 +508,106 @@ def test_cada_historico_da_source1_tem_teste_de_intervalos_sem_sobreposicao(mani
     }
 
 
-def test_todo_int_da_source1_tem_teste_unitario(manifesto):
-    assert {t["model"] for t in manifesto["unit_tests"].values()} == set(SOBRESCRITA_INT_SOURCE1)
+def test_todo_int_e_todo_mart_com_regra_da_source1_tem_teste_unitario(manifesto):
+    testados = {t["model"] for t in manifesto["unit_tests"].values()}
+    assert testados == {*SOBRESCRITA_INT_SOURCE1, *MARTS_SOURCE1_COM_REGRA}
 
 
 @pytest.mark.parametrize("nome", [n for n in SOBRESCRITA_INT_SOURCE1 if n != "int_fato_saldo_diario"])
 def test_quem_le_os_dias_processados_e_construido_depois_do_saldo_diario(manifesto, nome):
     # O corte e os dias do histórico saem do saldo diário: sem a dependência, o `build` pode ler o de ontem.
     assert "model.zelo.int_fato_saldo_diario" in _nos_por_nome(manifesto)[nome]["depends_on"]["nodes"]
+
+
+@pytest.mark.parametrize("nome", RELACOES_MARTS_SOURCE1)
+def test_mart_da_source1_tem_contrato_imposto_e_descricao_em_toda_coluna(manifesto, nome):
+    no = _nos_por_nome(manifesto)[nome]
+    assert no["config"]["contract"]["enforced"] is True
+    assert no["description"]
+    assert [c["name"] for c in no["columns"].values() if not (c["description"] and c["data_type"])] == []
+
+
+@pytest.mark.parametrize("nome", RELACOES_MARTS_SOURCE1)
+def test_mart_da_source1_nao_leva_identificador_direto(manifesto, nome):
+    # O contrato imposto faz das colunas declaradas as colunas da tabela.
+    colunas = set(_nos_por_nome(manifesto)[nome]["columns"])
+    assert not {"cpf", "cpf_cliente", "cpf_hmac", "cpf_motivo", "id_substituto"} & colunas
+
+
+def test_o_cliente_so_existe_no_esquema_do_n1(manifesto):
+    com_cliente = {
+        n["schema"]
+        for n in _nos_por_nome(manifesto).values()
+        if {"id_cliente", "chave_cliente"} & set(n.get("columns", {})) and n["schema"].startswith("MART_")
+    }
+    assert com_cliente == {"MART_N1"}
+
+
+def _visoes(manifesto: dict) -> set[str]:
+    return {n for n in RELACOES_MARTS_SOURCE1 if _nos_por_nome(manifesto)[n]["config"]["materialized"] == "view"}
+
+
+def test_so_as_dimensoes_do_n1_sao_visoes(manifesto):
+    assert _visoes(manifesto) == {f"n1_{nome}" for nome in DIMENSOES}
+
+
+@pytest.mark.parametrize("nome", DIMENSOES)
+def test_a_visao_do_n1_tem_as_colunas_da_dimensao(manifesto, nome):
+    nos = _nos_por_nome(manifesto)
+    assert list(nos[f"n1_{nome}"]["columns"]) == list(nos[nome]["columns"])
+
+
+@pytest.mark.parametrize(
+    ("nome", "chave"),
+    [
+        ("dim_produto", "chave_produto"),
+        ("dim_parceiro", "chave_parceiro"),
+        ("dim_cliente", "chave_cliente"),
+        ("n1_contrato_mes", ["chave_mes", "versao_publicacao"]),
+        ("n0_mes_safra_produto_parceiro", ["chave_mes", "versao_publicacao"]),
+    ],
+)
+def test_mart_incremental_sobrescreve_pela_chave(manifesto, nome, chave):
+    config = _nos_por_nome(manifesto)[nome]["config"]
+    assert (config["materialized"], config["incremental_strategy"]) == ("incremental", "delete+insert")
+    assert (config["unique_key"], config["on_schema_change"]) == (chave, "fail")
+
+
+def test_os_marts_tem_teste_de_chave_unica_no_grao_do_lld(manifesto):
+    graos = {
+        no["attached_node"].split(".")[-1]: no["test_metadata"]["kwargs"]["colunas"]
+        for no in manifesto["nodes"].values()
+        if no.get("test_metadata", {}).get("name") == "chave_unica"
+        and no["original_file_path"].startswith("models/marts/source1")
+    }
+    assert graos == {
+        "n1_contrato_mes": ["banco", "id_contrato", "chave_mes", "versao_publicacao"],
+        "n0_mes_safra_produto_parceiro": [
+            "chave_mes", "chave_safra", "chave_produto", "chave_parceiro", "versao_publicacao",
+        ],
+    }  # fmt: skip
+
+
+def _ancestrais(manifesto: dict, no: str) -> set[str]:
+    pais = set(manifesto["parent_map"].get(no, []))
+    return pais.union(*(_ancestrais(manifesto, pai) for pai in pais))
+
+
+@pytest.mark.parametrize(
+    ("teste", "mart"),
+    [
+        ("par_contrato_parcelas", "n1_contrato_mes"),
+        ("par_contrato_parcelas", "n0_mes_safra_produto_parceiro"),
+    ],
+)
+def test_o_build_so_constroi_o_mart_depois_do_teste(manifesto, teste, mart):
+    # O `dbt build` segura um nó até o teste cujos pais são todos ancestrais dele.
+    no = next(n for n in manifesto["nodes"].values() if n["name"].startswith(teste))
+    assert set(no["depends_on"]["nodes"]) <= _ancestrais(manifesto, f"model.zelo.{mart}")
+
+
+def test_o_n0_so_e_construido_depois_de_todos_os_testes_do_n1(manifesto):
+    n1, n0 = "model.zelo.n1_contrato_mes", "model.zelo.n0_mes_safra_produto_parceiro"
+    testes = [set(n["depends_on"]["nodes"]) for n in manifesto["nodes"].values() if n["resource_type"] == "test"]
+    lidos = set().union(*(pais for pais in testes if n1 in pais and n0 not in pais))
+    assert lidos and lidos <= _ancestrais(manifesto, n0)
