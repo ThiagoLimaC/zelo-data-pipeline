@@ -5,6 +5,7 @@ O `dbt parse` não abre conexão. As variáveis de conexão levam valores falsos
 
 import json
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -33,6 +34,16 @@ def documento(odcs, odcs_mart) -> dict:
     return yaml.safe_load(contrato_dbt.gerar(odcs, odcs_mart))
 
 
+@pytest.fixture(scope="module")
+def odcs_source1() -> dict:
+    return contrato.carregar_contrato(contrato_dbt.CAMINHO_SOURCE1)
+
+
+@pytest.fixture(scope="module")
+def documento_source1(odcs_source1) -> dict:
+    return yaml.safe_load(contrato_dbt.gerar_source1(odcs_source1))
+
+
 def _modelos(documento: dict) -> dict[str, dict]:
     return {m["name"]: m for m in documento["models"]}
 
@@ -47,9 +58,34 @@ def test_schema_versionado_e_o_gerado_do_contrato(odcs, odcs_mart):
     assert contrato_dbt.CAMINHO_SAIDA.read_text(encoding="utf-8") == esperado
 
 
-def test_fontes_da_source1_apontam_para_as_relacoes_com_o_prefixo():
-    odcs = contrato.carregar_contrato(contrato.CAMINHO_PADRAO.with_name("source1.odcs.yaml"))
-    bruta, quarentena = contrato_dbt.fontes(odcs)
+def test_yaml_da_source1_versionado_e_o_gerado_do_contrato(odcs_source1):
+    esperado = contrato_dbt.gerar_source1(odcs_source1)
+    assert contrato_dbt.CAMINHO_SAIDA_SOURCE1.read_text(encoding="utf-8") == esperado
+
+
+@pytest.mark.parametrize("saida", ["CAMINHO_SAIDA", "CAMINHO_SAIDA_SOURCE1"])
+def test_verificar_reprova_qualquer_um_dos_dois_yaml_desatualizado(saida, tmp_path, monkeypatch, capsys):
+    velho = tmp_path / "velho.yml"
+    velho.write_text("version: 2\n", encoding="utf-8")
+    monkeypatch.setattr(contrato_dbt, saida, velho)
+    assert contrato_dbt.main(["--verificar"]) == 1
+    assert str(velho) in capsys.readouterr().err
+
+
+def test_gravar_cria_os_dois_yaml_e_verificar_passa_com_eles_em_dia(tmp_path, monkeypatch):
+    # Começa sem arquivo nenhum: a falta de um deles também reprova o `--verificar`.
+    sintetico, source1 = tmp_path / "schema.yml", tmp_path / "source1.yml"
+    monkeypatch.setattr(contrato_dbt, "CAMINHO_SAIDA", sintetico)
+    monkeypatch.setattr(contrato_dbt, "CAMINHO_SAIDA_SOURCE1", source1)
+    assert contrato_dbt.main(["--verificar"]) == 1
+    assert contrato_dbt.main([]) == 0
+    assert sintetico.exists() and source1.exists()
+    assert contrato_dbt.main(["--verificar"]) == 0
+
+
+def test_fontes_da_source1_apontam_para_as_relacoes_com_o_prefixo(odcs_source1):
+    bruta, quarentena = contrato_dbt.fontes(odcs_source1)
+    assert (bruta["name"], quarentena["name"]) == ("bruta_source1", "quarentena_source1")
     assert (bruta["schema"], quarentena["schema"]) == ("BRUTA", "QUARENTENA")
     assert [t["identifier"] for t in bruta["tables"]] == [
         "SOURCE1_CONTRATOS",
@@ -65,11 +101,14 @@ def test_fontes_da_source1_apontam_para_as_relacoes_com_o_prefixo():
 
 def test_fontes_do_sintetico_apontam_para_as_relacoes_sem_prefixo(odcs):
     bruta, quarentena = contrato_dbt.fontes(odcs)
+    assert (bruta["name"], quarentena["name"]) == ("bruta", "quarentena")
     assert [t["identifier"] for t in bruta["tables"]] == ["CONTRATOS", "PARCELAS"]
     assert [t["identifier"] for t in quarentena["tables"]] == ["CHAVES_CONTRATOS", "CHAVES_PARCELAS"]
 
 
-def test_todo_modelo_e_toda_coluna_tem_descricao_e_tipo(documento):
+@pytest.mark.parametrize("yaml_gerado", ["documento", "documento_source1"])
+def test_todo_modelo_e_toda_coluna_tem_descricao_e_tipo(yaml_gerado, request):
+    documento = request.getfixturevalue(yaml_gerado)
     for modelo in documento["models"]:
         assert modelo["description"], modelo["name"]
         assert modelo["config"]["contract"]["enforced"] is True
@@ -99,6 +138,45 @@ def test_stg_segue_as_colunas_publicadas_pelo_mascaramento(documento):
         "id_substituto", "cpf_motivo", "data_particao",
     ]  # fmt: skip
     assert "cpf_cliente" not in colunas and "cpf_hmac" not in colunas
+
+
+# Lidas de `contracts/source1.odcs.yaml` à mão: sem `cpf_cliente`, com o que o mascaramento e a partição acrescentam.
+COLUNAS_STG_SOURCE1 = {
+    "stg_source1_contratos": [
+        "banco", "id_contrato", "status", "produto", "id_parceiro", "condicoes_renegociadas", "quantidade_parcelas",
+        "data_origem", "estado", "saldo_devedor", "valor_atualizado", "receita_juros_mes", "updated_at",
+        "id_substituto", "cpf_motivo", "data_particao",
+    ],
+    "stg_source1_parcelas": [
+        "banco", "id_parcela", "id_contrato", "situacao", "data_vencimento", "valor_devido", "updated_at",
+        "data_particao",
+    ],
+    "stg_source1_pagamentos": [
+        "banco", "id_pagamento", "id_parcela", "valor_pago", "data_pagamento", "situacao", "updated_at",
+        "data_particao",
+    ],
+}  # fmt: skip
+
+
+def test_source1_gera_um_stg_por_tabela_sem_o_cpf(documento_source1):
+    assert {n: _colunas(m) for n, m in _modelos(documento_source1).items()} == COLUNAS_STG_SOURCE1
+
+
+def test_tipos_inteiro_e_momento_da_source1(documento_source1):
+    colunas = _modelos(documento_source1)["stg_source1_contratos"]["columns"]
+    tipos = {c["name"]: c["data_type"] for c in colunas}
+    assert (tipos["quantidade_parcelas"], tipos["updated_at"]) == ("number(38,0)", "timestamp_ntz")
+
+
+@pytest.mark.parametrize("tabela", ["contratos", "parcelas", "pagamentos"])
+def test_o_sql_do_stg_da_source1_publica_nomes_e_tipos_do_contrato(documento_source1, tabela):
+    modelo = f"stg_source1_{tabela}"
+    sql = (RAIZ_DBT / "models" / "staging" / "source1" / f"{modelo}.sql").read_text(encoding="utf-8")
+    selecao = sql.split("\nselect\n")[-1].split("\nfrom ")[0]
+    publicadas = [re.fullmatch(r"(\w+)::(.+?) as (\w+),?", linha.strip()).groups() for linha in selecao.splitlines()]
+    contratadas = [(c["name"], c["data_type"], c["name"]) for c in _modelos(documento_source1)[modelo]["columns"]]
+    assert [(origem, tipo.replace(" ", ""), nome) for origem, tipo, nome in publicadas] == contratadas
+    assert f"from {{{{ source('bruta_source1', '{tabela}') }}}}" in sql
 
 
 def test_int_e_mart_nao_levam_dado_pessoal(documento):
@@ -140,7 +218,7 @@ def test_chave_unica_do_int_e_do_mart(documento):
 
 
 def test_o_sql_do_int_publica_as_colunas_do_contrato(odcs):
-    sql = (RAIZ_DBT / "models" / "intermediate" / "int_contrato_parcelas.sql").read_text(encoding="utf-8")
+    sql = (RAIZ_DBT / "models" / "intermediate" / "sintetico" / "int_contrato_parcelas.sql").read_text(encoding="utf-8")
     # Frágil por desenho: supõe o SELECT final depois do último `select` sozinho na linha.
     final = sql.split("\nselect\n")[-1].split("\nfrom parcelas")[0]
     publicadas = [linha.strip().rstrip(",").split(".")[-1] for linha in final.strip().splitlines()]
@@ -148,7 +226,7 @@ def test_o_sql_do_int_publica_as_colunas_do_contrato(odcs):
 
 
 def test_o_sql_do_mart_publica_as_colunas_do_contrato(odcs_mart):
-    sql = (RAIZ_DBT / "models" / "marts" / "mart_n0_contratos.sql").read_text(encoding="utf-8")
+    sql = (RAIZ_DBT / "models" / "marts" / "sintetico" / "mart_n0_contratos.sql").read_text(encoding="utf-8")
     final = sql.split("\nselect\n")[-1].split("\nfrom por_contrato")[0]
     publicadas = [re.search(r" as (\w+),?$", linha.strip()).group(1) for linha in final.strip().splitlines()]
     assert publicadas == contrato.colunas(odcs_mart, contrato_dbt.MODELO_MART)
@@ -165,31 +243,53 @@ VARIAVEIS_DE_CONEXAO = (
 )  # fmt: skip
 
 
-def _dbt_parse(destino: Path, variaveis: str | None) -> subprocess.CompletedProcess:
-    """Roda `dbt parse` com valores falsos de conexão: o parse não abre conexão."""
+def _dbt(
+    comando: list[str], destino: Path, variaveis: str | None, projeto: Path = RAIZ_DBT
+) -> subprocess.CompletedProcess:
+    """Roda um comando offline do dbt com valores falsos de conexão: `parse` e `ls` não abrem conexão."""
     bin_dbt = Path(sys.executable).parent
     ambiente = {"PATH": str(bin_dbt), "DBT_SEND_ANONYMOUS_USAGE_STATS": "false"}
     ambiente.update({nome: "falso" for nome in VARIAVEIS_DE_CONEXAO})
-    comando = [
-        str(bin_dbt / "dbt"), "parse", "--project-dir", str(RAIZ_DBT), "--profiles-dir", str(RAIZ_DBT),
+    completo = [
+        str(bin_dbt / "dbt"), *comando, "--project-dir", str(projeto), "--profiles-dir", str(projeto),
         "--target-path", str(destino / "target"), "--log-path", str(destino / "logs"),
     ]  # fmt: skip
     if variaveis:
-        comando += ["--vars", variaveis]
-    return subprocess.run(comando, env=ambiente, capture_output=True, text=True, check=False)
+        completo += ["--vars", variaveis]
+    return subprocess.run(completo, env=ambiente, capture_output=True, text=True, check=False)
 
 
-@pytest.fixture(scope="module")
-def manifesto(tmp_path_factory) -> dict:
-    destino = tmp_path_factory.mktemp("dbt")
-    resultado = _dbt_parse(destino, "{data_processamento: 2026-01-20}")
+DATA = "{data_processamento: 2026-01-20}"
+
+
+def _ler_manifesto(destino: Path, projeto: Path = RAIZ_DBT) -> dict:
+    resultado = _dbt(["parse"], destino, DATA, projeto)
     assert resultado.returncode == 0, resultado.stdout + resultado.stderr
     return json.loads((destino / "target" / "manifest.json").read_text(encoding="utf-8"))
 
 
+def _copiar_projeto(destino: Path, modelos: list[str]) -> Path:
+    """Copia o projeto dbt e acrescenta modelos vazios, para exercitar um caminho que o projeto não tem."""
+    projeto = destino / "dbt"
+    shutil.copytree(RAIZ_DBT, projeto, ignore=shutil.ignore_patterns("target", "logs"))
+    for modelo in modelos:
+        arquivo = projeto / "models" / f"{modelo}.sql"
+        arquivo.parent.mkdir(parents=True, exist_ok=True)
+        arquivo.write_text("select 1 as x\n", encoding="utf-8")
+    return projeto
+
+
+@pytest.fixture(scope="module")
+def manifesto(tmp_path_factory) -> dict:
+    return _ler_manifesto(tmp_path_factory.mktemp("dbt"))
+
+
 def test_dbt_parse_acha_os_modelos_com_contrato_valido(manifesto):
     modelos = {n["name"]: n for n in manifesto["nodes"].values() if n["resource_type"] == "model"}
-    assert sorted(modelos) == ["int_contrato_parcelas", "mart_n0_contratos", "stg_contratos", "stg_parcelas"]
+    assert sorted(modelos) == [
+        "int_contrato_parcelas", "mart_n0_contratos", "stg_contratos", "stg_parcelas",
+        "stg_source1_contratos", "stg_source1_pagamentos", "stg_source1_parcelas",
+    ]  # fmt: skip
 
 
 def test_teste_de_orfas_so_avisa(manifesto):
@@ -206,7 +306,69 @@ def test_cada_camada_vai_para_o_proprio_esquema(manifesto):
         "stg_parcelas": "STAGING",
         "int_contrato_parcelas": "INT",
         "mart_n0_contratos": "MART_N0",
+        "stg_source1_contratos": "STAGING",
+        "stg_source1_parcelas": "STAGING",
+        "stg_source1_pagamentos": "STAGING",
     }
+
+
+def test_a_tabela_nao_repete_o_nome_da_camada(manifesto):
+    nomes = {n["name"]: n["alias"] for n in manifesto["nodes"].values() if n["resource_type"] == "model"}
+    assert nomes == {
+        "stg_contratos": "contratos",
+        "stg_parcelas": "parcelas",
+        "int_contrato_parcelas": "contrato_parcelas",
+        "mart_n0_contratos": "contratos",
+        "stg_source1_contratos": "source1_contratos",
+        "stg_source1_parcelas": "source1_parcelas",
+        "stg_source1_pagamentos": "source1_pagamentos",
+    }
+
+
+def test_alias_dos_marts_tira_n1_e_n0_e_mantem_dim(tmp_path):
+    projeto = _copiar_projeto(
+        tmp_path, ["marts/source1/n1/n1_exemplo", "marts/source1/n0_exemplo", "marts/source1/dim_exemplo"]
+    )
+    nos = _ler_manifesto(tmp_path, projeto)["nodes"].values()
+    relacoes = {n["name"]: (n["schema"], n["alias"]) for n in nos if n["name"].endswith("_exemplo")}
+    assert relacoes == {
+        "n1_exemplo": ("MART_N1", "exemplo"),
+        "n0_exemplo": ("MART_N0", "exemplo"),
+        "dim_exemplo": ("MART_N0", "dim_exemplo"),
+    }
+
+
+def test_teste_com_nome_de_camada_mantem_o_nome(tmp_path):
+    projeto = _copiar_projeto(tmp_path, [])
+    (projeto / "tests" / "int_exemplo.sql").write_text("select 1 as x where false\n", encoding="utf-8")
+    nos = _ler_manifesto(tmp_path, projeto)["nodes"].values()
+    assert next(n["alias"] for n in nos if n["name"] == "int_exemplo") == "int_exemplo"
+
+
+def test_prefixo_que_nao_casa_com_o_esquema_aborta(tmp_path):
+    projeto = _copiar_projeto(tmp_path, ["staging/int_fora_de_lugar"])
+    resultado = _dbt(["parse"], tmp_path, DATA, projeto)
+    assert resultado.returncode != 0
+    assert "int_fora_de_lugar tem prefixo de INT e está em STAGING" in resultado.stdout + resultado.stderr
+
+
+def _selecionados(tag: str, destino: Path) -> set[str]:
+    resultado = _dbt(["ls", "--quiet", "--output", "name", "--select", f"tag:{tag}"], destino, DATA)
+    assert resultado.returncode == 0, resultado.stdout + resultado.stderr
+    return set(resultado.stdout.split())
+
+
+def test_a_tag_sintetico_leva_os_modelos_e_o_teste_de_orfas_e_nada_da_source1(tmp_path):
+    nomes = _selecionados("sintetico", tmp_path)
+    assert {"stg_contratos", "stg_parcelas", "int_contrato_parcelas", "mart_n0_contratos"} <= nomes
+    assert "orfas_int_contrato_parcelas" in nomes
+    assert not [n for n in nomes if "source1" in n]
+
+
+def test_a_tag_source1_leva_so_o_que_e_da_source1(tmp_path):
+    nomes = _selecionados("source1", tmp_path)
+    assert {"stg_source1_contratos", "stg_source1_parcelas", "stg_source1_pagamentos"} <= nomes
+    assert not [n for n in nomes if "source1" not in n]
 
 
 def test_dbt_le_a_bruta_e_a_quarentena_e_nao_os_rejeitados(manifesto):
@@ -232,12 +394,12 @@ def test_int_e_mart_sobrescrevem_a_particao(manifesto):
 
 def test_dbt_sem_data_de_processamento_aborta(tmp_path):
     # Sem valor padrão: a data é parâmetro e nunca vem do relógio (regra 1).
-    resultado = _dbt_parse(tmp_path, None)
+    resultado = _dbt(["parse"], tmp_path, None)
     assert resultado.returncode != 0
     assert "data_processamento" in resultado.stdout + resultado.stderr
 
 
 def test_dbt_data_fora_do_formato_aborta(tmp_path):
-    resultado = _dbt_parse(tmp_path, "{data_processamento: '2026-01-20; drop table x'}")
+    resultado = _dbt(["parse"], tmp_path, "{data_processamento: '2026-01-20; drop table x'}")
     assert resultado.returncode != 0
     assert "AAAA-MM-DD" in resultado.stdout + resultado.stderr

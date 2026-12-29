@@ -80,7 +80,9 @@ with DAG(
     porteiro = ShortCircuitOperator(task_id="seguir_para_qualidade", python_callable=_seguir_alem_da_extracao)
     qualidade = _tarefa("medir_qualidade", "ECS_TAREFA_QUALIDADE", data)
     dbt = _tarefa(
-        "transformar_no_dbt", "ECS_TAREFA_DBT", ["build", "--vars", '{"data_processamento": "{{ params.data }}"}']
+        "transformar_no_dbt",
+        "ECS_TAREFA_DBT",
+        ["build", "--select", "tag:sintetico", "--vars", '{"data_processamento": "{{ params.data }}"}'],
     )
 
     extracao >> porteiro >> qualidade >> dbt

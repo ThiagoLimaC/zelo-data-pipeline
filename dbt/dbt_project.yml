@@ -13,10 +13,15 @@ clean-targets: ["target", "logs"]
 
 models:
   zelo:
-    # Um esquema por camada (camadas e modelo temporal); o nome sai de `generate_schema_name`.
+    # Um esquema por camada (camadas e modelo temporal); o nome sai de `generate_schema_name`, e o da
+    # tabela, de `generate_alias_name`. A subpasta separa o fluxo, e a tag é o que o `--select` usa.
     staging:
       +schema: STAGING
       +materialized: view
+      sintetico:
+        +tags: [sintetico]
+      source1:
+        +tags: [source1]
     # `delete+insert` por `unique_key` sobrescreve a partição (ADR 0009). O `contract` exige
     # `on_schema_change` em `fail` ou `append_new_columns`, e `fail` não deixa o esquema mudar calado.
     intermediate:
@@ -24,8 +29,19 @@ models:
       +materialized: incremental
       +incremental_strategy: delete+insert
       +on_schema_change: fail
+      sintetico:
+        +tags: [sintetico]
+      source1:
+        +tags: [source1]
     marts:
       +schema: MART_N0
       +materialized: incremental
       +incremental_strategy: delete+insert
       +on_schema_change: fail
+      sintetico:
+        +tags: [sintetico]
+      source1:
+        +tags: [source1]
+        # O mart por contrato tem esquema próprio, com acesso restrito (ADR 0017).
+        n1:
+          +schema: MART_N1

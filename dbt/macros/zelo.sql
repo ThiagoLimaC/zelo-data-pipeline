@@ -7,6 +7,23 @@
     {%- endif -%}
 {%- endmacro %}
 
+{# Nome da tabela = o do modelo sem o prefixo da camada, que o esquema já diz; o `ref` segue pelo nome
+   do modelo. Prefixo que não casa com o esquema aborta. `dim_*` não é prefixo de camada e fica. #}
+{% macro generate_alias_name(custom_alias_name=none, node=none) -%}
+    {%- set camadas = {'stg_': 'STAGING', 'int_': 'INT', 'n1_': 'MART_N1', 'n0_': 'MART_N0', 'mart_n0_': 'MART_N0'} -%}
+    {%- set achado = modules.re.match('^(stg_|int_|n1_|n0_|mart_n0_)', node.name) -%}
+    {%- if not custom_alias_name and node.resource_type == 'model' and achado -%}
+        {%- set prefixo = achado.group(1) -%}
+        {%- if node.schema | upper != camadas[prefixo] -%}
+            {{ exceptions.raise_compiler_error(
+                "o modelo " ~ node.name ~ " tem prefixo de " ~ camadas[prefixo] ~ " e está em " ~ node.schema) }}
+        {%- endif -%}
+        {{ node.name[prefixo | length:] }}
+    {%- else -%}
+        {{ default__generate_alias_name(custom_alias_name, node) }}
+    {%- endif -%}
+{%- endmacro %}
+
 {# Data de processamento, validada no formato ISO antes de entrar no SQL. Sem a variável, aborta. #}
 {% macro data_processamento() -%}
     {%- set data = var('data_processamento') | string -%}

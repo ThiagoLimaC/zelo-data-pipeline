@@ -72,7 +72,7 @@ def test_descarregar_copia_o_mes_em_parquet_com_contagem_por_arquivo(odcs):
     ]
     assert conexao.comandos == [
         f"COPY INTO @{BANCO}.MES_FECHADO.STAGE_COPIA/int_contrato_parcelas/mes=2026-01/v1/ "
-        f"FROM (SELECT * FROM {BANCO}.INT.INT_CONTRATO_PARCELAS WHERE {FILTRO}) "
+        f"FROM (SELECT * FROM {BANCO}.INT.CONTRATO_PARCELAS WHERE {FILTRO}) "
         "FILE_FORMAT = (TYPE = PARQUET) HEADER = TRUE INCLUDE_QUERY_ID = TRUE DETAILED_OUTPUT = TRUE"
     ]
 
@@ -106,15 +106,13 @@ def test_prefixo_fora_do_formato_nao_chega_ao_sql(odcs):
 def test_dias_cobertos_conta_as_particoes_distintas_do_mart(odcs):
     conexao = ConexaoFalsa(respostas=[[(5,)]])
     assert OrigemSnowflake(conexao, odcs, BANCO).dias_cobertos(PERIODO) == 5
-    assert conexao.comandos == [
-        f"SELECT COUNT(DISTINCT data_particao) FROM {BANCO}.MART_N0.MART_N0_CONTRATOS WHERE {FILTRO}"
-    ]
+    assert conexao.comandos == [f"SELECT COUNT(DISTINCT data_particao) FROM {BANCO}.MART_N0.CONTRATOS WHERE {FILTRO}"]
 
 
 def test_contar_filtra_o_mes(odcs):
     conexao = ConexaoFalsa(respostas=[[(12,)]])
     assert OrigemSnowflake(conexao, odcs, BANCO).contar("mart_n0_contratos", PERIODO) == 12
-    assert conexao.comandos == [f"SELECT COUNT(*) FROM {BANCO}.MART_N0.MART_N0_CONTRATOS WHERE {FILTRO}"]
+    assert conexao.comandos == [f"SELECT COUNT(*) FROM {BANCO}.MART_N0.CONTRATOS WHERE {FILTRO}"]
 
 
 def test_restantes_olha_so_a_tabela_pessoal(odcs):
@@ -183,7 +181,7 @@ class SomaDeHashTest:
         conexao = ConexaoFalsa(respostas=[[(123456789012345678901234,)]])
         origem = OrigemSnowflake(conexao, odcs, BANCO)
         assert origem.soma_de_hash("mart_n0_contratos", PERIODO) == 123456789012345678901234
-        assert conexao.comandos == [sql_soma_de_hash(f"{BANCO}.MART_N0.MART_N0_CONTRATOS", PERIODO)]
+        assert conexao.comandos == [sql_soma_de_hash(f"{BANCO}.MART_N0.CONTRATOS", PERIODO)]
 
     def test_soma_de_hash_da_quarentena_le_a_visao_sem_o_hmac(self, odcs):
         conexao = ConexaoFalsa(respostas=[[(0,)], [(0,)]])
@@ -231,8 +229,8 @@ class DiasComParticaoTest:
         assert OrigemSnowflake(conexao, odcs, BANCO).dias_com_particao(PERIODO) == [date(2026, 1, 3), date(2026, 1, 20)]
         (sql,) = conexao.comandos
         for relacao in (
-            f"{BANCO}.MART_N0.MART_N0_CONTRATOS",
-            f"{BANCO}.INT.INT_CONTRATO_PARCELAS",
+            f"{BANCO}.MART_N0.CONTRATOS",
+            f"{BANCO}.INT.CONTRATO_PARCELAS",
             f"{BANCO}.QUARENTENA.MES_FECHADO_CONTRATOS",
             f"{BANCO}.QUARENTENA.MES_FECHADO_PARCELAS",
         ):

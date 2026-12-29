@@ -81,7 +81,7 @@ def sobrescritas_da_qualidade(saida_da_copia: str) -> list[dict[str, Any]]:
 def sobrescritas_do_dbt(saida_da_copia: str) -> list[dict[str, Any]]:
     """Um comando do dbt por dia com partição, lido da saída da fase `copiar`."""
     return [
-        _sobrescrita(["build", "--vars", json.dumps({"data_processamento": dia})])
+        _sobrescrita(["build", "--select", "tag:sintetico", "--vars", json.dumps({"data_processamento": dia})])
         for dia in json.loads(saida_da_copia)["dias"]
     ]
 
