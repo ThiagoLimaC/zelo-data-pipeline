@@ -1,0 +1,525 @@
+# Testes unitários do `int` da source 1. Entradas e saídas escritas à mão, sobre dado sintético.
+# A entrada `this` é SQL: assim o teste não exige que a tabela já exista, e o primeiro `dbt build` passa.
+version: 2
+
+unit_tests:
+- name: historico_de_contrato_cobre_os_casos_do_lld
+  description: >-
+    Três dias na primeira carga: sem mudança (C1), mudança de status (C2), só o saldo (C3), renegociação no
+    mesmo ID (C4), status reescrito depois (C5) e contrato que some e volta (C6).
+  model: int_hist_contrato
+  overrides:
+    macros: {is_incremental: false}
+    vars: {data_processamento: '2026-05-29'}
+  given:
+  - input: ref('int_fato_saldo_diario')
+    rows:
+    - {data_referencia: '2026-05-27'}
+    - {data_referencia: '2026-05-28'}
+    - {data_referencia: '2026-05-29'}
+  - input: source('quarentena_source1', 'contratos')
+    rows: []
+  - input: ref('stg_source1_contratos')
+    rows:
+    - {banco: credito, id_contrato: C1, data_particao: '2026-05-27', status: ativo, quantidade_parcelas: 3}
+    - {banco: credito, id_contrato: C1, data_particao: '2026-05-28', status: ativo, quantidade_parcelas: 3}
+    - {banco: credito, id_contrato: C1, data_particao: '2026-05-29', status: ativo, quantidade_parcelas: 3}
+    - {banco: credito, id_contrato: C2, data_particao: '2026-05-27', status: ativo, quantidade_parcelas: 3}
+    - {banco: credito, id_contrato: C2, data_particao: '2026-05-28', status: ativo, quantidade_parcelas: 3}
+    - {banco: credito, id_contrato: C2, data_particao: '2026-05-29', status: em_atraso, quantidade_parcelas: 3}
+    - {banco: credito, id_contrato: C3, data_particao: '2026-05-27', status: ativo, quantidade_parcelas: 3, saldo_devedor: 900}
+    - {banco: credito, id_contrato: C3, data_particao: '2026-05-28', status: ativo, quantidade_parcelas: 3, saldo_devedor: 800}
+    - {banco: credito, id_contrato: C3, data_particao: '2026-05-29', status: ativo, quantidade_parcelas: 3, saldo_devedor: 700}
+    - {banco: credito, id_contrato: C4, data_particao: '2026-05-27', status: em_atraso, quantidade_parcelas: 3}
+    - {banco: credito, id_contrato: C4, data_particao: '2026-05-28', status: renegociado, quantidade_parcelas: 5, condicoes_renegociadas: prazo estendido}
+    - {banco: credito, id_contrato: C4, data_particao: '2026-05-29', status: renegociado, quantidade_parcelas: 5, condicoes_renegociadas: prazo estendido}
+    - {banco: credito, id_contrato: C5, data_particao: '2026-05-27', status: em_atraso, quantidade_parcelas: 3}
+    - {banco: credito, id_contrato: C5, data_particao: '2026-05-28', status: em_atraso, quantidade_parcelas: 3}
+    - {banco: credito, id_contrato: C5, data_particao: '2026-05-29', status: quitado, quantidade_parcelas: 3}
+    - {banco: credito, id_contrato: C6, data_particao: '2026-05-27', status: ativo, quantidade_parcelas: 3}
+    - {banco: credito, id_contrato: C6, data_particao: '2026-05-29', status: ativo, quantidade_parcelas: 3}
+  expect:
+    rows:
+    - {id_contrato: C1, status: ativo, quantidade_parcelas: 3, processamento_origem: '2026-05-27', valid_from: '2026-05-27', valid_to: '9999-12-31'}
+    - {id_contrato: C2, status: ativo, quantidade_parcelas: 3, processamento_origem: '2026-05-27', valid_from: '2026-05-27', valid_to: '2026-05-29'}
+    - {id_contrato: C2, status: em_atraso, quantidade_parcelas: 3, processamento_origem: '2026-05-29', valid_from: '2026-05-29', valid_to: '9999-12-31'}
+    - {id_contrato: C3, status: ativo, quantidade_parcelas: 3, processamento_origem: '2026-05-27', valid_from: '2026-05-27', valid_to: '9999-12-31'}
+    - {id_contrato: C4, status: em_atraso, quantidade_parcelas: 3, processamento_origem: '2026-05-27', valid_from: '2026-05-27', valid_to: '2026-05-28'}
+    - {id_contrato: C4, status: renegociado, quantidade_parcelas: 5, processamento_origem: '2026-05-28', valid_from: '2026-05-28', valid_to: '9999-12-31'}
+    - {id_contrato: C5, status: em_atraso, quantidade_parcelas: 3, processamento_origem: '2026-05-27', valid_from: '2026-05-27', valid_to: '2026-05-29'}
+    - {id_contrato: C5, status: quitado, quantidade_parcelas: 3, processamento_origem: '2026-05-29', valid_from: '2026-05-29', valid_to: '9999-12-31'}
+    - {id_contrato: C6, status: ativo, quantidade_parcelas: 3, processamento_origem: '2026-05-27', valid_from: '2026-05-27', valid_to: '2026-05-28'}
+    - {id_contrato: C6, status: ativo, quantidade_parcelas: 3, processamento_origem: '2026-05-29', valid_from: '2026-05-29', valid_to: '9999-12-31'}
+
+- name: historico_de_contrato_abre_versao_por_cada_coluna
+  description: >-
+    Entre 27/05 e 28/05 muda uma coluna por contrato: produto (K1), parceiro (K2), condições (K3) e quantidade de
+    parcelas (K4). O status sozinho já é o C2.
+  model: int_hist_contrato
+  overrides:
+    macros: {is_incremental: false}
+    vars: {data_processamento: '2026-05-28'}
+  given:
+  - input: ref('int_fato_saldo_diario')
+    rows:
+    - {data_referencia: '2026-05-27'}
+    - {data_referencia: '2026-05-28'}
+  - input: source('quarentena_source1', 'contratos')
+    rows: []
+  - input: ref('stg_source1_contratos')
+    rows:
+    - {banco: credito, id_contrato: K1, data_particao: '2026-05-27', status: ativo, produto: pessoal}
+    - {banco: credito, id_contrato: K1, data_particao: '2026-05-28', status: ativo, produto: consignado}
+    - {banco: credito, id_contrato: K2, data_particao: '2026-05-27', status: ativo, id_parceiro: P01}
+    - {banco: credito, id_contrato: K2, data_particao: '2026-05-28', status: ativo, id_parceiro: P02}
+    - {banco: credito, id_contrato: K3, data_particao: '2026-05-27', status: ativo, condicoes_renegociadas: prazo estendido}
+    - {banco: credito, id_contrato: K3, data_particao: '2026-05-28', status: ativo, condicoes_renegociadas: taxa menor}
+    - {banco: credito, id_contrato: K4, data_particao: '2026-05-27', status: ativo, quantidade_parcelas: 3}
+    - {banco: credito, id_contrato: K4, data_particao: '2026-05-28', status: ativo, quantidade_parcelas: 5}
+  expect:
+    rows:
+    - {id_contrato: K1, valid_from: '2026-05-27', valid_to: '2026-05-28'}
+    - {id_contrato: K1, valid_from: '2026-05-28', valid_to: '9999-12-31'}
+    - {id_contrato: K2, valid_from: '2026-05-27', valid_to: '2026-05-28'}
+    - {id_contrato: K2, valid_from: '2026-05-28', valid_to: '9999-12-31'}
+    - {id_contrato: K3, valid_from: '2026-05-27', valid_to: '2026-05-28'}
+    - {id_contrato: K3, valid_from: '2026-05-28', valid_to: '9999-12-31'}
+    - {id_contrato: K4, valid_from: '2026-05-27', valid_to: '2026-05-28'}
+    - {id_contrato: K4, valid_from: '2026-05-28', valid_to: '9999-12-31'}
+
+- name: historico_de_contrato_nao_muda_com_a_quarentena
+  description: >-
+    O dia em quarentena não abre nem fecha versão (Q1, Q2), quem só esteve em quarentena não tem versão (Q3)
+    e quem some depois dela fecha no dia em que sumiu (Q4).
+  model: int_hist_contrato
+  overrides:
+    macros: {is_incremental: false}
+    vars: {data_processamento: '2026-05-29'}
+  given:
+  - input: ref('int_fato_saldo_diario')
+    rows:
+    - {data_referencia: '2026-05-27'}
+    - {data_referencia: '2026-05-28'}
+    - {data_referencia: '2026-05-29'}
+  - input: source('quarentena_source1', 'contratos')
+    rows:
+    - {banco: credito, id_contrato: Q1, data_particao: '2026-05-28'}
+    - {banco: credito, id_contrato: Q2, data_particao: '2026-05-28'}
+    - {banco: credito, id_contrato: Q2, data_particao: '2026-05-28'}
+    - {banco: credito, id_contrato: Q3, data_particao: '2026-05-27'}
+    - {banco: credito, id_contrato: Q3, data_particao: '2026-05-28'}
+    - {banco: credito, id_contrato: Q3, data_particao: '2026-05-29'}
+    - {banco: credito, id_contrato: Q4, data_particao: '2026-05-28'}
+  - input: ref('stg_source1_contratos')
+    rows:
+    - {banco: credito, id_contrato: Q1, data_particao: '2026-05-27', status: ativo, quantidade_parcelas: 3}
+    - {banco: credito, id_contrato: Q1, data_particao: '2026-05-28', status: cancelado, quantidade_parcelas: 3}
+    - {banco: credito, id_contrato: Q1, data_particao: '2026-05-29', status: ativo, quantidade_parcelas: 3}
+    - {banco: credito, id_contrato: Q2, data_particao: '2026-05-27', status: ativo, quantidade_parcelas: 3}
+    - {banco: credito, id_contrato: Q2, data_particao: '2026-05-28', status: cancelado, quantidade_parcelas: 3}
+    - {banco: credito, id_contrato: Q2, data_particao: '2026-05-29', status: em_atraso, quantidade_parcelas: 3}
+    - {banco: credito, id_contrato: Q3, data_particao: '2026-05-27', status: cancelado, quantidade_parcelas: 3}
+    - {banco: credito, id_contrato: Q3, data_particao: '2026-05-28', status: cancelado, quantidade_parcelas: 3}
+    - {banco: credito, id_contrato: Q3, data_particao: '2026-05-29', status: cancelado, quantidade_parcelas: 3}
+    - {banco: credito, id_contrato: Q4, data_particao: '2026-05-27', status: ativo, quantidade_parcelas: 3}
+  expect:
+    rows:
+    - {id_contrato: Q1, status: ativo, valid_from: '2026-05-27', valid_to: '9999-12-31'}
+    - {id_contrato: Q2, status: ativo, valid_from: '2026-05-27', valid_to: '2026-05-29'}
+    - {id_contrato: Q2, status: em_atraso, valid_from: '2026-05-29', valid_to: '9999-12-31'}
+    - {id_contrato: Q4, status: ativo, valid_from: '2026-05-27', valid_to: '2026-05-29'}
+
+- name: historico_de_contrato_refaz_o_dia_antigo
+  description: >-
+    Reexecução de 28/05 com o lote corrigido e 29/05 já processado. R1 perde a versão do erro, R2 encerrado
+    antes passa como está, R3 mantém a mudança do dia 29, A1 reabre o que o erro fechou e W1, que só existia no
+    lote errado, some.
+  model: int_hist_contrato
+  overrides:
+    macros: {is_incremental: true}
+    vars: {data_processamento: '2026-05-28'}
+  given:
+  - input: ref('int_fato_saldo_diario')
+    rows:
+    - {data_referencia: '2026-05-26'}
+    - {data_referencia: '2026-05-27'}
+    - {data_referencia: '2026-05-28'}
+    - {data_referencia: '2026-05-29'}
+  - input: source('quarentena_source1', 'contratos')
+    rows: []
+  - input: ref('stg_source1_contratos')
+    rows:
+    - {banco: credito, id_contrato: R1, data_particao: '2026-05-28', status: ativo, quantidade_parcelas: 3, data_origem: '2026-01-01'}
+    - {banco: credito, id_contrato: R1, data_particao: '2026-05-29', status: ativo, quantidade_parcelas: 3, data_origem: '2026-01-01'}
+    - {banco: credito, id_contrato: R3, data_particao: '2026-05-28', status: ativo, quantidade_parcelas: 3, data_origem: '2026-01-01'}
+    - {banco: credito, id_contrato: R3, data_particao: '2026-05-29', status: quitado, quantidade_parcelas: 3, data_origem: '2026-01-01'}
+    - {banco: credito, id_contrato: A1, data_particao: '2026-05-28', status: ativo, quantidade_parcelas: 3, data_origem: '2026-01-01'}
+    - {banco: credito, id_contrato: A1, data_particao: '2026-05-29', status: ativo, quantidade_parcelas: 3, data_origem: '2026-01-01'}
+  - input: this
+    format: sql
+    rows: |
+      select 'credito'::varchar as banco, v.id_contrato::varchar as id_contrato, 0::number(38, 0) as chave_cliente,
+          '2026-01-01'::date as data_origem, v.status::varchar as status, 0::number(38, 0) as chave_produto,
+          0::number(38, 0) as chave_parceiro, null::varchar as condicoes_renegociadas,
+          3::number(38, 0) as quantidade_parcelas, v.valid_from::date as processamento_origem,
+          v.valid_from::date as valid_from, v.valid_to::date as valid_to
+      from values
+          ('R1', 'ativo', '2026-05-27', '2026-05-28'),
+          ('R1', 'em_atraso', '2026-05-28', '2026-05-29'),
+          ('R1', 'ativo', '2026-05-29', '9999-12-31'),
+          ('R2', 'ativo', '2026-05-26', '2026-05-27'),
+          ('R3', 'ativo', '2026-05-27', '2026-05-29'),
+          ('R3', 'quitado', '2026-05-29', '9999-12-31'),
+          ('A1', 'ativo', '2026-05-27', '2026-05-28'),
+          ('W1', 'ativo', '2026-05-28', '2026-05-29')
+          as v (id_contrato, status, valid_from, valid_to)
+  expect:
+    rows:
+    - {id_contrato: R1, status: ativo, processamento_origem: '2026-05-27', valid_from: '2026-05-27', valid_to: '9999-12-31'}
+    - {id_contrato: R2, status: ativo, processamento_origem: '2026-05-26', valid_from: '2026-05-26', valid_to: '2026-05-27'}
+    - {id_contrato: R3, status: ativo, processamento_origem: '2026-05-27', valid_from: '2026-05-27', valid_to: '2026-05-29'}
+    - {id_contrato: R3, status: quitado, processamento_origem: '2026-05-29', valid_from: '2026-05-29', valid_to: '9999-12-31'}
+    - {id_contrato: A1, status: ativo, processamento_origem: '2026-05-27', valid_from: '2026-05-27', valid_to: '9999-12-31'}
+
+- name: historico_de_contrato_reexecuta_o_dia_que_falhou
+  description: >-
+    28/05 gravou o saldo e não gravou o histórico, e 29/05 já rodou. Reexecutar 28/05 dá as linhas da
+    reconstrução: F1 segue igual, F2 muda no dia 28, F3 muda no dia 28 e volta no 29, F4 some no dia 28 e F5,
+    em quarentena no dia 28, segue igual.
+  model: int_hist_contrato
+  overrides:
+    macros: {is_incremental: true}
+    vars: {data_processamento: '2026-05-28'}
+  given:
+  - input: ref('int_fato_saldo_diario')
+    rows:
+    - {data_referencia: '2026-05-27'}
+    - {data_referencia: '2026-05-28'}
+    - {data_referencia: '2026-05-29'}
+  - input: source('quarentena_source1', 'contratos')
+    rows:
+    - {banco: credito, id_contrato: F5, data_particao: '2026-05-28'}
+  - input: ref('stg_source1_contratos')
+    rows:
+    - {banco: credito, id_contrato: F1, data_particao: '2026-05-27', status: ativo, quantidade_parcelas: 3, data_origem: '2026-01-01'}
+    - {banco: credito, id_contrato: F1, data_particao: '2026-05-28', status: ativo, quantidade_parcelas: 3, data_origem: '2026-01-01'}
+    - {banco: credito, id_contrato: F1, data_particao: '2026-05-29', status: ativo, quantidade_parcelas: 3, data_origem: '2026-01-01'}
+    - {banco: credito, id_contrato: F2, data_particao: '2026-05-27', status: ativo, quantidade_parcelas: 3, data_origem: '2026-01-01'}
+    - {banco: credito, id_contrato: F2, data_particao: '2026-05-28', status: em_atraso, quantidade_parcelas: 3, data_origem: '2026-01-01'}
+    - {banco: credito, id_contrato: F2, data_particao: '2026-05-29', status: em_atraso, quantidade_parcelas: 3, data_origem: '2026-01-01'}
+    - {banco: credito, id_contrato: F3, data_particao: '2026-05-27', status: ativo, quantidade_parcelas: 3, data_origem: '2026-01-01'}
+    - {banco: credito, id_contrato: F3, data_particao: '2026-05-28', status: em_atraso, quantidade_parcelas: 3, data_origem: '2026-01-01'}
+    - {banco: credito, id_contrato: F3, data_particao: '2026-05-29', status: ativo, quantidade_parcelas: 3, data_origem: '2026-01-01'}
+    - {banco: credito, id_contrato: F4, data_particao: '2026-05-27', status: ativo, quantidade_parcelas: 3, data_origem: '2026-01-01'}
+    - {banco: credito, id_contrato: F5, data_particao: '2026-05-27', status: ativo, quantidade_parcelas: 3, data_origem: '2026-01-01'}
+    - {banco: credito, id_contrato: F5, data_particao: '2026-05-28', status: cancelado, quantidade_parcelas: 3, data_origem: '2026-01-01'}
+    - {banco: credito, id_contrato: F5, data_particao: '2026-05-29', status: ativo, quantidade_parcelas: 3, data_origem: '2026-01-01'}
+  - input: this
+    format: sql
+    rows: |
+      select 'credito'::varchar as banco, v.id_contrato::varchar as id_contrato, 0::number(38, 0) as chave_cliente,
+          '2026-01-01'::date as data_origem, v.status::varchar as status, 0::number(38, 0) as chave_produto,
+          0::number(38, 0) as chave_parceiro, null::varchar as condicoes_renegociadas,
+          3::number(38, 0) as quantidade_parcelas, v.valid_from::date as processamento_origem,
+          v.valid_from::date as valid_from, v.valid_to::date as valid_to
+      from values
+          ('F1', 'ativo', '2026-05-27', '9999-12-31'),
+          ('F2', 'ativo', '2026-05-27', '2026-05-29'),
+          ('F2', 'em_atraso', '2026-05-29', '9999-12-31'),
+          ('F3', 'ativo', '2026-05-27', '9999-12-31'),
+          ('F4', 'ativo', '2026-05-27', '2026-05-29'),
+          ('F5', 'ativo', '2026-05-27', '9999-12-31')
+          as v (id_contrato, status, valid_from, valid_to)
+  expect:
+    rows:
+    - {id_contrato: F1, status: ativo, processamento_origem: '2026-05-27', valid_from: '2026-05-27', valid_to: '9999-12-31'}
+    - {id_contrato: F2, status: ativo, processamento_origem: '2026-05-27', valid_from: '2026-05-27', valid_to: '2026-05-28'}
+    - {id_contrato: F2, status: em_atraso, processamento_origem: '2026-05-28', valid_from: '2026-05-28', valid_to: '9999-12-31'}
+    - {id_contrato: F3, status: ativo, processamento_origem: '2026-05-27', valid_from: '2026-05-27', valid_to: '2026-05-28'}
+    - {id_contrato: F3, status: em_atraso, processamento_origem: '2026-05-28', valid_from: '2026-05-28', valid_to: '2026-05-29'}
+    - {id_contrato: F3, status: ativo, processamento_origem: '2026-05-29', valid_from: '2026-05-29', valid_to: '9999-12-31'}
+    - {id_contrato: F4, status: ativo, processamento_origem: '2026-05-27', valid_from: '2026-05-27', valid_to: '2026-05-28'}
+    - {id_contrato: F5, status: ativo, processamento_origem: '2026-05-27', valid_from: '2026-05-27', valid_to: '9999-12-31'}
+
+- name: historico_de_contrato_deriva_as_chaves_da_chave_natural
+  description: >-
+    As chaves são os 60 primeiros bits do SHA-256 (de `pessoal`, `sub-1` e `credito|C1|2026-05-27`), calculados
+    fora do Snowflake. Parceiro nulo, o app próprio, dá 0.
+  model: int_hist_contrato
+  overrides:
+    macros: {is_incremental: false}
+    vars: {data_processamento: '2026-05-27'}
+  given:
+  - input: ref('int_fato_saldo_diario')
+    rows:
+    - {data_referencia: '2026-05-27'}
+  - input: source('quarentena_source1', 'contratos')
+    rows: []
+  - input: ref('stg_source1_contratos')
+    rows:
+    - {banco: credito, id_contrato: C1, data_particao: '2026-05-27', status: ativo, produto: pessoal, id_substituto: sub-1}
+  expect:
+    rows:
+    - {id_contrato: C1, chave_de_versao: 366182047052921152, chave_cliente: 47294564227313332, chave_produto: 828845422286639783, chave_parceiro: 0}
+
+- name: historico_de_parcela_fecha_a_paga_e_versiona_o_vencimento
+  description: >-
+    A parcela paga some da source e fecha a versão (P1). O vencimento renegociado abre outra (P2), e o valor
+    devido também (P3).
+  model: int_hist_parcela
+  overrides:
+    macros: {is_incremental: false}
+    vars: {data_processamento: '2026-05-29'}
+  given:
+  - input: ref('int_fato_saldo_diario')
+    rows:
+    - {data_referencia: '2026-05-27'}
+    - {data_referencia: '2026-05-28'}
+    - {data_referencia: '2026-05-29'}
+  - input: source('quarentena_source1', 'parcelas')
+    rows: []
+  - input: ref('stg_source1_parcelas')
+    rows:
+    - {banco: credito, id_parcela: P1, id_contrato: C1, data_particao: '2026-05-27', situacao: aberta, data_vencimento: '2026-05-27', valor_devido: 100}
+    - {banco: credito, id_parcela: P1, id_contrato: C1, data_particao: '2026-05-28', situacao: vencida, data_vencimento: '2026-05-27', valor_devido: 100}
+    - {banco: credito, id_parcela: P2, id_contrato: C1, data_particao: '2026-05-27', situacao: aberta, data_vencimento: '2026-06-26', valor_devido: 100}
+    - {banco: credito, id_parcela: P2, id_contrato: C1, data_particao: '2026-05-28', situacao: aberta, data_vencimento: '2026-08-25', valor_devido: 100}
+    - {banco: credito, id_parcela: P2, id_contrato: C1, data_particao: '2026-05-29', situacao: aberta, data_vencimento: '2026-08-25', valor_devido: 100}
+    - {banco: credito, id_parcela: P3, id_contrato: C1, data_particao: '2026-05-27', situacao: aberta, data_vencimento: '2026-06-26', valor_devido: 100}
+    - {banco: credito, id_parcela: P3, id_contrato: C1, data_particao: '2026-05-28', situacao: aberta, data_vencimento: '2026-06-26', valor_devido: 130}
+    - {banco: credito, id_parcela: P3, id_contrato: C1, data_particao: '2026-05-29', situacao: aberta, data_vencimento: '2026-06-26', valor_devido: 130}
+  expect:
+    rows:
+    - {id_parcela: P1, situacao: aberta, data_vencimento: '2026-05-27', valid_from: '2026-05-27', valid_to: '2026-05-28'}
+    - {id_parcela: P1, situacao: vencida, data_vencimento: '2026-05-27', valid_from: '2026-05-28', valid_to: '2026-05-29'}
+    - {id_parcela: P2, situacao: aberta, data_vencimento: '2026-06-26', valid_from: '2026-05-27', valid_to: '2026-05-28'}
+    - {id_parcela: P2, situacao: aberta, data_vencimento: '2026-08-25', valid_from: '2026-05-28', valid_to: '9999-12-31'}
+    - {id_parcela: P3, situacao: aberta, data_vencimento: '2026-06-26', valid_from: '2026-05-27', valid_to: '2026-05-28'}
+    - {id_parcela: P3, situacao: aberta, data_vencimento: '2026-06-26', valid_from: '2026-05-28', valid_to: '9999-12-31'}
+
+- name: historico_de_parcela_reexecuta_o_dia_que_falhou
+  description: >-
+    28/05 gravou o saldo e não gravou o histórico, e 29/05 já rodou. Reexecutar 28/05 mantém P1 sem mudança e
+    devolve o valor que P2 só teve no dia 28.
+  model: int_hist_parcela
+  overrides:
+    macros: {is_incremental: true}
+    vars: {data_processamento: '2026-05-28'}
+  given:
+  - input: ref('int_fato_saldo_diario')
+    rows:
+    - {data_referencia: '2026-05-27'}
+    - {data_referencia: '2026-05-28'}
+    - {data_referencia: '2026-05-29'}
+  - input: source('quarentena_source1', 'parcelas')
+    rows: []
+  - input: ref('stg_source1_parcelas')
+    rows:
+    - {banco: credito, id_parcela: P1, id_contrato: C1, data_particao: '2026-05-27', situacao: aberta, data_vencimento: '2026-06-26', valor_devido: 100}
+    - {banco: credito, id_parcela: P1, id_contrato: C1, data_particao: '2026-05-28', situacao: aberta, data_vencimento: '2026-06-26', valor_devido: 100}
+    - {banco: credito, id_parcela: P1, id_contrato: C1, data_particao: '2026-05-29', situacao: aberta, data_vencimento: '2026-06-26', valor_devido: 100}
+    - {banco: credito, id_parcela: P2, id_contrato: C1, data_particao: '2026-05-27', situacao: aberta, data_vencimento: '2026-06-26', valor_devido: 100}
+    - {banco: credito, id_parcela: P2, id_contrato: C1, data_particao: '2026-05-28', situacao: aberta, data_vencimento: '2026-06-26', valor_devido: 130}
+    - {banco: credito, id_parcela: P2, id_contrato: C1, data_particao: '2026-05-29', situacao: aberta, data_vencimento: '2026-06-26', valor_devido: 100}
+  - input: this
+    format: sql
+    rows: |
+      select 'credito'::varchar as banco, v.id_parcela::varchar as id_parcela, 'C1'::varchar as id_contrato,
+          'aberta'::varchar as situacao, '2026-06-26'::date as data_vencimento, 100::number(18, 2) as valor_devido,
+          '2026-05-27'::date as processamento_origem, '2026-05-27'::date as valid_from,
+          '9999-12-31'::date as valid_to
+      from values ('P1'), ('P2') as v (id_parcela)
+  expect:
+    rows:
+    - {id_parcela: P1, valor_devido: 100, processamento_origem: '2026-05-27', valid_from: '2026-05-27', valid_to: '9999-12-31'}
+    - {id_parcela: P2, valor_devido: 100, processamento_origem: '2026-05-27', valid_from: '2026-05-27', valid_to: '2026-05-28'}
+    - {id_parcela: P2, valor_devido: 130, processamento_origem: '2026-05-28', valid_from: '2026-05-28', valid_to: '2026-05-29'}
+    - {id_parcela: P2, valor_devido: 100, processamento_origem: '2026-05-29', valid_from: '2026-05-29', valid_to: '9999-12-31'}
+
+- name: saldo_diario_tira_a_quarentena_e_a_duplicata_exata
+  description: Na incremental entra só o dia. A duplicata que só difere em `updated_at` entra uma vez.
+  model: int_fato_saldo_diario
+  overrides:
+    macros: {is_incremental: true}
+    vars: {data_processamento: '2026-05-28'}
+  given:
+  - input: source('quarentena_source1', 'contratos')
+    rows:
+    - {banco: credito, id_contrato: C2, data_particao: '2026-05-28'}
+  - input: ref('stg_source1_contratos')
+    rows:
+    - {banco: credito, id_contrato: C1, data_particao: '2026-05-27', saldo_devedor: 900, receita_juros_mes: 10}
+    - {banco: credito, id_contrato: C1, data_particao: '2026-05-28', saldo_devedor: 800, receita_juros_mes: 11, updated_at: '2026-05-28 01:00:00'}
+    - {banco: credito, id_contrato: C1, data_particao: '2026-05-28', saldo_devedor: 800, receita_juros_mes: 11, updated_at: '2026-05-28 02:00:00'}
+    - {banco: credito, id_contrato: C2, data_particao: '2026-05-28', saldo_devedor: 500, receita_juros_mes: 5}
+  - input: this
+    format: sql
+    rows: select 1 as nao_lido where false
+  expect:
+    rows:
+    - {id_contrato: C1, data_referencia: '2026-05-28', saldo_devedor: 800, receita_juros_mes: 11, processamento_origem: '2026-05-28'}
+
+- name: saldo_diario_na_primeira_carga_le_ate_a_data
+  model: int_fato_saldo_diario
+  overrides:
+    macros: {is_incremental: false}
+    vars: {data_processamento: '2026-05-28'}
+  given:
+  - input: source('quarentena_source1', 'contratos')
+    rows: []
+  - input: ref('stg_source1_contratos')
+    rows:
+    - {banco: credito, id_contrato: C1, data_particao: '2026-05-27', saldo_devedor: 900}
+    - {banco: credito, id_contrato: C1, data_particao: '2026-05-28', saldo_devedor: 800}
+    - {banco: credito, id_contrato: C1, data_particao: '2026-05-29', saldo_devedor: 700}
+  expect:
+    rows:
+    - {data_referencia: '2026-05-27', saldo_devedor: 900}
+    - {data_referencia: '2026-05-28', saldo_devedor: 800}
+
+- name: fato_parcela_escolhe_a_versao_e_mede_o_atraso_no_corte
+  description: >-
+    Reexecução de 28/05 com o saldo já em 31/05, o corte. P1 paga no vencimento, P2 vencida, P3 vista já
+    vencida (evento antes da primeira versão), P4 renegociada, P5 vencida que saiu da source e P6 com o
+    vencimento antecipado para antes da versão nova (o atraso segue o vencimento da própria linha).
+  model: int_fato_parcela
+  overrides:
+    vars: {data_processamento: '2026-05-28'}
+  given:
+  - input: ref('int_fato_saldo_diario')
+    rows:
+    - {data_referencia: '2026-05-28'}
+    - {data_referencia: '2026-05-31'}
+  - input: ref('int_hist_parcela')
+    rows:
+    - {chave_de_versao: 1, banco: credito, id_parcela: P1, id_contrato: C1, situacao: aberta, data_vencimento: '2026-05-29', valor_devido: 100, processamento_origem: '2026-05-27', valid_from: '2026-05-27', valid_to: '2026-05-29'}
+    - {chave_de_versao: 2, banco: credito, id_parcela: P2, id_contrato: C1, situacao: aberta, data_vencimento: '2026-05-27', valor_devido: 200, processamento_origem: '2026-05-27', valid_from: '2026-05-27', valid_to: '2026-05-28'}
+    - {chave_de_versao: 3, banco: credito, id_parcela: P2, id_contrato: C1, situacao: vencida, data_vencimento: '2026-05-27', valor_devido: 200, processamento_origem: '2026-05-28', valid_from: '2026-05-28', valid_to: '9999-12-31'}
+    - {chave_de_versao: 4, banco: credito, id_parcela: P3, id_contrato: C2, situacao: vencida, data_vencimento: '2026-05-10', valor_devido: 300, processamento_origem: '2026-05-28', valid_from: '2026-05-28', valid_to: '9999-12-31'}
+    - {chave_de_versao: 5, banco: credito, id_parcela: P4, id_contrato: C3, situacao: aberta, data_vencimento: '2026-06-01', valor_devido: 400, processamento_origem: '2026-05-27', valid_from: '2026-05-27', valid_to: '2026-05-28'}
+    - {chave_de_versao: 6, banco: credito, id_parcela: P4, id_contrato: C3, situacao: renegociada, data_vencimento: '2026-07-31', valor_devido: 400, processamento_origem: '2026-05-28', valid_from: '2026-05-28', valid_to: '9999-12-31'}
+    - {chave_de_versao: 7, banco: credito, id_parcela: P5, id_contrato: C4, situacao: vencida, data_vencimento: '2026-05-20', valor_devido: 500, processamento_origem: '2026-05-27', valid_from: '2026-05-27', valid_to: '2026-05-28'}
+    - {chave_de_versao: 8, banco: credito, id_parcela: P6, id_contrato: C5, situacao: aberta, data_vencimento: '2026-06-30', valor_devido: 100, processamento_origem: '2026-05-27', valid_from: '2026-05-27', valid_to: '2026-05-29'}
+    - {chave_de_versao: 9, banco: credito, id_parcela: P6, id_contrato: C5, situacao: vencida, data_vencimento: '2026-05-27', valor_devido: 130, processamento_origem: '2026-05-29', valid_from: '2026-05-29', valid_to: '9999-12-31'}
+  expect:
+    rows:
+    - {id_parcela: P1, chave_de_versao_parcela: 1, data_vencimento: '2026-05-29', valor_devido: 100, dias_em_atraso: 0, processamento_origem: '2026-05-27'}
+    - {id_parcela: P2, chave_de_versao_parcela: 2, data_vencimento: '2026-05-27', valor_devido: 200, dias_em_atraso: 4, processamento_origem: '2026-05-27'}
+    - {id_parcela: P3, chave_de_versao_parcela: 4, data_vencimento: '2026-05-10', valor_devido: 300, dias_em_atraso: 21, processamento_origem: '2026-05-28'}
+    - {id_parcela: P4, chave_de_versao_parcela: 6, data_vencimento: '2026-07-31', valor_devido: 400, dias_em_atraso: 0, processamento_origem: '2026-05-27'}
+    - {id_parcela: P5, chave_de_versao_parcela: 7, data_vencimento: '2026-05-20', valor_devido: 500, dias_em_atraso: 0, processamento_origem: '2026-05-27'}
+    - {id_parcela: P6, chave_de_versao_parcela: 8, data_vencimento: '2026-05-27', valor_devido: 100, dias_em_atraso: 4, processamento_origem: '2026-05-27'}
+
+- name: fato_pagamento_le_cada_mes_do_ultimo_snapshot
+  description: >-
+    Primeira carga em 02/06. Abril vem de 31/05 e maio e junho, de 02/06. PG2 (baixa duplicada) e PG5 somem,
+    PG3 fica estornado, PG4, em quarentena, mantém a última linha boa e PG7 não tem parcela conhecida.
+  model: int_fato_pagamento
+  overrides:
+    macros: {is_incremental: false}
+    vars: {data_processamento: '2026-06-02'}
+  given:
+  - &pg_dias
+    input: ref('int_fato_saldo_diario')
+    rows:
+    - {data_referencia: '2026-05-30'}
+    - {data_referencia: '2026-05-31'}
+    - {data_referencia: '2026-06-01'}
+    - {data_referencia: '2026-06-02'}
+  - &pg_quarentena
+    input: source('quarentena_source1', 'pagamentos')
+    rows:
+    - {banco: pagamentos, id_pagamento: PG4, data_particao: '2026-06-02'}
+  - &pg_lote
+    input: ref('stg_source1_pagamentos')
+    rows:
+    - {banco: pagamentos, id_pagamento: PG1, id_parcela: C1-P1, data_pagamento: '2026-04-10', situacao: confirmado, valor_pago: 100, data_particao: '2026-05-30'}
+    - {banco: pagamentos, id_pagamento: PG1, id_parcela: C1-P1, data_pagamento: '2026-04-10', situacao: confirmado, valor_pago: 100, data_particao: '2026-05-31'}
+    - {banco: pagamentos, id_pagamento: PG2, id_parcela: C1-P1, data_pagamento: '2026-04-10', situacao: confirmado, valor_pago: 100, data_particao: '2026-05-30'}
+    - {banco: pagamentos, id_pagamento: PG3, id_parcela: C1-P1, data_pagamento: '2026-05-05', situacao: confirmado, valor_pago: 200, data_particao: '2026-05-30'}
+    - {banco: pagamentos, id_pagamento: PG3, id_parcela: C1-P1, data_pagamento: '2026-05-05', situacao: confirmado, valor_pago: 200, data_particao: '2026-06-01'}
+    - {banco: pagamentos, id_pagamento: PG3, id_parcela: C1-P1, data_pagamento: '2026-05-05', situacao: estornado, valor_pago: 200, data_particao: '2026-06-02'}
+    - {banco: pagamentos, id_pagamento: PG4, id_parcela: C1-P1, data_pagamento: '2026-05-20', situacao: confirmado, valor_pago: 300, data_particao: '2026-05-31'}
+    - {banco: pagamentos, id_pagamento: PG4, id_parcela: C1-P1, data_pagamento: '2026-05-20', situacao: confirmado, valor_pago: 310, data_particao: '2026-06-01'}
+    - {banco: pagamentos, id_pagamento: PG4, id_parcela: C1-P1, data_pagamento: '2026-05-20', situacao: confirmado, valor_pago: 0, data_particao: '2026-06-02'}
+    - {banco: pagamentos, id_pagamento: PG5, id_parcela: C1-P1, data_pagamento: '2026-05-21', situacao: confirmado, valor_pago: 400, data_particao: '2026-05-31'}
+    - {banco: pagamentos, id_pagamento: PG6, id_parcela: C1-P1, data_pagamento: '2026-06-01', situacao: confirmado, valor_pago: 500, data_particao: '2026-06-01'}
+    - {banco: pagamentos, id_pagamento: PG6, id_parcela: C1-P1, data_pagamento: '2026-06-01', situacao: confirmado, valor_pago: 500, data_particao: '2026-06-02'}
+    - {banco: pagamentos, id_pagamento: PG7, id_parcela: C9-P1, data_pagamento: '2026-06-01', situacao: confirmado, valor_pago: 600, data_particao: '2026-06-02'}
+  - &pg_parcelas
+    input: ref('int_hist_parcela')
+    rows:
+    - {banco: credito, id_parcela: C1-P1, id_contrato: C1, valid_from: '2026-05-30'}
+  - &pg_contratos
+    input: ref('int_hist_contrato')
+    rows:
+    - {chave_de_versao: 10, banco: credito, id_contrato: C1, valid_from: '2026-05-30', valid_to: '2026-06-01'}
+    - {chave_de_versao: 11, banco: credito, id_contrato: C1, valid_from: '2026-06-01', valid_to: '9999-12-31'}
+  expect:
+    rows:
+    - {id_pagamento: PG1, id_contrato: C1, chave_de_versao_contrato: 10, situacao: confirmado, valor_pago: 100, processamento_origem: '2026-05-30', mes_pagamento: '2026-04-01'}
+    - {id_pagamento: PG3, id_contrato: C1, chave_de_versao_contrato: 10, situacao: estornado, valor_pago: 200, processamento_origem: '2026-05-30', mes_pagamento: '2026-05-01'}
+    - {id_pagamento: PG4, id_contrato: C1, chave_de_versao_contrato: 10, situacao: confirmado, valor_pago: 310, processamento_origem: '2026-05-31', mes_pagamento: '2026-05-01'}
+    - {id_pagamento: PG6, id_contrato: C1, chave_de_versao_contrato: 11, situacao: confirmado, valor_pago: 500, processamento_origem: '2026-06-01', mes_pagamento: '2026-06-01'}
+    - {id_pagamento: PG7, id_contrato: null, chave_de_versao_contrato: 0, situacao: confirmado, valor_pago: 600, processamento_origem: '2026-06-02', mes_pagamento: '2026-06-01'}
+
+- name: fato_pagamento_reexecuta_dia_antigo_sem_andar_para_tras
+  description: >-
+    Reexecução de 31/05 com junho já processado: refaz de abril a junho, cada mês ainda pelo seu último snapshot,
+    e junho volta a apontar para as versões do histórico refeito.
+  model: int_fato_pagamento
+  overrides:
+    macros: {is_incremental: true}
+    vars: {data_processamento: '2026-05-31'}
+  given:
+  - *pg_dias
+  - *pg_quarentena
+  - *pg_lote
+  - *pg_parcelas
+  - *pg_contratos
+  - input: this
+    format: sql
+    rows: select 1 as nao_lido where false
+  expect:
+    rows:
+    - {id_pagamento: PG1, chave_de_versao_contrato: 10, valor_pago: 100, situacao: confirmado, mes_pagamento: '2026-04-01'}
+    - {id_pagamento: PG3, chave_de_versao_contrato: 10, valor_pago: 200, situacao: estornado, mes_pagamento: '2026-05-01'}
+    - {id_pagamento: PG4, chave_de_versao_contrato: 10, valor_pago: 310, situacao: confirmado, mes_pagamento: '2026-05-01'}
+    - {id_pagamento: PG6, chave_de_versao_contrato: 11, valor_pago: 500, situacao: confirmado, mes_pagamento: '2026-06-01'}
+    - {id_pagamento: PG7, chave_de_versao_contrato: 0, valor_pago: 600, situacao: confirmado, mes_pagamento: '2026-06-01'}
+
+- name: fato_pagamento_reexecuta_o_ultimo_dia_do_mes_que_falhou
+  description: >-
+    31/05 gravou o saldo e não gravou o fato, e 01/06 já rodou sem refazer abril. Reexecutar 31/05 refaz abril
+    pelo snapshot do dia, onde o pagamento aparece estornado, com a origem no primeiro dia em que apareceu.
+  model: int_fato_pagamento
+  overrides:
+    macros: {is_incremental: true}
+    vars: {data_processamento: '2026-05-31'}
+  given:
+  - input: ref('int_fato_saldo_diario')
+    rows:
+    - {data_referencia: '2026-04-01'}
+    - {data_referencia: '2026-05-30'}
+    - {data_referencia: '2026-05-31'}
+    - {data_referencia: '2026-06-01'}
+  - input: source('quarentena_source1', 'pagamentos')
+    rows: []
+  - input: ref('stg_source1_pagamentos')
+    rows:
+    - {banco: pagamentos, id_pagamento: PG8, id_parcela: C1-P1, data_pagamento: '2026-04-01', situacao: confirmado, valor_pago: 100, data_particao: '2026-04-01'}
+    - {banco: pagamentos, id_pagamento: PG8, id_parcela: C1-P1, data_pagamento: '2026-04-01', situacao: confirmado, valor_pago: 100, data_particao: '2026-05-30'}
+    - {banco: pagamentos, id_pagamento: PG8, id_parcela: C1-P1, data_pagamento: '2026-04-01', situacao: estornado, valor_pago: 100, data_particao: '2026-05-31'}
+    - {banco: pagamentos, id_pagamento: PG9, id_parcela: C1-P1, data_pagamento: '2026-05-20', situacao: confirmado, valor_pago: 200, data_particao: '2026-05-31'}
+    - {banco: pagamentos, id_pagamento: PG9, id_parcela: C1-P1, data_pagamento: '2026-05-20', situacao: confirmado, valor_pago: 200, data_particao: '2026-06-01'}
+  - input: ref('int_hist_parcela')
+    rows: []
+  - input: ref('int_hist_contrato')
+    rows: []
+  - input: this
+    format: sql
+    rows: select 1 as nao_lido where false
+  expect:
+    rows:
+    - {id_pagamento: PG8, situacao: estornado, valor_pago: 100, processamento_origem: '2026-04-01', mes_pagamento: '2026-04-01'}
+    - {id_pagamento: PG9, situacao: confirmado, valor_pago: 200, processamento_origem: '2026-05-31', mes_pagamento: '2026-05-01'}

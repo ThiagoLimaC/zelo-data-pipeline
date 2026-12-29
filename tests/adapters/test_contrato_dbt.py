@@ -284,10 +284,29 @@ def manifesto(tmp_path_factory) -> dict:
     return _ler_manifesto(tmp_path_factory.mktemp("dbt"))
 
 
+# Estratégia e chave de sobrescrita de cada tabela do `int` da source 1: o que mantém a reexecução idempotente.
+SOBRESCRITA_INT_SOURCE1 = {
+    "int_fato_saldo_diario": ("delete+insert", "data_referencia"),
+    "int_hist_contrato": ("insert_overwrite", None),
+    "int_hist_parcela": ("insert_overwrite", None),
+    "int_fato_parcela": ("insert_overwrite", None),
+    "int_fato_pagamento": ("delete+insert", "mes_pagamento"),
+}
+
+SEVERIDADE_SOURCE1 = {
+    "par_contrato_parcelas": "error",
+    "receita_sem_queda_no_mes": "error",
+    "id_contrato_unico_entre_bancos": "error",
+    "pagamento_sem_parcela": "warn",
+    "duplicatas_exatas_source1": "warn",
+}
+
+
 def test_dbt_parse_acha_os_modelos_com_contrato_valido(manifesto):
     modelos = {n["name"]: n for n in manifesto["nodes"].values() if n["resource_type"] == "model"}
     assert sorted(modelos) == [
-        "int_contrato_parcelas", "mart_n0_contratos", "stg_contratos", "stg_parcelas",
+        "int_contrato_parcelas", "int_fato_pagamento", "int_fato_parcela", "int_fato_saldo_diario",
+        "int_hist_contrato", "int_hist_parcela", "mart_n0_contratos", "stg_contratos", "stg_parcelas",
         "stg_source1_contratos", "stg_source1_pagamentos", "stg_source1_parcelas",
     ]  # fmt: skip
 
@@ -309,6 +328,7 @@ def test_cada_camada_vai_para_o_proprio_esquema(manifesto):
         "stg_source1_contratos": "STAGING",
         "stg_source1_parcelas": "STAGING",
         "stg_source1_pagamentos": "STAGING",
+        **{nome: "INT" for nome in SOBRESCRITA_INT_SOURCE1},
     }
 
 
@@ -322,6 +342,11 @@ def test_a_tabela_nao_repete_o_nome_da_camada(manifesto):
         "stg_source1_contratos": "source1_contratos",
         "stg_source1_parcelas": "source1_parcelas",
         "stg_source1_pagamentos": "source1_pagamentos",
+        "int_fato_saldo_diario": "fato_saldo_diario",
+        "int_hist_contrato": "hist_contrato",
+        "int_hist_parcela": "hist_parcela",
+        "int_fato_parcela": "fato_parcela",
+        "int_fato_pagamento": "fato_pagamento",
     }
 
 
@@ -368,7 +393,9 @@ def test_a_tag_sintetico_leva_os_modelos_e_o_teste_de_orfas_e_nada_da_source1(tm
 def test_a_tag_source1_leva_so_o_que_e_da_source1(tmp_path):
     nomes = _selecionados("source1", tmp_path)
     assert {"stg_source1_contratos", "stg_source1_parcelas", "stg_source1_pagamentos"} <= nomes
-    assert not [n for n in nomes if "source1" not in n]
+    # Os testes de dado não têm tag própria: entram pela seleção indireta dos modelos que leem.
+    assert {*SOBRESCRITA_INT_SOURCE1, *SEVERIDADE_SOURCE1} <= nomes
+    assert not nomes & _selecionados("sintetico", tmp_path)
 
 
 def test_dbt_le_a_bruta_e_a_quarentena_e_nao_os_rejeitados(manifesto):
@@ -403,3 +430,71 @@ def test_dbt_data_fora_do_formato_aborta(tmp_path):
     resultado = _dbt(["parse"], tmp_path, "{data_processamento: '2026-01-20; drop table x'}")
     assert resultado.returncode != 0
     assert "AAAA-MM-DD" in resultado.stdout + resultado.stderr
+
+
+def _nos_por_nome(manifesto: dict) -> dict[str, dict]:
+    return {n["name"]: n for n in manifesto["nodes"].values()}
+
+
+@pytest.mark.parametrize(("nome", "sobrescrita"), SOBRESCRITA_INT_SOURCE1.items())
+def test_int_da_source1_tem_contrato_e_a_estrategia_de_cada_tabela(manifesto, nome, sobrescrita):
+    config = _nos_por_nome(manifesto)[nome]["config"]
+    obtido = (config["incremental_strategy"], config.get("unique_key"))
+    assert (config["materialized"], *obtido) == ("incremental", *sobrescrita)
+    assert (config["on_schema_change"], config["contract"]["enforced"]) == ("fail", True)
+
+
+@pytest.mark.parametrize("nome", ["int_hist_contrato", "int_hist_parcela", "int_fato_parcela"])
+def test_insert_overwrite_materializa_a_consulta_antes_e_insere_todas_as_colunas(manifesto, nome):
+    # O `insert_overwrite` do Snowflake troca a tabela inteira e só insere as colunas listadas.
+    no = _nos_por_nome(manifesto)[nome]
+    assert no["config"]["tmp_relation_type"] == "table"
+    assert sorted(no["config"]["overwrite_columns"]) == sorted(no["columns"])
+
+
+@pytest.mark.parametrize("nome", SOBRESCRITA_INT_SOURCE1)
+def test_int_da_source1_nao_leva_dado_pessoal_nem_o_identificador_substituto(manifesto, nome):
+    colunas = set(_nos_por_nome(manifesto)[nome]["columns"])
+    assert not {"cpf_cliente", "cpf_hmac", "cpf_motivo", "id_substituto"} & colunas
+
+
+@pytest.mark.parametrize(("teste", "severidade"), SEVERIDADE_SOURCE1.items())
+def test_severidade_dos_testes_de_dado_da_source1(manifesto, teste, severidade):
+    no = _nos_por_nome(manifesto)[teste]
+    assert (no["resource_type"], no["config"]["severity"].lower()) == ("test", severidade)
+
+
+def _argumentos_por_modelo(manifesto: dict, teste: str, argumento: str) -> dict[str, list[str]]:
+    return {
+        no["attached_node"].split(".")[-1]: no["test_metadata"]["kwargs"][argumento]
+        for no in manifesto["nodes"].values()
+        if no.get("test_metadata", {}).get("name") == teste and "source1" in no["original_file_path"]
+    }
+
+
+def test_cada_int_da_source1_tem_teste_de_chave_unica_no_grao(manifesto):
+    # Grãos lidos do LLD do modelo dimensional do `int`.
+    assert _argumentos_por_modelo(manifesto, "chave_unica", "colunas") == {
+        "int_fato_saldo_diario": ["banco", "id_contrato", "data_referencia"],
+        "int_hist_contrato": ["banco", "id_contrato", "valid_from"],
+        "int_hist_parcela": ["banco", "id_parcela", "valid_from"],
+        "int_fato_parcela": ["banco", "id_parcela"],
+        "int_fato_pagamento": ["banco", "id_pagamento"],
+    }
+
+
+def test_cada_historico_da_source1_tem_teste_de_intervalos_sem_sobreposicao(manifesto):
+    assert _argumentos_por_modelo(manifesto, "intervalos_sem_sobreposicao", "chave") == {
+        "int_hist_contrato": ["banco", "id_contrato"],
+        "int_hist_parcela": ["banco", "id_parcela"],
+    }
+
+
+def test_todo_int_da_source1_tem_teste_unitario(manifesto):
+    assert {t["model"] for t in manifesto["unit_tests"].values()} == set(SOBRESCRITA_INT_SOURCE1)
+
+
+@pytest.mark.parametrize("nome", [n for n in SOBRESCRITA_INT_SOURCE1 if n != "int_fato_saldo_diario"])
+def test_quem_le_os_dias_processados_e_construido_depois_do_saldo_diario(manifesto, nome):
+    # O corte e os dias do histórico saem do saldo diário: sem a dependência, o `build` pode ler o de ontem.
+    assert "model.zelo.int_fato_saldo_diario" in _nos_por_nome(manifesto)[nome]["depends_on"]["nodes"]
