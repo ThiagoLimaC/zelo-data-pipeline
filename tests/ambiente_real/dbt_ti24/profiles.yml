@@ -1,0 +1,17 @@
+# Perfil do mini-projeto: as mesmas variáveis do `dbt/profiles.yml`, mas o esquema é o temporário do teste, que o
+# apaga no fim. Sem valor padrão, para nada ser criado fora dele. A marca da consulta é o que a medição filtra.
+ti24:
+  target: padrao
+  outputs:
+    padrao:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: "{{ env_var('SNOWFLAKE_USER') }}"
+      role: "{{ env_var('SNOWFLAKE_ROLE') }}"
+      warehouse: "{{ env_var('SNOWFLAKE_WAREHOUSE') }}"
+      database: "{{ env_var('SNOWFLAKE_DATABASE') }}"
+      schema: "{{ env_var('ZELO_TI24_ESQUEMA') }}"
+      query_tag: "{{ env_var('ZELO_TI24_ESQUEMA') }}"
+      private_key: "{{ env_var('DBT_ENV_SECRET_CHAVE_PEM') }}"
+      private_key_passphrase: "{{ env_var('DBT_ENV_SECRET_CHAVE_PASSPHRASE') }}"
+      threads: 1
