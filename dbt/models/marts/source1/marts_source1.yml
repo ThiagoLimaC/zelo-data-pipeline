@@ -1,0 +1,360 @@
+# Contrato dbt dos marts da source 1, escrito à mão: as colunas são do modelo, e não da borda.
+# Grão, chaves e regras de cada tabela: LLD do modelo dimensional dos marts. As medidas que dependem de outras
+# sources entram com elas.
+version: 2
+
+models:
+- name: dim_produto
+  description: Um produto de crédito.
+  config:
+    contract:
+      enforced: true
+  columns:
+  - name: chave_produto
+    data_type: number(38,0)
+    description: Chave da dimensão. 0 é o membro "não informado".
+    constraints: [{type: not_null}]
+    data_tests:
+    - unique
+  - name: codigo_produto
+    data_type: varchar
+    description: Código do produto de crédito. Nulo no membro "não informado".
+
+- name: n1_dim_produto
+  description: Visão de `dim_produto` no esquema do N1.
+  config:
+    contract:
+      enforced: true
+  columns:
+  - name: chave_produto
+    data_type: number(38,0)
+    description: Chave da dimensão. 0 é o membro "não informado".
+    constraints: [{type: not_null}]
+  - name: codigo_produto
+    data_type: varchar
+    description: Código do produto de crédito. Nulo no membro "não informado".
+
+- name: dim_parceiro
+  description: Um parceiro que origina contratos.
+  config:
+    contract:
+      enforced: true
+  columns:
+  - name: chave_parceiro
+    data_type: number(38,0)
+    description: Chave da dimensão. 0 é o membro "não informado", o do app próprio.
+    constraints: [{type: not_null}]
+    data_tests:
+    - unique
+  - name: id_parceiro
+    data_type: varchar
+    description: Código do parceiro que originou o contrato. Nulo no membro "não informado".
+
+- name: n1_dim_parceiro
+  description: Visão de `dim_parceiro` no esquema do N1.
+  config:
+    contract:
+      enforced: true
+  columns:
+  - name: chave_parceiro
+    data_type: number(38,0)
+    description: Chave da dimensão. 0 é o membro "não informado", o do app próprio.
+    constraints: [{type: not_null}]
+  - name: id_parceiro
+    data_type: varchar
+    description: Código do parceiro que originou o contrato. Nulo no membro "não informado".
+
+- name: dim_safra
+  description: Um mês de origem de contratos.
+  config:
+    contract:
+      enforced: true
+  columns:
+  - name: chave_safra
+    data_type: number(38,0)
+    description: Chave da dimensão. 0 é o membro "não informado".
+    constraints: [{type: not_null}]
+    data_tests:
+    - unique
+  - name: mes_origem
+    data_type: date
+    description: Primeiro dia do mês de origem. Nulo no membro "não informado".
+  - name: ano
+    data_type: number(38,0)
+    description: Ano da safra.
+  - name: mes
+    data_type: number(38,0)
+    description: Mês da safra, de 1 a 12.
+
+- name: n1_dim_safra
+  description: Visão de `dim_safra` no esquema do N1.
+  config:
+    contract:
+      enforced: true
+  columns:
+  - name: chave_safra
+    data_type: number(38,0)
+    description: Chave da dimensão. 0 é o membro "não informado".
+    constraints: [{type: not_null}]
+  - name: mes_origem
+    data_type: date
+    description: Primeiro dia do mês de origem. Nulo no membro "não informado".
+  - name: ano
+    data_type: number(38,0)
+    description: Ano da safra.
+  - name: mes
+    data_type: number(38,0)
+    description: Mês da safra, de 1 a 12.
+
+- name: dim_mes_referencia
+  description: Um mês de referência dos marts.
+  config:
+    contract:
+      enforced: true
+  columns:
+  - name: chave_mes
+    data_type: number(38,0)
+    description: Chave da dimensão.
+    constraints: [{type: not_null}]
+    data_tests:
+    - unique
+  - name: mes_referencia
+    data_type: date
+    description: Primeiro dia do mês de referência.
+    constraints: [{type: not_null}]
+  - name: ano
+    data_type: number(38,0)
+    description: Ano do mês.
+    constraints: [{type: not_null}]
+  - name: mes
+    data_type: number(38,0)
+    description: Mês do ano, de 1 a 12.
+    constraints: [{type: not_null}]
+
+- name: n1_dim_mes_referencia
+  description: Visão de `dim_mes_referencia` no esquema do N1.
+  config:
+    contract:
+      enforced: true
+  columns:
+  - name: chave_mes
+    data_type: number(38,0)
+    description: Chave da dimensão.
+    constraints: [{type: not_null}]
+  - name: mes_referencia
+    data_type: date
+    description: Primeiro dia do mês de referência.
+    constraints: [{type: not_null}]
+  - name: ano
+    data_type: number(38,0)
+    description: Ano do mês.
+    constraints: [{type: not_null}]
+  - name: mes
+    data_type: number(38,0)
+    description: Mês do ano, de 1 a 12.
+    constraints: [{type: not_null}]
+
+- name: dim_cliente
+  description: Um cliente, sem identificação direta. Só existe no esquema do N1.
+  config:
+    contract:
+      enforced: true
+  columns:
+  - name: chave_cliente
+    data_type: number(38,0)
+    description: Chave da dimensão. 0 é o membro "não informado".
+    constraints: [{type: not_null}]
+    data_tests:
+    - unique
+  - name: id_cliente
+    data_type: varchar
+    description: Identificador substituto aleatório do titular. Nulo no membro "não informado".
+  - name: estado
+    data_type: varchar
+    description: UF do titular no contrato mais recente, um quase-identificador. Nula se a source não a fecha.
+
+- name: n1_contrato_mes
+  description: Um contrato em um mês de referência, por versão da publicação. Acesso restrito.
+  config:
+    contract:
+      enforced: true
+  data_tests:
+  - chave_unica:
+      arguments:
+        colunas: [banco, id_contrato, chave_mes, versao_publicacao]
+  columns:
+  - name: banco
+    data_type: varchar
+    description: Banco de origem do contrato.
+    constraints: [{type: not_null}]
+  - name: id_contrato
+    data_type: varchar
+    description: Identificador do contrato.
+    constraints: [{type: not_null}]
+  - name: chave_mes
+    data_type: number(38,0)
+    description: Mês de referência.
+    constraints: [{type: not_null}]
+    data_tests:
+    - relationships:
+        arguments:
+          to: ref('dim_mes_referencia')
+          field: chave_mes
+  - name: versao_publicacao
+    data_type: varchar
+    description: Versão da publicação. `previa` é a prévia gerencial, provisória.
+    constraints: [{type: not_null}]
+    data_tests:
+    - accepted_values:
+        arguments:
+          values: [previa]
+  - name: chave_cliente
+    data_type: number(38,0)
+    description: Titular do contrato.
+    constraints: [{type: not_null}]
+    data_tests:
+    - relationships:
+        arguments:
+          to: ref('dim_cliente')
+          field: chave_cliente
+  - name: chave_produto
+    data_type: number(38,0)
+    description: Produto do contrato no mês.
+    constraints: [{type: not_null}]
+    data_tests:
+    - relationships:
+        arguments:
+          to: ref('dim_produto')
+          field: chave_produto
+  - name: chave_parceiro
+    data_type: number(38,0)
+    description: Parceiro que originou o contrato, e 0 no app próprio.
+    constraints: [{type: not_null}]
+    data_tests:
+    - relationships:
+        arguments:
+          to: ref('dim_parceiro')
+          field: chave_parceiro
+  - name: chave_safra
+    data_type: number(38,0)
+    description: Safra, o mês da concessão.
+    constraints: [{type: not_null}]
+    data_tests:
+    - relationships:
+        arguments:
+          to: ref('dim_safra')
+          field: chave_safra
+  - name: chave_de_versao_contrato
+    data_type: number(38,0)
+    description: Versão do contrato que deu os atributos da linha.
+    constraints: [{type: not_null}]
+    data_tests:
+    - relationships:
+        arguments:
+          to: ref('int_hist_contrato')
+          field: chave_de_versao
+  - name: status
+    data_type: varchar
+    description: Situação do contrato no mês.
+    constraints: [{type: not_null}]
+  - name: saldo_devedor
+    data_type: number(18,2)
+    description: Saldo no último dia do mês com linha. Soma entre contratos, não entre meses. Nulo sem linha no mês.
+  - name: valor_atualizado
+    data_type: number(18,2)
+    description: Saldo com encargos no último dia do mês com linha. Nulo sem atraso ou sem linha no mês.
+  - name: exposicao_media
+    data_type: number(18,2)
+    description: Soma dos saldos diários sobre os dias corridos do mês, no corrente até o corte. Semiaditiva.
+    constraints: [{type: not_null}]
+  - name: receita_juros_mes
+    data_type: number(18,2)
+    description: Juros reconhecidos no mês, o acumulado do último dia com linha. Nulo sem linha no mês.
+  - name: contratos_na_populacao
+    data_type: number(38,0)
+    description: Sempre 1. Conta os contratos da população do mês.
+    constraints: [{type: not_null}]
+  - name: contratos_originados_no_mes
+    data_type: number(38,0)
+    description: 1 no contrato concedido no mês de referência, e 0 nos demais.
+    constraints: [{type: not_null}]
+  - name: data_corte
+    data_type: date
+    description: Último dia processado conhecido quando a linha foi calculada.
+    constraints: [{type: not_null}]
+
+- name: n0_mes_safra_produto_parceiro
+  description: Carteira agregada por mês, safra, produto e parceiro, por versão da publicação, sem dado pessoal.
+  config:
+    contract:
+      enforced: true
+  data_tests:
+  - chave_unica:
+      arguments:
+        colunas: [chave_mes, chave_safra, chave_produto, chave_parceiro, versao_publicacao]
+  columns:
+  - name: chave_mes
+    data_type: number(38,0)
+    description: Mês de referência.
+    constraints: [{type: not_null}]
+    data_tests:
+    - relationships:
+        arguments:
+          to: ref('dim_mes_referencia')
+          field: chave_mes
+  - name: chave_safra
+    data_type: number(38,0)
+    description: Safra.
+    constraints: [{type: not_null}]
+    data_tests:
+    - relationships:
+        arguments:
+          to: ref('dim_safra')
+          field: chave_safra
+  - name: chave_produto
+    data_type: number(38,0)
+    description: Produto.
+    constraints: [{type: not_null}]
+    data_tests:
+    - relationships:
+        arguments:
+          to: ref('dim_produto')
+          field: chave_produto
+  - name: chave_parceiro
+    data_type: number(38,0)
+    description: Parceiro, e 0 no app próprio.
+    constraints: [{type: not_null}]
+    data_tests:
+    - relationships:
+        arguments:
+          to: ref('dim_parceiro')
+          field: chave_parceiro
+  - name: versao_publicacao
+    data_type: varchar
+    description: Versão da publicação, a mesma do N1.
+    constraints: [{type: not_null}]
+  - name: saldo_devedor
+    data_type: number(18,2)
+    description: Soma do saldo devedor. Semiaditiva.
+  - name: valor_atualizado
+    data_type: number(18,2)
+    description: Soma do valor atualizado. Semiaditiva. Nulo sem contrato em atraso.
+  - name: exposicao_media
+    data_type: number(18,2)
+    description: Soma da exposição média. Semiaditiva.
+    constraints: [{type: not_null}]
+  - name: receita_juros_mes
+    data_type: number(18,2)
+    description: Soma da receita de juros do mês.
+  - name: contratos_na_populacao
+    data_type: number(38,0)
+    description: Contratos da população.
+    constraints: [{type: not_null}]
+  - name: contratos_originados_no_mes
+    data_type: number(38,0)
+    description: Contratos concedidos no mês.
+    constraints: [{type: not_null}]
+  - name: data_corte
+    data_type: date
+    description: Último dia processado conhecido quando a linha foi calculada.
+    constraints: [{type: not_null}]
