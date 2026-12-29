@@ -1,0 +1,256 @@
+# Contrato dbt do `int` da source 1, escrito à mão: as colunas são do modelo, e não da borda.
+# Grão, chaves e regras de cada tabela: LLD do modelo dimensional do `int`.
+version: 2
+
+models:
+- name: int_fato_saldo_diario
+  description: O saldo de cada contrato em cada dia processado, a base da exposição média e da receita do mês.
+  config:
+    contract:
+      enforced: true
+  data_tests:
+  - chave_unica:
+      arguments:
+        colunas: [banco, id_contrato, data_referencia]
+  columns:
+  - name: banco
+    data_type: varchar
+    description: Banco de origem do contrato.
+    constraints: [{type: not_null}]
+  - name: id_contrato
+    data_type: varchar
+    description: Identificador do contrato, único dentro do banco.
+    constraints: [{type: not_null}]
+  - name: data_referencia
+    data_type: date
+    description: Dia a que o saldo se refere, o da partição do snapshot.
+    constraints: [{type: not_null}]
+  - name: saldo_devedor
+    data_type: number(18,2)
+    description: Saldo que o cliente ainda deve no dia, em reais. Soma entre contratos, não entre dias.
+    constraints: [{type: not_null}]
+  - name: valor_atualizado
+    data_type: number(18,2)
+    description: Saldo com os encargos até o dia. Nulo quando o contrato não está em atraso.
+  - name: receita_juros_mes
+    data_type: number(18,2)
+    description: Juros reconhecidos no mês até o dia, em reais. O último dia do mês dá o valor do mês.
+    constraints: [{type: not_null}]
+  - name: processamento_origem
+    data_type: date
+    description: Data de processamento da partição bruta em que a linha apareceu.
+    constraints: [{type: not_null}]
+
+- name: int_hist_contrato
+  description: O estado de cada contrato em cada intervalo de tempo, derivado dos snapshots diários.
+  config:
+    contract:
+      enforced: true
+  data_tests:
+  - chave_unica:
+      arguments:
+        colunas: [banco, id_contrato, valid_from]
+  - intervalos_sem_sobreposicao:
+      arguments:
+        chave: [banco, id_contrato]
+  columns:
+  - name: chave_de_versao
+    data_type: number(38,0)
+    description: Chave da versão, derivada do banco, do contrato e do início da vigência.
+    constraints: [{type: not_null}]
+    data_tests: [unique]
+  - name: banco
+    data_type: varchar
+    description: Banco de origem do contrato.
+    constraints: [{type: not_null}]
+  - name: id_contrato
+    data_type: varchar
+    description: Identificador do contrato, que não muda na renegociação.
+    constraints: [{type: not_null}]
+  - name: chave_cliente
+    data_type: number(38,0)
+    description: Titular do contrato, pela chave do identificador substituto. 0 quando não informado.
+    constraints: [{type: not_null}]
+  - name: status
+    data_type: varchar
+    description: Situação do contrato no ciclo de vida. Abre versão.
+    constraints: [{type: not_null}]
+  - name: chave_produto
+    data_type: number(38,0)
+    description: Produto contratado. Abre versão.
+    constraints: [{type: not_null}]
+  - name: chave_parceiro
+    data_type: number(38,0)
+    description: Parceiro que originou o contrato, e 0 no app próprio. Abre versão.
+    constraints: [{type: not_null}]
+  - name: condicoes_renegociadas
+    data_type: varchar
+    description: Resumo das condições da última renegociação. Abre versão.
+  - name: quantidade_parcelas
+    data_type: number(38,0)
+    description: Número de parcelas contratado. Abre versão.
+    constraints: [{type: not_null}]
+  - name: data_origem
+    data_type: date
+    description: Data de concessão do contrato.
+    constraints: [{type: not_null}]
+  - name: processamento_origem
+    data_type: date
+    description: Data de processamento da partição bruta em que a versão apareceu.
+    constraints: [{type: not_null}]
+  - name: valid_from
+    data_type: date
+    description: Primeiro dia em que a versão vale.
+    constraints: [{type: not_null}]
+  - name: valid_to
+    data_type: date
+    description: Primeiro dia em que a versão deixa de valer, e 9999-12-31 na corrente.
+    constraints: [{type: not_null}]
+
+- name: int_hist_parcela
+  description: O estado de cada parcela em cada intervalo de tempo. A parcela paga some da source e fecha a versão.
+  config:
+    contract:
+      enforced: true
+  data_tests:
+  - chave_unica:
+      arguments:
+        colunas: [banco, id_parcela, valid_from]
+  - intervalos_sem_sobreposicao:
+      arguments:
+        chave: [banco, id_parcela]
+  columns:
+  - name: chave_de_versao
+    data_type: number(38,0)
+    description: Chave da versão, derivada do banco, da parcela e do início da vigência.
+    constraints: [{type: not_null}]
+    data_tests: [unique]
+  - name: banco
+    data_type: varchar
+    description: Banco de origem da parcela.
+    constraints: [{type: not_null}]
+  - name: id_parcela
+    data_type: varchar
+    description: Identificador da parcela, único dentro do banco.
+    constraints: [{type: not_null}]
+  - name: id_contrato
+    data_type: varchar
+    description: Contrato da parcela, no mesmo banco.
+    constraints: [{type: not_null}]
+  - name: situacao
+    data_type: varchar
+    description: Situação da parcela. Abre versão.
+    constraints: [{type: not_null}]
+  - name: data_vencimento
+    data_type: date
+    description: Vencimento da parcela. Abre versão.
+    constraints: [{type: not_null}]
+  - name: valor_devido
+    data_type: number(18,2)
+    description: Valor da parcela no vencimento, em reais. Abre versão.
+    constraints: [{type: not_null}]
+  - name: processamento_origem
+    data_type: date
+    description: Data de processamento da partição bruta em que a versão apareceu.
+    constraints: [{type: not_null}]
+  - name: valid_from
+    data_type: date
+    description: Primeiro dia em que a versão vale.
+    constraints: [{type: not_null}]
+  - name: valid_to
+    data_type: date
+    description: Primeiro dia em que a versão deixa de valer, e 9999-12-31 na corrente.
+    constraints: [{type: not_null}]
+
+- name: int_fato_parcela
+  description: Cada parcela no seu vencimento, com o valor devido e o atraso no corte.
+  config:
+    contract:
+      enforced: true
+  data_tests:
+  - chave_unica:
+      arguments:
+        colunas: [banco, id_parcela]
+  columns:
+  - name: banco
+    data_type: varchar
+    description: Banco de crédito.
+    constraints: [{type: not_null}]
+  - name: id_parcela
+    data_type: varchar
+    description: Identificador da parcela.
+    constraints: [{type: not_null}]
+  - name: id_contrato
+    data_type: varchar
+    description: Contrato da parcela.
+    constraints: [{type: not_null}]
+  - name: chave_de_versao_parcela
+    data_type: number(38,0)
+    description: Última versão da parcela iniciada até o vencimento e, se não há, a primeira conhecida.
+    constraints: [{type: not_null}]
+  - name: data_vencimento
+    data_type: date
+    description: Vencimento conhecido por último, o evento que escolhe a versão.
+    constraints: [{type: not_null}]
+  - name: valor_devido
+    data_type: number(18,2)
+    description: Valor da parcela na versão escolhida, em reais.
+    constraints: [{type: not_null}]
+  - name: dias_em_atraso
+    data_type: number(38,0)
+    description: Dias entre o vencimento e o corte, na parcela aberta e vencida. Zero nas demais.
+    constraints: [{type: not_null}]
+  - name: processamento_origem
+    data_type: date
+    description: Data de processamento da partição bruta em que a parcela apareceu pela primeira vez.
+    constraints: [{type: not_null}]
+
+- name: int_fato_pagamento
+  description: Cada pagamento recebido de uma parcela, a base do valor pago e da receita.
+  config:
+    contract:
+      enforced: true
+  data_tests:
+  - chave_unica:
+      arguments:
+        colunas: [banco, id_pagamento]
+  columns:
+  - name: banco
+    data_type: varchar
+    description: Banco de pagamentos.
+    constraints: [{type: not_null}]
+  - name: id_pagamento
+    data_type: varchar
+    description: Identificador do pagamento.
+    constraints: [{type: not_null}]
+  - name: id_parcela
+    data_type: varchar
+    description: Parcela que o pagamento quita, no banco de crédito.
+    constraints: [{type: not_null}]
+  - name: id_contrato
+    data_type: varchar
+    description: Contrato da parcela. Nulo quando a parcela não está no histórico.
+  - name: chave_de_versao_contrato
+    data_type: number(38,0)
+    description: Versão do contrato na data do pagamento. 0 quando o contrato não é conhecido.
+    constraints: [{type: not_null}]
+  - name: data_pagamento
+    data_type: date
+    description: Data do pagamento.
+    constraints: [{type: not_null}]
+  - name: situacao
+    data_type: varchar
+    description: Situação do pagamento, confirmado ou estornado. Só o confirmado conta como valor pago.
+    constraints: [{type: not_null}]
+  - name: valor_pago
+    data_type: number(18,2)
+    description: Valor recebido, em reais.
+    constraints: [{type: not_null}]
+  - name: processamento_origem
+    data_type: date
+    description: Primeira data de processamento, desde o mês do pagamento, em que ele apareceu.
+    constraints: [{type: not_null}]
+  - name: mes_pagamento
+    data_type: date
+    description: Primeiro dia do mês do pagamento, a unidade que a carga incremental sobrescreve.
+    constraints: [{type: not_null}]
