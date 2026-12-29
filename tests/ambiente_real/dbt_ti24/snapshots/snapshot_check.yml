@@ -1,0 +1,13 @@
+version: 2
+
+snapshots:
+- name: snapshot_check
+  description: >-
+    O caminho nativo do dbt para o mesmo histórico. `check_cols` é a lista de colunas que abrem versão do contrato,
+    e `hard_deletes: invalidate` fecha a versão do contrato que some.
+  relation: ref('lote_do_dia')
+  config:
+    strategy: check
+    unique_key: [banco, id_contrato]
+    check_cols: [status, produto, id_parceiro, condicoes_renegociadas, quantidade_parcelas]
+    hard_deletes: invalidate
