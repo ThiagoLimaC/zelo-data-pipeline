@@ -190,11 +190,11 @@ models:
     constraints: [{type: not_null}]
   - name: data_vencimento
     data_type: date
-    description: Vencimento da parcela, na versão escolhida.
+    description: Vencimento conhecido por último, o evento que escolhe a versão.
     constraints: [{type: not_null}]
   - name: valor_devido
     data_type: number(18,2)
-    description: Valor da parcela no vencimento, em reais.
+    description: Valor da parcela na versão escolhida, em reais.
     constraints: [{type: not_null}]
   - name: dias_em_atraso
     data_type: number(38,0)
