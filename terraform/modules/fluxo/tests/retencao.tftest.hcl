@@ -77,3 +77,27 @@ run "qualidade_da_source1_e_limite_do_fechamento" {
     error_message = "As duas rodam com a chave e o papel de qualidade."
   }
 }
+
+run "estado_das_sources_roda_como_qualidade_sem_acesso_ao_s3" {
+  command = plan
+
+  assert {
+    condition     = aws_ecs_task_definition.this["estado_sources"].family == "teste-tarefa-estado-sources" && jsondecode(aws_ecs_task_definition.this["estado_sources"].container_definitions)[0].entryPoint == ["python", "task_estado_sources.py"]
+    error_message = "O estado das sources tem a própria família, e a data vem de quem dispara."
+  }
+
+  assert {
+    condition     = jsondecode(aws_ecs_task_definition.this["estado_sources"].container_definitions)[0].secrets[0].valueFrom == "${var.segredos_arns["qualidade-chave"]}:chave_privada_pem::" && contains(jsondecode(aws_ecs_task_definition.this["estado_sources"].container_definitions)[0].environment, { name = "SNOWFLAKE_ROLE", value = "ZELO_TESTE_QUALIDADE" })
+    error_message = "O estado das sources grava o controle com a chave e o papel de qualidade."
+  }
+
+  assert {
+    condition     = contains(jsondecode(aws_ecs_task_definition.this["estado_sources"].container_definitions)[0].environment, { name = "SNOWFLAKE_USER", value = "ZELO_TESTE_QUALIDADE" })
+    error_message = "O estado das sources conecta com o usuário de qualidade."
+  }
+
+  assert {
+    condition     = aws_ecs_task_definition.this["estado_sources"].task_role_arn == null
+    error_message = "O estado das sources não tem papel de tarefa: só o mês fechado alcança o S3."
+  }
+}
