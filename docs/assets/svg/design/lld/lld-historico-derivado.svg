@@ -17,7 +17,7 @@
 <text x="460.0" y="280.0" text-anchor="middle" font-size="12" font-style="italic" fill="#222">mudou?</text>
 <rect x="690" y="20" width="270" height="64" rx="32.0" fill="#fad99a" stroke="#e0a040" stroke-width="1.5"/>
 <text x="825.0" y="48.0" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">Fecha a versão</text>
-<text x="825.0" y="64.0" text-anchor="middle" font-size="12" font-style="italic" fill="#222">a linha sumiu da source</text>
+<text x="825.0" y="64.0" text-anchor="middle" font-size="12" font-style="italic" fill="#222">sumiu, e não está na quarentena</text>
 <rect x="690" y="110" width="270" height="64" rx="32.0" fill="#fad99a" stroke="#e0a040" stroke-width="1.5"/>
 <text x="825.0" y="138.0" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">Abre a primeira versão</text>
 <text x="825.0" y="154.0" text-anchor="middle" font-size="12" font-style="italic" fill="#222">processamento_origem = dia</text>

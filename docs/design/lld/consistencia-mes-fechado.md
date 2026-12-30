@@ -1,19 +1,19 @@
 ---
 Status: Em vigor
-Versão: 1.10
-Atualizado em: 2026-12-23
+Versão: 1.11
+Atualizado em: 2026-12-29
 ---
 
 # Low-level design (LLD) de consistência e mês fechado
 
-> **Escopo:** define como o contrato e as parcelas fecham juntos, como um período se reexecuta (inclusive backfill e revisão de mês fechado), como o mês fechado é disparado e copiado, e como a prévia sinaliza a fonte faltante. Detalha o que as [ADRs 0009](../../decisions/0009-transformar-com-dbt-core.md) e [0011](../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md) decidiram e não as reabre. O mecanismo de gravação atômica é **provisório**: a escolha final depende de teste no Snowflake real ([seção 8](#roteiro-ambiente-real)). A terminologia segue o [glossário](../../glossario.md).
+> **Escopo:** define como o contrato e as parcelas fecham juntos, como um período se reexecuta (inclusive backfill e revisão de mês fechado), como o mês fechado é disparado e copiado, e como a prévia sinaliza a fonte faltante. Detalha o que as [ADRs 0009](../../decisions/0009-transformar-com-dbt-core.md) e [0011](../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md) decidiram e não as reabre. O par contrato e parcelas é protegido pela ordem do dbt e por teste, sem transação sobre os dois modelos ([seção 2.2](#gravacao-atomica)). A terminologia segue o [glossário](../../glossario.md).
 
 <a name="escopo-e-nao-metas"></a>
 ## 1. Escopo e não-metas
 
 **Entra neste documento:**
 
-- a unidade de consistência, o ponto único de leitura e a ordem de tentativa do mecanismo de gravação do par ([seção 2](#unidade-de-consistencia));
+- a unidade de consistência, o ponto único de leitura e a proteção do par na gravação ([seção 2](#unidade-de-consistencia));
 - a reexecução de período e o backfill ([seção 3](#reexecucao-e-backfill));
 - o disparo do fechamento, o limite de rejeitados e a cópia do mês fechado ([seção 4](#mes-fechado));
 - a revisão de mês fechado, com motivo, versão e limite ([seção 5](#revisao));
@@ -23,7 +23,6 @@ Atualizado em: 2026-12-23
 
 **Não-metas:**
 
-- Não escolhe o mecanismo final de atomicidade: registra a ordem de tentativa, e o teste decide.
 - Não define as camadas, o grão dos marts nem o modelo temporal: o dono é [camadas e modelo temporal](./modelo-dimensional/camadas-e-modelo-temporal.md).
 - Não define a ficha de carga, o critério de "igual" da deduplicação nem o dado tardio: o dono é [cargas](./sources/cargas.md).
 - Não define o contrato nem as colunas que ele exige: o dono é o [contrato por source](./sources/contrato-por-source.md).
@@ -38,46 +37,47 @@ A [unidade de consistência](../../glossario.md) tem dois tipos ([guidelines, se
 <a name="ponto-unico-de-leitura"></a>
 ### 2.1 Ponto único de leitura
 
-O leitor externo (marts, consumo, teste de invariante) lê o par pela **versão publicada no registro de versões**: uma tabela que diz, para cada mês de referência, qual versão da publicação está publicada. Uma versão pendente não aparece nela, e por isso não aparece para o leitor. Esse desenho vale com qualquer mecanismo de escrita por baixo e não depende do resultado do teste de transação.
+O leitor externo (marts, consumo, teste de invariante) lê o par pela **versão publicada no registro de versões**: uma tabela que diz, para cada mês de referência, qual versão da publicação está publicada. Uma versão pendente não aparece nela, e por isso não aparece para o leitor. Esse desenho vale com qualquer mecanismo de escrita por baixo e não depende do resultado do teste de transação. O registro de versões ainda não existe: entra com o fechamento da source 1. Até lá, o par da source 1 é consumido só pelos modelos do dbt, atrás do teste da [seção 2.2](#gravacao-atomica).
 
 **Alerta.** O Snowflake usa o isolamento `READ COMMITTED`: cada instrução enxerga o que estava commitado quando ela começou ([Snowflake, transações](https://docs.snowflake.com/en/sql-reference/transactions)). Dois `SELECT` em instruções separadas, em autocommit ou dentro da mesma transação, podem cair um de cada lado do `COMMIT` de quem escreve. A garantia só vale se o leitor lê as duas tabelas na mesma query. Se a mesma transação também basta, é ponto do teste 4 da [seção 8](#roteiro-ambiente-real) 🧭. Todo consumo do par passa pela visão que junta contrato e parcelas e filtra a versão publicada, em uma só query.
 
 <a name="gravacao-atomica"></a>
-### 2.2 Gravação atômica do par no `int`
+### 2.2 Gravação do par no `int`
 
-O `int` precisa gravar contrato e parcelas de modo que nenhum estado parcial fique à vista. Os fatos que limitam o desenho, segundo as fontes citadas:
+Cada modelo do dbt grava na própria transação, e o par contrato e parcelas não é gravado numa transação só. Ele é protegido pela ordem do grafo do dbt e por um teste em `error` que roda antes dos marts: parcela aberta sem contrato aberto bloqueia o N1, o N0 e o fato de pagamento, para que nenhum mart leia par incompleto. O teste deixa de fora o contrato que está em quarentena no último dia processado. As dimensões e o fato de parcela não esperam o teste. Quem lê o `int` direto vê o par como foi gravado por último, mesmo depois de o teste falhar.
+
+Os fatos que limitaram o desenho, segundo as fontes citadas:
 
 - O Snowflake tem transação sobre várias tabelas nativas, com o isolamento `READ COMMITTED`, e o leitor só vê o que já foi commitado ([Snowflake, transações](https://docs.snowflake.com/en/sql-reference/transactions)).
 - Um procedimento armazenado pode abrir a transação (`BEGIN`), executar os dois DML e fazer `COMMIT`, com `ROLLBACK` na exceção ([Snowflake, procedimentos armazenados](https://docs.snowflake.com/en/developer-guide/stored-procedure/stored-procedures-usage)). A documentação lida não diz como direitos do dono ou de quem chama se comportam dentro da transação 🧭.
 - O dbt-snowflake roda cada modelo em autocommit, sem uma transação do dbt que cubra dois modelos. O adaptador já usa o padrão de um script `begin;` … `commit;` em volta de um DML (código de `connections.py`, lido; relatos em [dbt-adapters#388](https://github.com/dbt-labs/dbt-adapters/issues/388) e [dbt-adapters#887](https://github.com/dbt-labs/dbt-adapters/pull/887)).
 - Os hooks de um modelo não ganham transação própria no Snowflake e rodam em autocommit ([dbt, hooks](https://docs.getdbt.com/reference/resource-configs/pre-hook-post-hook)).
 
-O mecanismo segue **provisório**, e o projeto fixa uma **ordem de tentativa** 🧭. O teste da [seção 8](#roteiro-ambiente-real) mostrou que A e B não deixam estado parcial, e a escolha entre elas fica para a implementação do `int`:
+Os testes da [seção 8](#roteiro-ambiente-real) mostraram que duas formas de transação única não deixam estado parcial. O pipeline não usa nenhuma delas, porque a ordem do dbt e o teste já impedem que um mart leia par incompleto:
 
-| Ordem | Candidata | Como grava o par | Limite conhecido |
-| --- | --- | --- | --- |
-| 1 | A: procedimento armazenado | um `CALL` abre a transação, grava contrato e parcelas e faz `COMMIT`, com `ROLLBACK` na exceção | `ROLLBACK` vale nos dois modos de direito, mas `CREATE TABLE` dentro do bloco comita o que veio antes, e o modo `CALLER` herda os papéis secundários da sessão (teste 9) |
-| 2 | B: macro com script único | a macro envia `begin;`, as duas gravações e `commit;` num só script | o encaixe do script com a conexão do dbt precisa de teste |
+| Candidata | Como gravaria o par | Limite conhecido |
+| --- | --- | --- |
+| A: procedimento armazenado | um `CALL` abre a transação, grava contrato e parcelas e faz `COMMIT`, com `ROLLBACK` na exceção | `ROLLBACK` vale nos dois modos de direito, mas `CREATE TABLE` dentro do bloco comita o que veio antes, e o modo `CALLER` herda os papéis secundários da sessão (teste 9) |
+| B: macro com script único | a macro envia `begin;`, as duas gravações e `commit;` num só script | o encaixe do script com a conexão do dbt precisa de teste |
 
 **Descartada:** a candidata C, troca de esquema com `SWAP`. Nenhuma documentação lida descreve o efeito do `SWAP` sobre um leitor concorrente. O teste 3 da seção 8 não reproduziu leitura com erro nem estado inexistente, e a exclusão fica pela falta de documentação.
 
 **Descartada:** a candidata E, post-hook do modelo do contrato. Sem transação do dbt no Snowflake, o hook roda em autocommit e deixaria as parcelas fora do bloco do contrato. O teste 3 confirmou o problema: o hook em autocommit deixou o par parcial visível.
 
-**Descartada:** escolher A ou B nesta rodada. Os testes 2 e 9 mostraram que as duas evitam o estado parcial, e a escolha fica para a implementação do `int`. Mesmo sem ela, o ponto único de leitura da seção 2.1 continua protegendo o leitor, e a invariante entre as duas tabelas passa a ser testada sobre a versão publicada.
-
-`TRUNCATE` dentro de uma transação é desfeito pelo `ROLLBACK`, e `CREATE OR REPLACE` comita o que veio antes (teste 7 da seção 8). A substituição do período usa `delete+insert` ([seção 3](#reexecucao-e-backfill)), que o dbt embrulha em `BEGIN` e `COMMIT` (teste 8).
+`TRUNCATE` dentro de uma transação é desfeito pelo `ROLLBACK`, e `CREATE OR REPLACE` comita o que veio antes (teste 7 da seção 8). A substituição das linhas usa as estratégias da [seção 3](#reexecucao-e-backfill), que rodam entre `BEGIN` e `COMMIT` (o `delete+insert` no teste 8, o `insert_overwrite` no log do dbt da homologação).
 
 <a name="reexecucao-e-backfill"></a>
 ## 3. Reexecução de período e backfill
 
-Reexecutar um período, fazer backfill e fechar o mês usam **o mesmo caminho**. O período é parâmetro (`--vars` do dbt, [dbt, `var`](https://docs.getdbt.com/reference/dbt-jinja-functions/var)), e a execução sobrescreve por partição, como manda a [regra 1](../engineering-guidelines.md#regra-determinismo-idempotencia). Um só código, sem segundo caminho que possa divergir.
+Reexecutar um período, fazer backfill e fechar o mês usam **o mesmo caminho**. O período é parâmetro (`--vars` do dbt, [dbt, `var`](https://docs.getdbt.com/reference/dbt-jinja-functions/var)), e a execução sobrescreve o que refaz, como manda a [regra 1](../engineering-guidelines.md#regra-determinismo-idempotencia). Um só código, sem segundo caminho que possa divergir.
 
-- **Sobrescrita por partição.** O caminho é a estratégia incremental `delete+insert` por `unique_key`, que apaga as linhas do período e insere as novas ([dbt, estratégias incrementais](https://docs.getdbt.com/docs/build/incremental-strategy) e [dbt, configurações do Snowflake](https://docs.getdbt.com/reference/resource-configs/snowflake-configs)). A `unique_key` é obrigatória: sem ela a estratégia só insere e duplica as linhas na reexecução. Pelo código do dbt-adapters, o macro embrulha o DML em `BEGIN` e `COMMIT` quando o banco não é catalog-linked, e o projeto usa tabela nativa (o teste 8 da seção 8 conferiu no log do dbt que as instruções saem soltas). Ficam descartadas `merge` (não apaga a linha que sumiu e falha com chave não única), `insert_overwrite` (trunca a tabela inteira) e `microbatch` (não embrulha em transação, e o [dbt-adapters#1931](https://github.com/dbt-labs/dbt-adapters/pull/1931) segue aberto).
+- **Sobrescrita por partição.** Cada tabela usa a estratégia incremental do dbt conforme o que refaz ([dbt, estratégias incrementais](https://docs.getdbt.com/docs/build/incremental-strategy) e [dbt, configurações do Snowflake](https://docs.getdbt.com/reference/resource-configs/snowflake-configs)). O `delete+insert` por `unique_key` apaga as linhas das chaves do resultado e insere as novas: o saldo diário por dia, o pagamento por mês do pagamento, o N1 e o N0 por mês e versão, e as dimensões de produto, parceiro e cliente pela chave delas. As de safra e de mês de referência não são incrementais, e o dbt as refaz como tabela. A `unique_key` é obrigatória: sem ela a estratégia só insere e duplica as linhas na reexecução. O `insert_overwrite` troca a tabela inteira nas que são refeitas inteiras: os dois históricos e o fato de parcela. Pelo código do dbt-adapters, o macro do `delete+insert` embrulha o DML em `BEGIN` e `COMMIT` quando o banco não é catalog-linked, e o projeto usa tabela nativa (o teste 8 da seção 8 conferiu no log do dbt que as instruções saem soltas). Ficam descartadas `merge` (não apaga a linha que sumiu e falha com chave não única) e `microbatch` (não embrulha em transação, e o [dbt-adapters#1931](https://github.com/dbt-labs/dbt-adapters/pull/1931) segue aberto).
+- **Na source 1.** O parâmetro é a data de processamento. A execução grava o saldo diário do dia e refaz o histórico da data informada ao último dia processado, o pagamento do mês anterior ao da data em diante e o N1 e o N0 do mês da data em diante. O dia que grava o saldo diário e falha antes do histórico ou do pagamento é reexecutado pelo operador, mesmo com dias posteriores já processados: sem isso o histórico fica sem aquele dia e nenhum teste acusa ([camadas](./modelo-dimensional/camadas-e-modelo-temporal.md#scd2-derivado)). A opção `--reconstruir` de `ops/transformar-source1.sh` refaz as tabelas lendo tudo até a data informada, então uma data anterior à última processada tira delas os dias posteriores.
 - **Onde a reexecução grava.** Na tabela viva, pelo mesmo caminho do dia a dia (Soda e dbt por dia do período), e não numa cópia à parte. O resultado anterior da viva se perde, então reexecutar de novo depois de uma divergência copia o resultado já refeito e passa por construção, e por isso o descarte não exige registro novo. Ao divergir, o `comparar` loga um aviso com mês, nível, contagem e soma de hash da cópia e da reexecução, no primeiro nível que diverge e sem dado pessoal. No sucesso, o descarte da cópia e a tarefa final do fechamento ficam em `skipped`, e o run termina em `success`.
-- **Partição que esvazia.** O `delete` da estratégia só alcança as chaves presentes no resultado novo. Reexecutar uma data cujo resultado vem vazio deixa as linhas antigas, e não as apaga.
+- **Partição que esvazia.** O `delete` da estratégia só alcança as chaves presentes no resultado novo. Reexecutar uma data cujo resultado vem vazio deixa as linhas antigas, e não as apaga. O mesmo vale para o mês do pagamento, do N1 e do N0, e se o único pagamento de um mês muda de mês, o teste de chave única falha até um `--full-refresh`. As tabelas em `insert_overwrite` não têm esse limite, porque são trocadas inteiras.
 - **Contrato do mart.** O contrato do mart do fluxo sintético fica em ODCS próprio, fora do da borda, e o `contract: enforced` do dbt sai dele ([ADR 0009](../../decisions/0009-transformar-com-dbt-core.md)). Esse mart agrega por mês de origem e status e não é o N0 do [modelo dimensional](./modelo-dimensional/modelo-dimensional-marts.md#n0).
 - **Ordem na reexecução.** O Soda roda antes do dbt: o `int` tira o registro que a quarentena rejeitou por um anti-join sobre as visões de chave dela ([ADR 0009](../../decisions/0009-transformar-com-dbt-core.md)), e a carga incremental publica os bons ([guidelines, seção 2.3](../engineering-guidelines.md#limite-rejeitados-e-fechamento-mensal)). Sem a quarentena da data atualizada, o dbt publica o dado ruim sem erro, e reexecutar uma data refaz primeiro a quarentena dela.
-- **Período no mês corrente ou na prévia.** A reexecução reescreve as mesmas linhas, porque a bruta é imutável e a data de processamento é parâmetro ([camadas, reexecução](./modelo-dimensional/camadas-e-modelo-temporal.md#camadas)).
+- **Período no mês corrente ou na prévia.** A reexecução reescreve as mesmas linhas, porque a bruta é imutável e a data de processamento é parâmetro ([camadas, reexecução](./modelo-dimensional/camadas-e-modelo-temporal.md#camadas)). Nos marts da source 1, a coluna `data_corte` acompanha o último dia processado: no mês anterior ao da data informada, ela difere entre a carga incremental e a reconstrução ([marts](./modelo-dimensional/modelo-dimensional-marts.md#n1)).
 - **Período que toca mês fechado.** Nunca sobrescreve a versão fechada. Gera uma versão nova, pela [revisão da seção 5](#revisao).
 - **Backfill.** É a mesma reexecução com um intervalo maior. Não existe caminho próprio nem limite de "só até o mês corrente". Quem limita o alcance para trás é a retenção da bruta e a pré-condição da [seção 5.2](#limite-da-revisao).
 
@@ -197,7 +197,7 @@ A linha com 🧭 é premissa do projeto, não validada, com o gatilho que a reab
 | <a name="ti-02-gravacao-atomica-par"></a>Substituído pelo [`ti-34`](#ti-34-gravacao-atomica-do-par): mecanismo de gravação atômica do par no `int` | desenvolvedor | testes 2, 3, 7 e 9 da seção 8 |
 | <a name="ti-01-isolamento-redshift"></a>Substituído pelo [`ti-25`](../../decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md#ti-25-isolamento-e-transacao) da ADR 0017: isolamento padrão e transação entre tabelas no Snowflake. O teste dele está no teste 1 da seção 8 e no [`ti-34`](#ti-34-gravacao-atomica-do-par) | desenvolvedor | teste 1 da seção 8, na conta real |
 | <a name="ti-03-run-operation-call-troca-esquema"></a>Substituído pelo [`ti-34`](#ti-34-gravacao-atomica-do-par): `run_operation`, `CALL` em post-hook e troca de esquema, agora `SWAP` | desenvolvedor | testes 2 e 3 da seção 8 |
-| <a name="ti-34-gravacao-atomica-do-par"></a>🧭 Mecanismo de gravação atômica do par no Snowflake, que fecha os pontos `ti-02` e `ti-03` e o teste de transação do `ti-25`: (a) o procedimento armazenado e o `ROLLBACK` na exceção; (b) direitos do dono ou de quem chama dentro da transação; (c) `TRUNCATE` e `CREATE OR REPLACE` dentro de transação; (d) o `SWAP` de esquema com leitor concorrente; (e) o `begin;` no SQL compilado do `delete+insert`. Os testes 2, 3 e 7 a 9 responderam (a) a (e) na homologação, verificados até 2026-12-06 (seção 8). Em aberto, com gatilho antes de implementar o `int`: escolher entre A e B | desenvolvedor | escolher o mecanismo, antes de implementar o `int` |
+| <a name="ti-34-gravacao-atomica-do-par"></a>Fechado em 2026-12-29: mecanismo de gravação do par no Snowflake, que fecha os pontos `ti-02` e `ti-03` e o teste de transação do `ti-25`: (a) o procedimento armazenado e o `ROLLBACK` na exceção; (b) direitos do dono ou de quem chama dentro da transação; (c) `TRUNCATE` e `CREATE OR REPLACE` dentro de transação; (d) o `SWAP` de esquema com leitor concorrente; (e) o `begin;` no SQL compilado do `delete+insert`. Os testes 2, 3 e 7 a 9 responderam (a) a (e) na homologação, verificados até 2026-12-06 (seção 8). A escolha foi não usar transação sobre os dois modelos: o par é protegido pela ordem do dbt e por teste ([seção 2.2](#gravacao-atomica)) | desenvolvedor | fechado |
 | 🧭 Até a Controladoria fixar o prazo mínimo para aceitar uma revisão, o limite é a retenção da bruta, de 5 anos ([ADR 0011](../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)) | Controladoria | a Controladoria fixar o prazo |
 | O limite de rejeitados do fechamento ainda não é um passo da DAG de fechamento ([seção 4.2](#disparo-e-limite-de-rejeitados)). A lista de sources é parâmetro livre, então a source omitida não impede o mês, e uma carga em `delta` fecha um mês ainda em curso | desenvolvedor | implementar o passo, antes de usar o fechamento fora do domínio sintético |
 | 🧭 A exceção justificada no fechamento ([guidelines, seção 2.3](../engineering-guidelines.md#limite-rejeitados-e-fechamento-mensal)) não tem como ser registrada na tarefa do limite ([seção 4.2](#disparo-e-limite-de-rejeitados)) | desenvolvedor | implementar o passo na DAG de fechamento |
@@ -206,7 +206,7 @@ A linha com 🧭 é premissa do projeto, não validada, com o gatilho que a reab
 | 🧭 A leitura do prefixo do N1 é por papel, e as versões antigas do mês fechado ficam só no S3, com o Snowflake guardando a vigente | Controladoria e desenvolvedor | antes de implementar o `COPY INTO` |
 | <a name="ti-04-unload-object-lock"></a>Substituído pelo [`ti-33`](../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md#ti-33-saida-do-mes-fechado) da ADR 0011: `COPY INTO` com Object Lock, retenção por objeto, `DeleteObject`, unload falho e unload dentro de bloco de transação | desenvolvedor | teste 5 da seção 8 |
 
-Os pontos herdados seguem nos documentos donos: o roteiro do `check_cols` e o custo de reler a bruta em [camadas e modelo temporal](./modelo-dimensional/camadas-e-modelo-temporal.md#pontos-em-aberto), e a premissa da marca `tardio` em [cargas](./sources/cargas.md#pontos-em-aberto).
+Os pontos herdados seguem nos documentos donos: a aplicação do resultado do teste de `check_cols` e o custo de reler a bruta em [camadas e modelo temporal](./modelo-dimensional/camadas-e-modelo-temporal.md#pontos-em-aberto), e a premissa da marca `tardio` em [cargas](./sources/cargas.md#pontos-em-aberto).
 
 <a name="fontes"></a>
 ## 10. Fontes

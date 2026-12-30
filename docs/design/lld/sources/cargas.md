@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.13
-Atualizado em: 2026-12-23
+Versão: 1.14
+Atualizado em: 2026-12-29
 ---
 
 # Low-level design (LLD) de cargas e defeitos por source
@@ -356,7 +356,7 @@ Cada linha é uma premissa 🧭 do projeto, não validada, com o gatilho que a r
 | A janela da marca `consulta_repetida` é parâmetro, sem valor no v1, e a marca não é calculada no v1, como a `tardio` | Risco | indicador ou limite de custo que a peça |
 | A marca `tardio` por registro não é calculada no v1 ([dado tardio](#dado-tardio)) | Risco | indicador que peça a medida |
 
-O roteiro do teste de `check_cols` e o custo de reler a bruta continuam nos [pontos em aberto de camadas e modelo temporal](../modelo-dimensional/camadas-e-modelo-temporal.md#pontos-em-aberto).
+A aplicação do resultado do teste de `check_cols` e o custo de reler a bruta continuam nos [pontos em aberto de camadas e modelo temporal](../modelo-dimensional/camadas-e-modelo-temporal.md#pontos-em-aberto).
 
 <a name="fontes"></a>
 ## 6. Fontes

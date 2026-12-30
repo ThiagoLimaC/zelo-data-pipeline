@@ -7,7 +7,6 @@
 <text x="135.0" y="160.0" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">Versão do histórico</text>
 <text x="135.0" y="176.0" text-anchor="middle" font-size="12" font-style="italic" fill="#222">avaliada contra a data</text>
 <text x="135.0" y="192.0" text-anchor="middle" font-size="12" font-style="italic" fill="#222">do evento e o corte</text>
-<text x="135.0" y="208.0" text-anchor="middle" font-size="12" font-style="italic" fill="#222">(no N1, último dia do mês)</text>
 <rect x="470" y="30" width="280" height="64" rx="32.0" fill="#eeeeee" stroke="#999999" stroke-width="1.5"/>
 <text x="610.0" y="58.0" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">Descarta a versão</text>
 <text x="610.0" y="74.0" text-anchor="middle" font-size="12" font-style="italic" fill="#222">ainda não era conhecida no corte</text>
@@ -28,4 +27,8 @@
 <text x="805.0" y="199.0" text-anchor="middle" font-size="12" fill="#333">sim</text>
 <rect x="789.55" y="245.0" width="30.9" height="20" rx="4" fill="#fff" fill-opacity="0.92"/>
 <text x="805.0" y="259.0" text-anchor="middle" font-size="12" fill="#333">não</text>
+<rect x="20" y="262" width="300" height="72" rx="14" fill="#ffffff" stroke="#999999" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="170.0" y="286.0" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">Nos fatos atômicos e no N1</text>
+<text x="170.0" y="303.0" text-anchor="middle" font-size="12" font-style="italic" fill="#222">vale a última versão iniciada até o evento</text>
+<text x="170.0" y="319.0" text-anchor="middle" font-size="12" font-style="italic" fill="#222">(nos fatos, se não há, a primeira conhecida)</text>
 </svg>

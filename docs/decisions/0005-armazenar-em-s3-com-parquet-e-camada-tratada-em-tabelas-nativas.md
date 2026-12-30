@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 2.1
-Atualizado em: 2026-12-23
+Versão: 2.2
+Atualizado em: 2026-12-29
 ---
 
 # 0005. Armazenar em S3 com Parquet e a camada tratada em tabelas nativas do Snowflake
@@ -44,7 +44,7 @@ Opção escolhida: "Opção 4", porque a [restrição 1](../intention/business-c
   - **Acesso ao S3:** o Snowflake alcança a bruta e os rejeitados por um stage externo com a chave de acesso de um usuário IAM de leitura, restrita às pastas `dlt/` e `source1/` em lista fixa, e não por integração de storage ([ADR 0020](./0020-acessar-o-s3-do-snowflake-por-chave-de-acesso.md#pastas-de-leitura)).
 - **Mês fechado:** Parquet imutável e versionado. O mecanismo de imutabilidade e de versão é objeto de decisão própria ([ADR 0011](./0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)).
 - **Exclusão LGPD:** a eliminação de um titular remove a linha da tabela de mapeamento e não reescreve arquivo bruto nem mês fechado ([security design, seção 6.3](../design/security-design/retencao-e-exclusao.md#63-mês-fechado)).
-- **Unidade de consistência por entidade:** contrato e parcelas fecham juntos por transação do motor 🧭. O teste de invariante entre as tabelas roda sobre o par gravado ([guidelines, seção 4.2](../design/engineering-guidelines.md#unidade-de-consistencia)). O mecanismo no dbt (o dbt não abre transação que cubra dois modelos) é ponto em aberto do [LLD de consistência e mês fechado](../design/lld/consistencia-mes-fechado.md#ti-02-gravacao-atomica-par).
+- **Unidade de consistência por entidade:** contrato e parcelas fecham juntos. O motor dá a transação entre tabelas, e o pipeline não a usa para o par: a ordem do dbt e um teste em `error` barram o par incompleto antes dos marts, e cada modelo grava na própria transação. O teste de invariante entre as tabelas roda sobre o par gravado ([guidelines, seção 4.2](../design/engineering-guidelines.md#unidade-de-consistencia)). A escolha está no [LLD de consistência e mês fechado](../design/lld/consistencia-mes-fechado.md#ti-34-gravacao-atomica-do-par).
 
 ## Consequências
 
@@ -52,7 +52,7 @@ Opção escolhida: "Opção 4", porque a [restrição 1](../intention/business-c
 
 - A camada que sustenta a reprodutibilidade (bruta e mês fechado) é arquivo simples, fora do alcance de qualquer manutenção de formato.
 - O histórico e o merge ficam numa tabela com transação, sem código próprio de reescrita de partição.
-- A atomicidade entre contrato e parcelas deixa de ser regra do projeto e passa a ser do motor.
+- O motor passa a oferecer a atomicidade entre contrato e parcelas. O pipeline não a usa hoje, e a proteção do par é regra do projeto ([LLD](../design/lld/consistencia-mes-fechado.md#gravacao-atomica)).
 - O armazenamento bruto é a linha mais barata da plataforma.
 
 ### Negativas
@@ -81,6 +81,7 @@ O v1 usa ~0,1% do teto base (~R$ 301 mil) e ~0,3% do conservador (~R$ 95 mil). O
   - <a name="ti-32-leitura-da-bruta"></a>**Leitura da bruta por tabela externa:** testar no ambiente real (a) o comportamento da tabela externa sobre bucket com versionamento, que a documentação não descreve 🧭; (b) o custo e o tempo do `REFRESH` por data de processamento e da leitura por volume em São Paulo; (c) a poda de partição pelo subcaminho da data; (d) a leitura da tabela externa pelo dbt como `source()` comum 🧭, já que a página de sources do dbt não menciona tabela externa. Substitui o `ti-06` do [LLD de camadas e modelo temporal](../design/lld/modelo-dimensional/camadas-e-modelo-temporal.md#ti-06-reler-bruta-tabela-externa). Verificado em 2026-11-25: a tabela externa lê os Parquet da bruta pelo stage com chave de acesso (o Soda leu 30 contratos e 90 parcelas), e o `dbt build` do fluxo sintético passou (21 passes e 1 aviso). Em aberto, com gatilho na etapa 1: (a) se a tabela externa lê só a versão atual quando o arquivo é regravado, porque a reexecução da partição não foi exercitada; (b) o custo e o tempo do `REFRESH` e da leitura por volume, que não foram medidos; (c) a poda de partição pelo subcaminho da data; (d) a leitura pelo dbt como `source()` comum, que não foi conferida isoladamente.
   - **Backup:** a política de backup da camada tratada é a do [documento de infraestrutura](../design/infrastructure-design/ambientes-operacao-e-recuperacao.md#protecao-do-que-nao-se-refaz). Como Time Travel e fail-safe do Snowflake protegem a tabela nativa, o que eles cobrem e por quanto tempo não foi pesquisado nesta revisão 🧭. A reexecução sobre a camada bruta segue como recuperação.
   - **Armazenamento da tratada em 5 anos:** não dimensionado. A 100 GB em 12 meses, a tratada em 5 anos seria ~511 GB.
+- Revisão de 2026-12-29 (versão 2.2): o par contrato e parcelas passa a ser protegido pela ordem do dbt e por teste, sem transação sobre os dois modelos. A decisão de armazenamento não mudou.
 - Revisão de 2026-12-23 (versão 2.1): o usuário de leitura do Snowflake passa a ler também `source1/`. A decisão de armazenamento não mudou.
 - Revisão de 2026-12-06 (versão 2.0): o `ti-32` ganha o resultado da etapa 0, dividido entre o que foi verificado e o que segue em aberto. A decisão de armazenamento não mudou.
 - Revisão de 2026-11-27 (versão 1.9): o Snowflake lê a bruta por stage com chave de acesso de usuário IAM, e não por integração de storage, pelo motivo e com o escopo da [ADR 0020](./0020-acessar-o-s3-do-snowflake-por-chave-de-acesso.md). A decisão de armazenamento não mudou.
