@@ -1,7 +1,7 @@
 # Épico T4: Modelos dbt da carteira do core
 
 Etapa: 01. Tarefa: T4. Issue-mãe: [#300](https://github.com/ThiagoLimaC/zelo-data-pipeline/issues/300). Data de abertura: 2026-12-28.
-Estado: em andamento. PR A (gerador da source 1), PR B (base do dbt), PR C (`int`) e PR D (teste do `ti-24`) implementados, à espera de revisão e merge. O `ti-24` rodou na homologação e passou. O PR E (marts e roteiro) está implementado, à espera de revisão. Falta a prova na homologação, depois do merge da pilha. O `dbt build` dos PRs C e E rodou na homologação, a partir da branch e com o gerador antigo; os resultados estão nos itens "`dbt build` na homologação".
+Estado: em andamento. Os cinco PRs (gerador, base do dbt, `int`, teste do `ti-24` e marts com o roteiro) estão em `main`, e a prova na homologação passou em 2026-12-29 (ver "Resultado da prova"). Falta a issue filha `update_docs`, com as pendências de documentação.
 
 ## Desvios
 - 2026-12-28: o PR B passa de 10 arquivos (21, com este diário e os quatro modelos sintéticos movidos). Motivo: a troca de nomes das tabelas vai junto com quem as lê; exceção aprovada pelo desenvolvedor, sem dividir o PR.
@@ -55,3 +55,17 @@ O desenvolvedor roda os roteiros de `ops/`; a IA confere por leitura o que alcan
 8. O `ti-24` já tem resultado, no item acima.
 9. `dbt build` do sintético num dia (`ops/rodar-fluxo-sintetico.sh homologacao <dia>`), para provar os nomes novos.
 10. `ops/ambiente.sh desligar homologacao` e registrar aqui o tempo e o custo.
+
+### Resultado da prova
+
+Rodada pelo desenvolvedor em 2026-12-29, a partir de `main` (`2a15cac`), com a imagem de deploy, o usuário oficial do dbt, o `MART_N1` real e o gerador novo. A IA conferiu por leitura.
+
+- **Cinco dias (27 a 31/05/2026):** todos com `PASS=101 WARN=1 ERROR=0` em 102 nós, com os testes unitários, o contrato imposto e a soma do N0 igual à do N1. O aviso é o `pagamento_sem_parcela`, de 247 em 27/05 a 244 em 31/05, o limite já declarado. O `dbt build` de 27/05 levou 74 s, longe dos 10 minutos de espera do roteiro, e o pico de memória da extração foi de 287 MB.
+- **Linhas em 31/05:** saldo diário 1.460 (288, 290, 292, 294 e 296 por dia), `int_hist_contrato` 322, `int_hist_parcela` 589, `int_fato_parcela` 572, `int_fato_pagamento` 290 e N0 78.
+- **Reexecução e reconstrução:** a reexecução de 29/05, com 30 e 31/05 já processados, e o `--reconstruir` até 31/05 deram as mesmas linhas e o mesmo `HASH_AGG(*)` nas dez tabelas do `INT` e do `MART_N0`.
+- **N0 recalculado:** a conta refeita a partir do `INT`, fora do dbt, bateu nas 78 combinações de safra, produto e parceiro, em contratos, saldo, valor atualizado, receita e exposição: 248 contratos em 5 safras.
+- **Casos conferidos à mão:** o C0233 vai de `ativo` a `em_atraso` em 28/05 e volta em 30/05, com a parcela paga, e o pagamento aponta para a versão certa; os contratos C0002 a C0007, na quarentena nos cinco dias, não entram no histórico nem no saldo; os renegociados trazem as condições preenchidas.
+- **Poda (`QUERY_HISTORY`):** a carga dos históricos leu 9 de 10 partições em 28/05, 6 de 8 em 29/05, 6 de 9 em 30/05 e 5 de 9 em 31/05, 7 de 9 na reexecução de 29/05 e 15 de 15 na reconstrução. A conta soma todas as tabelas da consulta. Só na bruta de contratos, o `EXPLAIN` do filtro de 31/05 lê 2 de 6: a de 31/05 e a de 2026-11-30, que sobrou do gerador antigo. A carga do pagamento leu todas as partições, porque a janela dela (mês da data e o anterior) cobre os cinco dias da prova; o `EXPLAIN` com a data de 31/07 lê 1 de 6, o que confirma que a data literal poda também ali.
+- **Tempo e créditos:** a consulta principal de cada carga levou de 1,7 a 3,8 s, a troca das linhas até 0,6 s por comando, e cada consulta usou até 0,0003 crédito de serviços de nuvem. A reconstrução levou o mesmo tempo das cargas diárias: com cinco dias, o volume é pequeno demais para mostrar o ganho da poda em tempo.
+- **Não provado:** o fluxo sintético com os nomes novos das tabelas (o desenvolvedor decidiu não o rodar; só os testes da CI o cobrem, e um erro aparece na próxima execução dele ou do fechamento do mês); um contrato já publicado que cai na quarentena depois e um que passa a `renegociado`, que o gerador não produz entre 27 e 31/05 (o primeiro tem teste unitário). O custo da AWS e os créditos de warehouse não foram medidos.
+- **Avisos do dbt a tratar:** `CustomKeyInConfigDeprecation` por causa de `overwrite_columns` (o dbt pede `config.meta`), e o de restrição em visão, nas quatro dimensões do `MART_N1`.
