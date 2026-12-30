@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.16
-Atualizado em: 2026-12-27
+Versão: 1.17
+Atualizado em: 2026-12-29
 ---
 
 # Low-level design (LLD) de dados do pipeline v1
@@ -61,7 +61,7 @@ O dado passa por seis camadas, da entrada ao consumo, mais o mês fechado. A **c
 <a name="nomes-dos-esquemas"></a>
 **Nomes dos esquemas no Snowflake.** Cada ambiente tem um banco ([nome do banco](../../infrastructure-design/ambientes-operacao-e-recuperacao.md#nomes-do-banco-e-do-warehouse)) com oito esquemas: `BRUTA`, `REJEITADOS`, `QUARENTENA`, `STAGING`, `INT`, `MART_N1`, `MART_N0` e `MES_FECHADO`. A `BRUTA` e o `REJEITADOS` guardam as tabelas externas que leem o S3 e os stages delas, e os rejeitados ficam à parte porque levam o HMAC. A `QUARENTENA` é a quarentena, em esquema transitório. O `STAGING` guarda o `stg` e o `INT` guarda o `int`, porque o dbt dá um esquema a cada camada (`generate_schema_name`, [ADR 0009](../../../decisions/0009-transformar-com-dbt-core.md)). O `MART_N1` e o `MART_N0` são os marts, um esquema por nível ([ADR 0017](../../../decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md)). A cópia do mês fechado fica no S3, e o `MES_FECHADO` guarda só o stage que a grava, `STAGE_COPIA`, longe dos marts. Os papéis que escrevem e leem em cada esquema estão no [security design](../../security-design/acesso-segredos-e-logs.md#papeis-e-usuario-do-snowflake).
 
-**Nomes das tabelas.** Na `BRUTA`, no `REJEITADOS` e na `QUARENTENA`, a tabela não repete o nome da camada, que o esquema já diz. O nome é o mesmo nos três, com o prefixo da source, como em `BRUTA.SOURCE1_CONTRATOS`, e as tabelas do fluxo sintético não têm prefixo, como em `BRUTA.CONTRATOS`. O `REJEITADOS` só tem as tabelas com dado pessoal. Os modelos do dbt ainda levam a camada no nome ([seção 6](#pontos-em-aberto)).
+**Nomes das tabelas.** Na `BRUTA`, no `REJEITADOS` e na `QUARENTENA`, a tabela não repete o nome da camada, que o esquema já diz. O nome é o mesmo nos três, com o prefixo da source, como em `BRUTA.SOURCE1_CONTRATOS`, e as tabelas do fluxo sintético não têm prefixo, como em `BRUTA.CONTRATOS`. O `REJEITADOS` só tem as tabelas com dado pessoal. Nos esquemas em que o dbt escreve, o nome do modelo leva o prefixo da camada (`stg_`, `int_`, `n1_`, `n0_` e `mart_n0_`) e o da tabela não, como em `STAGING.SOURCE1_CONTRATOS`, `INT.HIST_CONTRATO`, `MART_N1.CONTRATO_MES` e `MART_N0.MES_SAFRA_PRODUTO_PARCEIRO`: o `generate_alias_name` tira o prefixo e aborta se ele não casa com o esquema. O prefixo `dim_` não é de camada e fica.
 
 **Reexecução.** O `stg` e o `int` leem a bruta por partição, e a data de processamento é parâmetro ([regra 1](../../engineering-guidelines.md#regra-determinismo-idempotencia)). Reexecutar uma data com o mesmo código reescreve as mesmas linhas.
 
@@ -85,13 +85,17 @@ O histórico (SCD Type 2) de contratos, parcelas, acordos e propostas é um mode
 
 O motivo da escolha: o snapshot do dbt guarda o histórico só na própria tabela, e a documentação do dbt não prevê reconstruí-lo a partir da fonte. Isso conflita com a reconstrução de um mês fechado (US3). A [ADR 0009](../../../decisions/0009-transformar-com-dbt-core.md) registra a decisão.
 
-![Árvore de decisão da derivação do histórico: a chave natural, comparada entre o dia anterior e o dia do processamento, leva a quatro casos. Só no dia anterior fecha a versão, só no dia do processamento abre a primeira versão, e nos dois dias depende de alguma coluna que abre versão ter mudado: se não mudou, mantém a versão corrente sem gravar, e se mudou, fecha a anterior e abre a nova. Os três casos que gravam alimentam o histórico no int.](../../../assets/svg/design/lld/lld-historico-derivado.svg)
+![Árvore de decisão da derivação do histórico: a chave natural, comparada entre o dia anterior e o dia do processamento, leva a quatro casos. Só no dia anterior, e fora da quarentena, fecha a versão, só no dia do processamento abre a primeira versão, e nos dois dias depende de alguma coluna que abre versão ter mudado: se não mudou, mantém a versão corrente sem gravar, e se mudou, fecha a anterior e abre a nova. Os três casos que gravam alimentam o histórico no int.](../../../assets/svg/design/lld/lld-historico-derivado.svg)
 
 *Derivação do histórico a cada dia. Os casos em laranja gravam no histórico do `int`, e o verde-claro não grava. Fonte editável: [`lld-historico-derivado.drawio`](../../../assets/drawio/design/lld/lld-historico-derivado.drawio).*
 
 **Colunas que abrem versão.** Só a mudança de uma coluna descritiva abre uma versão nova (as candidatas a Tipo 2, o mesmo papel do `check_cols`). Uma medida que varia todo dia, como o saldo e o valor atualizado, fica fora: ela vai para o fato, e não para a dimensão. Sem essa separação, o modelo gera uma versão por contrato por dia.
 
 As colunas de cada entidade que abrem versão estão no [modelo dimensional](./modelo-dimensional-intermediate.md#colunas-que-abrem-versao), que é o dono da lista. O `check_cols` do [roteiro do teste](#roteiro-check-cols) usa essa mesma lista.
+
+**Como a carga refaz.** A carga refaz o histórico da data informada ao último dia processado, que são os dias do fato de saldo diário: as versões que ainda valiam na véspera são reabertas, e esses dias decidem de novo quando elas fecham. A data entra literal no filtro, o que poda as partições. Por isso o dia que grava o saldo diário e falha antes do histórico é reexecutado pelo operador, mesmo com dias posteriores já processados: sem isso o histórico fica sem aquele dia, e nenhum teste acusa. O dia que falha antes de gravar o saldo não existe para o histórico até ser executado. **Descartada:** buscar o início da carga na própria tabela, por subconsulta, que impede a poda e lê toda a bruta a cada carga.
+
+**Quarentena.** O dia em que a chave está em quarentena sai da linha do tempo dela, e a versão vigente se mantém, porque registro rejeitado não é registro encerrado. A chave só fecha quando some da bruta e da quarentena. A chave que só existia num lote errado não volta quando a data é reexecutada.
 
 **Chave de versão.** Cada versão tem uma **chave de versão**, a chave por linha do histórico. Ela não é o **identificador substituto** do cliente, que é o valor aleatório ligado ao CPF por razão de proteção de dado pessoal ([glossário](../../../glossario.md)). O histórico é sempre ligado à chave natural da source pelo identificador do contrato ou da parcela.
 
@@ -121,16 +125,16 @@ join historico v
   and v.processamento_origem <= :corte
 ```
 
-- **O corte é parâmetro** ([regra 1](../../engineering-guidelines.md#regra-determinismo-idempotencia)): a data de processamento na carga diária e a data de fechamento no mês fechado. Reexecutar com o mesmo corte dá o mesmo número.
+- **O corte é parâmetro** ([regra 1](../../engineering-guidelines.md#regra-determinismo-idempotencia)): na carga diária é o [corte efetivo](../../../glossario.md), o maior entre a data de processamento informada e o último dia já processado, para que reexecutar um dia antigo não faça o resultado andar para trás, e no mês fechado é a data de fechamento. Reexecutar com a mesma entrada e o mesmo corte dá o mesmo número.
 - **Uma revisão é uma execução com corte posterior**, gravada como versão nova do mês, sem sobrescrever a anterior ([ADR 0011](../../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md), [guidelines, seção 2.3, item 7](../../engineering-guidelines.md#limite-rejeitados-correcao-quarentena-mes-fechado)).
 - **O corte de conhecimento é decisão deste projeto.** Ele se apoia no desenho bitemporal descrito por Fowler ([Bitemporal History](https://martinfowler.com/articles/bitemporal-history.html)). O Kimball Group cobre a data efetiva da versão, e não o corte, e por isso não é a base dessa parte.
-- **Data que escolhe a versão.** Os fatos atômicos do `int` que se ligam a um histórico (o pagamento, que guarda a versão do contrato, e a parcela, que guarda a versão da parcela) usam a versão da data do próprio evento. Os demais (saldo diário, consulta e registro de cobrança) não guardam chave de versão, como mostra o [modelo dimensional](./modelo-dimensional-intermediate.md#int-fatos). No N1, a versão dos atributos da linha é a vigente no último dia do mês de referência e, no mês corrente, na data de processamento. Cada linha do N1 carrega, então, uma só versão por atributo.
+- **Data que escolhe a versão.** Os fatos atômicos do `int` que se ligam a um histórico (o pagamento, que guarda a versão do contrato, e a parcela, que guarda a versão da parcela) usam a versão da data do próprio evento: a última iniciada até essa data e, se não há, a primeira conhecida, sem a condição de `valid_to` da consulta acima. Com ela, a parcela paga no vencimento, ou o evento anterior ao primeiro snapshot, ficaria sem versão. O filtro de corte se cumpre porque o histórico só tem dias já processados, e no fato de parcela o evento é o vencimento conhecido por último. Os demais (saldo diário, consulta e registro de cobrança) não guardam chave de versão, como mostra o [modelo dimensional](./modelo-dimensional-intermediate.md#int-fatos). No N1, a versão dos atributos da linha é a última iniciada até o dia de referência: o último dia do mês de referência ou, no mês corrente, o corte efetivo. Cada linha do N1 carrega, então, uma só versão por atributo.
 
-![Árvore de decisão da junção temporal: a versão do histórico é avaliada contra a data do evento e o corte. Se processamento_origem é maior que o corte, a versão é descartada por ainda não ser conhecida. Se é menor ou igual, a versão só é escolhida quando valid_from é menor ou igual ao evento e o evento é menor que valid_to; caso contrário, é descartada.](../../../assets/svg/design/lld/lld-juncao-temporal.svg)
+![Árvore de decisão da junção temporal: a versão do histórico é avaliada contra a data do evento e o corte. Se processamento_origem é maior que o corte, a versão é descartada por ainda não ser conhecida. Se é menor ou igual, a versão só é escolhida quando valid_from é menor ou igual ao evento e o evento é menor que valid_to; caso contrário, é descartada. Uma nota à parte diz que nos fatos atômicos e no N1 vale a última versão iniciada até o evento, que no N1 é o dia de referência, e que nos fatos, se não há, vale a primeira conhecida.](../../../assets/svg/design/lld/lld-juncao-temporal.svg)
 
-*Escolha da versão na junção temporal. A folha verde é a versão escolhida, e as cinzas são descartadas. No N1, a data do evento é o último dia do mês de referência. Fonte editável: [`lld-juncao-temporal.drawio`](../../../assets/drawio/design/lld/lld-juncao-temporal.drawio).*
+*Escolha da versão na junção temporal. A folha verde é a versão escolhida, e as cinzas são descartadas. Os fatos atômicos e o N1 seguem a regra da lista acima, sem a condição de `valid_to`. Fonte editável: [`lld-juncao-temporal.drawio`](../../../assets/drawio/design/lld/lld-juncao-temporal.drawio).*
 
-**Mudança retroativa e corte anterior.** Quando uma source muda o passado, a versão anterior é fechada com `valid_to` igual ao início da nova. Uma consulta com corte anterior ao dia em que a mudança apareceu enxerga a versão anterior já fechada, e o evento do intervalo retroativo não acha versão. Esse caso é coberto pelo teste da [seção 4.5](#roteiro-check-cols), e a decisão fica em aberto ([seção 6](#pontos-em-aberto)).
+**Mudança retroativa e corte anterior.** Quando uma source muda o passado, a versão anterior é fechada com `valid_to` igual ao início da nova. Uma consulta com corte anterior ao dia em que a mudança apareceu enxerga a versão anterior já fechada, e o evento do intervalo retroativo não acha versão. O teste da [seção 4.5](#roteiro-check-cols) confirmou o caso, e a decisão está na [seção 6](#ti-24-check-cols-corte-anterior).
 
 <a name="roteiro-check-cols"></a>
 ### 4.5 Roteiro do teste de `check_cols` em tabela nativa
@@ -155,7 +159,7 @@ join historico v
 **Passos.**
 
 1. Gerar a fixture com a semente fixa e carregá-la como partições da bruta de teste.
-2. Rodar o snapshot do dbt com `check_cols` igual à lista de colunas que abrem versão ([seção 4.2](#scd2-derivado)), em tabela nativa, com `invalidate_hard_deletes` ligado para o caso 6. Como o snapshot do dbt marca `dbt_valid_from` com o instante da execução, rodar uma vez por dia da fixture, com a data de processamento como parâmetro, e comparar `valid_from` só depois disso.
+2. Rodar o snapshot do dbt com `check_cols` igual à lista de colunas que abrem versão ([seção 4.2](#scd2-derivado)), em tabela nativa, com `hard_deletes: invalidate` para o caso 6. Como o snapshot do dbt marca `dbt_valid_from` com o instante da execução, rodar uma vez por dia da fixture, com a data de processamento como parâmetro, e comparar `valid_from` só depois disso.
 3. Rodar o modelo derivado sobre as mesmas partições.
 4. Comparar as duas tabelas por chave natural, `valid_from` e `valid_to`.
 5. Apagar a tabela do histórico derivado, reconstruir da fixture e comparar com o resultado do passo 3.
@@ -165,6 +169,8 @@ join historico v
 **Passa.** Diferença vazia nos casos 1 a 4 e 6 (a lista de colunas que abrem versão vale para os dois). A reconstrução do passo 5 dá o mesmo resultado, e o caso 3 não abre versão.
 
 **Falha e plano de volta.** O que falhar vira ponto em aberto com o resultado anexado. Se o modelo derivado não reconstruir a bruta com o mesmo resultado, o histórico passa a ser o snapshot do dbt com a bruta como cópia de segurança, e a [ADR 0009](../../../decisions/0009-transformar-com-dbt-core.md) é revista. Se o `check_cols` não funcionar em tabela nativa do `dbt-snowflake`, o resultado é registrado como ponto em aberto e o histórico segue pelo modelo derivado, que não depende dele.
+
+**Resultado.** O teste (`tests/ambiente_real/test_check_cols.py`) rodou na homologação em 2026-12-29 e passou. O snapshot `check` e o histórico derivado deram as mesmas chaves e os mesmos intervalos, o histórico apagado e reconstruído repetiu todas as colunas, e o caso 3 não abriu versão. No caso 5, com a vigência não informada, o corte anterior à descoberta achou a versão antiga. Com a vigência informada, simulada no SQL do teste, o evento ficou sem versão. O derivado levou de 7 a 14 s por dia e 7 s na reconstrução, o snapshot, de 10 a 13 s por dia, e o custo foi de cerca de 0,031 crédito de warehouse (estimativa) e 0,0039 de serviços de nuvem. Linhas lidas não foram medidas.
 
 <a name="marts-e-grao"></a>
 ## 5. Marts e grão
@@ -185,9 +191,8 @@ A linha com 🧭 é premissa do projeto, não validada, com o gatilho que a reab
 | <a name="ti-06-reler-bruta-tabela-externa"></a>Substituído pelo [`ti-32`](../../../decisions/0005-armazenar-em-s3-com-parquet-e-camada-tratada-em-tabelas-nativas.md#ti-32-leitura-da-bruta) da ADR 0005: versionamento, refresh e custo, poda de partição e `source()` de tabela externa. Como os snapshots diários são quase todo o volume da bruta (premissa de volume do contexto de negócio), a releitura precisa ser incremental por partição. | desenvolvedor | teste no ambiente real, antes da implementação do `int` |
 | Medição de custo e desempenho da camada tratada e dos marts (créditos, latência, capacidade), que o LLD não faz | desenvolvedor | implementação, contra os gatilhos da [ADR 0017](../../../decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md) |
 | 🧭 Sem bitemporal completo no v1: "o que sabíamos em tal data" segue pelo corte de conhecimento ([seção 4.4](#join-temporal)) | Controladoria | a Controladoria passar a pedir "o que sabíamos em tal data" |
-| <a name="ti-24-check-cols-corte-anterior"></a>Mudança retroativa e corte anterior: se o teste da [seção 4.5](#roteiro-check-cols) mostrar evento sem versão, o `valid_to` passa a ser calculado na consulta, entre as versões conhecidas no corte | desenvolvedor | resultado do teste da seção 4.5 |
-| Os modelos do dbt levam a camada no nome (`STAGING.STG_CONTRATOS`, `INT.INT_CONTRATO_PARCELAS`, `MART_N0.MART_N0_CONTRATOS`), e o [modelo dimensional](./modelo-dimensional-intermediate.md#int) nomeia os históricos e os fatos com `int_` e os marts com `n1_` e `n0_`. Falta decidir se a regra dos [nomes dos esquemas](#nomes-dos-esquemas), sem a camada no nome, vale para eles | desenvolvedor | implementação dos modelos `stg`, `int` e mart da source 1 |
-| A cópia do mês fechado inclui o N1 ([seção 3](#camadas)), mas o papel que a grava não tem concessão no `MART_N1`, e a tarefa copia só o N0, o par contrato e parcelas e a quarentena | desenvolvedor | implementação do N1 |
+| <a name="ti-24-check-cols-corte-anterior"></a>Mudança retroativa e corte anterior. O teste da [seção 4.5](#roteiro-check-cols) mostrou, em 2026-12-29, que com a vigência informada o evento do intervalo retroativo fica sem versão: nesse caso o `valid_to` passa a ser calculado na consulta, entre as versões conhecidas no corte. A source 1 não informa vigência, e o histórico dela não muda. Falta aplicar aos históricos cuja source informa | desenvolvedor | construir o histórico de proposta ou de acordo |
+| A cópia do mês fechado inclui o N1 ([seção 3](#camadas)), mas o papel que a grava não tem concessão no `MART_N1`, e a tarefa copia só o N0, o par contrato e parcelas e a quarentena | desenvolvedor | implementar o fechamento da source 1 |
 
 O acesso à cópia do mês fechado por nível e o destino das versões antigas estão nos [pontos em aberto de consistência e mês fechado](../consistencia-mes-fechado.md#pontos-em-aberto), e os pontos em aberto do rateio, das medidas e da população do N1 estão no [modelo dimensional dos marts](./modelo-dimensional-marts.md#pontos-em-aberto).
 
