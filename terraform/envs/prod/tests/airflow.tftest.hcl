@@ -179,7 +179,7 @@ run "tres_conteineres_da_mesma_imagem" {
   }
 
   assert {
-    condition     = alltrue([for c in ["scheduler", "api-server", "dag-processor"] : alltrue([for n in ["ECS_CLUSTER", "ECS_TAREFA_EXTRACAO", "ECS_TAREFA_QUALIDADE", "ECS_TAREFA_DBT", "ECS_TAREFA_ELIMINA_HMAC", "ECS_TAREFA_MES_FECHADO", "ECS_SUBNETS", "ECS_SECURITY_GROUPS", "ECS_LOG_GROUP"] : contains(module.airflow[0].ambiente_por_conteiner[c], n)])])
+    condition     = alltrue([for c in ["scheduler", "api-server", "dag-processor"] : alltrue([for n in ["ECS_CLUSTER", "ECS_TAREFA_EXTRACAO", "ECS_TAREFA_QUALIDADE", "ECS_TAREFA_DBT", "ECS_TAREFA_ELIMINA_HMAC", "ECS_TAREFA_MES_FECHADO", "ECS_TAREFA_EXTRACAO_SOURCE1", "ECS_TAREFA_QUALIDADE_SOURCE1", "ECS_TAREFA_ESTADO_SOURCES", "ECS_SUBNETS", "ECS_SECURITY_GROUPS", "ECS_SECURITY_GROUPS_EXTRACAO", "ECS_LOG_GROUP"] : contains(module.airflow[0].ambiente_por_conteiner[c], n)])])
     error_message = "Os três contêineres enxergam as variáveis ECS_* que as DAGs exigem."
   }
 
@@ -348,7 +348,7 @@ run "tarefa_de_extracao_da_source1" {
   }
 }
 
-# Fluxo: as seis tarefas do ECS, cada uma com a chave do próprio usuário
+# Fluxo: as sete tarefas do ECS, cada uma com a chave do próprio usuário
 # do Snowflake pelo bloco `secrets`, e só o mês fechado com papel de tarefa no S3, sem contorno do
 # modo governança. O Airflow dispara todas pela convenção de nome.
 run "tarefas_do_fluxo_ligadas" {
@@ -362,13 +362,34 @@ run "tarefas_do_fluxo_ligadas" {
   # A imagem das tarefas não tem ENTRYPOINT padrão: as task definitions que a usam (extração e as
   # do fluxo) declaram o próprio. A do Airflow fica de fora: usa a imagem oficial e só define `command`.
   assert {
-    condition     = module.extracao[0].entrypoint == ["python", "task_extracao.py"] && length(module.fluxo[0].entrypoints) == 6 && alltrue([for e in values(module.fluxo[0].entrypoints) : length(e) > 0])
+    condition     = module.extracao[0].entrypoint == ["python", "task_extracao.py"] && length(module.fluxo[0].entrypoints) == 7 && alltrue([for e in values(module.fluxo[0].entrypoints) : length(e) > 0])
     error_message = "Toda task definition da imagem das tarefas declara o próprio entryPoint."
   }
 
   assert {
-    condition     = module.fluxo[0].familias == { qualidade = "prod-tarefa-qualidade", qualidade_source1 = "prod-tarefa-qualidade-source1", limite_fechamento = "prod-tarefa-limite-fechamento", dbt = "prod-tarefa-dbt", elimina_hmac = "prod-tarefa-elimina-hmac", mes_fechado = "prod-tarefa-mes-fechado" }
+    condition     = module.fluxo[0].familias == { qualidade = "prod-tarefa-qualidade", qualidade_source1 = "prod-tarefa-qualidade-source1", limite_fechamento = "prod-tarefa-limite-fechamento", dbt = "prod-tarefa-dbt", elimina_hmac = "prod-tarefa-elimina-hmac", mes_fechado = "prod-tarefa-mes-fechado", estado_sources = "prod-tarefa-estado-sources" }
     error_message = "Cada tarefa do fluxo tem a família prod-tarefa-<tarefa>, a mesma convenção que o Airflow usa."
+  }
+
+  # O Airflow monta o nome da família por convenção: aqui ele é conferido contra quem cria a task definition.
+  assert {
+    condition     = module.airflow[0].variaveis_ecs["ECS_TAREFA_EXTRACAO_SOURCE1"] == module.extracao[0].source1.familia && module.airflow[0].variaveis_ecs["ECS_TAREFA_QUALIDADE_SOURCE1"] == module.fluxo[0].familias["qualidade_source1"] && module.airflow[0].variaveis_ecs["ECS_TAREFA_ESTADO_SOURCES"] == module.fluxo[0].familias["estado_sources"]
+    error_message = "O Airflow recebe as famílias da extração e da qualidade da source 1 e a do estado das sources."
+  }
+
+  assert {
+    condition     = module.airflow[0].variaveis_ecs["ECS_SECURITY_GROUPS_EXTRACAO"] == module.rede.security_group_extracao_id && module.airflow[0].variaveis_ecs["ECS_SECURITY_GROUPS"] == module.rede.security_group_tarefas_id
+    error_message = "O Airflow recebe o security group da extração à parte do das tarefas."
+  }
+
+  assert {
+    condition     = toset(module.airflow[0].tarefas_que_o_airflow_dispara) == toset([for f in ["extracao", "extracao-source1", "qualidade", "qualidade-source1", "dbt", "elimina-hmac", "mes-fechado", "estado-sources"] : "arn:aws:ecs:us-east-2:123456789012:task-definition/prod-tarefa-${f}:*"])
+    error_message = "O papel do Airflow dispara só estas famílias: o limite do fechamento fica de fora."
+  }
+
+  assert {
+    condition     = module.fluxo[0].entrypoints["estado_sources"] == ["python", "task_estado_sources.py"] && module.fluxo[0].ambiente["estado_sources"]["SNOWFLAKE_ROLE"] == "ZELO_PROD_QUALIDADE" && keys(module.fluxo[0].segredos["estado_sources"]) == ["QUALIDADE_CHAVE_PASSPHRASE", "QUALIDADE_CHAVE_PEM"]
+    error_message = "O estado das sources roda task_estado_sources.py com o papel e a chave de qualidade."
   }
 
   assert {
