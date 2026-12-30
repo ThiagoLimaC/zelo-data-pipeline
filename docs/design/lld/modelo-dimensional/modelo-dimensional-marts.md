@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.5
-Atualizado em: 2026-12-20
+Versão: 1.6
+Atualizado em: 2026-12-29
 ---
 
 # Low-level design (LLD) do modelo dimensional dos marts: dimensões, N1, N0, medidas e rateio
@@ -31,12 +31,13 @@ Atualizado em: 2026-12-20
 
 ![Dimensões do modelo: produto, parceiro, safra, mês de referência e cliente. Cada dimensão mostra a chave da dimensão, a chave natural ou o atributo e as colunas do int que a alimentam. Produto recebe os códigos de produto do contrato, da proposta e da consulta, parceiro recebe o parceiro do contrato e da proposta, e safra recebe o mês da data de origem do contrato. O cliente só existe no N1.](../../../assets/svg/design/lld/lld-dimensoes-conformadas.svg)
 
-*Dimensões e as colunas do `int` que as alimentam. A linha, na cor da tabela do `int`, liga-a à dimensão que ela alimenta, como na [estrela do N1](#n1). Produto, parceiro, safra e mês de referência são conformadas entre o N1 e o N0, e o cliente existe só no N1. Fonte editável: [`lld-dimensoes-conformadas.drawio`](../../../assets/drawio/design/lld/lld-dimensoes-conformadas.drawio).*
+*Dimensões e as colunas do `int` que se ligam a elas. A linha, na cor da tabela do `int`, liga-a à dimensão que ela alimenta, como na [estrela do N1](#n1). Produto, parceiro, safra e mês de referência são conformadas entre o N1 e o N0, e o cliente existe só no N1. Fonte editável: [`lld-dimensoes-conformadas.drawio`](../../../assets/drawio/design/lld/lld-dimensoes-conformadas.drawio).*
 
 As cinco dimensões seguem o mesmo padrão, com uma exceção no membro "não informado":
 
 - **Tabelas próprias.** Cada dimensão é uma tabela, e o fato guarda só a chave dela. Nenhuma é dimensão degenerada.
-- **Chave da dimensão inteira e sem significado de negócio**, como recomenda o [Kimball Group, chave substituta](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/surrogate-key/). O glossário reserva o termo "chave substituta" para a chave de versão do histórico, e por isso esta chave se chama chave da dimensão.
+- **Chave da dimensão inteira e sem significado de negócio**, como recomenda o [Kimball Group, chave substituta](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/surrogate-key/). O glossário reserva o termo "chave substituta" para a chave de versão do histórico, e por isso esta chave se chama chave da dimensão. É um inteiro de 60 bits do SHA2 da chave natural, e por isso a reconstrução dá a mesma chave.
+- **Onde ficam.** As quatro dimensões conformadas ficam no `MART_N0`, com uma visão de cada no `MART_N1`, e `dim_cliente` só no `MART_N1`. Na etapa 1, com só a source 1, produto, parceiro e cliente saem dos contratos publicados (os do fato de saldo diário, sem os de quarentena), a safra sai do histórico de contrato, e o mês de referência, do saldo diário. As origens das outras sources nas fichas entram com elas.
 - **Tipo 1.** O atributo novo sobrescreve o antigo, e a dimensão guarda só o valor mais recente ([Kimball Group, Tipo 1](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/type-1/)). A reprodutibilidade de um mês fechado não depende do histórico da dimensão, porque o mês fechado é uma cópia imutável ([ADR 0011](../../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)).
 - **Membro "não informado".** A chave 0 é uma linha da dimensão que recebe o fato sem valor para ela, em vez de uma chave nula. O Kimball Group pede uma chave especial para o caso "não sei"; a linha própria na dimensão é decisão deste projeto. A exceção é `dim_mes_referencia`: todo fato tem data e cai em um mês, e por isso ela não tem esse membro ([seção 2.4](#dim-mes-referencia)).
 - **Sem identificador direto.** Nenhuma dimensão guarda identificador direto. O cliente é o identificador substituto do [glossário](../../../glossario.md), e o único quase-identificador de uma dimensão é o estado do cliente, generalizado ([seção 2.5](#dim-cliente)).
@@ -139,11 +140,13 @@ As cinco dimensões seguem o mesmo padrão, com uma exceção no membro "não in
 | Linha | Ficha |
 | --- | --- |
 | `papel_de_negocio` | o contrato em um mês: o que rendeu, o que custou originá-lo, consultá-lo e cobrá-lo, e o saldo que carregou, a base da rentabilidade por contrato (K3) e da população do K6 |
-| `regras_de_negocio` | periodic snapshot denso: uma linha por contrato da população do mês, tenha ou não movimento ([população do N1](#populacao-do-n1)). Os atributos de cada linha vêm da versão do contrato vigente no último dia do mês de referência, e no mês corrente na data de processamento ([camadas e modelo temporal, junção temporal](./camadas-e-modelo-temporal.md#join-temporal)). O N1 só recebe medida atribuível a um contrato, e o custo sem contrato fica no N0 ([seção 4](#n0)). O contrato cedido mantém a linha, com a marca de cessão. As sources 3, 4, 5, 7 e 8 referenciam o contrato só por `id_contrato`, e a ligação supõe que ele é único entre os bancos 🧭, com um teste de dado que falha se o mesmo `id_contrato` aparecer em mais de um banco |
+| `regras_de_negocio` | periodic snapshot denso: uma linha por contrato da população do mês, tenha ou não movimento ([população do N1](#populacao-do-n1)). Os atributos de cada linha vêm da última versão do contrato iniciada até o dia de referência: o último dia do mês de referência ou, no mês corrente, o [corte efetivo](../../../glossario.md) ([camadas e modelo temporal, junção temporal](./camadas-e-modelo-temporal.md#join-temporal)). O N1 só recebe medida atribuível a um contrato, e o custo sem contrato fica no N0 ([seção 4](#n0)). O contrato cedido mantém a linha, com a marca de cessão. As sources 3, 4, 5, 7 e 8 referenciam o contrato só por `id_contrato`, e a ligação supõe que ele é único entre os bancos 🧭, com um teste de dado que falha se o mesmo `id_contrato` aparecer em mais de um banco |
 | Grão | um contrato em um mês de referência, por versão da publicação |
 | Chave natural | (`banco`, `id_contrato`, `chave_mes`, `versao_publicacao`) |
 | Chave de versão | nenhuma |
 | Dicionário | nenhum: o N1 nasce do `int` |
+
+**Etapa 1.** O N1 e o N0 saem só com as colunas da source 1. As marcadas *fora da etapa 1* na coluna `source` entram com a source de que dependem, porque preenchê-las com zero ou nulo daria um K6 perto de 100% sem medir nada.
 
 **Mês de cada custo.** O custo de aquisição e o de consulta ligados a um contrato entram no mês de `data_origem`, para que o K3 do contrato e da safra carregue o custo de originá-lo, sem regra de diluição. O custo de cobrança entra no mês de `data_registro`. A consequência é que o K4 mensal mistura mês de origem e mês do evento.
 
@@ -157,22 +160,23 @@ As cinco dimensões seguem o mesmo padrão, com uma exceção no membro "não in
 | `chave_produto` | inteiro | não | produto do contrato no mês | aponta para `dim_produto` | 1 core | `int_hist_contrato.chave_produto` | |
 | `chave_parceiro` | inteiro | não | parceiro que originou o contrato | aponta para `dim_parceiro`. O app próprio cai em 0 | 1 core | `int_hist_contrato.chave_parceiro` | |
 | `chave_safra` | inteiro | não | safra do contrato | aponta para `dim_safra` | 1 core | derivada: `int_hist_contrato.data_origem`, truncada ao mês | |
-| `chave_de_versao_contrato` | inteiro | não | versão do contrato que deu os atributos da linha | escolhida pela junção temporal no último dia do mês | 1 core | derivada: `int_hist_contrato`, pelo último dia do mês | |
+| `chave_de_versao_contrato` | inteiro | não | versão do contrato que deu os atributos da linha | a última iniciada até o dia de referência | 1 core | derivada: `int_hist_contrato`, pelo dia de referência | |
 | `status` | texto | não | situação do contrato no mês | mesmo domínio de `int_hist_contrato.status` | 1 core | `int_hist_contrato.status` | |
-| `cedido` | booleano | não | marca de cessão | verdadeiro quando o contrato está em `fp_cessao` com cessão até o fim do mês. Mantém a linha no N1 | 7 funding e cessão | derivada: `fp_cessao` | |
-| `fundo` | texto | não | fundo que financia o contrato | nulo quando `cedido` é falso. É o fundo do rateio do funding | 7 funding e cessão | `fp_cessao.fundo` | |
+| `cedido` | booleano | não | marca de cessão | verdadeiro quando o contrato está em `fp_cessao` com cessão até o fim do mês. Mantém a linha no N1 | 7 funding e cessão (fora da etapa 1) | derivada: `fp_cessao` | |
+| `fundo` | texto | não | fundo que financia o contrato | nulo quando `cedido` é falso. É o fundo do rateio do funding | 7 funding e cessão (fora da etapa 1) | `fp_cessao.fundo` | |
 | `saldo_devedor` | número | não | saldo que o cliente devia no fim do mês | valor do último dia do mês com linha do contrato | 1 core | `int_fato_saldo_diario.saldo_devedor` | semiaditiva: soma entre contratos, não entre meses |
 | `valor_atualizado` | número | não | saldo com os encargos no fim do mês | último dia do mês com linha. Nulo se o contrato não está em atraso | 1 core | `int_fato_saldo_diario.valor_atualizado` | semiaditiva: soma entre contratos, não entre meses |
-| `exposicao_media` | número | não | saldo médio do contrato no mês, o peso do rateio | soma de `saldo_devedor` diário sobre os dias corridos do mês. Dia sem linha conta zero. No mês corrente, os dias corridos vão até a data de processamento, igual para todos os contratos | 1 core | derivada: soma de `int_fato_saldo_diario.saldo_devedor` no mês | semiaditiva: soma entre contratos, não entre meses |
+| `exposicao_media` | número | não | saldo médio do contrato no mês, o peso do rateio | soma de `saldo_devedor` diário sobre os dias corridos do mês. Dia sem linha conta zero. No mês corrente, os dias corridos vão até o corte efetivo, igual para todos os contratos | 1 core | derivada: soma de `int_fato_saldo_diario.saldo_devedor` no mês | semiaditiva: soma entre contratos, não entre meses |
 | `receita_juros_mes` | número | não | juros reconhecidos no mês | valor do último dia do mês com linha, lido como acumulado do mês 🧭. O teste de dado falha se o valor cair dentro do mesmo mês | 1 core | `int_fato_saldo_diario.receita_juros_mes` | aditiva |
-| `custo_aquisicao` | número | não | custo de aquisição atribuído ao contrato | soma de `custo_aquisicao` das propostas com `id_contrato` igual ao do contrato, na versão vigente no último dia do mês de origem. Zero fora do mês de origem | 3 parceiros | `int_hist_proposta.custo_aquisicao` | aditiva |
-| `custo_consulta` | número | não | custo de consulta atribuído ao contrato | soma de `custo_consulta` das consultas ligadas ao contrato, direto ou pela proposta que o originou. Todas contam, repetidas ou não. Zero fora do mês de origem | 4 bureaus | `int_fato_consulta.custo_consulta` | aditiva |
-| `custo_cobranca` | número | não | custo de cobrança atribuído ao contrato | soma de `custo_cobranca` dos registros do contrato com `data_registro` no mês | 5 cobrança | `int_fato_registro_cobranca.custo_cobranca` | aditiva |
-| `valor_pago_em_cobranca` | número | não | valor recuperado em contrato em cobrança, a base do K5 | soma de `valor_pago` confirmado no mês, com `data_pagamento` depois da `data_registro` do registro de cobrança (acordo ou acionamento) do contrato no mês, a mais antiga se houver mais de um. Reduz o viés do K5 sem eliminá-lo: ainda inclui pagamento que ocorreria sem a cobrança. Base a confirmar com Cobrança 🧭 | 1 core, 5 cobrança | `int_fato_pagamento.valor_pago` | aditiva |
-| `rentabilidade_atribuida` | número | não | rentabilidade líquida atribuída ao contrato (K3) | `receita_juros_mes` menos `custo_aquisicao`, `custo_consulta` e `custo_cobranca`. Nula quando `receita_juros_mes` é nula. Sem funding nem contábil | — | derivada das colunas do N1 | aditiva |
+| `custo_aquisicao` | número | não | custo de aquisição atribuído ao contrato | soma de `custo_aquisicao` das propostas com `id_contrato` igual ao do contrato, na versão vigente no último dia do mês de origem. Zero fora do mês de origem | 3 parceiros (fora da etapa 1) | `int_hist_proposta.custo_aquisicao` | aditiva |
+| `custo_consulta` | número | não | custo de consulta atribuído ao contrato | soma de `custo_consulta` das consultas ligadas ao contrato, direto ou pela proposta que o originou. Todas contam, repetidas ou não. Zero fora do mês de origem | 4 bureaus (fora da etapa 1) | `int_fato_consulta.custo_consulta` | aditiva |
+| `custo_cobranca` | número | não | custo de cobrança atribuído ao contrato | soma de `custo_cobranca` dos registros do contrato com `data_registro` no mês | 5 cobrança (fora da etapa 1) | `int_fato_registro_cobranca.custo_cobranca` | aditiva |
+| `valor_pago_em_cobranca` | número | não | valor recuperado em contrato em cobrança, a base do K5 | soma de `valor_pago` confirmado no mês, com `data_pagamento` depois da `data_registro` do registro de cobrança (acordo ou acionamento) do contrato no mês, a mais antiga se houver mais de um. Reduz o viés do K5 sem eliminá-lo: ainda inclui pagamento que ocorreria sem a cobrança. Base a confirmar com Cobrança 🧭 | 1 core, 5 cobrança (fora da etapa 1) | `int_fato_pagamento.valor_pago` | aditiva |
+| `rentabilidade_atribuida` | número | não | rentabilidade líquida atribuída ao contrato (K3) | `receita_juros_mes` menos `custo_aquisicao`, `custo_consulta` e `custo_cobranca`. Nula quando `receita_juros_mes` é nula. Sem funding nem contábil | — (fora da etapa 1) | derivada das colunas do N1 | aditiva |
 | `contratos_na_populacao` | inteiro | não | contrato que pertence à população do mês | sempre 1 | — | gerada | aditiva: contagem |
-| `contratos_com_rentabilidade` | inteiro | não | contrato com rentabilidade atribuída | 1 quando `rentabilidade_atribuida` não é nula, e 0 nos demais | — | derivada de `rentabilidade_atribuida` | aditiva: contagem |
+| `contratos_com_rentabilidade` | inteiro | não | contrato com rentabilidade atribuída | 1 quando `rentabilidade_atribuida` não é nula, e 0 nos demais | — (fora da etapa 1) | derivada de `rentabilidade_atribuida` | aditiva: contagem |
 | `contratos_originados_no_mes` | inteiro | não | contrato concedido no mês | 1 quando o mês de `data_origem` é o mês de referência, e 0 nos demais | 1 core | derivada: `int_hist_contrato.data_origem` | aditiva: contagem |
+| `data_corte` | data | não | último dia de dado que a linha considerou | o corte efetivo da execução que gravou a linha. Em mês anterior ao da data informada, difere entre a carga incremental e a reconstrução | — | gerada: corte efetivo | |
 
 <a name="grao-do-n1"></a>
 ### 3.2 Grão e população do N1
@@ -180,16 +184,20 @@ As cinco dimensões seguem o mesmo padrão, com uma exceção no membro "não in
 O **grão** de uma tabela de fato é o que uma linha representa, definido antes das dimensões e das medidas ([Kimball Group, grão](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/grain/)). O N1 tem uma linha por contrato e mês de referência. É um periodic snapshot: o grão é o período, e a tabela é densa. Não é um grão atômico: o fato atômico fica no `int` ([camadas e modelo temporal](./camadas-e-modelo-temporal.md#camadas)).
 
 <a name="populacao-do-n1"></a>
-O denominador do K6 é a população do N1. Um contrato tem linha em um mês de referência se alguma versão sua tem intervalo que toca o mês. Isso inclui:
+O denominador do K6 é a população do N1. Um contrato tem linha em um mês de referência se alguma versão sua **não encerrada** toca o mês, até o dia de referência. Os status `quitado` e `baixado` encerram o contrato 🧭 ([premissas](#pontos-em-aberto)). Isso inclui:
 
-- os contratos **ativos** em algum dia do mês;
-- os contratos **encerrados** no mês: têm linha no mês do encerramento e deixam de ter nos seguintes;
-- os contratos **cedidos** (a source 7 traz o contrato cedido que continua sendo cobrado): têm linha enquanto a source 1 os trouxer, com a marca de cessão (`cedido`, em [`n1_contrato_mes`](#n1-contrato-mes)).
+- os contratos **ativos**, isto é, não encerrados em algum dia do mês;
+- os contratos **encerrados** no mês: têm linha no mês do encerramento, com o status final, e deixam de ter nos seguintes. Quando o encerramento aparece no dia 1, o contrato não tem linha nesse mês, porque nenhuma versão não encerrada o toca;
+- os contratos **cedidos** (a source 7 traz o contrato cedido que continua sendo cobrado): têm linha enquanto a source 1 os trouxer, com a marca de cessão (`cedido`, em [`n1_contrato_mes`](#n1-contrato-mes), fora da etapa 1).
+
+O contrato cuja primeira versão conhecida já é encerrada, concedido e quitado antes do primeiro snapshot, fica fora do N1 e dos contratos originados.
+
+**Limites da carga.** Dia sem linha de saldo conta zero na `exposicao_media`, e por isso o mês com dias não processados, ou com o contrato em quarentena, fica com a exposição abaixo da real. O contrato na população sem nenhuma linha de saldo no mês fica com saldo, valor atualizado e receita nulos e exposição zero.
 
 <a name="versao-da-publicacao"></a>
 ### 3.3 Versão da publicação
 
-A **versão da publicação** é a prévia gerencial ou uma versão numerada do mês fechado (v1, v2 e seguintes, como na [ADR 0011](../../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)). O mês corrente é provisório e recalculado a cada carga. O N1 e o N0 compartilham a mesma versão, para o teste de soma valer. A versão entra na chave dos dois marts, então a prévia e o mês fechado do mesmo mês convivem no Snowflake, e todo consumo filtra a versão.
+A **versão da publicação** é a prévia gerencial ou uma versão numerada do mês fechado (v1, v2 e seguintes, como na [ADR 0011](../../../decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)). O mês corrente é provisório e recalculado a cada carga. Na etapa 1 só a versão `previa` é gravada, e a carga refaz do mês da data informada ao último mês processado. O N1 e o N0 compartilham a mesma versão, para o teste de soma valer. A versão entra na chave dos dois marts, então a prévia e o mês fechado do mesmo mês convivem no Snowflake, e todo consumo filtra a versão.
 
 <a name="n0"></a>
 ## 4. O N0
@@ -221,25 +229,26 @@ A **versão da publicação** é a prévia gerencial ou uma versão numerada do 
 | `valor_atualizado` | número | não | valor atualizado da combinação | soma do N1 | 1 core | soma de `n1_contrato_mes.valor_atualizado` | semiaditiva: soma entre contratos, não entre meses |
 | `exposicao_media` | número | não | exposição média da combinação | soma do N1 | 1 core | soma de `n1_contrato_mes.exposicao_media` | semiaditiva: soma entre contratos, não entre meses |
 | `receita_juros_mes` | número | não | receita de juros da combinação | soma do N1 | 1 core | soma de `n1_contrato_mes.receita_juros_mes` | aditiva |
-| `custo_aquisicao` | número | não | custo de aquisição atribuído aos contratos da combinação | soma do N1 | 3 parceiros | soma de `n1_contrato_mes.custo_aquisicao` | aditiva |
-| `custo_consulta` | número | não | custo de consulta atribuído aos contratos da combinação | soma do N1 | 4 bureaus | soma de `n1_contrato_mes.custo_consulta` | aditiva |
-| `custo_cobranca` | número | não | custo de cobrança atribuído aos contratos da combinação | soma do N1 | 5 cobrança | soma de `n1_contrato_mes.custo_cobranca` | aditiva |
-| `valor_pago_em_cobranca` | número | não | valor recuperado nos contratos em cobrança | soma do N1 | 1 core, 5 cobrança | soma de `n1_contrato_mes.valor_pago_em_cobranca` | aditiva |
-| `rentabilidade_atribuida` | número | não | rentabilidade atribuída da combinação | soma do N1. Não desconta funding nem custo não atribuído | — | soma de `n1_contrato_mes.rentabilidade_atribuida` | aditiva |
+| `custo_aquisicao` | número | não | custo de aquisição atribuído aos contratos da combinação | soma do N1 | 3 parceiros (fora da etapa 1) | soma de `n1_contrato_mes.custo_aquisicao` | aditiva |
+| `custo_consulta` | número | não | custo de consulta atribuído aos contratos da combinação | soma do N1 | 4 bureaus (fora da etapa 1) | soma de `n1_contrato_mes.custo_consulta` | aditiva |
+| `custo_cobranca` | número | não | custo de cobrança atribuído aos contratos da combinação | soma do N1 | 5 cobrança (fora da etapa 1) | soma de `n1_contrato_mes.custo_cobranca` | aditiva |
+| `valor_pago_em_cobranca` | número | não | valor recuperado nos contratos em cobrança | soma do N1 | 1 core, 5 cobrança (fora da etapa 1) | soma de `n1_contrato_mes.valor_pago_em_cobranca` | aditiva |
+| `rentabilidade_atribuida` | número | não | rentabilidade atribuída da combinação | soma do N1. Não desconta funding nem custo não atribuído | — (fora da etapa 1) | soma de `n1_contrato_mes.rentabilidade_atribuida` | aditiva |
 | `contratos_na_populacao` | inteiro | não | contratos da população | soma do N1 | — | soma de `n1_contrato_mes.contratos_na_populacao` | aditiva: contagem |
-| `contratos_com_rentabilidade` | inteiro | não | contratos com rentabilidade atribuída | soma do N1 | — | soma de `n1_contrato_mes.contratos_com_rentabilidade` | aditiva: contagem |
+| `contratos_com_rentabilidade` | inteiro | não | contratos com rentabilidade atribuída | soma do N1 | — (fora da etapa 1) | soma de `n1_contrato_mes.contratos_com_rentabilidade` | aditiva: contagem |
 | `contratos_originados_no_mes` | inteiro | não | contratos concedidos no mês | soma do N1 | 1 core | soma de `n1_contrato_mes.contratos_originados_no_mes` | aditiva: contagem |
-| `funding_rateado` | número | não | custo de funding atribuído à combinação | rateado entre os contratos cedidos ao fundo, por exposição média ([seção 6](#rateio)). A parte de fundo sem contrato cedido com exposição fica na linha 0, 0, 0 | 7 funding e cessão | rateio de `fp_funding.custo_funding` | aditiva |
-| `contabil_rateado` | número | não | custo contábil atribuído à combinação | direto ao contrato do lançamento ou rateado por exposição ([seção 6](#rateio)). Medida à parte: só o K2 a usa, e o K3 não a desconta | 8 financeiro e contábil | rateio de `fp_lancamento.valor_lancamento` | aditiva |
-| `custo_aquisicao_nao_atribuido` | número | não | custo de aquisição que não chegou a um contrato | só na linha 0, 0, 0. Proposta sem contrato, no mês de sua primeira versão, com o custo da última versão conhecida até o corte. Custo que mude depois do fechamento gera revisão do mês ([consistência e mês fechado](../consistencia-mes-fechado.md#gatilho-da-revisao)) | 3 parceiros | `int_hist_proposta.custo_aquisicao`, das propostas sem contrato | aditiva |
-| `custo_consulta_nao_atribuido` | número | não | custo de consulta que não chegou a um contrato | só na linha 0, 0, 0. Consulta sem contrato (sem ligação, ou ligada a proposta que não virou contrato), no mês de `data_consulta`. O recorte por produto e por parceiro não recebe essa parte | 4 bureaus | `int_fato_consulta.custo_consulta`, das consultas sem contrato | aditiva |
-| `custo_cobranca_nao_atribuido` | número | não | custo de cobrança de contrato fora do N1 do mês | só na linha 0, 0, 0, no mês de `data_registro` | 5 cobrança | `int_fato_registro_cobranca.custo_cobranca`, dos contratos fora do N1 | aditiva |
-| `rateio_estimado` | booleano | não | indica custo rateado a partir de dado estimado | verdadeiro quando o funding ou o contábil da combinação vem do último dado conhecido, como na prévia | 7, 8 | derivada: `estimado` dos fatos próprios | |
+| `data_corte` | data | não | último dia de dado que a combinação considerou | o maior `data_corte` das linhas do N1 somadas | — | `n1_contrato_mes.data_corte` | |
+| `funding_rateado` | número | não | custo de funding atribuído à combinação | rateado entre os contratos cedidos ao fundo, por exposição média ([seção 6](#rateio)). A parte de fundo sem contrato cedido com exposição fica na linha 0, 0, 0 | 7 funding e cessão (fora da etapa 1) | rateio de `fp_funding.custo_funding` | aditiva |
+| `contabil_rateado` | número | não | custo contábil atribuído à combinação | direto ao contrato do lançamento ou rateado por exposição ([seção 6](#rateio)). Medida à parte: só o K2 a usa, e o K3 não a desconta | 8 financeiro e contábil (fora da etapa 1) | rateio de `fp_lancamento.valor_lancamento` | aditiva |
+| `custo_aquisicao_nao_atribuido` | número | não | custo de aquisição que não chegou a um contrato | só na linha 0, 0, 0. Proposta sem contrato, no mês de sua primeira versão, com o custo da última versão conhecida até o corte. Custo que mude depois do fechamento gera revisão do mês ([consistência e mês fechado](../consistencia-mes-fechado.md#gatilho-da-revisao)) | 3 parceiros (fora da etapa 1) | `int_hist_proposta.custo_aquisicao`, das propostas sem contrato | aditiva |
+| `custo_consulta_nao_atribuido` | número | não | custo de consulta que não chegou a um contrato | só na linha 0, 0, 0. Consulta sem contrato (sem ligação, ou ligada a proposta que não virou contrato), no mês de `data_consulta`. O recorte por produto e por parceiro não recebe essa parte | 4 bureaus (fora da etapa 1) | `int_fato_consulta.custo_consulta`, das consultas sem contrato | aditiva |
+| `custo_cobranca_nao_atribuido` | número | não | custo de cobrança de contrato fora do N1 do mês | só na linha 0, 0, 0, no mês de `data_registro` | 5 cobrança (fora da etapa 1) | `int_fato_registro_cobranca.custo_cobranca`, dos contratos fora do N1 | aditiva |
+| `rateio_estimado` | booleano | não | indica custo rateado a partir de dado estimado | verdadeiro quando o funding ou o contábil da combinação vem do último dado conhecido, como na prévia | 7, 8 (fora da etapa 1) | derivada: `estimado` dos fatos próprios | |
 
 <a name="medidas"></a>
 ## 5. Medidas
 
-Esta é a lista final das medidas e de como cada uma soma. A coluna de que cada medida nasce está nas tabelas das seções 3 e 4, e o teste "a soma do N0 é igual à soma do N1" ([ADR 0017](../../../decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md)) vale só para a medida aditiva que existe nos dois marts. Para a semiaditiva, vale dentro de um mesmo mês. A aditividade segue o [Kimball Group](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/additive-semi-additive-non-additive-fact/).
+Esta é a lista final das medidas e de como cada uma soma. A coluna de que cada medida nasce está nas tabelas das seções 3 e 4, e o teste "a soma do N0 é igual à soma do N1" ([ADR 0017](../../../decisions/0017-adotar-o-snowflake-como-warehouse-e-organizar-marts-por-nivel.md)) vale só para a medida aditiva que existe nos dois marts. Na etapa 1 existem só as medidas das colunas sem a marca *fora da etapa 1* nas seções [3](#n1) e [4](#n0). Para a semiaditiva, vale dentro de um mesmo mês. A aditividade segue o [Kimball Group](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/additive-semi-additive-non-additive-fact/).
 
 | Medida | Coluna | Onde | Aditividade | Como soma |
 | --- | --- | --- | --- | --- |
@@ -340,6 +349,7 @@ O K3 não tem subseção porque a fórmula é uma soma e uma subtração de medi
   - O "real recuperado" conta só o pago depois do registro de cobrança, o que reduz o viés do K5 sem eliminá-lo: o pago depois do registro ainda inclui o pagamento que ocorreria sem a cobrança, e por isso o denominador fica maior do que o efeito da cobrança e o K5 pode parecer melhor do que é. A base é premissa a confirmar com Cobrança 🧭.
   - Só o pagamento com situação `confirmado` conta, e o estornado fica fora.
   - O valor dos acordos fechados e dos acordos quitados não é a base, e por isso `valor_acordo` não entra na fórmula.
+  - O pagamento de parcela paga antes do primeiro dia processado fica sem contrato ([`int_fato_pagamento`](./modelo-dimensional-intermediate.md#int-fato-pagamento)). Por isso o K5 só vale a partir do segundo mês completo de carga.
 
 <a name="matriz-k6"></a>
 ### 7.5 K6
@@ -362,6 +372,7 @@ Cada linha é uma premissa 🧭 do projeto, não validada, com o gatilho que a r
 | `id_contrato` é único entre os bancos, que a ligação das sources 3, 4, 5, 7 e 8 supõe. O teste de dado falha se o mesmo `id_contrato` aparecer em mais de um banco | dono do core | conflito de `id_contrato` entre bancos |
 | Fórmula do K2: denominador igual ao resultado contábil e a mesma receita de juros nos dois lados ([matriz](#matriz-k2)) | Controladoria | primeiro fechamento com o K2 medido |
 | O contrato cedido permanece no denominador do K6, com a marca `cedido` ([matriz](#matriz-k6)) | Risco | revisão do N1 na implementação |
+| `quitado` e `baixado` encerram o contrato, e ele só fica na população do mês que alguma versão não encerrada toca ([população do N1](#populacao-do-n1)) | Risco | primeiro K6 medido |
 | A partilha do saldo que os fundos não financiam e o plano de contas por natureza não existem e ficam fora do rateio no v1 ([seção 6](#rateio)) | Tesouraria e Controladoria | decisão de negócio que crie as regras |
 
 O estado do cliente, que a source 1 entrega e a extração converte em UF, é premissa do [contrato por source](../sources/contrato-por-source.md#pontos-em-aberto) e conta no teste de k-anonimato do [security design](../../security-design/classificacao-e-mascaramento.md#anonimizacao-como-resultado).
