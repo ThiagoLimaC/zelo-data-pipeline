@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.27
-Atualizado em: 2026-12-23
+Versão: 1.28
+Atualizado em: 2026-12-29
 ---
 
 # Glossário do projeto
@@ -73,7 +73,8 @@ Cada tabela traz a forma adotada (com a capitalização a usar), uma definição
 | Grão | o que uma linha de uma tabela de fato representa, como "um contrato em um mês de referência"; é definido antes das dimensões e das medidas ([LLD](./design/lld/modelo-dimensional/modelo-dimensional-marts.md#grao-do-n1)) | granularidade (como sinônimo solto), nível de detalhe |
 | Tempo válido | intervalo semiaberto `[valid_from, valid_to)` em que uma versão de contrato ou de parcela vale no negócio ([LLD](./design/lld/modelo-dimensional/camadas-e-modelo-temporal.md#eixos-de-tempo)) | período de vigência, data efetiva (sem qualificar) |
 | Processamento de origem | coluna `processamento_origem`: a data de processamento da partição bruta em que uma versão apareceu pela primeira vez ([LLD](./design/lld/modelo-dimensional/camadas-e-modelo-temporal.md#eixos-de-tempo)) | data de carga |
-| Corte de conhecimento | data de processamento até a qual uma consulta considera a versão conhecida (`processamento_origem ≤ corte`); é parâmetro, a data de processamento na carga diária e a data de fechamento no mês fechado ([LLD](./design/lld/modelo-dimensional/camadas-e-modelo-temporal.md#join-temporal)) | as-of, data de corte (sem qualificar) |
+| Corte de conhecimento | data de processamento até a qual uma consulta considera a versão conhecida (`processamento_origem ≤ corte`); é parâmetro, o corte efetivo na carga diária e a data de fechamento no mês fechado ([LLD](./design/lld/modelo-dimensional/camadas-e-modelo-temporal.md#join-temporal)) | as-of, data de corte (sem qualificar) |
+| Corte efetivo | o corte de conhecimento da carga diária: o maior entre a data de processamento informada e o último dia já processado, para que reexecutar um dia antigo não faça o resultado andar para trás; os marts o guardam em `data_corte` ([LLD](./design/lld/modelo-dimensional/camadas-e-modelo-temporal.md#join-temporal)) | data de corte (sem qualificar) |
 | Versão da publicação | rótulo de uma publicação de um mês de referência nos marts: a prévia gerencial e as versões numeradas do mês fechado (v1, v2 e seguintes, [ADR 0011](./decisions/0011-congelar-o-mes-fechado-como-copia-imutavel-versionada.md)); entra na chave do N1 e do N0 ([LLD](./design/lld/modelo-dimensional/modelo-dimensional-marts.md#versao-da-publicacao)) | release, versão do mês (sem qualificar) |
 | Registro de versões | tabela que diz, para cada mês de referência, qual versão da publicação está publicada; é o ponto único de leitura do par contrato e parcelas, e uma versão pendente não aparece nele ([LLD](./design/lld/consistencia-mes-fechado.md#ponto-unico-de-leitura)) | catálogo de versões, tabela de releases |
 | Revisão de mês fechado | versão nova de um mês já fechado, disparada pelo time de dados com um motivo de lista fechada e publicada só depois do mesmo fechamento da versão 1; a versão anterior continua guardada ([LLD](./design/lld/consistencia-mes-fechado.md#revisao)) | reabertura, reprocesso do mês fechado |
