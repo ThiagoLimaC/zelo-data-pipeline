@@ -80,8 +80,8 @@ run "esquemas_por_nivel" {
 
   # A lista é fechada: nenhum esquema mistura camadas.
   assert {
-    condition     = join(",", sort(module.prod.esquemas)) == "BRUTA,INT,MART_N0,MART_N1,MES_FECHADO,QUARENTENA,REJEITADOS,STAGING"
-    error_message = "Há um esquema por camada na produção."
+    condition     = join(",", sort(module.prod.esquemas)) == "BRUTA,CONTROLE,INT,MART_N0,MART_N1,MES_FECHADO,QUARENTENA,REJEITADOS,STAGING"
+    error_message = "Há um esquema por camada na produção, mais o CONTROLE."
   }
 
   assert {
@@ -136,18 +136,45 @@ run "dbt_so_usa_a_bruta_e_nao_alcanca_os_rejeitados" {
   command = plan
 
   assert {
-    condition     = join(",", module.prod.esquemas_com_usage_do_dbt) == "BRUTA,INT,MART_N0,MART_N1,QUARENTENA,STAGING"
+    condition     = join(",", module.prod.esquemas_com_usage_do_dbt) == "BRUTA,CONTROLE,INT,MART_N0,MART_N1,QUARENTENA,STAGING"
     error_message = "O dbt não tem USAGE nos REJEITADOS nem no MES_FECHADO."
   }
 
   assert {
-    condition     = join(",", keys(module.prod.privilegios_so_de_uso_do_dbt)) == "\"ZELO_PROD\".\"BRUTA\""
-    error_message = "O esquema em que o dbt só usa é a BRUTA."
+    condition     = join(",", keys(module.prod.privilegios_so_de_uso_do_dbt)) == "\"ZELO_PROD\".\"BRUTA\",\"ZELO_PROD\".\"CONTROLE\""
+    error_message = "Os esquemas em que o dbt só usa são a BRUTA e o CONTROLE."
   }
 
   assert {
     condition     = alltrue([for p in values(module.prod.privilegios_so_de_uso_do_dbt) : p == toset(["USAGE"])])
-    error_message = "Na BRUTA o dbt tem só USAGE no esquema, sem CREATE."
+    error_message = "Na BRUTA e no CONTROLE o dbt tem só USAGE no esquema, sem CREATE."
+  }
+}
+
+run "controle_das_sources_so_a_qualidade_grava" {
+  command = plan
+
+  assert {
+    condition     = module.prod.controle_das_sources.esquema == "CONTROLE" && module.prod.controle_das_sources.nome == "SOURCES"
+    error_message = "O estado das sources fica em CONTROLE.SOURCES."
+  }
+
+  assert {
+    condition     = join(",", module.prod.controle_das_sources.colunas) == "SOURCE VARCHAR,MES_REFERENCIA DATE,ESTADO VARCHAR,DATA_ESPERADA DATE,DIAS_FALTANTES NUMBER(38,0),ATUALIZADO_EM TIMESTAMP_NTZ"
+    error_message = "A tabela tem as colunas e os tipos que a tarefa do estado grava."
+  }
+
+  assert {
+    condition = module.prod.controle_das_sources.privilegios == tomap({
+      "ZELO_PROD_QUALIDADE" = toset(["DELETE", "INSERT", "SELECT"])
+      "ZELO_PROD_DBT"       = toset(["SELECT"])
+    })
+    error_message = "Só a qualidade grava o controle, sem UPDATE, e o dbt só o lê."
+  }
+
+  assert {
+    condition     = alltrue([for tabela in values(module.prod.controle_das_sources.concessoes_em) : tabela == "\"ZELO_PROD\".\"CONTROLE\".\"SOURCES\""])
+    error_message = "As concessões dos dois papéis caem em CONTROLE.SOURCES."
   }
 }
 
@@ -395,8 +422,8 @@ run "papeis_do_fluxo_nos_esquemas_da_camada" {
   command = plan
 
   assert {
-    condition     = join(",", module.prod.esquemas_do_fluxo) == "elimina_hmac-QUARENTENA,mes_fechado-INT,mes_fechado-MART_N0,mes_fechado-MES_FECHADO,mes_fechado-QUARENTENA,qualidade-BRUTA,qualidade-QUARENTENA,qualidade-REJEITADOS"
-    error_message = "A qualidade enxerga a BRUTA, os REJEITADOS e a quarentena, e o mês fechado enxerga o MES_FECHADO."
+    condition     = join(",", module.prod.esquemas_do_fluxo) == "elimina_hmac-QUARENTENA,mes_fechado-INT,mes_fechado-MART_N0,mes_fechado-MES_FECHADO,mes_fechado-QUARENTENA,qualidade-BRUTA,qualidade-CONTROLE,qualidade-QUARENTENA,qualidade-REJEITADOS"
+    error_message = "A qualidade enxerga a BRUTA, os REJEITADOS, a quarentena e o CONTROLE, e o mês fechado enxerga o MES_FECHADO."
   }
 }
 
@@ -465,17 +492,17 @@ run "agente_de_ia_cota_vem_da_variavel" {
   }
 }
 
-run "agente_de_ia_le_os_seis_esquemas" {
+run "agente_de_ia_le_os_sete_esquemas" {
   command = plan
 
   assert {
-    condition     = join(",", module.leitura_ia_prod.esquemas_lidos) == "BRUTA,INT,MART_N0,QUARENTENA,REJEITADOS,STAGING"
-    error_message = "Na produção o agente lê a BRUTA, os REJEITADOS, o STAGING, o INT, o MART_N0 e a QUARENTENA, e não o MART_N1 nem o MES_FECHADO."
+    condition     = join(",", module.leitura_ia_prod.esquemas_lidos) == "BRUTA,CONTROLE,INT,MART_N0,QUARENTENA,REJEITADOS,STAGING"
+    error_message = "Na produção o agente lê a BRUTA, os REJEITADOS, o STAGING, o INT, o MART_N0, a QUARENTENA e o CONTROLE, e não o MART_N1 nem o MES_FECHADO."
   }
 
   assert {
-    condition     = join(",", module.leitura_ia_homologacao.esquemas_lidos) == "BRUTA,INT,MART_N0,QUARENTENA,REJEITADOS,STAGING"
-    error_message = "Na homologação o agente lê os mesmos seis esquemas."
+    condition     = join(",", module.leitura_ia_homologacao.esquemas_lidos) == "BRUTA,CONTROLE,INT,MART_N0,QUARENTENA,REJEITADOS,STAGING"
+    error_message = "Na homologação o agente lê os mesmos sete esquemas."
   }
 }
 
@@ -495,8 +522,35 @@ run "escrita_do_agente_so_na_homologacao_com_usuario_proprio" {
   }
 
   assert {
-    condition     = join(",", module.escrita_ia_homologacao.esquemas_so_leitura) == "BRUTA,REJEITADOS"
-    error_message = "Na BRUTA e nos REJEITADOS o agente de escrita só lê."
+    condition     = join(",", module.escrita_ia_homologacao.esquemas_so_leitura) == "BRUTA,CONTROLE,REJEITADOS"
+    error_message = "Na BRUTA, nos REJEITADOS e no CONTROLE o agente de escrita só lê."
+  }
+}
+
+run "escrita_do_agente_so_le_o_controle" {
+  command = plan
+
+  assert {
+    condition = alltrue([for g in [
+      snowflake_grant_privileges_to_account_role.escrita_ia_le_o_controle_atual,
+      snowflake_grant_privileges_to_account_role.escrita_ia_le_o_controle_futuro,
+    ] : g.account_role_name == "ZELO_HOMOLOGACAO_IA_ESCRITA" && g.privileges == toset(["SELECT"])])
+    error_message = "No CONTROLE o usuário de escrita do agente tem só SELECT."
+  }
+
+  assert {
+    condition     = one(one(snowflake_grant_privileges_to_account_role.escrita_ia_le_o_controle_atual.on_schema_object).all).in_schema == "\"ZELO_HOMOLOGACAO\".\"CONTROLE\"" && one(one(snowflake_grant_privileges_to_account_role.escrita_ia_le_o_controle_futuro.on_schema_object).future).in_schema == "\"ZELO_HOMOLOGACAO\".\"CONTROLE\""
+    error_message = "A leitura vale para as tabelas atuais e futuras do CONTROLE da homologação."
+  }
+
+  assert {
+    condition     = one(one(snowflake_grant_privileges_to_account_role.escrita_ia_le_o_controle_atual.on_schema_object).all).object_type_plural == "TABLES"
+    error_message = "A leitura atual do CONTROLE é em tabelas."
+  }
+
+  assert {
+    condition     = one(one(snowflake_grant_privileges_to_account_role.escrita_ia_le_o_controle_futuro.on_schema_object).future).object_type_plural == "TABLES"
+    error_message = "A leitura futura do CONTROLE é em tabelas."
   }
 }
 
