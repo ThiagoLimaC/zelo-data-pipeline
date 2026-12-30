@@ -68,6 +68,24 @@ def carregar_contrato(caminho: Path) -> dict[str, Any]:
         return yaml.safe_load(arquivo)
 
 
+def contratos_integrados(pasta: Path = CAMINHO_PADRAO.parent) -> list[dict[str, Any]]:
+    """Carrega, em ordem de nome, os contratos das sources integradas: os que declaram `entrega_esperada`."""
+    contratos = (carregar_contrato(c) for c in sorted(pasta.glob("*.odcs.yaml")))
+    return [c for c in contratos if _propriedade(c, "entrega_esperada")]
+
+
+def tabelas_sem_lote_vazio(odcs: dict[str, Any]) -> frozenset[str]:
+    """Lista as tabelas em que um lote sem linhas não conta como entregue (`lote_vazio: atrasada`).
+
+    Raises:
+        ValueError: valor diferente de `atrasada`, que passaria o lote vazio como entregue.
+    """
+    marcadas = {t["name"]: v for t in odcs["schema"] if (v := _propriedade(t, "lote_vazio")) is not None}
+    if invalidas := sorted(nome for nome, valor in marcadas.items() if valor != "atrasada"):
+        raise ValueError(f"lote_vazio só aceita atrasada: tabelas {', '.join(invalidas)}")
+    return frozenset(marcadas)
+
+
 def _tabela(odcs: dict[str, Any], nome: str) -> dict[str, Any]:
     for tabela in odcs["schema"]:
         if tabela["name"] == nome:
