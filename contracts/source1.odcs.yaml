@@ -8,6 +8,8 @@
 # As regras de qualidade saem do contrato: o domínio, a chave conflitante (`primaryKey`) e o CPF (`dado_pessoal`)
 # são implícitos, e a regra de valor se declara em `quality` com a métrica `invalidValues` (limite zero, versão 1).
 # `tipo_de_carga: foto` diz que o mesmo registro reaparece a cada lote: o fechamento do mês conta só o último.
+# `entrega_esperada` marca a source como integrada: o controle espera a entrega dela. `lote_vazio: atrasada`, na
+# tabela, diz que um lote sem linhas não conta como entregue.
 apiVersion: v3.0.2
 kind: DataContract
 id: source1
@@ -22,10 +24,15 @@ team:
 customProperties:
   - property: tipo_de_carga
     value: foto
+  - property: entrega_esperada
+    value: diaria
 schema:
   - name: contratos
     physicalType: table
     description: Um contrato de crédito por linha, no banco de crédito.
+    customProperties:
+      - property: lote_vazio
+        value: atrasada
     properties:
       - name: banco
         logicalType: string
