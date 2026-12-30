@@ -1,6 +1,6 @@
 # Um ambiente do Snowflake (ADR 0017): banco, warehouse XS, um esquema por camada (BRUTA, REJEITADOS,
-# STAGING, INT, marts, quarentena e mês fechado), papéis por esquema e o usuário de serviço do dbt com par
-# de chaves (ADR 0009).
+# STAGING, INT, marts, quarentena e mês fechado) e o CONTROLE do estado das sources, papéis por esquema
+# e o usuário de serviço do dbt com par de chaves (ADR 0009).
 # Nenhum dado pessoal entra em nome de objeto nem em comentário (ADR 0017, residência).
 # Fonte dos recursos: provedor snowflakedb/snowflake 2.23.0 (páginas de
 # warehouse, schema, service_user, grant_privileges_to_account_role,
@@ -83,7 +83,8 @@ locals {
   # rejeitados ficam à parte porque levam o HMAC. MES_FECHADO guarda só o stage de escrita, longe dos marts.
   # A quarentena é TRANSIENT, sem Fail-safe, e com Time Travel 0 para a eliminação do titular não deixar o
   # dado no histórico (retencao-e-exclusao, seção 6). `dbt` diz onde o dbt cria objeto: ele não escreve na
-  # bruta, na quarentena nem no mês fechado (camadas-e-modelo-temporal, "Quem não escreve").
+  # bruta, na quarentena nem no mês fechado (camadas-e-modelo-temporal, "Quem não escreve"). CONTROLE não é
+  # camada de dado: guarda o estado de cada source, que a qualidade grava e o dbt só lê.
   esquemas = {
     BRUTA       = { transiente = false, dbt = false }
     REJEITADOS  = { transiente = false, dbt = false }
@@ -93,6 +94,7 @@ locals {
     MART_N1     = { transiente = false, dbt = true }
     QUARENTENA  = { transiente = true, dbt = false }
     MES_FECHADO = { transiente = false, dbt = false }
+    CONTROLE    = { transiente = false, dbt = false }
   }
 }
 
@@ -441,6 +443,39 @@ resource "snowflake_table" "medicoes" {
   }
 }
 
+# Estado de cada source integrada no mês, uma linha por (source, mês). A tarefa do estado, com o papel de
+# qualidade, substitui a linha com DELETE e INSERT numa transação, e ATUALIZADO_EM é UTC (SYSDATE()).
+# O dbt só lê. Não leva dado de registro.
+locals {
+  colunas_das_sources = [
+    { name = "SOURCE", type = "VARCHAR" },
+    { name = "MES_REFERENCIA", type = "DATE" },
+    { name = "ESTADO", type = "VARCHAR" },
+    { name = "DATA_ESPERADA", type = "DATE" },
+    { name = "DIAS_FALTANTES", type = "NUMBER(38,0)" },
+    { name = "ATUALIZADO_EM", type = "TIMESTAMP_NTZ" },
+  ]
+}
+
+resource "snowflake_table" "sources" {
+  database = snowflake_database.this.name
+  schema   = snowflake_schema.this["CONTROLE"].name
+  name     = "SOURCES"
+
+  dynamic "column" {
+    for_each = local.colunas_das_sources
+    content {
+      name = column.value.name
+      type = column.value.type
+    }
+  }
+}
+
+# Montado dos nomes, que o plano conhece, para o teste conferir em que tabela cada concessão cai.
+locals {
+  nome_das_sources = "\"${snowflake_database.this.name}\".\"${snowflake_table.sources.schema}\".\"${snowflake_table.sources.name}\""
+}
+
 # Qualidade: lê a bruta e os rejeitados (tabelas externas na BRUTA e em REJEITADOS) e escreve na quarentena. O REFRESH da tabela
 # externa exige ser dona dela e ter USAGE no stage (documentação do ALTER EXTERNAL TABLE).
 # Reexecutar a data refaz a partição da quarentena: o DELETE com WHERE e o INSERT ... SELECT pedem
@@ -474,6 +509,7 @@ locals {
       { papel = "qualidade", esquema = "BRUTA" },
       { papel = "qualidade", esquema = "REJEITADOS" },
       { papel = "qualidade", esquema = "QUARENTENA" },
+      { papel = "qualidade", esquema = "CONTROLE" },
       { papel = "elimina_hmac", esquema = "QUARENTENA" },
       { papel = "mes_fechado", esquema = "MES_FECHADO" },
       { papel = "mes_fechado", esquema = "INT" },
@@ -550,6 +586,26 @@ resource "snowflake_grant_privileges_to_account_role" "qualidade_medicoes" {
   }
 }
 
+resource "snowflake_grant_privileges_to_account_role" "qualidade_sources" {
+  account_role_name = snowflake_account_role.qualidade.name
+  privileges        = ["SELECT", "INSERT", "DELETE"]
+
+  on_schema_object {
+    object_name = local.nome_das_sources
+    object_type = "TABLE"
+  }
+}
+
+resource "snowflake_grant_privileges_to_account_role" "dbt_sources" {
+  account_role_name = snowflake_account_role.dbt.name
+  privileges        = ["SELECT"]
+
+  on_schema_object {
+    object_name = local.nome_das_sources
+    object_type = "TABLE"
+  }
+}
+
 resource "snowflake_grant_privileges_to_account_role" "qualidade_stage" {
   for_each = snowflake_stage_external_s3.this
 
@@ -577,11 +633,11 @@ resource "snowflake_grant_ownership" "externa_para_qualidade" {
   }
 }
 
-# Leitura do dbt sobre o que ele não escreve: as tabelas externas da bruta (stg) e a quarentena, de
-# onde o int tira o registro rejeitado. Os rejeitados ficam de fora, porque guardam o HMAC. Na BRUTA o dbt
-# tem só USAGE e SELECT, sem CREATE.
+# Leitura do dbt sobre o que ele não escreve: as tabelas externas da bruta (stg), a quarentena, de
+# onde o int tira o registro rejeitado, e o controle das sources. Os rejeitados ficam de fora, porque
+# guardam o HMAC. Na BRUTA e no CONTROLE o dbt tem só USAGE e SELECT, sem CREATE.
 resource "snowflake_grant_privileges_to_account_role" "dbt_so_uso" {
-  for_each = { BRUTA = snowflake_schema.this["BRUTA"] }
+  for_each = { for e in ["BRUTA", "CONTROLE"] : e => snowflake_schema.this[e] }
 
   account_role_name = snowflake_account_role.dbt.name
   privileges        = ["USAGE"]
@@ -906,6 +962,28 @@ output "medicoes" {
     nome        = snowflake_table.medicoes.name
     colunas     = [for c in local.colunas_das_medicoes : c.name]
     privilegios = snowflake_grant_privileges_to_account_role.qualidade_medicoes.privileges
+  }
+}
+
+output "controle_das_sources" {
+  description = "Tabela do estado das sources: esquema, nome, colunas com o tipo e, por papel, os privilégios e a tabela da concessão."
+  type        = object({ esquema = string, nome = string, colunas = list(string), privilegios = map(set(string)), concessoes_em = map(string) })
+  value = {
+    esquema = snowflake_table.sources.schema
+    nome    = snowflake_table.sources.name
+    colunas = [for c in snowflake_table.sources.column : "${c.name} ${c.type}"]
+    privilegios = {
+      for g in [
+        snowflake_grant_privileges_to_account_role.qualidade_sources,
+        snowflake_grant_privileges_to_account_role.dbt_sources,
+      ] : g.account_role_name => g.privileges
+    }
+    concessoes_em = {
+      for g in [
+        snowflake_grant_privileges_to_account_role.qualidade_sources,
+        snowflake_grant_privileges_to_account_role.dbt_sources,
+      ] : g.account_role_name => one(g.on_schema_object).object_name
+    }
   }
 }
 
