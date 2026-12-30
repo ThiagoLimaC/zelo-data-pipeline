@@ -1,7 +1,7 @@
 ---
 Status: Em vigor
-Versão: 1.4
-Atualizado em: 2026-11-07
+Versão: 1.5
+Atualizado em: 2026-12-29
 ---
 
 # Low-level design (LLD) do modelo dimensional do `int` e dos fatos próprios
@@ -195,7 +195,7 @@ O `int` tem duas famílias de tabela, como definem as [camadas](./camadas-e-mode
 | Linha | Ficha |
 | --- | --- |
 | `papel_de_negocio` | cada pagamento recebido de uma parcela, a base do valor pago e da receita |
-| `regras_de_negocio` | o pagamento só cresce em tese, mas a source tem estorno e baixa duplicada, e por isso a situação muda ou a linha some ([dicionário](../sources/dicionario-das-sources.md#dicionario-source-1-pagamentos)). A parcela está em outro banco, e a ligação com a parcela e com o contrato é feita aqui, e não na carga. A versão do contrato é a vigente na data do pagamento, pela junção temporal |
+| `regras_de_negocio` | o pagamento só cresce em tese, mas a source tem estorno e baixa duplicada, e por isso a situação muda ou a linha some ([dicionário](../sources/dicionario-das-sources.md#dicionario-source-1-pagamentos)). A parcela está em outro banco, o de crédito, e a ligação com a parcela e com o contrato é feita aqui, e não na carga. A versão do contrato é a última iniciada até a data do pagamento e, se não há, a primeira conhecida ([camadas, junção temporal](./camadas-e-modelo-temporal.md#join-temporal)). Cada mês de pagamento vem do último dia processado cuja janela (o mês corrente e o anterior) o alcança, e por isso a baixa que some da source some do fato. O pagamento em quarentena nesse dia mantém a última linha boa. A carga refaz do mês anterior ao da data informada ao último mês processado, e o último dia de um mês que falhou só entra quando reexecutado. O pagamento cuja parcela nunca foi vista em aberto fica sem contrato, com um teste de dado em aviso: é limite declarado, porque a source só entrega a parcela em aberto e nenhum mart usa hoje o pagamento |
 | Grão | um pagamento |
 | Chave natural | (`banco`, `id_pagamento`) |
 | Chave de versão | nenhuma |
@@ -206,11 +206,12 @@ O `int` tem duas famílias de tabela, como definem as [camadas](./camadas-e-mode
 | `banco` | texto | natural (1) | banco de pagamentos | | 1 core | acrescentada pela extração | |
 | `id_pagamento` | texto | natural (2) | identificador do pagamento | | 1 core | `id_pagamento` | |
 | `id_parcela` | texto | não | parcela que o pagamento quita | liga a `int_hist_parcela` pela chave natural da parcela | 1 core | `id_parcela` | |
-| `id_contrato` | texto | não | contrato da parcela | derivada da ligação com a parcela | 1 core | derivada: `id_contrato` de `int_hist_parcela` | |
-| `chave_de_versao_contrato` | inteiro | não | versão do contrato na data do pagamento | escolhida pela junção temporal com o corte | 1 core | derivada: `int_hist_contrato`, pela data de pagamento | |
+| `id_contrato` | texto | não | contrato da parcela | derivada da ligação com a parcela. Nulo quando a parcela nunca foi vista em aberto | 1 core | derivada: `id_contrato` de `int_hist_parcela` | |
+| `chave_de_versao_contrato` | inteiro | não | versão do contrato na data do pagamento | escolhida pela data do pagamento. 0 quando não há contrato | 1 core | derivada: `int_hist_contrato`, pela data de pagamento | |
 | `data_pagamento` | data | não | data do pagamento | data do evento, sem hora | 1 core | `data_pagamento` | |
 | `situacao` | texto | não | situação do pagamento | domínio: `confirmado`, `estornado`. Só o confirmado conta como valor pago | 1 core | `situacao` | |
 | `valor_pago` | número | não | valor recebido | maior que zero, em reais | 1 core | `valor_pago` | aditiva |
+| `mes_pagamento` | data | não | mês do pagamento | primeiro dia do mês de `data_pagamento`. É a chave que a carga substitui | 1 core | derivada: `data_pagamento` | |
 
 <a name="int-fato-parcela"></a>
 #### 3.2.3 `int_fato_parcela`
@@ -218,7 +219,7 @@ O `int` tem duas famílias de tabela, como definem as [camadas](./camadas-e-mode
 | Linha | Ficha |
 | --- | --- |
 | `papel_de_negocio` | cada parcela no seu vencimento, o valor devido e o atraso |
-| `regras_de_negocio` | o fato guarda o que o histórico não guarda: o valor devido no vencimento como medida e o atraso, que muda todo dia e por isso não abre versão. A versão da parcela é a vigente na data de vencimento |
+| `regras_de_negocio` | o fato guarda o que o histórico não guarda: o valor devido no vencimento como medida e o atraso, que muda todo dia e por isso não abre versão. O evento é o vencimento conhecido por último: a versão da parcela é a última iniciada até essa data e, se não há, a primeira conhecida, e o `valor_devido` é o dela |
 | Grão | uma parcela |
 | Chave natural | (`banco`, `id_parcela`) |
 | Chave de versão | nenhuma |
@@ -229,10 +230,10 @@ O `int` tem duas famílias de tabela, como definem as [camadas](./camadas-e-mode
 | `banco` | texto | natural (1) | banco de crédito | | 1 core | acrescentada pela extração | |
 | `id_parcela` | texto | natural (2) | identificador da parcela | | 1 core | `id_parcela` | |
 | `id_contrato` | texto | não | contrato da parcela | | 1 core | `id_contrato` | |
-| `chave_de_versao_parcela` | inteiro | não | versão da parcela no vencimento | escolhida pela junção temporal com o corte | 1 core | derivada: `int_hist_parcela`, pela data de vencimento | |
-| `data_vencimento` | data | não | vencimento da parcela | data do evento | 1 core | `data_vencimento` | |
+| `chave_de_versao_parcela` | inteiro | não | versão da parcela no vencimento | escolhida pela data de vencimento | 1 core | derivada: `int_hist_parcela`, pela data de vencimento | |
+| `data_vencimento` | data | não | vencimento da parcela | o conhecido por último. Data do evento | 1 core | `data_vencimento` | |
 | `valor_devido` | número | não | valor da parcela no vencimento | maior que zero, em reais | 1 core | `valor_devido` | aditiva |
-| `dias_em_atraso` | inteiro | não | dias entre o vencimento e a data de processamento, quando a parcela está vencida | zero se não está vencida. A data de processamento é parâmetro | 1 core | derivada: `data_vencimento` e a data de processamento | não aditiva |
+| `dias_em_atraso` | inteiro | não | dias entre o vencimento e o corte efetivo, quando a parcela está vencida | só na parcela cuja versão corrente segue aberta como `vencida`, e zero nas demais | 1 core | derivada: `data_vencimento` e o [corte efetivo](../../../glossario.md) | não aditiva |
 
 <a name="int-fato-consulta"></a>
 #### 3.2.4 `int_fato_consulta`
