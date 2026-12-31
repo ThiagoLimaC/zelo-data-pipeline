@@ -234,18 +234,22 @@ class MainTest:
         monkeypatch.setattr(tarefa, "montar_bordas", montar_bordas)
         return montagem
 
-    def test_mes_limpo_sai_com_zero_e_fecha_a_conexao(self, montagem):
-        assert tarefa.main(["--mes", "2026-01", "--contratos", "source1", "zelo_sintetico"], {}) == 0
-        assert montagem["sources"] == ["source1", "zelo_sintetico"] and montagem["fechou"]
+    def test_mes_limpo_sai_com_zero_conta_so_as_sources_integradas_e_fecha_a_conexao(self, montagem):
+        # O contrato sintético não declara `entrega_esperada`.
+        assert tarefa.main(["--mes", "2026-01"], {}) == 0
+        assert montagem["sources"] == ["source1"] and montagem["fechou"]
 
-    def test_contrato_repetido_conta_uma_vez(self, montagem):
-        assert tarefa.main(["--mes", "2026-01", "--contratos", "source1", "source1"], {}) == 0
-        assert montagem["sources"] == ["source1"]
+    def test_sem_source_integrada_o_mes_nao_passa_como_limpo(self, montagem, monkeypatch, caplog):
+        monkeypatch.setattr(tarefa.contrato, "contratos_integrados", lambda: [])
+        with caplog.at_level(logging.DEBUG):
+            assert tarefa.main(["--mes", "2026-01"], {}) == 1
+        assert "nenhum contrato integrado" in caplog.text
+        assert "sources" not in montagem
 
     def test_limite_estourado_sai_com_um_e_loga_as_regras_sem_dado(self, montagem, caplog):
         montagem["rejeitados"] = {("contratos", DIA_31, "cpf_presente"): 1}
         with caplog.at_level(logging.DEBUG):
-            assert tarefa.main(["--mes", "2026-01", "--contratos", "source1"], {}) == 1
+            assert tarefa.main(["--mes", "2026-01"], {}) == 1
         assert "source1.contratos.cpf_presente (rejeitados=1, total=100)" in caplog.text
         assert achar_dado_pessoal(caplog.text) == []
         assert montagem["fechou"]
@@ -254,7 +258,7 @@ class MainTest:
         montagem["sem_medicao"] = {("pagamentos", DIA_31)}
         montagem["rejeitados"] = {("contratos", DIA_31, "cpf_presente"): 1}
         with caplog.at_level(logging.DEBUG):
-            assert tarefa.main(["--mes", "2026-01", "--contratos", "source1"], {}) == 1
+            assert tarefa.main(["--mes", "2026-01"], {}) == 1
         assert "fechamento abortado mes=2026-01: " in caplog.text
         assert "source1.pagamentos: lote 2026-01-31 sem medição" in caplog.text
         assert "source1.contratos.cpf_presente (rejeitados=1, total=100)" in caplog.text
@@ -267,18 +271,18 @@ class MainTest:
 
         monkeypatch.setattr(tarefa, "montar_bordas", montar_bordas)
         with caplog.at_level(logging.DEBUG):
-            assert tarefa.main(["--mes", "2026-01", "--contratos", "source1"], {}) == 1
+            assert tarefa.main(["--mes", "2026-01"], {}) == 1
         assert "fechamento falhou: RuntimeError" in caplog.text
         assert CANARIO_NOME not in caplog.text
 
     def test_variavel_ausente_sai_com_um_so_com_os_nomes(self, caplog):
         with caplog.at_level(logging.DEBUG):
-            assert tarefa.main(["--mes", "2026-01", "--contratos", "source1"], {"SNOWFLAKE_ROLE": CANARIO_NOME}) == 1
+            assert tarefa.main(["--mes", "2026-01"], {"SNOWFLAKE_ROLE": CANARIO_NOME}) == 1
         assert "SNOWFLAKE_ACCOUNT" in caplog.text and CANARIO_NOME not in caplog.text
 
     @pytest.mark.parametrize(
         "argumentos",
-        [["--contratos", "source1"], ["--mes", "2026-01"], ["--mes", "2026-01", "--contratos", "../x"]],
+        [[], ["--mes", "2026-13"], ["--mes", "2026-01", "--contratos", "source1"]],
     )
     def test_argumento_ausente_ou_invalido_e_erro_de_uso(self, argumentos):
         with pytest.raises(SystemExit) as erro:
