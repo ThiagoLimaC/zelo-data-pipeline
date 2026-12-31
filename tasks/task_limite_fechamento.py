@@ -1,4 +1,4 @@
-"""Tarefa do limite de rejeitados: um fechamento por mês (--mes AAAA-MM), sobre as sources de --contratos.
+"""Tarefa do limite de rejeitados: um fechamento por mês (--mes AAAA-MM), sobre as sources integradas.
 
 Liga a porta `ContadorDeRejeitados` e o domínio (ADR 0019), não decide regra e não escreve dado. Falha, lote ou
 medição ausente e limite estourado devolvem código diferente de zero.
@@ -119,23 +119,18 @@ def montar_bordas(
 
 
 def main(argv: list[str] | None = None, ambiente: Mapping[str, str] | None = None) -> int:
-    """Lê o mês e os contratos, confere o limite e devolve 0 se o mês pode fechar e 1 se não pode."""
+    """Lê o mês, confere o limite das sources integradas e devolve 0 se o mês pode fechar e 1 se não pode."""
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     analisador = argparse.ArgumentParser(description=__doc__)
     analisador.add_argument("--mes", required=True, type=ler_mes, help="mês do fechamento, AAAA-MM")
-    analisador.add_argument(
-        "--contratos",
-        required=True,
-        nargs="+",
-        type=contrato.caminho_do_contrato,
-        help="sources que entram no fechamento, por exemplo source1",
-    )
     args = analisador.parse_args(argv)
     ambiente = os.environ if ambiente is None else ambiente
 
     try:
-        # O mesmo contrato duas vezes contaria cada rejeitado em dobro.
-        contratos = [contrato.carregar_contrato(c) for c in dict.fromkeys(args.contratos)]
+        contratos = contrato.contratos_integrados()
+        # Sem contrato integrado nada seria contado, e o mês passaria como limpo.
+        if not contratos:
+            raise ValueError("nenhum contrato integrado")
         bordas, conexao = montar_bordas(ambiente, contratos)
         try:
             executar(args.mes, bordas)
