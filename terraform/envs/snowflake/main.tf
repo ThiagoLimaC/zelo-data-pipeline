@@ -163,7 +163,7 @@ module "leitura_ia_prod" {
 
   ambiente      = "PROD"
   banco         = module.prod.banco
-  esquemas      = ["BRUTA", "REJEITADOS", "STAGING", "INT", "MART_N0", "QUARENTENA"]
+  esquemas      = ["BRUTA", "REJEITADOS", "STAGING", "INT", "MART_N0", "QUARENTENA", "CONTROLE"]
   chave_publica = var.chave_publica_ia_prod
   credito_cota  = var.credito_cota_ia_prod
 
@@ -175,7 +175,7 @@ module "leitura_ia_homologacao" {
 
   ambiente      = "HOMOLOGACAO"
   banco         = module.homologacao.banco
-  esquemas      = ["BRUTA", "REJEITADOS", "STAGING", "INT", "MART_N0", "QUARENTENA"]
+  esquemas      = ["BRUTA", "REJEITADOS", "STAGING", "INT", "MART_N0", "QUARENTENA", "CONTROLE"]
   chave_publica = var.chave_publica_ia_homologacao
   credito_cota  = var.credito_cota_ia_homologacao
 
@@ -192,12 +192,42 @@ module "escrita_ia_homologacao" {
   ambiente            = "HOMOLOGACAO"
   banco               = module.homologacao.banco
   esquemas            = ["STAGING", "INT", "MART_N0", "QUARENTENA"]
-  esquemas_so_leitura = ["BRUTA", "REJEITADOS"]
+  esquemas_so_leitura = ["BRUTA", "REJEITADOS", "CONTROLE"]
   warehouse           = module.leitura_ia_homologacao.warehouse
 
   chave_publica = var.chave_publica_ia_escrita_homologacao
 
   depends_on = [module.homologacao, module.leitura_ia_homologacao]
+}
+
+# Nos esquemas só de leitura o módulo concede SELECT nas tabelas externas, e o CONTROLE tem tabela comum: o
+# usuário de escrita, que é o do MCP da homologação, ganha aqui o SELECT nelas, sem DML.
+resource "snowflake_grant_privileges_to_account_role" "escrita_ia_le_o_controle_atual" {
+  account_role_name = module.escrita_ia_homologacao.papel
+  privileges        = ["SELECT"]
+
+  on_schema_object {
+    all {
+      object_type_plural = "TABLES"
+      in_schema          = "\"${module.homologacao.banco}\".\"CONTROLE\""
+    }
+  }
+
+  depends_on = [module.homologacao]
+}
+
+resource "snowflake_grant_privileges_to_account_role" "escrita_ia_le_o_controle_futuro" {
+  account_role_name = module.escrita_ia_homologacao.papel
+  privileges        = ["SELECT"]
+
+  on_schema_object {
+    future {
+      object_type_plural = "TABLES"
+      in_schema          = "\"${module.homologacao.banco}\".\"CONTROLE\""
+    }
+  }
+
+  depends_on = [module.homologacao]
 }
 
 output "bancos" {

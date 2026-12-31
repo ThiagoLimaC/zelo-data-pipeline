@@ -35,6 +35,11 @@ variable "security_group_tarefas_id" {
   type        = string
 }
 
+variable "security_group_extracao_id" {
+  description = "Security group da extração (módulo rede), o único que a réplica da source 1 aceita. A DAG o usa na tarefa que extrai da réplica."
+  type        = string
+}
+
 variable "segredos_arns" {
   description = "ARNs do módulo segredos, por nome sem prefixo. Precisa de airflow-banco-senha, airflow-jwt e airflow-senha."
   type        = map(string)
@@ -140,21 +145,24 @@ locals {
   imagem_airflow = "${var.repositorios_ecr["airflow"]}@${data.aws_ecr_image.airflow.image_digest}"
   imagem_tarefas = "${var.repositorios_ecr["tarefas"]}@${data.aws_ecr_image.tarefas.image_digest}"
 
-  # Tarefas do fluxo da T5 (módulos extracao e fluxo). As famílias seguem `<nome>-tarefa-<tarefa>` e
+  # Tarefas que o Airflow dispara (módulos extracao e fluxo). As famílias seguem `<nome>-tarefa-<tarefa>` e
   # os papéis `<nome>-extracao-*` e `<nome>-fluxo-*`: o Airflow as dispara por convenção de nome, sem
   # depender dos módulos (que dependem deste pela imagem e pelo cluster).
   tarefas_do_fluxo = {
-    ECS_TAREFA_EXTRACAO     = "${var.nome}-tarefa-extracao"
-    ECS_TAREFA_QUALIDADE    = "${var.nome}-tarefa-qualidade"
-    ECS_TAREFA_DBT          = "${var.nome}-tarefa-dbt"
-    ECS_TAREFA_ELIMINA_HMAC = "${var.nome}-tarefa-elimina-hmac"
-    ECS_TAREFA_MES_FECHADO  = "${var.nome}-tarefa-mes-fechado"
+    ECS_TAREFA_EXTRACAO          = "${var.nome}-tarefa-extracao"
+    ECS_TAREFA_QUALIDADE         = "${var.nome}-tarefa-qualidade"
+    ECS_TAREFA_DBT               = "${var.nome}-tarefa-dbt"
+    ECS_TAREFA_ELIMINA_HMAC      = "${var.nome}-tarefa-elimina-hmac"
+    ECS_TAREFA_MES_FECHADO       = "${var.nome}-tarefa-mes-fechado"
+    ECS_TAREFA_EXTRACAO_SOURCE1  = "${var.nome}-tarefa-extracao-source1"
+    ECS_TAREFA_QUALIDADE_SOURCE1 = "${var.nome}-tarefa-qualidade-source1"
+    ECS_TAREFA_ESTADO_SOURCES    = "${var.nome}-tarefa-estado-sources"
   }
 
   # Comuns aos três contêineres. As DAGs leem as ECS_* ao carregar e ao rodar
   # (airflow/dags/fluxo_sintetico.py). O servidor de execução fica no mesmo
   # processo de rede da tarefa (awsvpc), por isso localhost.
-  ambiente_airflow = [
+  ambiente_airflow = concat([
     { name = "AIRFLOW__CORE__EXECUTOR", value = "LocalExecutor" },
     { name = "AIRFLOW__CORE__LOAD_EXAMPLES", value = "False" },
     { name = "AIRFLOW__CORE__EXECUTION_API_SERVER_URL", value = "http://localhost:8080/execution/" },
@@ -163,14 +171,12 @@ locals {
     { name = "ECS_CLUSTER", value = aws_ecs_cluster.this.name },
     { name = "ECS_SUBNETS", value = join(",", var.subnet_ids) },
     { name = "ECS_SECURITY_GROUPS", value = var.security_group_tarefas_id },
+    { name = "ECS_SECURITY_GROUPS_EXTRACAO", value = var.security_group_extracao_id },
     { name = "ECS_LOG_GROUP", value = var.grupos_de_log["tarefas"] },
-    # As famílias do fluxo da T5 (airflow/dags/fluxo_sintetico.py).
-    { name = "ECS_TAREFA_EXTRACAO", value = local.tarefas_do_fluxo["ECS_TAREFA_EXTRACAO"] },
-    { name = "ECS_TAREFA_QUALIDADE", value = local.tarefas_do_fluxo["ECS_TAREFA_QUALIDADE"] },
-    { name = "ECS_TAREFA_DBT", value = local.tarefas_do_fluxo["ECS_TAREFA_DBT"] },
-    { name = "ECS_TAREFA_ELIMINA_HMAC", value = local.tarefas_do_fluxo["ECS_TAREFA_ELIMINA_HMAC"] },
-    { name = "ECS_TAREFA_MES_FECHADO", value = local.tarefas_do_fluxo["ECS_TAREFA_MES_FECHADO"] },
-  ]
+    ],
+    # A variável de cada família sai do mesmo mapa do ecs:RunTask, para os dois não divergirem.
+    [for nome, familia in local.tarefas_do_fluxo : { name = nome, value = familia }],
+  )
 
   # A senha do banco chega só pelo bloco `secrets`; o comando monta a URL de
   # conexão em tempo de execução, para o valor não aparecer na task definition.
@@ -592,6 +598,16 @@ output "tarefas_desejadas" {
 output "segredos_por_conteiner" {
   description = "Segredos injetados em cada contêiner do Airflow, por nome da variável, com o ARN de origem."
   value       = { for c in jsondecode(aws_ecs_task_definition.airflow.container_definitions) : c.name => { for s in c.secrets : s.name => s.valueFrom } }
+}
+
+output "variaveis_ecs" {
+  description = "Valor de cada variável ECS_* que os contêineres do Airflow recebem, por nome."
+  value       = { for e in local.ambiente_airflow : e.name => e.value if startswith(e.name, "ECS_") }
+}
+
+output "tarefas_que_o_airflow_dispara" {
+  description = "ARNs de task definition em que o papel do Airflow tem ecs:RunTask."
+  value       = flatten([for s in jsondecode(aws_iam_role_policy.airflow_ecs.policy).Statement : s.Resource if contains(flatten([s.Action]), "ecs:RunTask")])
 }
 
 output "ambiente_por_conteiner" {

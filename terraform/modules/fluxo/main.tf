@@ -1,12 +1,13 @@
 # Tarefas do fluxo que rodam no ECS Fargate (ADR 0008): qualidade (Soda), transformação (dbt),
-# eliminação do HMAC, mês fechado, a qualidade da source 1 e o limite de rejeitados do fechamento. Cada uma é uma task definition da imagem das tarefas, com o
+# eliminação do HMAC, mês fechado, a qualidade da source 1, o limite de rejeitados do fechamento e o estado
+# das sources. Cada uma é uma task definition da imagem das tarefas, com o
 # entryPoint próprio e o papel de execução que lê só o segredo dela. Cada usuário do Snowflake tem o
 # seu par de chaves, então uma tarefa nunca lê a chave de outra.
 # Só a tarefa do mês fechado tem papel de tarefa (S3), e ninguém recebe o contorno do modo
 # governança do Object Lock (ADR 0011).
 #
 # A extração tem módulo próprio (extracao). A DAG fluxo_sintetico dispara as do sintético; a qualidade da
-# source 1 e o limite são disparados pelos roteiros de ops/. Os nomes das famílias vêm da convenção
+# source 1 e o limite são disparados pelos roteiros de ops/, e o estado das sources é para a DAG da source 1. Os nomes das famílias vêm da convenção
 # `<nome>-tarefa-<tarefa>`, que o módulo airflow também usa.
 
 variable "nome" {
@@ -103,6 +104,14 @@ locals {
     # sources vão no `command` de quem dispara.
     limite_fechamento = {
       entrypoint    = ["python", "task_limite_fechamento.py"]
+      segredo       = "qualidade-chave"
+      prefixo_chave = "QUALIDADE_CHAVE"
+      snowflake     = "${local.prefixo_snowflake}_QUALIDADE"
+      extras        = []
+    }
+    # Grava CONTROLE.SOURCES com o papel de qualidade, que também lê as medições. A data vai no `command`.
+    estado_sources = {
+      entrypoint    = ["python", "task_estado_sources.py"]
       segredo       = "qualidade-chave"
       prefixo_chave = "QUALIDADE_CHAVE"
       snowflake     = "${local.prefixo_snowflake}_QUALIDADE"
@@ -273,7 +282,7 @@ resource "aws_ecs_task_definition" "this" {
 }
 
 output "familias" {
-  description = "Família da task definition de cada tarefa do fluxo, que a DAG fluxo_sintetico dispara."
+  description = "Família da task definition de cada tarefa do fluxo, por nome."
   value       = { for k, t in aws_ecs_task_definition.this : k => t.family }
 }
 

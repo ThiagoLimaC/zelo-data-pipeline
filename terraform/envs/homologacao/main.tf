@@ -148,16 +148,17 @@ module "airflow" {
   source = "../../modules/airflow"
   count  = var.airflow_homologacao_ligado ? 1 : 0
 
-  nome                      = local.nome
-  vpc_id                    = module.rede.vpc_id
-  subnet_ids                = module.rede.subnet_ids_privadas
-  security_group_tarefas_id = module.rede.security_group_tarefas_id
-  segredos_arns             = module.segredos.arns
-  grupos_de_log             = module.observabilidade.grupos_de_log
-  repositorios_ecr          = module.ecr.repositorios
-  tag_imagem                = var.tag_imagem
-  desired_count             = var.airflow_servico_homologacao_ligado ? 1 : 0
-  versao_senha_banco        = var.airflow_versao_senha_banco
+  nome                       = local.nome
+  vpc_id                     = module.rede.vpc_id
+  subnet_ids                 = module.rede.subnet_ids_privadas
+  security_group_tarefas_id  = module.rede.security_group_tarefas_id
+  security_group_extracao_id = module.rede.security_group_extracao_id
+  segredos_arns              = module.segredos.arns
+  grupos_de_log              = module.observabilidade.grupos_de_log
+  repositorios_ecr           = module.ecr.repositorios
+  tag_imagem                 = var.tag_imagem
+  desired_count              = var.airflow_servico_homologacao_ligado ? 1 : 0
+  versao_senha_banco         = var.airflow_versao_senha_banco
 }
 
 # Retenção curta de 30 dias, premissa.
