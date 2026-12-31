@@ -312,9 +312,12 @@ RELACOES_MARTS_SOURCE1 = {
     "dim_cliente": ("MART_N1", "dim_cliente"),
     "n1_contrato_mes": ("MART_N1", "contrato_mes"),
     "n0_mes_safra_produto_parceiro": ("MART_N0", "mes_safra_produto_parceiro"),
+    "n0_carteira_publicada": ("MART_N0", "carteira_publicada"),
 }
 
-MARTS_SOURCE1_COM_REGRA = (*DIMENSOES, "dim_cliente", "n1_contrato_mes", "n0_mes_safra_produto_parceiro")
+MARTS_SOURCE1_COM_REGRA = (
+    *DIMENSOES, "dim_cliente", "n1_contrato_mes", "n0_mes_safra_produto_parceiro", "n0_carteira_publicada",
+)  # fmt: skip
 
 
 def test_dbt_parse_acha_os_modelos_com_contrato_valido(manifesto):
@@ -415,10 +418,19 @@ def test_a_tag_source1_leva_so_o_que_e_da_source1(tmp_path):
     assert not nomes & _selecionados("sintetico", tmp_path)
 
 
-def test_dbt_le_a_bruta_e_a_quarentena_e_nao_os_rejeitados(manifesto):
+def test_dbt_le_a_bruta_a_quarentena_e_o_controle_e_nao_os_rejeitados(manifesto):
     # Os rejeitados guardam o HMAC, e o papel do dbt não os alcança.
     esquemas = {s["schema"] for s in manifesto["sources"].values()}
-    assert esquemas == {"BRUTA", "QUARENTENA"}
+    assert esquemas == {"BRUTA", "QUARENTENA", "CONTROLE"}
+
+
+def test_a_carteira_publicada_tem_contrato_imposto(manifesto):
+    assert _nos_por_nome(manifesto)["n0_carteira_publicada"]["config"]["contract"]["enforced"] is True
+
+
+def test_toda_coluna_da_carteira_publicada_tem_descricao(manifesto):
+    colunas = _nos_por_nome(manifesto)["n0_carteira_publicada"]["columns"]
+    assert [nome for nome, coluna in colunas.items() if not coluna["description"]] == []
 
 
 def test_esquema_padrao_do_perfil_e_o_do_staging():
@@ -547,8 +559,9 @@ def _visoes(manifesto: dict) -> set[str]:
     return {n for n in RELACOES_MARTS_SOURCE1 if _nos_por_nome(manifesto)[n]["config"]["materialized"] == "view"}
 
 
-def test_so_as_dimensoes_do_n1_sao_visoes(manifesto):
-    assert _visoes(manifesto) == {f"n1_{nome}" for nome in DIMENSOES}
+def test_sao_visoes_as_dimensoes_do_n1_e_a_carteira_publicada(manifesto):
+    # A carteira publicada é visão para o estado da source sair na leitura, sem o dbt rodar.
+    assert _visoes(manifesto) == {*(f"n1_{nome}" for nome in DIMENSOES), "n0_carteira_publicada"}
 
 
 @pytest.mark.parametrize("nome", DIMENSOES)
@@ -583,6 +596,9 @@ def test_os_marts_tem_teste_de_chave_unica_no_grao_do_lld(manifesto):
     assert graos == {
         "n1_contrato_mes": ["banco", "id_contrato", "chave_mes", "versao_publicacao"],
         "n0_mes_safra_produto_parceiro": [
+            "chave_mes", "chave_safra", "chave_produto", "chave_parceiro", "versao_publicacao",
+        ],
+        "n0_carteira_publicada": [
             "chave_mes", "chave_safra", "chave_produto", "chave_parceiro", "versao_publicacao",
         ],
     }  # fmt: skip
