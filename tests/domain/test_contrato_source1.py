@@ -125,6 +125,19 @@ class ContratoSource1Test:
         assert contrato.dominio(odcs, tabela, coluna) == valores
 
 
+class IntegracaoTest:
+    def test_so_a_source1_declara_entrega_esperada(self):
+        assert [contrato.source(c) for c in contrato.contratos_integrados()] == ["source1"]
+
+    def test_so_os_contratos_nao_podem_vir_vazios(self, odcs):
+        assert contrato.tabelas_sem_lote_vazio(odcs) == {"contratos"}
+
+    def test_valor_desconhecido_de_lote_vazio_e_recusado(self):
+        errado = {"schema": [{"name": "contratos", "customProperties": [{"property": "lote_vazio", "value": "nao"}]}]}
+        with pytest.raises(ValueError, match="lote_vazio só aceita atrasada: tabelas contratos"):
+            contrato.tabelas_sem_lote_vazio(errado)
+
+
 class ValidarLoteSource1Test:
     def test_lote_bom_valida(self, odcs):
         assert contrato.validar_lote(lote_contratos(), odcs, "contratos").height == 2
