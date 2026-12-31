@@ -3,6 +3,28 @@
 # sources entram com elas.
 version: 2
 
+sources:
+- name: controle
+  schema: CONTROLE
+  description: Controle das sources, criado pelo Terraform, gravado pela tarefa do estado e só lido pelo dbt.
+  tables:
+  - name: sources
+    identifier: SOURCES
+    description: Estado de cada source integrada, uma linha por source e mês de referência.
+    columns:
+    - name: source
+      description: Source do contrato de dados.
+    - name: mes_referencia
+      description: Primeiro dia do mês de referência.
+    - name: estado
+      description: '`recebida` ou `atrasada`, conforme o lote do dia esperado.'
+    - name: data_esperada
+      description: Maior dia do mês já informado à tarefa do estado.
+    - name: dias_faltantes
+      description: Dias do mês, até o dia esperado, sem medição de qualidade que os cubra.
+    - name: atualizado_em
+      description: Instante em UTC da gravação da linha.
+
 models:
 - name: dim_produto
   description: Um produto de crédito.
@@ -358,3 +380,63 @@ models:
     data_type: date
     description: Último dia processado conhecido quando a linha foi calculada.
     constraints: [{type: not_null}]
+
+- name: n0_carteira_publicada
+  description: >-
+    O N0 com o estado da source 1 no mês e a marca da prévia, lidos na hora da consulta. Sem dado pessoal.
+  config:
+    contract:
+      enforced: true
+  data_tests:
+  - chave_unica:
+      arguments:
+        colunas: [chave_mes, chave_safra, chave_produto, chave_parceiro, versao_publicacao]
+  columns:
+  - name: chave_mes
+    data_type: number(38,0)
+    description: Mês de referência.
+  - name: chave_safra
+    data_type: number(38,0)
+    description: Safra.
+  - name: chave_produto
+    data_type: number(38,0)
+    description: Produto.
+  - name: chave_parceiro
+    data_type: number(38,0)
+    description: Parceiro, e 0 no app próprio.
+  - name: versao_publicacao
+    data_type: varchar
+    description: Versão da publicação, a mesma do N1.
+  - name: saldo_devedor
+    data_type: number(18,2)
+    description: Soma do saldo devedor. Semiaditiva.
+  - name: valor_atualizado
+    data_type: number(18,2)
+    description: Soma do valor atualizado. Semiaditiva. Nulo sem contrato em atraso.
+  - name: exposicao_media
+    data_type: number(18,2)
+    description: Soma da exposição média. Semiaditiva.
+  - name: receita_juros_mes
+    data_type: number(18,2)
+    description: Soma da receita de juros do mês.
+  - name: contratos_na_populacao
+    data_type: number(38,0)
+    description: Contratos da população.
+  - name: contratos_originados_no_mes
+    data_type: number(38,0)
+    description: Contratos concedidos no mês.
+  - name: data_corte
+    data_type: date
+    description: Último dia processado conhecido quando a linha foi calculada.
+  - name: estado_da_source
+    data_type: varchar
+    description: Estado da source 1 no mês, `recebida` ou `atrasada`. Nulo sem estado gravado para o mês.
+  - name: dias_faltantes
+    data_type: number(38,0)
+    description: Dias do mês, até o dia esperado, sem medição de qualidade que os cubra. Nulo sem estado gravado.
+  - name: estado_atualizado_em
+    data_type: timestamp_ntz
+    description: Instante em UTC da última atualização do estado. Nulo sem estado gravado.
+  - name: e_previa
+    data_type: boolean
+    description: Verdadeiro na prévia gerencial, que é provisória.
