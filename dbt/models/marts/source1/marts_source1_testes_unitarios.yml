@@ -308,3 +308,28 @@ unit_tests:
     rows:
     - {chave_mes: 469373942585720197, mes_referencia: '2026-04-01', ano: 2026, mes: 4}
     - {chave_mes: 484165612676489721, mes_referencia: '2026-05-01', ano: 2026, mes: 5}
+
+- name: n0_publicado_marca_a_previa_e_leva_o_estado_da_source1_do_mes
+  description: >-
+    Maio tem estado gravado, e abril não. A linha de outra source em maio não entra. A versão que não é prévia sai
+    sem a marca.
+  model: n0_carteira_publicada
+  given:
+  - input: ref('n0_mes_safra_produto_parceiro')
+    rows:
+    - {chave_mes: 4, chave_parceiro: 0, versao_publicacao: previa, saldo_devedor: 100}
+    - {chave_mes: 5, chave_parceiro: 0, versao_publicacao: previa, saldo_devedor: 200}
+    - {chave_mes: 5, chave_parceiro: 0, versao_publicacao: v1, saldo_devedor: 300}
+  - input: ref('dim_mes_referencia')
+    rows:
+    - {chave_mes: 4, mes_referencia: '2026-04-01'}
+    - {chave_mes: 5, mes_referencia: '2026-05-01'}
+  - input: source('controle', 'sources')
+    rows:
+    - {source: source1, mes_referencia: '2026-05-01', estado: recebida, dias_faltantes: 26, atualizado_em: '2026-06-01 10:00:00'}
+    - {source: source2, mes_referencia: '2026-05-01', estado: atrasada, dias_faltantes: 31, atualizado_em: '2026-06-02 10:00:00'}
+  expect:
+    rows:
+    - {chave_mes: 4, versao_publicacao: previa, saldo_devedor: 100, estado_da_source: null, dias_faltantes: null, estado_atualizado_em: null, e_previa: true}
+    - {chave_mes: 5, versao_publicacao: previa, saldo_devedor: 200, estado_da_source: recebida, dias_faltantes: 26, estado_atualizado_em: '2026-06-01 10:00:00', e_previa: true}
+    - {chave_mes: 5, versao_publicacao: v1, saldo_devedor: 300, estado_da_source: recebida, dias_faltantes: 26, estado_atualizado_em: '2026-06-01 10:00:00', e_previa: false}
